@@ -1,11 +1,12 @@
 -- TwichUI bindings: what is saved, and the only code that changes it (no frames, no game actions).
 -- docs/bindings.md has the contracts and what only the game can show.
 --
--- Saved (the profile's): TwichUIDB.ui.bindings = { list = { binding, ... }, off = true?, unitFrames = true? }
+-- Saved (the profile's): TwichUIDB.ui.bindings = { list = { binding, ... }, off = true?, unitFrames = true?,
+--   groupsOff = { [group] = true }? }
 --   binding = { id, key = "SHIFT-BUTTON3", kind = "spell"|"item"|"macro"|"text", value = id, macro name or macro text,
 --               name, rank = "Rank 2"?, group = ""?, off = true?, load = { class?, character?, spec? }?,
 --               targets = { "mouseover", "target", ... }?, react = "help"|"harm"?, life = "alive"|"dead"?,
---               form = 0..6?, stealth = true?, combat = "in"|"out"? }
+--               form = 0..6?, stealth = true?, combat = "in"|"out"?, private = true? (left out of sharing) }
 -- Order matters: bindings that share a key are tried in list order. The vocabulary is closed: nothing here is ever run
 -- as Lua, and only a player's own "text" binding is passed to the game as it was typed.
 
@@ -99,6 +100,7 @@ function Bind.Clean(one)
     end
     out.group = Plain(one.group, 30)
     out.off = one.off == true or nil
+    out.private = one.private == true or nil
     if type(one.load) == "table" then
         local load = { class = Plain(one.load.class, 20), character = Plain(one.load.character, 80),
             spec = Int(one.load.spec, 1, 6) }
@@ -212,6 +214,64 @@ function Bind.Move(id, by)
     saved.list[at], saved.list[to] = saved.list[to], saved.list[at]
     Bind.Notify()
     return true
+end
+
+-- A named group switched off keeps its bindings and gives their keys back.
+function Bind.GroupOn(group)
+    local saved = Saved()
+    return not (saved and type(saved.groupsOff) == "table" and saved.groupsOff[group])
+end
+function Bind.SetGroup(group, on)
+    local saved = group and Saved(true)
+    if not saved then return false end
+    local off = type(saved.groupsOff) == "table" and saved.groupsOff or {}
+    off[group] = not on or nil
+    saved.groupsOff = next(off) and off or nil
+    Bind.Notify()
+    return true
+end
+
+-- What makes two bindings the same binding: the key, what it does and when. Not its group or whether it is on.
+function Bind.Signature(one)
+    local load = one.load or {}
+    return table.concat({ one.key or "", one.kind, tostring(one.value or ""), one.rank or "",
+        table.concat(one.targets or {}, ","), one.react or "", one.life or "", tostring(one.form or ""),
+        one.stealth and "s" or "", one.combat or "", load.class or "", tostring(load.spec or "") }, "|")
+end
+
+-- Adds several at the end, in order, without touching what is there. Returns { { id, sig }, ... } for Remove.
+function Bind.Append(list)
+    local saved, done = Saved(true), {}
+    if not saved then return done end
+    local high = 0
+    for _, other in ipairs(saved.list) do
+        if type(other) == "table" and type(other.id) == "number" and other.id > high then high = other.id end
+    end
+    for _, one in ipairs(list) do
+        local clean = #saved.list < Bind.MAX and Bind.Clean(one)
+        if clean then
+            high = high + 1
+            clean.id = high
+            saved.list[#saved.list + 1] = clean
+            done[#done + 1] = { id = clean.id, sig = Bind.Signature(clean) }
+        end
+    end
+    last = nil
+    return done
+end
+-- Takes back what Append added, unless it has been changed since.
+function Bind.Remove(records)
+    local saved, n = Saved(), 0
+    for _, record in ipairs(saved and records or {}) do
+        local at = type(record) == "table" and Find(saved, record.id)
+        local clean = at and Bind.Clean(saved.list[at])
+        if clean and Bind.Signature(clean) == record.sig then
+            table.remove(saved.list, at)
+            n = n + 1
+        end
+    end
+    last = nil
+    return n
 end
 
 ---------------------------------------------------------------------------

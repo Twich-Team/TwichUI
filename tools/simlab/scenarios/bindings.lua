@@ -49,7 +49,7 @@ Lab.Step("sample bindings", function()
     Check("state", "the override is set", "CLICK TwichUIBindKey1:LeftButton", GetBindingAction("SHIFT-BUTTON3", true))
 end)
 
-if view == "page" then
+if view == "page" or view == "conditions" then
     Lab.Step("the page", function()
         R:OpenSettings("bindings")
         Lab.Settle(1)
@@ -63,6 +63,22 @@ else
         Lab.Settle(0.5)
         Check("state", "opened", true, (R.QuickBind.Open()))
         Lab.Settle(0.5)
+    end)
+end
+if view == "conditions" then
+    Lab.Step("conditions", function()
+        local w = R.SettingsCenter.Frame()
+        local function Find(frame)
+            if frame.GetExpanded and frame:ReviewDetails().label == "Conditions and sharing" then return frame end
+            for _, child in ipairs({ frame:GetChildren() }) do
+                local found = Find(child)
+                if found then return found end
+            end
+        end
+        local more = Find(w)
+        more:SetExpanded(true, true)
+        Lab.Settle(0.5)
+        Check("interact", "conditions open", true, more:GetExpanded())
     end)
 end
 Lab.Finish()

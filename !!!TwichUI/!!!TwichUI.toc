@@ -543,6 +543,7 @@ bindings\Compile.lua
 bindings\Engine.lua
 bindings\Clicks.lua
 bindings\Quick.lua
+bindings\Share.lua
 
 # Action bar glows: your action bar buttons glow when a buff of yours is missing (on you, or on group members out of
 # combat), a weapon buff, seal or tracking is off, a reagent or an item you chose runs low, an important cooldown comes

@@ -32,6 +32,21 @@ function E.Names(one)
     end
 end
 
+-- What to tell the player when this character can't do it now: nil when it can, or the game can't say.
+function E.Missing(one)
+    if type(one.value) ~= "number" then return nil end
+    if one.kind == "spell" then
+        local book = C_SpellBook
+        if not (book and book.IsSpellKnown) then return nil end
+        if book.IsSpellKnown(one.value) or (book.IsSpellInSpellBook and book.IsSpellInSpellBook(one.value)) then return nil end
+        local name = E.Names(one) or one.name
+        local info = name and C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)   -- another rank of it
+        return not info and "You haven't learned this spell." or nil
+    end
+    local count = one.kind == "item" and C_Item and C_Item.GetItemCount and C_Item.GetItemCount(one.value)
+    return count == 0 and "None in your bags." or nil
+end
+
 local buttons, owner, ready, waiting, given = {}, nil, false, false, ""
 
 local function Button(i)

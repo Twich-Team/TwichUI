@@ -93,6 +93,47 @@ Bind.SetFlag("off", true)
 Check(next(bound) == nil, "off gives every key back")
 
 ---------------------------------------------------------------------------
+-- Groups, unknown spells, sharing and bad imports
+---------------------------------------------------------------------------
+Bind.SetFlag("off", false)
+for _, one in ipairs(Bind.List()) do Bind.Delete(one.id) end
+Put({ kind = "spell", value = 139, name = "Renew", key = "F", group = "Healing" })
+Check(bound.F, "bound")
+Bind.SetGroup("Healing", false)
+Check(not bound.F and Bind.List()[1].off == nil, "a group gives its keys back and keeps its bindings")
+Bind.SetGroup("Healing", true)
+Check(bound.F, "and takes them again")
+local E = R.BindingEngine
+C_SpellBook = { IsSpellKnown = function(id) return id == 139 end }
+Check(E.Missing(Bind.List()[1]) == nil, "a learned spell")
+Check(E.Missing({ kind = "spell", value = 999, name = "Nope" }) == "You haven't learned this spell.", "an unlearned one is said")
+
+Load("Share.lua")
+local SH = R.BindingShare
+Put({ kind = "text", value = "/run print(1)", key = "G" })
+Put({ kind = "macro", value = "Mine", key = "H" })
+Put({ kind = "spell", value = 17, name = "Shield", key = "J", private = true })
+Put({ kind = "spell", value = 18, name = "Own", key = "K", load = { character = "Tester - Realm" } })
+local sent = SH.export()
+Check(SH.count() == 1 and #sent.list == 1 and sent.list[1].value == 139 and sent.list[1].id == nil,
+  "only spells and items, never macros, private or one character's")
+Check(SH.clean({ list = { { kind = "text", value = "/run x", key = "F" } } }) == nil, "a macro from someone is refused")
+Check(SH.clean({ list = { { kind = "spell", value = "Renew", key = "F" } } }) == nil and SH.clean({ list = {} }) == nil
+  and SH.clean("x") == nil and SH.clean({ list = { { kind = "spell", value = 1 } } }) == nil, "malformed imports")
+local clean = SH.clean({ list = { sent.list[1],
+  { kind = "spell", value = 585, name = "Smite", key = "F" },
+  { kind = "item", value = 2455, name = "Potion", key = "SHIFT-P" } } })
+GetBindingAction = function() return "" end
+local rows, same = SH.review(clean)
+Check(same == 1 and #rows == 2 and rows[1].new == "added, turned off" and rows[1].old:find("Renew"), "conflicts are shown first")
+local count = #Bind.List()
+local records = SH.apply(clean, SH.plan(clean))
+local list = Bind.List()
+Check(#list == count + 2 and list[count + 1].off and not list[count + 2].off and list[1].value == 139, "added, nothing replaced")
+Check(E.keys.F.macrotext == "/cast Renew", "your key still does what it did")
+Check(SH.restore(records) == 2 and #Bind.List() == count, "undo takes back exactly what came")
+
+---------------------------------------------------------------------------
 -- Quick bind
 ---------------------------------------------------------------------------
 local game, saves = { ["1"] = "ACTIONBUTTON1", ["Q"] = "STRAFELEFT" }, 0
