@@ -75,7 +75,7 @@ TC.LOCAL = {
     -- where things sit
     ["modules.foodDrinkUnlock"] = "place", ["ui.foodDrinkPosition"] = "place", ["ui.trainingPosition"] = "place",
     ["ui.welcomeBackPlace"] = "place", ["ui.friendLoginPlace"] = "place", ["ui.settingsWindow"] = "place", ["ui.euiMove"] = "other",
-    ["ui.markerBarPosition"] = "place", ["ui.actionBarPositions"] = "place", ["modules.actionBars"] = "other", ["actionBars"] = "other", ["ui.campingBarPosition"] = "place", ["ui.campingRestPosition"] = "place", ["ui.campingBar.unlockMode"] = "place", ["ui.campingBar.eatItem"] = "other", ["ui.refreshments.position"] = "place", ["ui.partyPins.position"] = "place", ["ui.classBarsPosition"] = "place", ["ui.cozyBag"] = "place", ["ui.cozyBagButton.x"] = "place", ["ui.cozyBagButton.y"] = "place",
+    ["ui.markerBarPosition"] = "place", ["ui.actionBarPositions"] = "place", ["ui.radial"] = "acts", ["modules.actionBars"] = "other", ["actionBars"] = "other", ["ui.campingBarPosition"] = "place", ["ui.campingRestPosition"] = "place", ["ui.campingBar.unlockMode"] = "place", ["ui.campingBar.eatItem"] = "other", ["ui.refreshments.position"] = "place", ["ui.partyPins.position"] = "place", ["ui.classBarsPosition"] = "place", ["ui.cozyBag"] = "place", ["ui.cozyBagButton.x"] = "place", ["ui.cozyBagButton.y"] = "place",
     ["ui.navigation.position"] = "place", ["ui.navigation.arrowPosition"] = "place", ["ui.navigation.unlockMode"] = "place",
     ["ui.healerWatch.point"] = "place", ["ui.healerWatch.x"] = "place", ["ui.healerWatch.y"] = "place",
     

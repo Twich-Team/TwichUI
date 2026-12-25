@@ -546,6 +546,9 @@ bindings\Clicks.lua
 bindings\Quick.lua
 bindings\Share.lua
 
+# Radial menu (docs/bindings.md): off until turned on. A held key shows the player's own choices; letting go uses one.
+radial\Radial.lua
+
 # Action bar glows: your action bar buttons glow when a buff of yours is missing (on you, or on group members out of
 # combat), a weapon buff, seal or tracking is off, a reagent or an item you chose runs low, an important cooldown comes
 # back, a proc can be used, or a button holds an old rank. Each kind and each spell can be turned off, and each has its own

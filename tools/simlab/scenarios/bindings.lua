@@ -57,7 +57,7 @@ if view == "page" or view == "conditions" then
         Lab.Settle(1)
         Check("construct", "open", true, R.SettingsCenter.Frame():IsShown())
     end)
-else
+elseif view == "quick" then
     Lab.Step("quick bind", function()
         R.ActionBars.Choose("twichui")
         Lab.Settle(0.5)
@@ -79,6 +79,25 @@ if view == "conditions" then
         more:SetExpanded(true, true)
         Lab.Settle(0.5)
         Check("interact", "conditions open", true, more:GetExpanded())
+    end)
+end
+if view == "radial" or view == "ring" then
+    Lab.Step("radial menu", function()
+        local M = R.Radial
+        M.SetOn(true)
+        M.SetKey("CTRL-G")
+        for i, id in pairs({ [1] = 139, [2] = 2061, [3] = 585, [5] = 17 }) do M.SetSlot(i, { kind = "spell", value = id, name = "Spell " .. id }) end
+        M.SetSlot(7, { kind = "item", value = 6948, name = "Hearthstone" })
+        Check("state", "ready", "ready", M.status)
+        if view == "radial" then
+            R:OpenSettings("radial")
+            Lab.Settle(1)
+            R.SettingsCenter.Open("radial")
+        else
+            TwichUIRadialRing:Show()   -- the key itself can't be pressed here
+        end
+        Lab.Settle(1)
+        Check("construct", "drawn", true, TwichUIRadialRing ~= nil)
     end)
 end
 Lab.Finish()

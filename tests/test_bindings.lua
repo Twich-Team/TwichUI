@@ -134,6 +134,69 @@ Check(E.keys.F.macrotext == "/cast Renew", "your key still does what it did")
 Check(SH.restore(records) == 2 and #Bind.List() == count, "undo takes back exactly what came")
 
 ---------------------------------------------------------------------------
+-- Radial menu
+---------------------------------------------------------------------------
+local wrapped
+SecureHandlerSetFrameRef = function(button, name, frame) button.refs = { [name] = frame } end
+SecureHandlerWrapScript = function(_, _, _, body) wrapped = body end
+R.DesignTheme = { New = function() return {} end }
+local function Stub()
+  local f = {}
+  setmetatable(f, { __index = function() return function() return f end end })
+  return f
+end
+R.DesignComponents = { Text = Stub, Frame = Stub, Icon = Stub, Art = Stub }
+R.Icons = { Path = function() return "icon" end }
+local made0 = CreateFrame
+CreateFrame = function(kind, name, ...)
+  local f = made0(kind, name, ...)
+  setmetatable(f, { __index = function() return function() end end })
+  return f
+end
+Load("../radial/Radial.lua")
+local M = R.Radial
+events.PLAYER_LOGIN()
+Check(M.status == "off" and not made.TwichUIRadialKey, "nothing is made until it is turned on")
+Check(M.Pick(0.5, 0.9, 4, 340, 34) == 1 and M.Pick(0.9, 0.5, 4, 340, 34) == 2 and M.Pick(0.5, 0.1, 4, 340, 34) == 3
+  and M.Pick(0.1, 0.5, 4, 340, 34) == 4, "up, right, down, left")
+Check(M.Pick(0.5, 0.52, 4, 340, 34) == nil and M.Pick(nil, nil, 4, 340, 34) == nil, "the middle and outside cancel")
+M.SetOn(true)
+Check(M.status == "empty", "nothing is chosen for the player")
+M.SetSlot(3, { kind = "spell", value = 139, name = "Renew" })
+M.SetSlot(5, { kind = "item", value = 2455, name = "Potion" })
+Check(M.SetSlot(9, { kind = "spell", value = 1 }) == false and M.Get().slots[1] == nil, "eight places")
+M.SetSlot(6, { kind = "text", value = "/run x" })
+Check(M.Get().slots[6] == nil, "no macro text on the ring")
+M.SetKey("F")
+Check(M.status == "taken", "a binding keeps its key")
+M.SetKey("CTRL-G")
+local ringFrame = made.TwichUIRadialRing
+Check(M.status == "ready" and bound["CTRL-G"] == "TwichUIRadialKey" and ringFrame.attributes.count == 2, "two choices")
+Check(ringFrame.attributes.text1 == "/cast Renew" and ringFrame.attributes.text2 == "/use Potion", "each uses its own")
+combat = true
+M.SetSlot(3, nil)
+Check(M.status == "waiting" and ringFrame.attributes.count == 2, "the ring waits for combat to end")
+combat = false
+events.PLAYER_REGEN_ENABLED()
+Check(ringFrame.attributes.count == 1, "then changes")
+
+-- the restricted snippet agrees with the drawing
+local ran = assert(loadstring("local self, down = ... " .. wrapped))
+for n = 1, 8 do
+  for i = 1, n do
+    local dx, dy = M.Point(i, n, 110)
+    local attributes = {}
+    local ring = { ClearAllPoints = function() end, SetPoint = function() end, Show = function() end, Hide = function() end,
+      IsShown = function() return true end, GetMousePosition = function() return 0.5 + dx / 340, 0.5 + dy / 340 end,
+      GetAttribute = function(_, k) return ({ count = n, size = 340, dead = 34, ["text" .. i] = "slot " .. i })[k] end }
+    ran({ GetFrameRef = function() return ring end, SetAttribute = function(_, k, v) attributes[k] = v end }, false)
+    Check(attributes.macrotext == "slot " .. i, "the pointer on place " .. i .. " of " .. n)
+  end
+end
+M.SetOn(false)
+Check(M.status == "off" and not bound["CTRL-G"], "off gives the key back")
+
+---------------------------------------------------------------------------
 -- Quick bind
 ---------------------------------------------------------------------------
 local game, saves = { ["1"] = "ACTIONBUTTON1", ["Q"] = "STRAFELEFT" }, 0

@@ -2,14 +2,14 @@
 # TwichUI's key bindings in the simulator (docs/bindings.md): the settings page and quick bind, one screenshot each.
 # Run with bash. Not the real client or input, and no proof that a press casts.
 #
-#   bash tools/simlab/bindings.sh [page|conditions|quick ...]     (default: all of them)
+#   bash tools/simlab/bindings.sh [page|conditions|quick|radial|ring ...]     (default: all of them)
 #
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 RUN="${SIMLAB_RUN:-$LAB/artifacts/bindings-$(date +%Y%m%d-%H%M%S)}"
 mkdir -p "$RUN"
 export SIMLAB_FORWARD="WOW_SIM_SOFTWARE_RENDER=1 WOW_SIM_NO_PARTY=1"
-if [ "$#" -eq 0 ]; then set -- page conditions quick; fi
+if [ "$#" -eq 0 ]; then set -- page conditions quick radial ring; fi
 simlab_art_default   # once, before the views run side by side
 simlab_stage
 for view in "$@"; do

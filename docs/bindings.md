@@ -26,6 +26,16 @@ unit frames. Code: `!!!TwichUI/bindings/`, page `TwichUI_Settings/center/Binding
   binding reaches a frame only when its first target is the unit under the pointer. Bare left and right click stay the
   game's.
 
+## Radial menu
+
+`radial/Radial.lua` (`R.Radial`), page `center/Radial.lua`. Off until turned on; up to eight spells, items or macros the
+player picks. Its key clicks a secure button: down shows the ring at the pointer, up reads the pointer in the secure
+environment and uses that place. The middle and outside cancel. A key binding on the same key wins. The Design Studio has
+no ring or slice art; the places are its item sockets.
+
+Only the game can show: the ring opening at the pointer and a release casting, in and out of combat, with "cast on key
+down" either way.
+
 ## Not built
 
 - A keyboard map.
