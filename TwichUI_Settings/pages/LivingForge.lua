@@ -43,7 +43,7 @@ local function Build()
 end
 
 K.Page({
-    key = "livingForge", name = "Living Forge", nav = "Living Forge", icon = "appearance", group = "appearance", order = 2,
+    key = "livingForge", name = "Living Forge", nav = "Living Forge", icon = "livingForge", group = "appearance", order = 2,
     description = "Motion, light, surroundings and sound, for every part of TwichUI that uses them.",
     keywords = "animation motion reduced flash particles effects sound preset competitive refined cinematic light glow illumination fade context living",
     overview = { label = "Living Forge", tip = "How much TwichUI moves, lights up and makes itself heard." },

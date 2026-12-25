@@ -294,7 +294,8 @@ F.CancelAll()
 h = F.Play("ability", { at = "r.one", without = { [3] = true, [4] = true } })
 Check(#h.textures == 2, "layers can be left out")
 F.CancelAll()
-Check(S.Get("orb") == S.LIST.glow, "a missing picture draws its fallback")
+Check(S.Define("later", { status = "missing", fallback = "glow" }) and S.Get("later") == S.LIST.glow,
+  "a missing picture draws its fallback")
 Check(S.Define("flip", { file = "Interface\\x", width = 512, height = 64, status = "provisional",
   sheet = { columns = 8, rows = 1, fps = 16 } }) and not S.Define("bad", { status = "nope" }), "assets are checked")
 local l, r = S.Coords(S.LIST.flip.sheet, 9)
@@ -323,7 +324,10 @@ for _, rid in ipairs(F.ORDER) do
   local sprites = F.Cost(rid)
   Check(sprites > 0 and F.RECIPES[rid].description and F.RECIPES[rid].status ~= "approved", rid .. " is described, and unapproved")
 end
-Check(#F.StandIn("coins") == 3, "stand-in art is named")
+Check(#F.StandIn("coins") == 0, "supplied art is no stand-in")
+S.LIST.coin.status = "provisional"
+Check(F.StandIn("coins")[1] == "coin" and #F.StandIn("coins") == 1, "stand-in art is named")
+S.LIST.coin.status = "candidate"
 local last
 M.Number(Region(), "count", 0, 40, 0.2, function(v) last = v end)
 M.Advance(1)

@@ -10,7 +10,7 @@
 --     sheet = { columns, rows, frames, fps, once }   frames left to right, top to bottom; fps paces them unless the layer
 --                              sets cycles; once = stop on the last frame rather than begin again
 --     mask = file              an alpha mask held over the sprite (the client's own texture mask)
---     status = "provisional" | "missing" | "approved" | "game"
+--     status = "provisional" | "candidate" | "missing" | "approved" | "game"  (candidate: final art, not yet approved in game)
 --     want = "what the final art should be", size = "128 x 128", fallback = assetId })
 --   S.Get(id) -> the spec that will draw: the entry, or its fallback while it has no file
 
@@ -20,7 +20,7 @@ local S = {}
 X.Assets = S
 
 S.LIST, S.ORDER = {}, {}
-S.STATUS = { provisional = true, missing = true, approved = true, game = true }
+S.STATUS = { provisional = true, candidate = true, missing = true, approved = true, game = true }
 
 function S.Define(id, spec)
     if type(id) ~= "string" or type(spec) ~= "table" or not S.STATUS[spec.status or ""] then return false end
@@ -61,17 +61,17 @@ function S.Frame(sheet, age, life, cycles)
     return at % frames
 end
 
-local ECHOES = [[media\echoes\]]
-S.Define("ember", { file = ECHOES .. "VFXEmber_64.tga", width = 64, height = 64, blend = "ADD", tint = true,
-    status = "provisional", size = "64 x 64", want = "one spark or ember: a hot core with a short soft falloff" })
-S.Define("glow", { file = ECHOES .. "VFXInnerRadiance_128.tga", width = 128, height = 128, blend = "ADD", tint = true,
-    status = "provisional", size = "128 x 128", want = "a soft round light, brightest at the middle, fading to nothing" })
-S.Define("ring", { file = ECHOES .. "VFXHalo_128.tga", width = 128, height = 128, blend = "ADD", tint = true,
-    status = "provisional", size = "128 x 128", want = "a thin ring with a soft outer edge and an empty middle" })
-S.Define("smoke", { file = ECHOES .. "VFXDustCluster_128.tga", width = 128, height = 128, blend = "BLEND", tint = true,
-    status = "provisional", size = "128 x 128", want = "a soft puff of steam or smoke, no hard edges" })
-S.Define("coin", { file = [[Interface\MoneyFrame\UI-GoldIcon]], width = 32, height = 32, blend = "BLEND", tint = false,
-    status = "provisional", size = "64 x 64, or an 8-frame sheet of 64 x 64 (512 x 64) for a real flip",
-    want = "a gold coin seen face on; with a sheet, one full turn" })
-S.Define("orb", { status = "missing", fallback = "glow", blend = "ADD", tint = true, size = "128 x 128",
-    want = "a bright orb with structure inside, for travelling energy" })
+local ART = [[media\living-forge\]]
+S.Define("ember", { file = ART .. "ember.tga", width = 64, height = 64, blend = "ADD", tint = true,
+    status = "candidate", size = "64 x 64", want = "one spark or ember: a hot core with a short soft falloff" })
+S.Define("glow", { file = ART .. "glow.tga", width = 128, height = 128, blend = "ADD", tint = true,
+    status = "candidate", size = "128 x 128", want = "a soft round light, brightest at the middle, fading to nothing" })
+S.Define("ring", { file = ART .. "ring.tga", width = 128, height = 128, blend = "ADD", tint = true,
+    status = "candidate", size = "128 x 128", want = "a thin ring with a soft outer edge and an empty middle" })
+S.Define("smoke", { file = ART .. "smoke.tga", width = 128, height = 128, blend = "BLEND", tint = true,
+    status = "candidate", size = "128 x 128", want = "a soft puff of steam or smoke, no hard edges" })
+S.Define("coin", { file = ART .. "coin.tga", width = 512, height = 64, blend = "BLEND", tint = false,
+    sheet = { columns = 8, rows = 1, fps = 16 },
+    status = "candidate", size = "8 frames of 64 x 64 (512 x 64)", want = "a gold coin making one full turn" })
+S.Define("orb", { file = ART .. "orb.tga", width = 128, height = 128, blend = "ADD", tint = true,
+    status = "candidate", size = "128 x 128", want = "a bright orb with structure inside, for travelling energy" })

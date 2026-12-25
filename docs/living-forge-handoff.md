@@ -4,7 +4,7 @@
 
 - Every effect and its art: [effects](living-forge-effects.md), [art to draw](living-forge-assets.md). Both are written
   from the code by `lua5.1 tools/living_forge_catalog.lua`.
-- All art in the effects is stand-in. The button trims are final.
+- The effect pictures are the owner's candidates, not yet approved in game. The button trims are final.
 
 ## Using the studio
 

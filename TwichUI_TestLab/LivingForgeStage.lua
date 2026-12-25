@@ -176,7 +176,6 @@ local function Build(p)
                 entry.cell.light:Flash("ready")
                 if entry.recipe then Track(entry.recipe, { at = "stage.ready" .. i }) end
             end
-            said = "Stand-in art: ring, glow, ember and dust are borrowed Echoes art."
             if state.loop then ticker = C_Timer.NewTicker(1.6, function() if p:IsVisible() then Play() end end) end
         elseif effect == "coins" then
             Track("coins", { from = "stage.loot", to = "stage.gold", unit = 40, key = "stage",

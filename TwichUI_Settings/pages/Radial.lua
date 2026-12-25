@@ -4,7 +4,7 @@ local R = TwichUI
 local K = R.SettingsKit
 
 K.Page({
-    key = "radial", icon = "diagOperations", name = "Radial menu", order = 9, group = "interface",
+    key = "radial", icon = "radial", name = "Radial menu", order = 9, group = "interface",
     description = "Hold one key to see up to eight of your own choices around the pointer; move and let go to use one.",
     keywords = "radial wheel ring quickdraw menu key bindings mount hearthstone potion shortcut",
     build = function()

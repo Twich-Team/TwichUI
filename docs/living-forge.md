@@ -117,9 +117,8 @@ cooldown ends (default: just the flash). **Design Studio > Living Forge > Stage*
 ability, progression and surroundings demonstrations with play, pause, restart, loop, speed, intensity, duration,
 scale, color, background, export and a live count of sprites and budget refusals.
 
-All art is stand-in: borrowed Echoes ember, glow, halo and dust, and the game's gold coin icon. Final art wanted (PNG
-or TGA with alpha, white or neutral so it can be tinted): ember 64x64; soft glow 128x128; thin ring 128x128; smoke puff
-128x128; coin 64x64, or a flip sheet of 8 frames of 64x64; holy orb 128x128.
+The effect pictures are the owner's art (status `candidate` until approved in game): originals in
+`assets/originals/!!!TwichUI/media/living-forge/`, cut to size by `tools/make_drop_art.py`.
 
 Measured offline (plain Lua on the cloud machine, twenty recipes asked for at once): Refined played 2 (27 sprites,
 0.025 ms mean and 0.11 ms worst frame of engine work), Cinematic 5 (71 sprites, 0.058 and 0.12 ms), Competitive none;
