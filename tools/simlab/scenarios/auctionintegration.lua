@@ -52,7 +52,7 @@ Lab.Step("gated opening",function()
  CheckState("opening")
 end)
 Lab.Step("five pages and geometry",function()
- for _,key in ipairs({"browse","shopping","sell","owned","market","browse"}) do
+ for _,key in ipairs({"browse","shopping","sell","owned","lists","browse"}) do
   Reach("navigation reachable "..key,A.nav[key]);A.nav[key]:Click();Lab.Settle(.2)
   Lab.Check("interact","page navigation "..key,key,A.Mode())
   Lab.Check("construct","page visible "..key,true,A.Page(key):IsVisible())

@@ -50,12 +50,14 @@ Lab.Step("live browse and review",function()
  Lab.Check("state","integrated buyout requires explicit confirmation",true,d and d.allowed)
  Lab.Check("state","reviews never spend",0,transactions)
  A.HideReview()
- Reach("Debug button reachable",f.debug);f.debug:Click();Lab.Settle(.1)
+ -- The header's Debug button was taken out of the layout (79f3b25); the panel behind it is still there.
+ Lab.Check("construct","no Debug button in the header",false,f.debug:IsShown())
+ A.ToggleDebug();Lab.Settle(.1)
  Lab.Check("construct","optional integrated diagnostics shown",true,A.DebugShown())
- f.debug:Click()
+ A.ToggleDebug()
 end)
 Lab.Step("five pages and automatic owned refresh",function()
- for _,key in ipairs({"shopping","sell","owned","market","browse"}) do
+ for _,key in ipairs({"shopping","sell","owned","lists","browse"}) do
   Reach("navigation "..key,A.nav[key]);A.nav[key]:Click();Lab.Settle(.2)
   Lab.Check("interact","visible page "..key,key,A.Mode())
   if key=="owned" then Q.Event("OWNED_AUCTIONS_UPDATED");Lab.Settle(.2) end
