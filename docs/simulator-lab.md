@@ -514,7 +514,7 @@ What the window does cover: the 3 s group hello and two voice-settings ticks (ab
 from an empty profile, TwichUI also treats it as a **first install** and, a few seconds in (`Onboarding.lua` schedules it,
 `LayoutsLauncher.lua` waits `CONTINUE_AFTER = 3`), tries to open the layout wizard. The wizard's companion addon is not in
 the lab root, so TwichUI prints "couldn't open the layout setup: its folder, TwichUI_LayoutWizard, is missing" in chat (visible
-in `after.png`, absent from the 0.7 s `before.png`). That is a chat notice, not a Lua error, so the classifier does not see
+in `after.png`, absent from the 0.7 s `before.png`). (This was before 2.6, which removed the wizard.) That is a chat notice, not a Lua error, so the classifier does not see
 it; the wizard itself is untested here. It is a path the earlier 1.8 s runs never reached. It does **not** reach
 the 20 s direct-message probe timeout or the 60 s transfer timeout in `setup/`, and the other timers in the addons were not
 enumerated. It is a longer window with two named paths, not exhaustive timer coverage.
