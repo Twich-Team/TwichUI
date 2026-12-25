@@ -1279,6 +1279,19 @@ if pose == "tank-assist-kills" then
         A.Tracker.Update({ kill = true })
         Lab.Check("state", "a manual step holds until the next kill", 3, route.panel.step)
         route.panel.next:Click()
+        local function BossIcon()
+            for _, marker in ipairs(route.panel.markers) do
+                local boss = marker:IsShown() and marker.point.boss and A.Content.BossByKey(route.inst, marker.point.boss)
+                if boss and boss.name == "Taragaman the Hungerer" then return marker end
+            end
+        end
+        local small = assert(BossIcon(), "no boss icon"):GetWidth()
+        route:Zoom(4)
+        Lab.Settle(.2)
+        Lab.Check("layout", "icons grow when zoomed in", true, BossIcon():GetWidth() > small * 1.4)
+        BossIcon():Click("RightButton")
+        Lab.Settle(.2)
+        Lab.Check("construct", "right-click keeps the step", 4, route.panel.step)
     end)
     Lab.Finish(); return
 end

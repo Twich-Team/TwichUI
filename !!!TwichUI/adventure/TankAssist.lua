@@ -276,12 +276,12 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
         local x, y, radius = Routing.ApproximateArea(path, mapWidth, mapHeight)
         panel.area = x and { x, y, radius } or nil
         panel.haze = panel.haze or {}
-        for ring, size in ipairs({ 1, .84, .68 }) do   -- three faint discs give the circle a soft edge
+        for ring, size in ipairs({ 1, .9, .8, .7 }) do   -- faint stacked discs give the circle a soft edge
             local disc = panel.haze[ring]
             if not disc and x then
                 disc = strokeLayer:CreateTexture(nil, "BACKGROUND", nil, -8 + ring)
-                disc:SetTexture(routeDot)
-                disc:SetVertexColor(gold[1], gold[2], gold[3], .15)
+                disc:SetTexture([[Interface\CharacterFrame\TempPortraitAlphaMask]])   -- smooth at any size
+                disc:SetVertexColor(gold[1], gold[2], gold[3], .11)
                 panel.haze[ring] = disc
             end
             if disc and x then
@@ -318,16 +318,30 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
                         marker.back:SetVertexColor(.13, .08, .06)
                         marker.icon = marker:CreateTexture(nil, "OVERLAY")
                         marker.icon:SetPoint("CENTER")
-                        marker:SetScript("OnClick", function(self) panel:ChooseStop(self.index) end)
-                        UI.Tip(marker, function(self) return self.point.name end, function(self) return self.point.note end)
+                        marker:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+                        marker:SetScript("OnClick", function(self, button)
+                            if button == "RightButton" then
+                                if options.onContext then options.onContext(self, self.point) end
+                            else
+                                panel:ChooseStop(self.index)
+                            end
+                        end)
+                        UI.Tip(marker, function(self) return self.point.name end, function(self)
+                            local note = self.point.note
+                            if not (self.point.boss or self.point.quest) then return note end
+                            return (note and (note .. "\n\n") or "") .. "Right-click for more."
+                        end)
                         panel.markers[used] = marker
                     end
                     marker.index, marker.point = i, point
                     local texture, size, tint = MarkerVisual(point)
                     local active = i == panel.step
-                    marker:SetSize((size + (active and 5 or 0)) / glyphScale, (size + (active and 5 or 0)) / glyphScale)
-                    marker.back:SetSize((size - 4) / glyphScale, (size - 4) / glyphScale)
-                    marker.icon:SetSize((size - 10) / glyphScale, (size - 10) / glyphScale)
+                    -- Icons grow with the zoom (up to twice the size), so a close look shows what each one is.
+                    local grow = panel.symbolGrow or 1
+                    local outer = (size + (active and 5 or 0)) * grow / glyphScale
+                    marker:SetSize(outer, outer)
+                    marker.back:SetSize((size - 4) * grow / glyphScale, (size - 4) * grow / glyphScale)
+                    marker.icon:SetSize((size - 10) * grow / glyphScale, (size - 10) * grow / glyphScale)
                     if active then marker.rim:SetVertexColor(1, .84, .43)
                     else marker.rim:SetVertexColor(unpack(tint)) end
                     marker.icon:SetTexture(texture)
@@ -337,7 +351,7 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
                     occupied[key] = shared + 1
                     local offset = shared % 2 == 1 and math.ceil(shared / 2) or -shared / 2
                     marker:ClearAllPoints()
-                    marker:SetPoint("CENTER", Anchor(x, y, offset * 17 / scale), "CENTER")
+                    marker:SetPoint("CENTER", Anchor(x, y, offset * 17 * grow / scale), "CENTER")
                     marker:Show()
                 else
                     painter:Dot(x * mapWidth, -y * mapHeight, 15, point.source == "native" and .58 or .96, .76, .33, 1)
@@ -896,8 +910,13 @@ local function BuildPopout()
         local scale = A.Cartography.Layout(self, self.mapViewport, self.canvas)
         if scale and self.symbolScale ~= scale then
             self.symbolScale = scale
-            if self.panel then self.panel:SizeMapSymbols(scale) end
-            for _, marker in ipairs(self.atlasMarkers or {}) do marker:SetSize(24 / scale, 24 / scale) end
+            self.symbolGrow = math.max(1, math.min(2, math.sqrt(self.zoom or 1)))
+            if self.panel then
+                self.panel.symbolGrow = self.symbolGrow
+                self.panel:SizeMapSymbols(scale)
+            end
+            local size = 24 * self.symbolGrow / scale
+            for _, marker in ipairs(self.atlasMarkers or {}) do marker:SetSize(size, size) end
         end
     end
     function frame:ResetView()
@@ -1152,6 +1171,28 @@ local function BuildPopout()
         self:Position(A.DungeonPosition and A.DungeonPosition.Snapshot(), true)
     end
 
+    -- Right-click on a map icon: what the Adventure Journal knows about it.
+    function frame.openMarkerMenu(marker, point)
+        local inst = frame.inst
+        local boss = point.boss and A.Content.BossByKey(inst, point.boss)
+        local function Journal(tab, key)
+            A.Open("journal", { instance = inst.id, tab = tab, boss = key })
+            frame:Hide()
+        end
+        local entries = {}
+        if boss then
+            entries[1] = { text = boss.name, header = true }
+            entries[2] = { text = "Boss description", action = function() Journal("bosses", boss.key) end }
+            entries[3] = { text = "Loot table", action = function() Journal("loot", boss.key) end }
+        elseif point.quest then
+            entries[1] = { text = "Quest plan", action = function() OpenRouteStep(inst, point); frame:Hide() end }
+        else
+            return
+        end
+        entries[#entries + 1] = { text = "Adventure Guide", action = function() Journal("overview") end }
+        UI.Menu(marker, "Map icon", entries, 236)
+    end
+
     frame.panel = Routing.NewTankPanel(frame, frame.canvas, function(id)
         if not PaintPopout(frame, id) then return false end
         frame:ResetView()
@@ -1161,6 +1202,7 @@ local function BuildPopout()
     end, function(point) OpenRouteStep(frame.inst, point); frame:Hide() end, {
         overlay = true,
         strokeParent = frame.mapViewport,
+        onContext = function(marker, point) frame.openMarkerMenu(marker, point) end,
         onStep = function(step) if frame.follow then A.Tracker.SetRouteStep(step) end end,
         onPlay = function() frame.follow = false; frame:UpdateGuidance() end,
         onPlanChanged = function() frame.follow = false end,

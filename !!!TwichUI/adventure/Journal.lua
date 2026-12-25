@@ -3378,6 +3378,7 @@ W.Register("journal", { label = "Adventure Journal", icon = "journeyChronicle",
             J.Select(inst)
             local encounter = A.Content.BossByKey(inst, boss)
             if encounter then J.boss, J.wing, J.revealBoss = encounter, nil, true end
+            if encounter and tab == "loot" then J.lootBossKey = encounter.key end
             if quest or questID then
                 BuildTab("quests")
                 J.questName, J.questID, J.questQuery = quest, questID, ""
