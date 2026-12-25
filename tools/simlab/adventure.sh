@@ -17,7 +17,7 @@ catalog=(
     tank-assist-record tank-assist-preview tank-assist-tracker tank-assist-prebuilt tank-assist-ragefire-path tank-assist-active-path tank-assist-foundry
     tank-assist-popout tank-assist-ragefire-popout tank-assist-compact tank-assist-kills tank-assist-zulfarrak tank-assist-wailing-overhead tank-assist-blackfathom tank-assist-razorfen-downs tank-assist-position dungeon-area-cue progression-key-guide
     tank-assist-spire-wings tank-assist-gnomeregan-transition tank-assist-alcaz-sequence tank-assist-scarlet-wings tank-assist-mapped tank-assist-mapped-forever tank-assist-mapped-pull tank-assist-mapped-run live-navigation-flow navigation-live-sweep navigation-world-floors navigation-restricted-floor navigation-spire-chart
-    tracker-context-menu tracker-compact-start tracker-compact-partial tracker-compact-clear tracker-compact-overflow
+    tracker-look-compact tracker-context-menu tracker-compact-start tracker-compact-partial tracker-compact-clear tracker-compact-overflow
     tracker-designer tracker-designer-wide tracker-designer-broker tracker-designer-host-text tracker-designer-inline tracker-designer-inspector tracker-designer-sweep tracker-custom-run tracker-broker-running
     readiness ready-complete ready-unknown players history history-delete progression reputation tracker tracker-short tracker-clear small-tracker summary complete-summary small small-overview small-readiness disabled
     cartography-43-43-journal cartography-3052-1030521-tank atlas-visibility-sweep

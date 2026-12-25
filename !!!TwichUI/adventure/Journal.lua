@@ -2933,6 +2933,8 @@ local function PaintChecklist(rows, log, selected, nextStep, read)
             end
             if #details == 0 then details[1] = quest.status end
             UI.Set(row.detail, table.concat(details, "\n"))
+            -- Take the room the reward icons and Pin leave free, so a long status is not broken mid-word.
+            row.detail:SetWidth(math.max(61, 160 - (canPin and 57 or 8) - total * 27))
             local height = 48
             for _, text in ipairs({ row.label, row.action, row.detail }) do
                 text:SetHeight(0)

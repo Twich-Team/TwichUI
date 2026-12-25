@@ -10,6 +10,8 @@ Lab.Solo()
 R:SetEnabled("guildLocations", false)
 local pose = params.pose or "overview"
 local function Event(event, ...) A_Admin.FireEvent(event, ...); Lab.Settle(.15) end
+-- The Adventure Center is off by default; every pose but the one that checks it off needs it on from the start.
+if pose ~= "disabled" then R:SetEnabled("adventureCenter", true) end
 
 -- The populated fixture fires real encounter events. The simulator omits
 -- Blizzard's item overlay APIs used by its unrelated loot toast.
@@ -2920,6 +2922,16 @@ if pose == "tracker" or pose == "small-tracker" then
         Lab.Check("construct", "compact setting controls presentation height", pose == "small-tracker" and 54 or 137, frame:GetHeight())
         Lab.Check("construct", "compact and expanded both retain the portrait strip", true, frame.medals[1]:IsVisible())
         Lab.Settle(.5)
+    end)
+    Lab.Finish(); return
+end
+
+if pose == "tracker-look-compact" then
+    Lab.Step("show the compact bar with a route", function()
+        A.Store.Set("trackerCompact", true)
+        A.Tracker.Update({ settings = true })
+        Lab.Settle(.3)
+        Lab.Check("construct", "compact bar is shown", true, A.Tracker.IsShown())
     end)
     Lab.Finish(); return
 end
