@@ -99,17 +99,21 @@ local IMAGE_ONLY = { ["Background tiling"] = true, ["Background tile size"] = tr
   -- only while a card (not the shared look) is being edited in the notification appearance page
   ["Give this card its own look"] = true, ["Reset this card"] = true,
   ["Position on the frame"] = true }   -- only while the party sprite sits on the frame
-local RECOVERY_ONLY = { ["Recover saved profile"] = true }
+local RECOVERY_ONLY = { ["Recover saved profile"] = true, ["EllesmereUI's layout"] = true }   -- (the second: only with EllesmereUI there)
 assert(R.TargetArt.Get("style") == "modern", "modern portrait frames are the default")
 R.TargetArt.Set("style", "legacy") -- these checks include the preserved legacy customization controls
 R.EchoesConfig.Set("textCustomColor", true); R.EchoesConfig.Set("textShadow", true) -- their colors fold away otherwise
+-- The action bars fold away what a bar's other choices make pointless.
+for key, value in pairs({ fade = "mouse", perLine = 6, plate = "panel", frame = "brass", proc = "pixel", procTint = "color" }) do
+  assert(R.ActionBars.Set("bar1", key, value), "action bar " .. key)
+end
 -- Auraweave folds away what the chosen look and switches do not use.
 R.AuraweaveConfig.Set("palette", "custom"); R.AuraweaveConfig.Set("playerEnabled", true); R.AuraweaveConfig.Set("playerHarmful", true)
 for _, i in ipairs(initializers) do
   local name = i:GetName()
   -- (a status line of the troubleshooting page is shown or folded away by whether its addon is there: test_status.lua)
   if RECOVERY_ONLY[name] then
-    assert(not i:Shown(), name .. " is hidden when the profile is available")
+    assert(not i:Shown(), name .. " is hidden when there is nothing to recover or bring over")
   elseif name and i.kind ~= "header" and i.kind ~= "status" then
     assert(IMAGE_ONLY[name] or i:Shown(), name .. " is drawn")
   end
@@ -283,7 +287,7 @@ assert(K.pages.executeRange.def.host and K.rowsById.executeRangeThreshold, "Exec
 
 -- The overview links to one page per feature, in this order; every setting
 -- is on exactly one page (registration above refuses a repeat).
-assert(table.concat(pageOrder, ",") == "Explore TwichUI,What's New,Layout Studio,Interface ownership,Chat cleaning,Tooltips,Map Toolbar,World map,World map places,Class Portrait Decorations,Return the Favor,Markers,Mage,Class resource bars,Class resource bar layout,Class resource bar appearance,Class resource bar effects,Action bar glows,Echoes of Faith,Auraweave — Target Aura Bars,Timeflow,Notifications,Notification appearance,Hazard alerts,Camping bar,Sleeping bag bar,Journey Chronicle,Chronicle appearance,Adventure Center,Dungeon Tracker appearance,Pins and Pings,Map pings,Pin appearance,Navigation,Vendors and trainers,Vendors and trainers: your list,Guild Locations,Cozy Sleeping Bag,RestedXP,Gear comparison,Vendor restocking,Gold Ledger,Quality of life,Food and drink,Addon skins,Profiles,Configuration sharing,Troubleshooting", table.concat(pageOrder, ","))
+assert(table.concat(pageOrder, ",") == "Explore TwichUI,What's New,Layout Studio,Interface ownership,Action Bars,Key bindings,Radial menu,Chat cleaning,Tooltips,Map Toolbar,World map,World map places,Class Portrait Decorations,Return the Favor,Markers,Mage,Class resource bars,Class resource bar layout,Class resource bar appearance,Class resource bar effects,Action bar glows,Echoes of Faith,Auraweave — Target Aura Bars,Timeflow,Notifications,Notification appearance,Hazard alerts,Camping bar,Sleeping bag bar,Journey Chronicle,Chronicle appearance,Adventure Center,Dungeon Tracker appearance,Pins and Pings,Map pings,Pin appearance,Navigation,Vendors and trainers,Vendors and trainers: your list,Guild Locations,Cozy Sleeping Bag,RestedXP,Gear comparison,Vendor restocking,Gold Ledger,Quality of life,Food and drink,Addon skins,Profiles,Configuration sharing,Troubleshooting", table.concat(pageOrder, ","))
 for variable, page in pairs({
   TWICHUI_media = "TwichUI", TWICHUI_quietLogin = "TwichUI", 
   TWICHUI_gearHints = "Gear comparison", TWICHUI_gearTree = "Gear comparison", TWICHUI_gearBagStyle = "Gear comparison",

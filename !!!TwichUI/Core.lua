@@ -50,6 +50,7 @@ local DEFAULT_MODULES = {
     friendLoginSound = true, -- ... with a soft chime (TwichUI Friend)
     partyDeath = true,       -- a card when another player in your party dies
     partyDeathSound = true,  -- ... with a lament (LAMENT.mp3), once
+    actionBars = false,      -- Action bars: TwichUI's own, in place of the game's or EllesmereUI's (opt-in through Interface ownership; same slots and keys; actionbars/)
     foodDrink = false,       -- Food and Drink buttons: you click, they eat or drink the best food or drink in your bags (opt-in)
     foodDrinkFood = true,    -- ... the Food button
     foodDrinkDrink = true,   -- ... the Drink button
@@ -157,6 +158,8 @@ local function Nothing() end
 Perf.Start, Perf.Stop, Perf.Count, Perf.Fault, Perf.Received, Perf.Callback = Nothing, Nothing, Nothing, Nothing, Nothing, Nothing
 -- Elapsed waits/milestones are distributions, never synchronous CPU scopes.
 Perf.Observe = Nothing
+-- A point on the Developer Lab's session timeline: Perf.Event(category, kind, detail). Nothing unless it records.
+Perf.Event = Nothing
 function Perf.Finish(_, ...) return ... end
 function Perf.Call(id, fn, ...)
     if not Perf.on then return fn(...) end
@@ -551,6 +554,12 @@ COMMANDS = {
     end },
     { name = "unlock", usage = "unlock", desc = "Unlock Mode: move and size TwichUI's elements on your screen, then Save & Lock", fn = function()
         if R.Unlock and R.Unlock.Open then R.Unlock.Toggle() else Unavailable("Unlock Mode") end
+    end },
+    { name = "bars", usage = "bars [on|off|status]", desc = "TwichUI's own action bars: use them, or go back to the bars you had", fn = function(arg)
+        if R.ActionBars then R.ActionBars.Command(arg) else Unavailable("Action bars") end
+    end },
+    { name = "bind", usage = "bind", desc = "quick bind: point at a TwichUI bar button and press a key", fn = function()
+        if R.QuickBind then R.QuickBind.Command() else Unavailable("Key bindings") end
     end },
     { name = "layout", usage = "layout", desc = "Layout Studio: saved and included layouts, presets and guided setup", fn = function(arg)
         local word, rest = (arg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")

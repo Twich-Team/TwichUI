@@ -68,7 +68,7 @@ def rim(name, edge, light_a=.10):
     out.save(OUT / f"{name}.tga", orientation=1)
 
 
-INK = {"windowBackground": (20, 22, 24), "panelBackground": (28, 30, 32), "overlayBackground": (37, 39, 41),
+INK = {"panelBackground": (28, 30, 32), "overlayBackground": (37, 39, 41),
        "inputBackground": (16, 18, 20), "selectionBackground": (41, 59, 70), "hoverBackground": (40, 43, 46)}
 
 

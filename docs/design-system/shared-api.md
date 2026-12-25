@@ -6,6 +6,8 @@ The owner approved the shared visual language. Core factories live in `!!!TwichU
 
 Standing owner rule: every interface uses the Design Studio's assets, styles and components first. Use the factory, not its art, and let it draw its own normal, hover, pressed and disabled states. Do not add local outlines, fills, color values or font sizes. Report a missing component instead of inventing one.
 
+No window swaps in its own control art. The Settings Center keeps only its shell surfaces and, through `ctx.quietTabs`, its underlined tabs.
+
 ## Context
 
 `R.DesignTheme.New(globalOverrides,featureOverrides)` creates a lazy context. `Get(path)`, `Color(role)`, `Font(region,role,color,sizeOverride)`, `FontAudit()` and `Refresh(scope)` read the approved token contract. Override precedence is scratch, feature, global, approved defaults. RGB values are normalized. Supplied Alegreya and Source Sans 3 assignments have explicit fallback diagnostics. `Bind(owner,paint)` associates a callback with its owner. `Fader` and `Motion` reuse Look.Motion. Owners close popups and stop motion on hide.
@@ -41,7 +43,10 @@ Constructors receive `(context,parent,...)`. Sizes use logical units. Consumers 
 | Tabs, Segmented, Chip, ChipStrip, Disclosure, IconButton | Shared selection and utility controls. |
 | Loading, Progress, Socket | Approved artwork and motion. Hidden loading groups stop. |
 | LineChart | `C.LineChart(ctx,parent,width,height)` (`design/Chart.lua`): `SetData(series, {formatX, formatY, zero, empty})`. Theme color roles only, thins long series keeping peaks, hover readout, no work unless hovered. Awaiting owner visual approval. |
-| ReorderList, DropSlot | Reusable bounded row and drag state, explicit commits. |
+| ReorderList, DropSlot | Reusable bounded row and drag state, explicit commits. With `config.add(item, position)`, `BeginAdd(item, pointer)` and `Drop()` drag a new item in from outside. |
+| KeyCapture | `C.KeyCapture(ctx,parent,width,{read,set,done,blocked})`. Takes the next key or mouse button; shown chosen while listening. `SetKey`, `Cancel`. |
+| TextArea | `C.TextArea(ctx,parent,width,height,value,changed,hint)`: several lines on the single-line field's surface; the EditBox is `.input`. |
+| TextShadow, ScreenMap, CooldownFlash | `design/Pieces.lua`, shared with gameplay frames. |
 | MediaSelector | Existing font/sound/texture/artwork registries, pooled previews, filter and lifecycle. |
 | EntitySelector | `C.EntitySelector(parent,{kinds,width,prompt,value,onSelect,onClear,suggestions,validate,ctx})` (`design/EntitySelector.lua`). Item/spell card with overlay search over suggestions, bags, spellbook and session-resolved entities, plus ID, link or drag; no catalog scan, never uses or saves anything. Open, Close, SetValue, GetValue, Refresh, SetQuery. |
 | ColorPicker | Width and options value/default/alpha/preview/commit/previewAnchor. Open/GetValue/SetValue. Apply commits; Cancel and owner hide restore preview. Modeless, session-local position and exact RGBA. |

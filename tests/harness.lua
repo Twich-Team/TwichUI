@@ -12,7 +12,9 @@ local FILES = {
  "Core.lua","Persist.lua","ProfileRecovery.lua","Profiles.lua","Switches.lua","QuietScreen.lua","SettingsLauncher.lua","modules/Interact.lua","modules/QuietLogin.lua","modules/Media.lua","setup/PackFile.lua","setup/Setups.lua","setup/Ellesmere.lua","setup/TwichConfig.lua","setup/Share.lua","setup/Group.lua","setup/CommTest.lua","setup/Restore.lua","setup/Portable.lua","chronicle/Data.lua","chronicle/Filter.lua","chronicle/Recorder.lua","chronicle/Broker.lua",
 }
 NET = {}   -- queued deliveries {toEnv, prefix, text, sender}
-function MakeClient(charName, addons)
+-- opts (optional): files (relative to ROOT, in place of the list above) and prepare(env), run before they load
+-- (tests/retail_load.lua stands in a different client).
+function MakeClient(charName, addons, opts)
   local env = {}
   setmetatable(env, {__index = _G})
   env._G = env
@@ -123,7 +125,8 @@ function MakeClient(charName, addons)
   env.DEFAULT_CHAT_FRAME = {AddMessage=function() end}
   env.LibStub = nil
   -- load files
-  for _, f in ipairs(FILES) do
+  if opts and opts.prepare then opts.prepare(env) end
+  for _, f in ipairs(opts and opts.files or FILES) do
     if f == "setup/Share.lua" then
       local AceComm = env.LibStub("AceComm-3.0")
       env._comm = {}

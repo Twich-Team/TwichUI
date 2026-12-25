@@ -315,12 +315,9 @@ S.Register("whatsNew", function(w)
     local entries = D and D.Entries() or {}
     local unread = U.Text(w, "", "muted", 0, 40, width)
     local y, rowW = 75, math.floor((width-GAP)/2)
-    local ordered = {}
-    for _, entry in ipairs(entries) do if entry.page == "healerWatch" then ordered[#ordered+1]=entry end end
-    for _, entry in ipairs(entries) do if entry.page ~= "healerWatch" then ordered[#ordered+1]=entry end end
     local col=0
-    for i, entry in ipairs(ordered) do
-        local featured = entry.page == "healerWatch"
+    for i, entry in ipairs(entries) do   -- newest first, and the newest leads
+        local featured = i == 1
         local cardW, cardH = featured and width or rowW, featured and 255 or 152
         local x = featured and 0 or col*(rowW+GAP)
         local card = U.Panel(w,x,y,cardW,cardH)
@@ -351,7 +348,7 @@ S.Register("whatsNew", function(w)
         if featured then y=y+cardH+GAP
         else
             col=(col+1)%2
-            if col==0 or i==#ordered then y=y+cardH+GAP end
+            if col==0 or i==#entries then y=y+cardH+GAP end
         end
     end
     local function Refresh()

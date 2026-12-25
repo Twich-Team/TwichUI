@@ -51,8 +51,8 @@ local function Sections(ctx, page, specs)
 end
 
 local function Interactions(ctx,p,review)
-    local sections,reflow=Sections(ctx,p,{{"Chips and tags",220},{"Tabs and segments",176},{"Floating surfaces",310},{"Precision controls",258},{"Drag and reorder",238},{"Utility and illustrated choice",340},{"Destructive buttons",214}})
-    local a,b,c,d,e,f,danger=unpack(sections)
+    local sections,reflow=Sections(ctx,p,{{"Chips and tags",220},{"Tabs and segments",176},{"Floating surfaces",310},{"Precision controls",258},{"Drag and reorder",238},{"Utility and illustrated choice",340},{"Destructive buttons",214},{"Adding and removing in a list",250},{"Keys and longer text",200},{"Action bar pieces",200},{"Settings tabs, panels and cards",200}})
+    local a,b,c,d,e,f,danger,adding,typed,pieces,surfaces=unpack(sections)
     local result=Label(ctx,a,"Filters: Dungeon, Raid",0,182,"supporting","supportText")
     local removable=C.ChipStrip(ctx,a,380,{{label="Dungeon",value="Dungeon",width=108},{label="Raid",value="Raid",width=92}}, {kind="removable",onRemove=function() result:SetText("Filter removed") end})
     At(removable,a,0,44)
@@ -100,6 +100,70 @@ local function Interactions(ctx,p,review)
     local step=At(C.Stepper(ctx,d,168,1,20,1,4,function(v) result:SetText("Count: "..v) end),d,0,208)
     local rows={{id="primary",label="Primary rule",icon=132223},{id="secondary",label="Secondary rule",icon=135810},{id="tertiary",label="Tertiary rule",icon=134829}}
     local reorder=At(C.ReorderList(ctx,e,375,rows,function() result:SetText("Order updated") end),e,0,44)
+    do
+        local all={{id="target",label="Target"},{id="self",label="Myself"},{id="focus",label="Focus"},{id="pointer",label="Under pointer"}}
+        local used,list,spare={all[1],all[2]},nil,{}
+        local function Paint()
+            list:SetEntries(used)
+            local y,n=44+math.max(1,#used)*38+28,0
+            for _,entry in ipairs(all) do
+                local held=false; for _,u in ipairs(used) do if u.id==entry.id then held=true end end
+                local button=spare[entry.id]; button:SetShown(not held)
+                if not held then button:ClearAllPoints(); At(button,adding,(n%3)*128,y+math.floor(n/3)*36); n=n+1 end
+            end
+        end
+        local function Add(item,position)
+            for _,u in ipairs(used) do if u.id==item.id then return end end
+            table.insert(used,math.min(position or #used+1,#used+1),item); Paint()
+        end
+        list=At(C.ReorderList(ctx,adding,375,used,function(order) used=order end,{add=Add,
+            remove=function(_,position) table.remove(used,position); Paint() end}),adding,0,44)
+        for _,entry in ipairs(all) do
+            local button=Button(ctx,adding,entry.label,0,0,120,function() Add(entry) end)
+            button:RegisterForDrag("LeftButton")
+            button:SetScript("OnDragStart",function() list:BeginAdd(entry,true) end)
+            button:SetScript("OnDragStop",function() list:Drop() end)
+            spare[entry.id]=button
+        end
+        Paint()
+    end
+    do
+        Label(ctx,typed,"Key",0,44,"controlLabel",nil,80)
+        local capture
+        capture=At(C.KeyCapture(ctx,typed,260,{read=function(input) return tostring(input):upper() end,
+            set=function(key) capture:SetKey(key) end}),typed,90,38)
+        Label(ctx,typed,"Text",0,88,"controlLabel",nil,80)
+        At(C.TextArea(ctx,typed,285,80,"",nil,"/cast [@mouseover,help] Renew; Renew"),typed,90,82)
+    end
+    do
+        Label(ctx,pieces,"Screen map",0,44,"controlLabel",nil,150)
+        local screen=At(C.Panel(ctx,pieces,false,"worked_iron","panel"),pieces,0,66); screen:SetSize(152,86)
+        C.ScreenMap(ctx,screen)({{0,-34,62,6},{0,-25,62,6},{68,0,5,42}})
+        Label(ctx,pieces,"Text shadow",170,44,"controlLabel",nil,100)
+        local icon=At(C.Icon(ctx,pieces,44,135940),pieces,170,66)
+        local key=C.Text(ctx,icon,"gameplayValue","F","titleText"); key:SetPoint("TOPRIGHT",-3,-3); C.TextShadow(key,2)
+        Label(ctx,pieces,"Cooldown ended",275,44,"controlLabel",nil,130)
+        local ready=At(C.Icon(ctx,pieces,44,135810),pieces,275,66)
+        local flash
+        local function Play(sweeps) flash=flash or C.CooldownFlash(ready,ready); flash:Play(sweeps,44) end
+        Button(ctx,pieces,"Sweep",275,116,100,function() Play(R.Look.Motion.Enabled()) end)
+        Button(ctx,pieces,"Flash",275,154,100,function() Play(false) end)
+    end
+    do
+        -- the Settings Center's own tabs, panels and cards, from the factories it uses
+        if C_AddOns and C_AddOns.LoadAddOn then pcall(C_AddOns.LoadAddOn,"TwichUI_Settings") end
+        local center=R.SettingsCenter
+        local settings=setmetatable({quietTabs=true,materialStrength={panel=.08},fill=center and center.Fill},{__index=ctx})
+        At(C.Tabs(settings,surfaces,378,{"Overview","Design","Behavior"},"Overview",function() end),surfaces,0,44)
+        if center and center.Surface then
+            local panel=At(C.Panel(settings,surfaces,false,"charcoal_panel","panel"),surfaces,0,91); panel:SetSize(183,96)
+            center.Surface(panel,"rim","BORDER",0):SetAlpha(.55)
+            Label(ctx,panel,"Panel",12,10,"controlLabel",nil,150)
+            local card=At(C.Frame(ctx,"Frame",surfaces),surfaces,195,91); card:SetSize(183,96)
+            center.Surface(card,"raised","BACKGROUND",-4)
+            Label(ctx,card,"Card",12,10,"controlLabel",nil,150)
+        end
+    end
     local utilityIcons={{Art([[textures\maptool-help]]),"Help"},{Art([[textures\maptool-filter]]),"Filter"},{Art([[textures\maptool-pin]]),"Pin"},{Art([[textures\nav-arrow-bronze]]),"Navigate"}}
     for i,s in ipairs(utilityIcons) do At(C.IconButton(ctx,f,38,s[1],s[2],function() result:SetText(s[2]) end),f,(i-1)*49,44) end
     local disclosureBody=C.Frame(ctx,"Frame",f); At(disclosureBody,f,0,132); disclosureBody:SetSize(378,110)

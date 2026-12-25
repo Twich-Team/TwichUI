@@ -21,17 +21,25 @@ adapters\Glows.lua
 adapters\World.lua
 adapters\Auraweave.lua
 adapters\Support.lua
+adapters\ActionBars.lua
 
 scenarios\Echoes.lua
 scenarios\Timeflow.lua
 scenarios\Group.lua
 scenarios\Support.lua
+scenarios\ActionBars.lua
 
 # recording (nothing listens until you start one) and replay
 record\Recorder.lua
 record\Fixture.lua
 record\Session.lua
 record\History.lua
+
+# Performance Observatory: recording on TwichUI_Diagnostics' engine
+observatory\Stats.lua
+observatory\Recorder.lua
+observatory\ProbeList.lua
+observatory\Probe.lua
 
 ui\Kit.lua
 ui\Party.lua
@@ -43,4 +51,5 @@ ui\Window.lua
 ui\Evidence.lua
 ui\Tools.lua
 ui\Tests.lua
+ui\Observatory.lua
 Main.lua

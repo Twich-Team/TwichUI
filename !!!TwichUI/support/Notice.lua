@@ -183,11 +183,18 @@ end
 N.Register(KIND, {
     label = "Support Center",
     show = function(payload)
-        card = card or Build(UIParent, "TwichUISupportNotice")
-        shown, more = payload, 0
-        Place(card)
-        card:Show()      -- shown first: the client can draw text set on a hidden frame blank
-        Paint()
+        local ok, err = pcall(function()
+            card = card or Build(UIParent, "TwichUISupportNotice")
+            shown, more = payload, 0
+            Place(card)
+            card:Show()      -- shown first: the client can draw text set on a hidden frame blank
+            Paint()
+        end)
+        if not ok then
+            S.noticeFailed = true
+            S.ShowGameErrors()
+            error(err, 0)
+        end
         if S.Get("sound") and not payload.entry then S.PlaySound() end
         return true
     end,
@@ -207,8 +214,9 @@ S.OnChange(function(kind, inc)
         if card and card:IsShown() then more = more + 1; Paint() return end
         -- a frame later: the notice is never built inside the client's error handling
         C_Timer.After(0, function()
-            N.Submit({ kind = KIND, id = inc.fp, payload = { fp = inc.fp }, ttl = 1800,
+            local ok, why = N.Submit({ kind = KIND, id = inc.fp, payload = { fp = inc.fp }, ttl = 1800,
                 valid = function() return S.Find(inc.fp) ~= nil and not S.muted and not S.ignored[inc.fp] end })
+            if ok == false and why ~= "duplicate" then S.ShowGameErrors() end
         end)
     elseif kind == "repeat" or kind == "delivery" or kind == "progress" or kind == "incidents" then
         if card and card:IsShown() then C_Timer.After(0, Paint) end
@@ -219,3 +227,5 @@ S.OnReport(function(entry)
     if not S.Get("notify") or S.muted then return end
     N.Submit({ kind = KIND, id = entry.from .. entry.report.id, payload = { entry = entry }, ttl = 1800 })
 end)
+
+S.notice = true   -- the game's error window may now stay closed for our own errors (support/Capture.lua)

@@ -68,7 +68,7 @@ c.STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 c.TwichUI.MenuStyle = { Fonts = { Usable = function() return true end } }
 Load(c, ROOT .. "chronicle/Style.lua"); Load(c, ROOT .. "Look.lua")
 local before = MI_MADE
-Load(c, core .. "Tokens.lua"); Load(c, core .. "Theme.lua"); Load(c, core .. "Components.lua")
+Load(c, core .. "Tokens.lua"); Load(c, core .. "Theme.lua"); Load(c, core .. "Components.lua"); Load(c, core .. "Pieces.lua")
 Load(c, core .. "Interaction.lua"); Load(c, core .. "ListMarker.lua"); Load(c, core .. "MediaSelectors.lua"); Load(c, core .. "ColorPicker.lua"); Load(c, core .. "Production.lua")
 Same(MI_MADE, before, "core candidate creates no frames at load")
 local D, C = c.TwichUI.DesignTheme, c.TwichUI.DesignComponents
@@ -80,7 +80,7 @@ for key in pairs(tokens.assets) do
     local f = assert(io.open(path, "rb"), path); local h = f:read(18); f:close()
     Same(h:byte(3), 2, "TGA uncompressed truecolor"); Same(h:byte(17), 32, "TGA 32 bit")
 end
-Same(count, 164, "original approved assets plus 24 registered V2.5 glyphs and 5 transfer status marks")
+Same(count, 166, "original approved assets plus 2 action bar sockets, 24 registered V2.5 glyphs and 5 transfer status marks")
 for key in pairs(tokens.fontFiles) do
     local path = D.Font(key):gsub("^.*media\\", ROOT .. "media/"):gsub("\\", "/")
     local f = assert(io.open(path, "rb"), path); Same(f:read(4), string.char(0, 1, 0, 0), "TrueType header"); f:close()
@@ -176,6 +176,8 @@ for _, display in ipairs({ {1920,1080,1}, {2560,1440,1}, {3440,1440,1}, {5120,14
     Same(l.centerX,w/2); Same(l.centerY,h/2-130); Same(l.edgeX,w-16)
 end
 local button = C.Button(ctx, c.UIParent, "Test", 120, "primary")
+button:SetText("Changed")
+assert(button.text:GetText() == "Changed", "a button's words change on the label that is seen")
 button:Fire("OnEnter"); Same(ctx:Active(), 1); button:Fire("OnLeave"); ctx:Stop(); Same(ctx:Active(),0)
 ctx:Set("motion.reduced", true); button:Fire("OnEnter"); Same(ctx:Active(),0)
 local values = {}

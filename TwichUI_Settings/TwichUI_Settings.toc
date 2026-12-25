@@ -81,12 +81,15 @@ pages\RestedXP.lua
 pages\TargetArt.lua
 pages\Auraweave.lua
 pages\Timeflow.lua
+pages\ActionBars.lua
 pages\ClassPortrait.lua
 pages\ExecuteRange.lua
 pages\EchoesOfFaith.lua
 pages\Sharing.lua
 pages\Profiles.lua
 pages\LayoutStudio.lua
+pages\Bindings.lua
+pages\Radial.lua
 pages\Troubleshooting.lua
 pages\Support.lua
 
@@ -127,6 +130,9 @@ center\Healer.lua
 center\CombatDesigns.lua
 center\Auraweave.lua
 center\Timeflow.lua
+center\Bindings.lua
+center\Radial.lua
+center\ActionBars.lua
 center\Canvas.lua
 center\CanvasChrome.lua
 center\CanvasPanels.lua

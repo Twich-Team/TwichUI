@@ -8,6 +8,8 @@
 --     MultiBarLeftButton (5), MultiBar5Button (6), MultiBar6Button (7), MultiBar7Button (8); each knows its slot as .action.
 --   EllesmereUI: EABButton<n>, named after its bar's first slot and so never renamed by paging (EUI_ActionBars_Secure.lua's
 --     BAR_SLOT_OFFSETS); the slot it shows now is its "action" attribute. Its stance bar reuses Blizzard's StanceButtons.
+--   TwichUI's own bars: actionbars/Registry.lua. While they are in use the game's are put away and
+--   skipped.
 --   The stance bar: StanceButton1-10, each the form GetShapeshiftFormInfo(i) names.
 -- What a slot holds: GetActionInfo(slot) -> "spell", id | "macro", id (GetMacroSpell / GetMacroItem) | "item", id.
 --
@@ -117,7 +119,17 @@ end
 function BT.Map()
     local pt = Perf.on and Perf.Start("glows.map")
     Wipe(bySpell); Wipe(byItem); Wipe(barOf); Wipe(direct); Wipe(all)
-    for _, b in ipairs(BLIZZARD) do
+    local own = R.ActionButtons
+    if own and own.live then
+        own.Each(function(record)
+            if not Found(record.button, record.bar) then return end
+            if not record.reads then AddSlot(record.button, own.Slot(record)) return end
+            local action = own.Action(record)   -- a stance or a pet's spell
+            local name = action and SpellName(action.spell)
+            if name then Push(bySpell, name, record.button) end
+        end)
+    end
+    for _, b in ipairs(own and own.live and {} or BLIZZARD) do
         for i = 1, PER_BAR do
             local button = G[b[1] .. i]
             if Found(button, b[2]) then AddSlot(button, SlotOf(button)) end
@@ -130,6 +142,7 @@ function BT.Map()
         end
     end
     local forms = GetNumShapeshiftForms and Plain(GetNumShapeshiftForms()) or 0
+    if own and own.live then forms = 0 end   -- the registry has them
     for i = 1, math.min(STANCES, type(forms) == "number" and forms or 0) do
         local button = G["StanceButton" .. i]
         if Found(button, "stance") and GetShapeshiftFormInfo then
@@ -162,3 +175,5 @@ function BT.Snapshot()
     for _ in pairs(byItem) do items = items + 1 end
     return { buttons = #all, spells = spells, items = items, generation = BT.generation }
 end
+
+if R.ActionButtons then R.ActionButtons.OnChange(function() BT.Dirty() end) end

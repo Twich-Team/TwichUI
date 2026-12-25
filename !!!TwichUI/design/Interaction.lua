@@ -307,8 +307,8 @@ function C.BindChoiceButton(ctx,b,label,options)
     local hover=C.Fill(ctx,b,"hoverBackground",.75);hover:SetAlpha(0)
     local pressed=C.Fill(ctx,b,"inputBackground",.42,"ARTWORK");pressed:Hide()
     local selected,focused=false,false
-    -- in a window with its own materials, tabs are words over a brass underline; only segmented controls keep a fill
-    local plain=ctx.reskin and options.tabs~=false
+    -- a window with quiet tabs draws them as words over a brass underline; only segmented controls keep a fill
+    local plain=ctx.quietTabs and options.tabs~=false
     local fade=ctx:Fader(b,function(v) hover:SetAlpha(plain and v*.3 or v) end,0)
     local skin=options.surface or {}
     local function Paint()
@@ -337,7 +337,7 @@ function C.Tab(ctx,parent,label,width,click,height)
     local b=C.Frame(ctx,"Button",parent);b:SetSize(width,height or G.controlHeight)
     local text=C.Text(ctx,b,"controlLabel",label);text:SetPoint("LEFT",6,0);text:SetPoint("RIGHT",-6,0);text:SetJustifyH("CENTER");text:SetWordWrap(false)
     local skin=C.Slice(ctx,b,"Controls/button_neutral",b:GetHeight());skin:Tint(.92)
-    if ctx.reskin then skin:SetShown(false) end
+    if ctx.quietTabs then skin:SetShown(false) end
     C.BindChoiceButton(ctx,b,text,{surface=skin,tabs=true})
     b.quietForgedButton=skin
     function b:SetText(value) text:SetText(value) end
@@ -366,7 +366,7 @@ local function ChoiceStrip(ctx, parent, width, entries, value, changed, config, 
             b.designChoice:SetSelected(yes)
             b.designChoice:SetFocused(focusIndex==i)
             if b.icon then b.icon:SetAlpha(b:IsEnabled() and 1 or .45) end
-            b.label:SetTextColor(ctx:Color(not b:IsEnabled() and "disabledForeground" or tabs and ctx.reskin and yes and "accentText" or "bodyText"))
+            b.label:SetTextColor(ctx:Color(not b:IsEnabled() and "disabledForeground" or tabs and ctx.quietTabs and yes and "accentText" or "bodyText"))
         end
     end
     local function Focus(index)
@@ -396,7 +396,7 @@ local function ChoiceStrip(ctx, parent, width, entries, value, changed, config, 
         buttons[i] = b
     end
     local surface = C.Slice(ctx, f, "Controls/button_neutral", height); surface:Tint(.92)
-    local quiet = tabs and ctx.reskin
+    local quiet = tabs and ctx.quietTabs
     if quiet then
         local rule = C.Fill(ctx, f, "separator", .8, "BORDER"); rule:ClearAllPoints()
         rule:SetPoint("BOTTOMLEFT"); rule:SetPoint("BOTTOMRIGHT"); rule:SetHeight(1)
@@ -729,8 +729,7 @@ function C.InsertionButton(ctx, parent, width, label, click, bordered)
     local b = C.Frame(ctx, "Button", parent)
     b:SetSize(width, G.compactControlHeight)
     if bordered then
-        local face = ctx.reskin and ctx.reskin(ctx, b, "Controls/button_neutral", "BACKGROUND")
-        if not face then C.Nine(ctx, b, "Controls/button_neutral", 8) end
+        C.Nine(ctx, b, "Controls/button_neutral", 8)
     end
     local hover = C.Fill(ctx, b, "hoverBackground", .55, bordered and "ARTWORK" or nil)
     hover:Hide()
@@ -762,7 +761,8 @@ function C.DragHandle(ctx, parent, size)
 end
 
 -- Synthetic reorder transactions: the ghost follows only during an actual pointer drag;
--- a proposed destination never mutates the order until one successful release.
+-- a proposed destination never mutates the order until one successful release. config.remove(item, position) gives each
+-- row a remove button; config.add(item, position) takes an item dragged or clicked in from outside (BeginAdd, Drop).
 function C.ReorderList(ctx, parent, width, entries, changed, config)
     config = config or {}
     local f = C.Frame(ctx, "Frame", parent); f:SetWidth(width)
@@ -781,6 +781,7 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
     end
     local insertion = C.Art(ctx,marker,"Controls/dropdown_chevron","OVERLAY"); insertion:SetSize(12,9); insertion:SetPoint("BOTTOM",marker,"TOP",0,-1)
     local pointerDrag = false
+    local adding   -- an item dragged in from outside, not in the list yet (config.add)
     local function Paint()
         for i, row in ipairs(rows) do
             local item = items[i]; row:SetShown(item ~= nil)
@@ -788,6 +789,10 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
                 local moving=source==i
                 row.text:SetText(moving and "Moving…" or (item.label or tostring(item.id))); row.text:SetAlpha(moving and .46 or (item.enabled==false and .74 or 1))
                 row.icon:SetTexture(item.icon); row.icon:SetShown(item.icon ~= nil); row.icon:SetAlpha(moving and .22 or (item.enabled==false and .65 or 1))
+                -- without a picture the words move up into its place
+                local textLeft = row.left + (item.icon ~= nil and 32 or 0)
+                if row.textLeft ~= textLeft then row.textLeft = textLeft; row.text:SetPoint("LEFT", textLeft, 0) end
+                if row.remove then row.remove:SetEnabled(not item.disabled) end
                 if row.handle then
                     row.handle:SetEnabled(not item.disabled); row.up:SetEnabled(i > 1 and not item.disabled and not items[i - 1].disabled)
                     row.down:SetEnabled(i < #items and not item.disabled and not items[i + 1].disabled)
@@ -806,9 +811,13 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
         end
         marker:SetShown(source ~= nil and target ~= nil and valid)
         if marker:IsShown() then
-            marker:ClearAllPoints(); local p = source < target and "BOTTOM" or "TOP"
-            marker:SetPoint("LEFT", rows[target], p .. "LEFT", 2, source < target and -2 or 2)
-            marker:SetPoint("RIGHT", rows[target], p .. "RIGHT", -2, source < target and -2 or 2)
+            marker:ClearAllPoints()
+            local row, after = rows[target], source < target
+            -- past the last row: after it, or the top of an empty list
+            if not items[target] then row, after = items[#items] and rows[#items] or f, items[#items] ~= nil end
+            local p = after and "BOTTOM" or "TOP"
+            marker:SetPoint("LEFT", row, p .. "LEFT", 2, after and -2 or 2)
+            marker:SetPoint("RIGHT", row, p .. "RIGHT", -2, after and -2 or 2)
         end
         ghostInvalid:SetShown(source~=nil and not valid)
         ghostPlace:SetText(source and valid and target and ("to " .. target) or "")
@@ -824,23 +833,30 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
         self:EndDrag(false); source, target, valid = index, index, true
         local item=items[index]
         ghostLabel:SetText(item.ghostLabel or item.label or tostring(item.id)); ghostIcon:SetTexture(item.icon); ghostIcon:SetShown(item.icon~=nil)
+        ghostLabel:SetPoint("LEFT", item.icon ~= nil and 38 or 10, 0)
         ghost:ClearAllPoints(); ghost:SetPoint("LEFT", rows[index], "RIGHT", 10, 0)
         C.OpenFloating(ctx,ghost,rows[index],"drag"); Paint(); return true
     end
     function f:MoveDrag(index, allowed)
         if not source then return false end
-        target = items[index] and index or nil; valid = target ~= nil and allowed ~= false and not items[target].disabled
-        if target and not pointerDrag then ghost:ClearAllPoints(); ghost:SetPoint("LEFT", rows[target], "RIGHT", 10, 0) end
+        target = (items[index] or (adding and index == #items + 1)) and index or nil
+        valid = target ~= nil and allowed ~= false and not (items[target] and items[target].disabled)
+        if rows[target] and items[target] and not pointerDrag then ghost:ClearAllPoints(); ghost:SetPoint("LEFT", rows[target], "RIGHT", 10, 0) end
         Paint(); return valid
     end
     function f:EndDrag(ok)
         local from, to, canMove = source, target, valid
-        source, target, valid, pointerDrag = nil, nil, false, false; ghost:SetScript("OnUpdate", nil); ghost:EnableKeyboard(false); ghost:Hide(); Paint()
-        if ok and from and to and canMove then return Move(from, to) end; return false
+        local added = adding
+        adding, source, target, valid, pointerDrag = nil, nil, nil, false, false; ghost:SetScript("OnUpdate", nil); ghost:EnableKeyboard(false); ghost:Hide(); Paint()
+        if ok and from and to and canMove then
+            if added then config.add(added, to); return true end
+            return Move(from, to)
+        end
+        return false
     end
     function f:Move(index, delta) return Move(index, index + delta) end
     function f:GetEntries() return Order() end
-    function f:ReviewDetails() local ids={}; for _, item in ipairs(items) do ids[#ids+1]=tostring(item.id or item.label) end; return {order=table.concat(ids,","),dragSource=source or 0,dragTarget=target or 0,valid=valid,dragging=source~=nil,ghostIcon=source and tostring(items[source].icon or "") or "",insertionVisible=marker:IsShown()} end
+    function f:ReviewDetails() local ids={}; for _, item in ipairs(items) do ids[#ids+1]=tostring(item.id or item.label) end; return {order=table.concat(ids,","),dragSource=source or 0,dragTarget=target or 0,valid=valid,dragging=source~=nil,ghostIcon=source and tostring((items[source] or adding or {}).icon or "") or "",insertionVisible=marker:IsShown()} end
     local function Follow()
         if not f:IsVisible() then f:EndDrag(false); return end
         local px,py=GetCursorPosition(); local scale=f:GetEffectiveScale(); local x,y=px/scale,py/scale
@@ -851,8 +867,29 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
             local l,r,b,t=row:GetLeft(),row:GetRight(),row:GetBottom(),row:GetTop()
             if items[i] and l and r and b and t and x>=l and x<=r and y>=b and y<=t and C.InScrollViewport(row,false) then found=i; break end
         end
+        if adding and not found then
+            local l,r,b,t=f:GetLeft(),f:GetRight(),f:GetBottom(),f:GetTop()
+            if l and r and b and t and x>=l and x<=r and y>=b-44 and y<=t+8 then found=#items+1 end
+        end
         if target ~= found then f:MoveDrag(found,found~=nil) end
     end
+    local function Track()
+        pointerDrag=true; ghost:EnableKeyboard(true)
+        ghost:SetScript("OnUpdate",function() if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then f:EndDrag(false) else Follow() end end)
+        Follow()
+    end
+    -- A drag that starts outside the list, for config.add(item, position). `pointer` follows the mouse.
+    function f:BeginAdd(item, pointer)
+        if not config.add or not item then return false end
+        self:EndDrag(false); adding, source, target, valid = item, #items+1, #items+1, true
+        ghostLabel:SetText(item.label or tostring(item.id)); ghostIcon:SetTexture(item.icon); ghostIcon:SetShown(item.icon~=nil)
+        ghostLabel:SetPoint("LEFT", item.icon ~= nil and 38 or 10, 0)
+        ghost:ClearAllPoints(); ghost:SetPoint("TOPLEFT", f, "TOPRIGHT", 10, 0)
+        C.OpenFloating(ctx,ghost,f,"drag"); Paint()
+        if pointer then Track() end
+        return true
+    end
+    function f:Drop() if pointerDrag then Follow(); return f:EndDrag(true) end return false end
     local function Row(i)
         local row=C.Frame(ctx,config.onSelect and "Button" or "Frame",f); row:SetPoint("TOPLEFT",0,-(i-1)*stride); row:SetPoint("TOPRIGHT",0,-(i-1)*stride); row:SetHeight(stride-4)
         C.Slice(ctx,row,"Controls/button_neutral",stride-4):Tint(.86)
@@ -861,16 +898,13 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
         if not config.hideReorder then
         row.handle=C.DragHandle(ctx,row,28); row.handle:SetPoint("LEFT",3,0); row.handle:RegisterForDrag("LeftButton")
         row.handle:SetScript("OnDragStart",function()
-            if f:BeginDrag(i) then
-                pointerDrag=true; ghost:EnableKeyboard(true)
-                ghost:SetScript("OnUpdate",function() if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then f:EndDrag(false) else Follow() end end)
-                Follow()
-            end
+            if f:BeginDrag(i) then Track() end
         end)
-        row.handle:SetScript("OnDragStop",function() if pointerDrag then Follow(); f:EndDrag(true) end end)
+        row.handle:SetScript("OnDragStop",function() f:Drop() end)
         end
         local left=config.hideReorder and 8 or 36
-        local right=config.hideReorder and 8 or 66
+        local right=(config.hideReorder and 8 or 66)+(config.remove and 28 or 0)
+        row.left=left
         row.icon=row:CreateTexture(nil,"ARTWORK"); row.icon:SetSize(24,24); row.icon:SetPoint("LEFT",left,0)
         row.text=C.Text(ctx,row,"body",""); row.text:SetPoint("LEFT",left+32,0); row.text:SetPoint("RIGHT",-(right+(config.editorWidth or 0)),0); row.text:SetWordWrap(false)
         if config.onSelect then
@@ -898,6 +932,11 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
         end
         if not config.hideReorder then
             row.up=MoveButton(-1,-31,math.pi); row.down=MoveButton(1,-4,0)
+        end
+        if config.remove then
+            row.remove=C.Button(ctx,row,"×",24,"secondary",function() if items[i] then config.remove(items[i],i) end end,24)
+            row.remove:SetPoint("RIGHT",config.hideReorder and -4 or -58,0)
+            C.Tooltip(ctx,row.remove,{title="Remove",width=160})
         end
         return row
     end
@@ -992,4 +1031,92 @@ function C.ResizeGrip(ctx, parent, change)
     b:SetScript("OnMouseDown",function(_,button) if button=="LeftButton" and b:IsEnabled() and change then edge(true); change(true) end end)
     b:SetScript("OnMouseUp",function() edge(false); if change then change(false) end end); b:HookScript("OnHide",function() edge(false); if change then change(false) end end)
     return b
+end
+
+-- A button that takes the next key or mouse button pressed on it, shown chosen while it listens. options.read(input)
+-- names the key (nil leaves it listening), options.set(key) takes it, options.done() hears that nothing was taken, and
+-- options.blocked() may refuse to start. SetKey(key) shows the current one; Cancel() stops listening.
+function C.KeyCapture(ctx, parent, width, options)
+    local b, listening, current
+    local function Label() b:SetLabel(listening and "Press a key (Escape cancels)" or current or "Set key") end
+    local function Stop()
+        listening = false
+        b:EnableKeyboard(false); b:EnableMouseWheel(false); b:SetSelected(false); Label()
+    end
+    local function Take(input)
+        local key = options.read(input)
+        if not key then return end
+        Stop(); options.set(key)
+        return true
+    end
+    local function Cancel() if listening then Stop(); if options.done then options.done() end end end
+    b = C.Button(ctx, parent, "Set key", width, "secondary")
+    b:RegisterForClicks("AnyUp")
+    b:SetScript("OnClick", function(_, button)
+        if listening then
+            if not Take(button) then Cancel() end
+        elseif button == "LeftButton" and not (options.blocked and options.blocked()) then
+            listening = true
+            b:SetPropagateKeyboardInput(false)
+            b:EnableKeyboard(true); b:EnableMouseWheel(true); b:SetSelected(true); Label()
+        end
+    end)
+    b:SetScript("OnKeyDown", function(_, key)
+        if not listening then return end
+        if key == "ESCAPE" then Cancel() else Take(key) end
+    end)
+    b:SetScript("OnMouseWheel", function(_, delta) if listening then Take(delta > 0 and "up" or "down") end end)
+    b:EnableKeyboard(false); b:EnableMouseWheel(false)
+    b:HookScript("OnHide", function() if listening then Stop() end end)
+    function b:SetKey(key) current = key; if not listening then Label() end end
+    b.Cancel = Cancel
+    return b
+end
+
+-- Several lines of text on the single-line field's own surface. The EditBox is .input; change(text, user) hears edits.
+-- The text scrolls inside the box, which keeps its size.
+function C.TextArea(ctx, parent, width, height, value, change, hint)
+    local f = C.Frame(ctx, "Frame", parent); f:SetSize(width, height); f:EnableMouse(true)
+    local skin = C.Nine(ctx, f, "Controls/text_field", 8)
+    local scroll = C.Frame(ctx, "ScrollFrame", f)
+    scroll:SetPoint("TOPLEFT", 10, -7); scroll:SetPoint("BOTTOMRIGHT", -10, 7)
+    local input = C.Frame(ctx, "EditBox", scroll)
+    input:SetMultiLine(true); input:SetAutoFocus(false); input:SetWidth(width - 20); input:SetHeight(height - 14)
+    input:SetMaxLetters(1000); input:SetJustifyH("LEFT")
+    scroll:SetScrollChild(input)
+    local words = C.Text(ctx, f, "body", hint or "", "supportText")
+    words:SetPoint("TOPLEFT", 10, -7); words:SetPoint("RIGHT", -10, 0); words:SetJustifyH("LEFT"); words:SetWordWrap(true)
+    local over, focused, asset = false, false, "Controls/text_field"
+    local function Paint()
+        local enabled = not input.IsEnabled or input:IsEnabled()
+        local state = not enabled and "disabled" or focused and "focus" or over and "hover" or nil
+        local key = "Controls/text_field" .. (state and ("_" .. state) or "")
+        if key ~= asset then asset = key; skin:SetArt(key) end
+        input:SetTextColor(ctx:Color(enabled and "bodyText" or "disabledForeground"))
+        words:SetShown(input:GetText() == "" and not focused)
+    end
+    local function Scroll(to)
+        local most = math.max(0, input:GetHeight() - scroll:GetHeight())
+        scroll:SetVerticalScroll(math.max(0, math.min(most, to)))
+    end
+    input:SetScript("OnTextChanged", function(self, user) Paint(); if change then change(self:GetText(), user) end end)
+    input:SetScript("OnCursorChanged", function(_, _, y, _, lineHeight)
+        local top, seen = scroll:GetVerticalScroll(), scroll:GetHeight()
+        if -y < top then Scroll(-y) elseif -y + lineHeight > top + seen then Scroll(-y + lineHeight - seen) end
+    end)
+    scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseWheel", function(_, delta) Scroll(scroll:GetVerticalScroll() - delta * 16) end)
+    input:SetScript("OnEscapePressed", input.ClearFocus)
+    input:HookScript("OnEditFocusGained", function() focused = true; Paint() end)
+    input:HookScript("OnEditFocusLost", function() focused = false; Paint() end)
+    for _, target in ipairs({ f, input }) do
+        target:HookScript("OnEnter", function() over = true; Paint() end)
+        target:HookScript("OnLeave", function() over = false; Paint() end)
+    end
+    f:SetScript("OnMouseDown", function() input:SetFocus() end)
+    f:HookScript("OnHide", function() over, focused = false, false; input:ClearFocus(); Paint() end)
+    ctx:Bind(f, function() ctx:Font(input, "body"); Paint() end)
+    input:SetText(value or "")
+    f.input = input
+    return f
 end

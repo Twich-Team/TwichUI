@@ -42,10 +42,13 @@ S.Register("support", function(w)
         local content = scroll:GetScrollChild()
         local measure = C.Text(ctx, content, "supporting", "", "supportText")
         measure:SetPoint("TOPLEFT"); measure:SetWidth(wide); measure:SetJustifyH("LEFT"); measure:SetWordWrap(true)
+        -- read before it is hidden: in the game a font string's alpha is its text colour's alpha, so reading it
+        -- afterwards gives see-through text that can be selected but not read
+        local r, g, b = measure:GetTextColor()
         measure:SetAlpha(0)
         local edit = CreateFrame("EditBox", nil, content)
         edit:SetMultiLine(true); edit:SetAutoFocus(false); edit:SetMaxLetters(0)
-        edit:SetFont(measure:GetFont()); edit:SetTextColor(measure:GetTextColor())
+        edit:SetFont(measure:GetFont()); edit:SetTextColor(r, g, b, 1)
         edit:SetPoint("TOPLEFT"); edit:SetWidth(wide); edit:SetJustifyH("LEFT"); edit:SetJustifyV("TOP")
         local fixed = ""
         edit:SetScript("OnEscapePressed", function(e) e:ClearFocus(); e:HighlightText(0, 0); if escape then escape() end end)

@@ -25,6 +25,7 @@ local function Load(repo)
     R.Share = R.Share or { handlers = {}, REPORT_TYPES = {} }
     for _, file in ipairs({ "Capture", "Report", "Share" }) do Run("!!!TwichUI/support/" .. file .. ".lua") end
     for _, file in ipairs({ "healer/Config", "healer/Logic", "glows/Catalog", "glows/Config", "glows/Logic",
+        "glows/Draw", "actionbars/Config", "actionbars/Share", "actionbars/Registry", "actionbars/Bars", "actionbars/Effects",
         "auraweave/Config", "auraweave/Ignores", "auraweave/Native" }) do Run("!!!TwichUI/" .. file .. ".lua") end
     for line in io.lines(repo .. "TwichUI_DeveloperLab/TwichUI_DeveloperLab.toc") do
         local file = line:gsub("%s+$", "")

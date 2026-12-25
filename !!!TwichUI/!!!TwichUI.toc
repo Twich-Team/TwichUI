@@ -3,7 +3,7 @@
 ## Notes: A carefully crafted UI enhancement addon for WoW Forever that makes the game interface feel a little cleaner, more cohesive, and more considered, without making it feel modernized beyond recognition.
 ## Author: twichie
 ## Version: 1.0.0
-## X-Release: 2.6
+## X-Release: 2.7
 ## X-Build: a521d5070fea
 ## SavedVariables: TwichUIDB, TwichUIBackupDB, TwichUIShareDB, TwichUIRestoreDB, TwichUIChronicleDB, TwichUILedgerDB, TwichUIAdventureDB, TwichUISupportDB
 ## IconTexture: Interface\AddOns\!!!TwichUI\media\icon
@@ -23,6 +23,7 @@ libs\AceComm-3.0\ChatThrottleLib.lua
 libs\AceComm-3.0\AceComm-3.0.lua
 libs\LibSerialize\LibSerialize.lua
 libs\LibDeflate\LibDeflate.lua
+libs\LibActionButton-1.0\LibActionButton-1.0.lua
 
 # Core
 Core.lua
@@ -235,6 +236,7 @@ design\Tokens.lua
 design\Theme.lua
 design\Appearance.lua
 design\Components.lua
+design\Pieces.lua
 design\Chart.lua
 design\Interaction.lua
 design\ListMarker.lua
@@ -521,6 +523,34 @@ loot\Cards.lua
 loot\Victory.lua
 loot\Main.lua
 
+# Action bars: TwichUI's own bars for the game's action slots, in place of the game's or EllesmereUI's (docs/action-bars.md). Off until
+# chosen in Interface ownership. Config.lua what is stored, Registry.lua the buttons other features ask about, Library.lua the
+# only file that knows LibActionButton, Look.lua how a button is drawn, Bars.lua the secure bars, Takeover.lua puts the
+# game's bars away and back, Main.lua is the switch and the handover. actionbars\Unlock.lua is loaded after Unlock Mode.
+actionbars\Config.lua
+actionbars\Share.lua
+actionbars\Registry.lua
+actionbars\Library.lua
+actionbars\Look.lua
+actionbars\Small.lua
+actionbars\Bars.lua
+actionbars\Fade.lua
+actionbars\Takeover.lua
+actionbars\Adopt.lua
+actionbars\Main.lua
+
+# Key bindings (docs/bindings.md): keys for spells, items and macros that need no bar slot, quick bind on TwichUI's
+# bars, and click-casting on registered unit frames. Every cast is the player's own press on a secure button.
+bindings\Config.lua
+bindings\Compile.lua
+bindings\Engine.lua
+bindings\Clicks.lua
+bindings\Quick.lua
+bindings\Share.lua
+
+# Radial menu (docs/bindings.md): off until turned on. A held key shows the player's own choices; letting go uses one.
+radial\Radial.lua
+
 # Action bar glows: your action bar buttons glow when a buff of yours is missing (on you, or on group members out of
 # combat), a weapon buff, seal or tracking is off, a reagent or an item you chose runs low, an important cooldown comes
 # back, a proc can be used, or a button holds an old rank. Each kind and each spell can be turned off, and each has its own
@@ -536,6 +566,8 @@ glows\State.lua
 glows\Draw.lua
 glows\Notice.lua
 glows\Controller.lua
+# On the action bars: procs, cooldowns that end, presses (after glows\Draw.lua, whose overlay the procs share)
+actionbars\Effects.lua
 
 # Target Portrait Decorations: a dragon of your choosing on EllesmereUI's target frame for bosses, world bosses, rare elites,
 # elites and rares, by the game's own classification (off until turned on; needs EllesmereUI's unit frames with its
@@ -633,6 +665,7 @@ unlock\Presets.lua
 unlock\Shipped.lua
 unlock\Release.lua
 unlock\Ownership.lua
+actionbars\Unlock.lua
 unlock\Editor.lua
 unlock\EllesmereMove.lua
 

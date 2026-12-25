@@ -42,6 +42,7 @@ tools/simlab/diagnose.sh         # the clock over a 12 s window: baseline, solo,
 tools/simlab/workshop.sh         # the real Workshop window through Crafting, Opportunities and Shopping over fake game data (below)
 bash tools/simlab/settings.sh    # capture the actual current settings catalog; handler checks and human screenshot review (below)
 bash tools/simlab/tests/lab_guard.sh   # the lab-path safety check's rejection paths, in disposable folders (below)
+bash tools/simlab/actionbars.sh  # TwichUI's own action bars: the real button library over Blizzard's bars (docs/action-bars.md)
 bash tools/simlab/loot.sh        # the Loot Rolls cards, rules, settings pages and placement over synthetic rolls (below)
 ```
 

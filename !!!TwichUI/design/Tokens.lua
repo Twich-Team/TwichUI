@@ -57,6 +57,7 @@ TwichUI.DesignTokens = {
         ["gameplayOverlay"] = 0.75,
         ["note"] = "Opacity applies to background surfaces; keep essential text readable. Preview light/busy backgrounds and respect user overrides.",
     },
+    ["textShadow"] = { 0, 0, 0 },
     ["fontFiles"] = {
         ["headingMedium"] = "Fonts/Alegreya-Medium.ttf",
         ["headingSemibold"] = "Fonts/Alegreya-Semibold.ttf",
@@ -204,6 +205,7 @@ TwichUI.DesignTokens = {
         ["Controls/list_marker_filled"] = { 16, 32, 64 },
         ["Gameplay/icon_socket_antique_brass"] = { 16, 32, 64 },
         ["Gameplay/icon_socket_minimal_charcoal"] = { 16, 32, 64 },
+        ["Gameplay/icon_socket_active"] = { 32, 64 },
     },
     ["runtimeAssets"] = {
         ["root"] = "Artwork/Textures",
@@ -277,6 +279,8 @@ TwichUI.DesignTokens = {
         ["Gameplay/icon_socket_dark_iron"] = "Gameplay/icon_socket_dark_iron.tga",
         ["Gameplay/icon_socket_antique_brass"] = "Gameplay/icon_socket_antique_brass.tga",
         ["Gameplay/icon_socket_minimal_charcoal"] = "Gameplay/icon_socket_minimal_charcoal.tga",
+        ["Gameplay/icon_socket_active"] = "Gameplay/icon_socket_active.tga",
+        ["Gameplay/icon_socket_active_32"] = "Gameplay/icon_socket_active_32.tga",
         ["Controls/scrollbar_track_top"] = "Controls/scrollbar_track_top.tga",
         ["Controls/scrollbar_track_center"] = "Controls/scrollbar_track_center.tga",
         ["Controls/scrollbar_track_bottom"] = "Controls/scrollbar_track_bottom.tga",

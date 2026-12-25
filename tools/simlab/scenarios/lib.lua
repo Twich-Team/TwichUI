@@ -114,6 +114,14 @@ end
 -- Leaves the simulator's sample party and says what the state is afterwards (A_Admin.SetPartySize(0), which fires
 -- GROUP_ROSTER_UPDATE like a real departure). The simulator is solo while addons load and adds its party after
 -- PLAYER_ENTERING_WORLD, so TwichUI has already seen the party arrive: this is "left the party", not "never grouped".
+-- Every scenario is an established player. A clean install is offered Guided setup a few seconds after entering the
+-- world, which opens the Settings Center over whatever the scenario is looking at (the offer waits for the Center,
+-- not for the page window or the Auction House). The offer itself is not what these scenarios check.
+do
+    local record = type(TwichUIDB) == "table" and TwichUIDB.onboarding
+    if type(record) == "table" then record.state = "existing" end
+end
+
 function Lab.Solo()
     A_Admin.SetPartySize(0)
     return Lab.GroupState()
@@ -270,4 +278,14 @@ end
 function Lab.Finish()
     Say("done", "steps=" .. Lab.steps, "simSeconds=" .. Lab.simSeconds, "passed=" .. Lab.passed, "failed=" .. Lab.failed,
         "aborted=" .. tostring(Lab.aborted == true), "stopped=" .. tostring(Lab.stopped == true))
+end
+
+-- The simulator gives every frame SetText; the game does not, and a page that calls it on a plain frame dies there.
+if CreateFrame then   -- the offline tests load this file without a client
+    local methods = getmetatable(CreateFrame("Frame")).__index
+    local real = methods.SetText
+    methods.SetText = function(self, ...)
+        if self:GetObjectType() == "Frame" then error("SetText on a plain frame, which the game doesn't have", 2) end
+        return real(self, ...)
+    end
 end

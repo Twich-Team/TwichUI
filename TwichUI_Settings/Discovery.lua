@@ -2,10 +2,16 @@
 -- Only immutable, implemented destinations enter the manifest. Retired IDs are discarded
 -- on the next explicit write so persistent data remains bounded by the manifest.
 local R = TwichUI
-local D = { VERSION = 1, RELEASE = "2.6" }
+local D = { VERSION = 1, RELEASE = "2.7" }
 R.SettingsDiscovery = D
 
 D.entries = {
+    { id = "2.7-action-bars", kind = "New", page = "actionBars", icon = "reminderShow", title = "Action Bars",
+        description = "TwichUI's own action bars, with your spells and keys as they are. Off until you choose them." },
+    { id = "2.7-bindings", kind = "New", page = "bindings", icon = "quickKeybind", title = "Key bindings",
+        description = "Give a key a spell, item or macro and choose who it goes to. Your game bindings stay as they are." },
+    { id = "2.7-radial", kind = "New", page = "radial", icon = "diagOperations", title = "Radial menu",
+        description = "Hold one key, move towards a choice and let go. Off until you turn it on." },
     { id = "2.6-support", kind = "New", page = "support", icon = "troubleshooting", title = "Support Center",
         description = "See errors TwichUI ran into and send one to a friend with a single click." },
     { id = "2.6-timeflow", kind = "New", page = "timeflow", icon = "timeflow", title = "Timeflow",

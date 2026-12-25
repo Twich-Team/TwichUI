@@ -350,10 +350,22 @@ local function Normalize(message)
     return t
 end
 
+-- The file and line of ours that a message names, when it names one.
+local function Named(message)
+    local path, line = message:match("([^%s:\"]+%.lua)\"?%]?:(%d+):")
+    if not path or path:find("[/\\]libs[/\\]") then return nil end
+    if not (path:find("TwichUI[/\\]") or path:find("TwichUI_%a+[/\\]")) then return nil end
+    return path .. ":" .. line
+end
+
 function S.Fingerprint(message, stack)
     local parts = { Normalize(message) }
+    -- A message that names our file and line says where it broke: the same fault reached by two routes is one.
+    -- Otherwise the stack's frames tell faults apart.
+    local where = Named(message)
+    if where then parts[2] = where end
     local n = 0
-    for _, f in ipairs(Frames(stack)) do
+    for _, f in ipairs(where and {} or Frames(stack)) do
         if OurAddon(f.folder) and not Passing(f) then
             parts[#parts + 1] = f.folder .. "/" .. f.file .. ":" .. f.line
             n = n + 1
@@ -410,7 +422,8 @@ local function Record(message, stack, info)
     if known then
         if not Wanted(known.ownership) then return end
         Bump(known)
-        return Changed("repeat", known)
+        Changed("repeat", known)
+        return known
     end
 
     local ownership, frame = info.ownership, info.frame
@@ -457,15 +470,18 @@ local function Record(message, stack, info)
     else
         Changed("repeat", inc)
     end
+    return inc
 end
 
 -- The one way in. Errors inside the capture itself are swallowed: play carries on, and nothing recurses.
+-- Returns the incident the error was recorded under, or nothing.
 function S.Capture(message, stack, info)
     if busy or not (S.Get("capture") or S.Get("others")) then return end
     busy = true
-    local ok = pcall(Record, message, stack, info or {})
+    local ok, inc = pcall(Record, message, stack, info or {})
     busy = false
-    if not ok then S.failures = (S.failures or 0) + 1 end
+    if not ok then S.failures = (S.failures or 0) + 1 return end
+    return inc
 end
 
 ---------------------------------------------------------------------------
@@ -492,16 +508,47 @@ local function FromClient(message, stack)
         local ownership, frame = S.Attribute(Safe(message) or "", Safe(stack) or "")
         info.ownership, info.frame = "ours", ownership and frame or nil
     end
-    S.Capture(message, stack, info)
+    return S.Capture(message, stack, info)
+end
+
+-- The game's own error window stays closed for a TwichUI error recorded here, because the Support Center's notice
+-- speaks for it. It still opens for everything else, and again if that notice can't be shown. The window keeps the
+-- error either way, and the player's scriptErrors setting is not touched.
+local windowOpen, keptShut = false, false
+
+-- S.notice is set by support/Notice.lua once it has loaded; S.noticeFailed once showing it raised an error.
+local function NoticeCanSpeak() return S.notice and not S.noticeFailed and S.Get("notify") end
+
+local function KeepShut(frame, inc)
+    if not (inc and inc.ownership == "ours" and NoticeCanSpeak()) then return end
+    -- the gamepad interface tracks the window's focus, so it is left to the game there
+    if InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled() then return end
+    frame:Hide()
+    windowOpen, keptShut = false, true
+end
+
+-- The notice was turned away (or broke): open the window this had closed.
+function S.ShowGameErrors()
+    local frame = _G.ScriptErrorsFrame
+    if keptShut and frame then
+        keptShut = false
+        frame:Show()
+        windowOpen = true
+    end
 end
 
 do
     local frame = _G.ScriptErrorsFrame
     if hooksecurefunc and frame and frame.DisplayMessageInternal then
-        local ok = pcall(hooksecurefunc, frame, "DisplayMessageInternal", function(_, message, messageType, stack)
+        windowOpen = frame.IsShown and frame:IsShown() or false
+        if frame.HookScript then frame:HookScript("OnHide", function() windowOpen = false end) end
+        local ok = pcall(hooksecurefunc, frame, "DisplayMessageInternal", function(window, message, messageType, stack)
+            local was = windowOpen   -- a window the player already has open is never closed under them
+            windowOpen = window.IsShown and window:IsShown() or false
             if messageType == 0 then
                 S.heard.game = S.heard.game + 1
-                FromClient(message, stack)
+                local inc = FromClient(message, stack)
+                if windowOpen and not was then KeepShut(window, inc) end
             end
         end)
         if ok then S.hooked, S.source = true, "game" end

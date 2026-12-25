@@ -300,9 +300,10 @@ end
 local function Build()
     if win then return end
     win=CreateFrame("Frame","TwichUISettingsCenterWindow",UIParent); win:SetSize(WIDTH,HEIGHT); win:SetPoint("CENTER"); win:SetFrameStrata("DIALOG"); win:SetClampedToScreen(true); win:EnableMouse(true); win:SetMovable(true); win:Hide()
-    ctx=Q.Context(win); ctx.reskin = S.Reskin; ctx.fill = S.Fill; ctx.surface = S.Surface
-    -- tone, not noise: the shell keeps a trace of its material and the panels inside it are smooth
-    ctx.materialStrength = { window = .3, panel = .08 }
+    -- Controls are the Design Studio's, unchanged. The window keeps only its own shell tone and underlined tabs.
+    ctx=Q.Context(win); ctx.fill = S.Fill; ctx.quietTabs = true
+    -- the window wears the Design Studio's background; the panels inside it stay smooth
+    ctx.materialStrength = { panel = .08 }
     -- secondary words a step brighter than the shared default, while the theme's own color is unchanged
     local hex = ctx.Hex
     function ctx:Hex(role)
@@ -310,7 +311,7 @@ local function Build()
         if role == "supportText" and tostring(value):lower() == "#a4a39f" then return "#BAB7B0" end
         return value
     end
-    Q.Window(win); S.Grain(win, 6, 6, "BACKGROUND", 7)
+    Q.Window(win)
     C.HeaderSurface(ctx,win,6,61,7)
     local brand=win:CreateTexture(nil,"ARTWORK"); brand:SetTexture(R.ICON); U.Place(brand,win,19,10,46,46)
     U.Text(win,"TwichUI","windowTitle",77,15,146)
@@ -357,7 +358,7 @@ local function Build()
         guide:ClearAllPoints();guide:Hide();navGuides[key]=guide
         nav[key]=S.NavRow(ctx,navBody,"category",group.label,group.utility and R.DesignTheme.Utility(group.utility,"brass",64) or IconPath(group.icon,64),function() navOpen[key]=nil; S.Open(route) end)
     end
-    local labels={healerWatch="Healer Watch",buffBack="Return the Favor",classBars="Class Resources",barGlows="Action Bar Glows",executeRange="Execute Range",echoesOfFaith="Echoes of Faith",auraweave="Auraweave",timeflow="Timeflow",mage="Mage",
+    local labels={actionBars="Action Bars",healerWatch="Healer Watch",buffBack="Return the Favor",classBars="Class Resources",barGlows="Action Bar Glows",executeRange="Execute Range",echoesOfFaith="Echoes of Faith",auraweave="Auraweave",timeflow="Timeflow",mage="Mage",
         magicInventory="Magic Inventory",junkMarking="Junk marking",lootRolls="Loot rolls",restock="Vendor Restocking",workshop="Workshop",goldLedger="Gold Ledger",gear="Gear Comparison",
         adventure="Adventure Center",chronicle="Journey Chronicle",navigation="Navigation",fishing="Fishing",pins="Pins & Pings",npcs="Vendors & Trainers",guildLocations="Guild Locations",restedxp="RestedXP",
         adventureTracker="Dungeon Tracker",camping="Camping",cozyBag="Cozy Sleeping Bag",reminders="Foresight",notifications="Notifications",hazard="Hazard Alerts",
