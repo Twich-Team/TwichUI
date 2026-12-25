@@ -25,10 +25,11 @@ local function Build(p)
     local UI, Label, Sample, Button, Choice, Toggle, ICONS = kit.UI, kit.Label, kit.Sample, kit.Button, kit.Choice, kit.Toggle, kit.ICONS
     local running, ticker, meter, step = {}, nil, nil, 0
 
-    local stage = UI.Panel(p, 840, 280)
-    stage:SetPoint("TOPLEFT", 0, -136)
+    -- the preview is the page: picker and playback above it, tuning in its own column beside it
+    local stage = UI.Panel(p, 560, 340)
+    stage:SetPoint("TOPLEFT", 0, -44)
     local light = UI.Fill(stage, "bodyText", 0.85, "BORDER")
-    local diagnostics = Label(p, "", 0, 424, "supporting", "supportText", 840)
+    local diagnostics = Label(p, "", 0, 392, "supporting", "supportText", 560)
 
     local scenes = {}
     local function Scene(id)
@@ -59,36 +60,36 @@ local function Build(p)
     local readyCells = {}
     for i, entry in ipairs({ { "Flash only" }, { "Flare of light", "ready.flare" }, { "Forge sparks", "ready.sparks" },
         { "Cooling steam", "ready.mist" } }) do
-        local x = 60 + (i - 1) * 200
-        local cell = Sample(ready, 56, ICONS[i], x + 30, 110)
+        local x = (i - 1) * 140
+        local cell = Sample(ready, 56, ICONS[i], x + 42, 130)
         Anchor("stage.ready" .. i, cell)
         readyCells[i] = { cell = cell, recipe = entry[2] }
-        Caption(ready, entry[1], x + 10, 190, 140)
+        Caption(ready, entry[1], x + 5, 204, 130):SetJustifyH("CENTER")
     end
 
     local coins = Scene("coins")
-    local loot = Sample(coins, 56, "Interface\\Icons\\INV_Misc_Bag_08", 60, 190)
+    local loot = Sample(coins, 56, "Interface\\Icons\\INV_Misc_Bag_08", 36, 240)
     Anchor("stage.loot", loot)
-    local purse = Box(coins, 620, 24, 190, 36)
+    local purse = Box(coins, 340, 30, 190, 36)
     local money = UI.Text(purse, C.CoinText(12340000), "controlLabel")
     money:SetPoint("CENTER")
     Anchor("stage.gold", purse)
-    Caption(coins, "Source", 60, 252)
-    Caption(coins, "Gold display", 620, 66)
+    Caption(coins, "Source", 36, 304)
+    Caption(coins, "Gold display", 340, 72)
 
     local orb = Scene("orb")
-    for i, unit in ipairs({ { "Healer", 40, 180 }, { "Tank", 330, 40 }, { "Ally", 640, 170 } }) do
+    for i, unit in ipairs({ { "Healer", 20, 250 }, { "Tank", 200, 40 }, { "Ally", 380, 230 } }) do
         Anchor("stage.unit" .. i, Box(orb, unit[2], unit[3], 160, 44, unit[1]))
     end
 
     local ability = Scene("ability")
-    local button = Sample(ability, 64, ICONS[2], 388, 108)
+    local button = Sample(ability, 64, ICONS[2], 248, 138)
     Anchor("stage.ability", button)
 
     local progress = Scene("progress")
-    local kill = Sample(progress, 56, "Interface\\Icons\\Spell_Holy_Renew", 90, 40)
+    local kill = Sample(progress, 56, "Interface\\Icons\\Spell_Holy_Renew", 60, 60)
     Anchor("stage.kill", kill)
-    local bar = Box(progress, 120, 220, 600, 16)
+    local bar = Box(progress, 40, 270, 480, 16)
     local fill = UI.Fill(bar, "accentText", 0.9, "ARTWORK")
     fill:ClearAllPoints()
     fill:SetPoint("TOPLEFT", 1, -1)
@@ -97,26 +98,27 @@ local function Build(p)
     tip:SetSize(16, 16)
     local progressed = 0.35
     local function Fill(value)
-        fill:SetWidth(598 * value)
+        fill:SetWidth(478 * value)
         tip:ClearAllPoints()
-        tip:SetPoint("CENTER", bar, "LEFT", 598 * value, 0)
+        tip:SetPoint("CENTER", bar, "LEFT", 478 * value, 0)
     end
     Fill(progressed)
     Anchor("stage.xp", tip)
-    Caption(progress, "Simulated experience bar", 120, 242, 300)
+    Caption(progress, "Simulated experience bar", 40, 296, 300)
 
     local environment = Scene("environment")
     local parts, cells = {}, {}
     local row = UI.Frame(environment)
-    row:SetPoint("TOPLEFT", 200, -190)
+    row:SetPoint("TOPLEFT", 60, -270)
     row:SetSize(440, 44)
     for n = 1, 10 do cells[n] = Sample(row, 40, ICONS[1 + n % 4], (n - 1) * 44, 0) end
     parts[1] = { frame = row, policy = { mode = "living", full = 1, rest = 0, quiet = 0.35, primary = true } }
-    for i, spec in ipairs({ { "You", 90, 90 }, { "Target", 590, 90 }, { "Gold", 640, 20 } }) do
+    for i, spec in ipairs({ { "You", 30, 130 }, { "Target", 370, 130 }, { "Gold", 370, 24 } }) do
         parts[i + 1] = { frame = Box(environment, spec[2], spec[3], 160, 36, spec[1]),
             policy = { mode = "living", full = 1, rest = 0, quiet = 0.45, primary = i < 3 } }
     end
-    local where = Label(environment, "", 20, 20, "sectionTitle")
+    local where = Label(environment, "", 16, 16, "sectionTitle", nil, 200)
+    where:SetHeight(24)
     local function Present(name, seconds)
         local facts = { combat = name == "battle", resting = name == "sanctuary", place = name == "delve" and "dungeon" or "none" }
         where:SetText(X.Context.NAMES[name])
@@ -211,39 +213,41 @@ local function Build(p)
         for id, f in pairs(scenes) do f:SetShown(id == state.effect) end
         light:SetShown(state.background == "light")
     end
-    local drop = C.Dropdown(UI.Context(), p, 330, SCENES, state.effect, function(v) state.effect = v Stop() Show() Play() end)
+    local drop = C.Dropdown(UI.Context(), p, 300, SCENES, state.effect, function(v) state.effect = v Stop() Show() Play() end)
     drop:SetPoint("TOPLEFT", 0, 0)
-    Button(p, 342, 0, "Play", 80, Play)
+    Button(p, 312, 0, "Play", 76, Play)
     local paused = false
-    Button(p, 430, 0, "Pause", 80, function()
+    Button(p, 396, 0, "Pause", 76, function()
         paused = not paused
         for _, handle in ipairs(running) do F.Pause(handle, paused) end
         Report()
     end)
-    Button(p, 518, 0, "Restart", 90, function() paused = false Play() end)
-    Toggle(p, 624, 4, "Loop", state.loop, function(v) state.loop = v if v then Play() else Stop() end end)
+    Button(p, 480, 0, "Restart", 88, function() paused = false Play() end)
+    Toggle(p, 588, 4, "Loop", state.loop, function(v) state.loop = v if v then Play() else Stop() end end)
 
-    Label(p, "Speed", 0, 40, "controlLabel")
-    Choice(p, 70, 36, 240, { { value = 1, label = "1x" }, { value = 0.5, label = "half" }, { value = 0.25, label = "quarter" } },
+    local column = 576
+    local function Setting(y, label, entries, value, pick)
+        Label(p, label, column, y, "controlLabel", nil, 260):SetHeight(18)
+        return Choice(p, column, y + 20, 264, entries, value, pick)
+    end
+    Setting(44, "Speed", { { value = 1, label = "1x" }, { value = 0.5, label = "half" }, { value = 0.25, label = "quarter" } },
         state.speed, function(v) state.speed = v for _, h in ipairs(running) do F.Rate(h, v) end end)
-    Label(p, "Intensity", 340, 40, "controlLabel")
-    Choice(p, 430, 36, 240, { { value = 0.6, label = "low" }, { value = 1, label = "normal" }, { value = 1.4, label = "high" } },
+    Setting(104, "Intensity", { { value = 0.6, label = "low" }, { value = 1, label = "normal" }, { value = 1.4, label = "high" } },
         state.intensity, function(v) state.intensity = v Play() end)
-    Label(p, "Duration", 0, 74, "controlLabel")
-    Choice(p, 70, 70, 240, { { value = 0.6, label = "short" }, { value = 1, label = "normal" }, { value = 1.6, label = "long" } },
+    Setting(164, "Duration", { { value = 0.6, label = "short" }, { value = 1, label = "normal" }, { value = 1.6, label = "long" } },
         state.duration, function(v) state.duration = v Play() end)
-    Label(p, "Scale", 340, 74, "controlLabel")
-    Choice(p, 430, 70, 240, { { value = 0.75, label = "small" }, { value = 1, label = "normal" }, { value = 1.5, label = "large" } },
+    Setting(224, "Scale", { { value = 0.75, label = "small" }, { value = 1, label = "normal" }, { value = 1.5, label = "large" } },
         state.scale, function(v) state.scale = v Play() end)
-    Label(p, "Color", 0, 108, "controlLabel")
-    Choice(p, 70, 104, 560, { { value = "own", label = "Its own" }, { value = "champagne", label = "Champagne" },
-        { value = "forged", label = "Blue" }, { value = "ember", label = "Ember" }, { value = "jade", label = "Jade" } },
-        state.color, function(v) state.color = v Play() end)
-    Choice(p, 650, 104, 150, { { value = "dark", label = "Dark" }, { value = "light", label = "Light" } }, state.background,
+    Label(p, "Color", column, 284, "controlLabel", nil, 260):SetHeight(18)
+    local colors = C.Dropdown(UI.Context(), p, 264, { { value = "own", label = "Its own" }, { value = "champagne", label = "Champagne" },
+        { value = "forged", label = "Blue" }, { value = "ember", label = "Ember" }, { value = "jade", label = "Jade" } }, state.color,
+        function(v) state.color = v Play() end)
+    colors:SetPoint("TOPLEFT", column, -304)
+    Setting(344, "Background", { { value = "dark", label = "Dark" }, { value = "light", label = "Light" } }, state.background,
         function(v) state.background = v Show() end)
 
     local out
-    Button(p, 0, 470, "Stress: ten at once", 170, function()
+    Button(p, column, 414, "Stress: ten at once", 264, function()
         Stop()
         state.effect = "ability" drop:SetValue("ability") Show()
         local before = F.Stats().budget
@@ -254,12 +258,12 @@ local function Build(p)
             clock and (", %.2f ms to start them"):format(debugprofilestop() - clock) or "")
         Report()
     end)
-    Button(p, 180, 470, "Export settings", 150, function()
+    Button(p, column, 450, "Export settings", 264, function()
         local text = ("recipe=%s speed=%s intensity=%s duration=%s scale=%s color=%s preset=%s"):format(state.effect,
             state.speed, state.intensity, state.duration, state.scale, state.color, X.Resolve().preset)
         if not out then
-            out = C.TextArea(UI.Context(), p, 490, 56, text)
-            out:SetPoint("TOPLEFT", 342, -470)
+            out = C.TextArea(UI.Context(), p, 560, 52, text)
+            out:SetPoint("TOPLEFT", 0, -446)
         end
         out.input:SetText(text)
         out:Show()

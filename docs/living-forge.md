@@ -109,13 +109,18 @@ every layer that moves, and Competitive throws no particles.
 | Travelling between components | travel paths between Visual Anchors, arrival callback, chaining |
 
 **Settings > Action Bars > Ready accent** plays `ready.flare`, `ready.sparks` or `ready.mist` around a button as its
-cooldown ends (default: just the flash). **Design Studio > Living Forge > Stage** plays these and the coin, holy orb,
+cooldown ends (default: just the flash). **Design Studio > Living Forge > Stage** (the first tab; Glows, States, Movement, Places, Sound and Presets follow) plays these and the coin, holy orb,
 ability, progression and surroundings demonstrations with play, pause, restart, loop, speed, intensity, duration,
 scale, color, background, export and a live count of sprites and budget refusals.
 
 All art is stand-in: borrowed Echoes ember, glow, halo and dust, and the game's gold coin icon. Final art wanted (PNG
 or TGA with alpha, white or neutral so it can be tinted): ember 64x64; soft glow 128x128; thin ring 128x128; smoke puff
 128x128; coin 64x64, or a flip sheet of 8 frames of 64x64; holy orb 128x128.
+
+Measured offline (plain Lua on the cloud machine, twenty recipes asked for at once): Refined played 2 (27 sprites,
+0.025 ms mean and 0.11 ms worst frame of engine work), Cinematic 5 (71 sprites, 0.058 and 0.12 ms), Competitive none;
+nothing was left in use. These are not game frame times. For real ones, record with `/tui dev obs start diagnostic`
+while the Stage's stress button runs: the `experience.*` gauges and `experience.motion` cost are in the report.
 
 In game, please judge: how warm the trim gets on hover, press and checked; whether Forged Blue reads as selected rather than
 available; ready and proc feedback in a busy fight; Sanctuary dimming in a city; Living fade leaving and re-entering

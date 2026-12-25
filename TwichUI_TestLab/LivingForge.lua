@@ -1,4 +1,4 @@
--- Design Studio page "Living Forge" (/tui dev design): the button highlights and glows, the light states, movement, surroundings, sound, presets and travelling effects, on samples only. Nothing here reads
+-- Design Studio page "Living Forge" (/tui dev design): the button highlights and glows, the light states, movement, surroundings, sound, presets and the Stage of composed and travelling effects, on samples only. Nothing here reads
 -- or changes combat, and leaving the page puts the player's own settings back.
 local R = TwichUI
 local TL = R.TestLab
@@ -27,7 +27,6 @@ local OWNER = "studio.forge"
 -- The effects layer goes over the Studio while it is open: the window is in FULLSCREEN_DIALOG and comes to the front when
 -- clicked, which hid everything that travelled in the same strata.
 local OVER_STUDIO = "TOOLTIP"
-local AUTO = 1.6   -- seconds between the travelling sample's own sparks
 local ICONS = { "Interface\\Icons\\Spell_Holy_FlashHeal", "Interface\\Icons\\Spell_Holy_PowerWordShield",
     "Interface\\Icons\\Spell_Holy_Renew", "Interface\\Icons\\Spell_Holy_PrayerOfHealing02" }
 local view = { page = "stage", preset = "refined", reduced = false, strength = 100, easing = "smooth", duration = 600,
@@ -239,8 +238,8 @@ end
 pages.context = function(p)
     Label(p, "Simulated. These switches change this preview only, never what the game or your bars believe.", 0, 0, "supporting", "warning")
     local bars = {}
-    local out = Label(p, "", 0, 200, "sectionTitle")
-    local why = Label(p, "", 0, 232, "body", "supportText", 700)
+    local out = Label(p, "", 0, 212, "sectionTitle")
+    local why = Label(p, "", 0, 244, "body", "supportText", 700)
     local function Refresh(seconds)
         local f = view.facts
         local state = K.Resolve(f)
@@ -273,7 +272,7 @@ pages.context = function(p)
     Toggle(p, 260, 66, "Peril look", view.peril, function(v) view.peril = v Refresh() end)
     for i = 1, 2 do
         local holder = UI.Frame(p)
-        holder:SetPoint("TOPLEFT", 0, -(96 + (i - 1) * 48))
+        holder:SetPoint("TOPLEFT", 0, -(108 + (i - 1) * 48))
         holder:SetSize(560, 44)
         local bar = { holder = holder, cells = {} }
         for n = 1, 12 do bar.cells[n] = Sample(holder, 40, ICONS[1 + n % 4], (n - 1) * 44, 0) end
@@ -286,26 +285,26 @@ end
 -- Sound
 ---------------------------------------------------------------------------
 pages.sound = function(p)
-    Label(p, "No new sound files yet: interface clicks are the approved set; gameplay categories play whichever sound you pick.", 0, 0, "supporting", "supportText")
-    local result = Label(p, "", 0, 300, "body", "supportText", 700)
+    Label(p, "No new sound files yet: interface clicks are the approved set; gameplay categories play whichever sound you pick.", 0, 0, "supporting", "supportText", 700):SetHeight(36)
+    local result = Label(p, "", 0, 318, "body", "supportText", 700)
     local function Say(category, sound)
         local ok, why = A.Play(category, sound)
         result:SetText(ok and (category .. ": played") or (category .. ": held back (" .. tostring(why) .. ")"))
     end
-    Label(p, "Interface", 0, 34, "controlLabel")
+    Label(p, "Interface", 0, 46, "controlLabel")
     for i, c in ipairs({ "click", "selection", "confirm", "cancel", "error" }) do
-        Button(p, (i - 1) * 130, 60, c, 120, function() Say(c) end)
+        Button(p, (i - 1) * 130, 72, c, 120, function() Say(c) end)
     end
-    Label(p, "Gameplay", 0, 108, "controlLabel")
+    Label(p, "Gameplay", 0, 120, "controlLabel")
     local entries = {}
     for i, choice in ipairs(R:SoundChoices(nil)) do entries[i] = { value = choice[1], label = choice[2] } end
     view.sound = view.sound or entries[1] and entries[1].value
     local drop = C.Dropdown(UI.Context(), p, 320, entries, view.sound, function(v) view.sound = v end)
-    drop:SetPoint("TOPLEFT", 0, -134)
+    drop:SetPoint("TOPLEFT", 0, -146)
     for i, c in ipairs({ "ready", "proc", "warning", "reward", "currency", "item", "progress", "notification" }) do
-        Button(p, ((i - 1) % 4) * 130, 180 + math.floor((i - 1) / 4) * 36, c, 120, function() Say(c, view.sound) end)
+        Button(p, ((i - 1) % 4) * 130, 192 + math.floor((i - 1) / 4) * 36, c, 120, function() Say(c, view.sound) end)
     end
-    Label(p, "Press one quickly several times to hear the gap. Competitive keeps only proc, warning and notification.", 0, 258, "supporting", "supportText")
+    Label(p, "Press one quickly several times to hear the gap. Competitive keeps only proc, warning and notification.", 0, 272, "supporting", "supportText")
 end
 
 ---------------------------------------------------------------------------
@@ -342,57 +341,15 @@ pages.presets = function(p)
 end
 
 ---------------------------------------------------------------------------
--- Travelling effects
----------------------------------------------------------------------------
-pages.travel = function(p)
-    Label(p, "Infrastructure only: a neutral spark from one named place to another. Gold, experience and healing come later.", 0, 0, "supporting", "supportText")
-    local source, dest = Sample(p, 56, "Interface\\Icons\\INV_Misc_Coin_01", 40, 260), Sample(p, 56, "Interface\\Icons\\INV_Misc_Bag_08", 800, 60)
-    Label(p, "Source", 40, 322, "supporting", "supportText")
-    Label(p, "Destination", 800, 122, "supporting", "supportText")
-    N.Register("studio.source", { owner = OWNER, frame = source })
-    N.Register("studio.destination", { owner = OWNER, frame = dest })
-    local result = Label(p, "", 0, 420, "body", "supportText", 700)
-    local function Send(to, fallback, lift)
-        local handle, why = F.Travel({ from = "studio.source", to = to, fallback = fallback, lift = lift,
-            onArrive = function(at) result:SetText("Arrived at " .. at) dest.light:Flash("ready") end })
-        if not handle then
-            result:SetText(Still() or why == "budget" and ("Not travelling: " .. X.Resolve().travel .. " are already in flight, the most this preset allows.")
-                or "Not travelling: " .. tostring(why))
-        end
-    end
-    Button(p, 0, 370, "Curved", 110, function() Send("studio.destination") end)
-    Button(p, 120, 370, "Straight", 110, function() Send("studio.destination", nil, 0) end)
-    Button(p, 240, 370, "Five at once", 130, function() for i = 1, 5 do Send("studio.destination", nil, i * 0.08) end end)
-    Button(p, 380, 370, "Missing, with fallback", 200, function() Send("datatext.nothing", { "studio.destination" }) end)
-    Button(p, 590, 370, "Missing", 110, function() Send("datatext.nothing") end)
-    -- it moves by itself while the page is open, so there is never anything to guess at
-    local ticker
-    local function Play()
-        local why = Still()
-        if why then result:SetText(why) return end
-        Send("studio.destination")
-    end
-    local function Run(on)
-        if ticker then ticker:Cancel() ticker = nil end
-        if on then ticker = C_Timer.NewTicker(AUTO, Play) end
-    end
-    p:HookScript("OnShow", function() Run(true) end)
-    p:HookScript("OnHide", function() Run(false) end)
-    p.refresh = function()
-        if not ticker then Run(true) end
-        Play()
-    end
-end
-
----------------------------------------------------------------------------
 -- The tab
 ---------------------------------------------------------------------------
 TL.LivingForge.pages = pages
 TL.LivingForge.kit = { UI = UI, Label = Label, Sample = Sample, Button = Button, Choice = Choice, Toggle = Toggle, ICONS = ICONS,
     Still = function() return Still() end }
-local ORDER = { { value = "stage", label = "Stage" }, { value = "highlights", label = "Highlights" }, { value = "materials", label = "States" }, { value = "motion", label = "Movement" },
-    { value = "context", label = "Surroundings" }, { value = "sound", label = "Sound" }, { value = "presets", label = "Presets" },
-    { value = "travel", label = "Travelling" } }
+-- One row in any font: the strip gives every tab the width of the longest label, so the labels stay short.
+local ORDER = { { value = "stage", label = "Stage" }, { value = "highlights", label = "Glows" }, { value = "materials", label = "States" },
+    { value = "motion", label = "Movement" }, { value = "context", label = "Places" }, { value = "sound", label = "Sound" },
+    { value = "presets", label = "Presets" } }
 local HEIGHT = 560
 
 local function Show(page)
@@ -424,7 +381,7 @@ local function Leave()
     N.Release(OWNER)
     N.Release("studio.stage")
     X.Preview()
-    for _, id in ipairs({ "travel", "stage" }) do   -- their anchors are made again with the page
+    for _, id in ipairs({ "stage" }) do   -- their anchors are made again with the page
         if panel.pages[id] then
             panel.pages[id]:Hide()
             panel.pages[id] = nil

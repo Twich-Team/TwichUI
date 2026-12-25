@@ -46,8 +46,7 @@ end
 local function Dress(button, light)
     local record = B.Of(button)
     if not record then return end
-    local v = R.ActionBars.Values(record.bar)
-    light:SetLook(v.frame, v.trimWeight)
+    light:SetLook(A.Get(record.bar, "frame"), A.Get(record.bar, "trimWeight"))
 end
 
 local function LightOf(button)
@@ -101,8 +100,7 @@ local function Material(button)
 end
 
 local function Chilled(record)
-    local v = R.ActionBars.Values(record.bar)
-    return running and v.cooldownLight and v.frame ~= "none"
+    return running and A.Get(record.bar, "cooldownLight") and A.Get(record.bar, "frame") ~= "none"
 end
 
 -- The warm picture's opacity against the seconds left, as the client's own curve.
