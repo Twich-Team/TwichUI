@@ -10,11 +10,12 @@ P.SETTLE = 1.6      -- longer than any global cooldown: a ride found without an 
 local COOLDOWN_EVENTS = { SPELL_UPDATE_COOLDOWN = true, ACTIONBAR_UPDATE_COOLDOWN = false }
 
 P.entries = {}      -- { key, name, id, live, slot, source, state = "idle"|"riding"|"held", dur, charges, confirmed, since }
+P.categories = {}
 P.sink = nil        -- sink.Ride(e), Held(e), Idle(e), Complete(e)
 
 function P.ResetStats()
     P.stats = { events = 0, starts = 0, combatStarts = 0, adopted = 0, completed = 0, silent = 0, held = 0,
-        unknown = 0, secretDurations = 0, plainDurations = 0, chargeHidden = 0, chargeReadable = 0, itemHidden = 0, errors = 0 }
+        unknown = 0, secretDurations = 0, plainDurations = 0, chargeHidden = 0, chargeReadable = 0, itemHidden = 0, errors = 0, notCast = 0 }
     P.firstError = nil
 end
 P.ResetStats()
@@ -40,7 +41,7 @@ local function Override(id)
 end
 
 local function Stop(e)
-    e.state, e.dur, e.confirmed = "idle", nil, nil
+    e.state, e.dur, e.confirmed, e.cast = "idle", nil, nil, nil
     Sink("Idle", e)
 end
 
@@ -85,7 +86,7 @@ local function ReadItem(e)
     if Secret(start) or Secret(length) or Secret(enable) then P.stats.itemHidden = P.stats.itemHidden + 1; return nil end
     if type(start) ~= "number" or type(length) ~= "number" then return nil end
     e.itemStart, e.itemLength = start, length
-    local active = start > 0 and length > 1.5 and start + length > GetTime()
+    local active = start > 0 and length > 2 and start + length > GetTime()
     local shared = false
     if active then
         for _, o in ipairs(P.entries) do
@@ -100,10 +101,41 @@ end
 
 -- your own cast, where the client names it: which of the items sharing a cooldown was the one used
 function P.Cast(spell)
-    if Secret(spell) or type(spell) ~= "number" then return end
+    if Secret(spell) then P.castsHidden = true return end
+    if type(spell) ~= "number" then return end
+    P.sawCast = true
+    local name = Call(C_Spell and C_Spell.GetSpellName, spell)    -- a lower rank casts under another id
+    if Secret(name) then name = nil end
+    local category = P.categories[spell]
+    local mine
     for _, e in ipairs(P.entries) do
         if e.useSpell == spell then e.used = GetTime() end
+        if e.source ~= "item" and (e.id == spell or e.base == spell or e.name == name
+            or (category and P.categories[e.id] == category)) then
+            e.cast = true
+            if e.state == "idle" then e.fresh, mine = true, true end
+        end
     end
+    -- the client can report the cooldown before the cast: look at what was just cast again
+    if mine then P.Refresh("cast") end
+end
+
+-- which spells share a cooldown, as the client's own events name it
+function P.Category(spell, category)
+    if Secret(spell) or Secret(category) or type(spell) ~= "number" or type(category) ~= "number" or category == 0 then return end
+    P.categories[spell] = category
+end
+
+-- In a fight the length of a cooldown is hidden, and a wand shot or a lockout marks every spell as cooling down
+-- without being the global cooldown. There only your own cast starts a spell. Without readable casts, all start.
+local function NotYours(e, hidden)
+    return hidden and e.source ~= "item" and not e.charges and P.sawCast and not P.castsHidden and not e.cast
+end
+
+-- a readable length too short to be any tracked cooldown: the global cooldown or a shared lockout
+local function Short(dur)
+    local total = Call(dur.GetTotalDuration, dur)
+    return not Secret(total) and type(total) == "number" and total < 2
 end
 
 local function Read(e, source)
@@ -148,11 +180,16 @@ local function Fetch(e)
         dur = Call(C_Spell.GetSpellCooldownDuration, e.id, true)
     end
     if dur == nil then return false end
-    e.dur = dur
     local hidden = Bool(Call(dur.HasSecretValues, dur))
-    if hidden == true then P.stats.secretDurations = P.stats.secretDurations + 1
+    if hidden == true then
+        P.stats.secretDurations = P.stats.secretDurations + 1
     elseif hidden == false then
         P.stats.plainDurations = P.stats.plainDurations + 1
+    end
+    if e.source ~= "item" and not e.charges and hidden == false and Short(dur) then return false, "short" end
+    if e.state ~= "riding" and NotYours(e, hidden) then return false, "notCast" end
+    e.dur = dur
+    if hidden == false then
         -- the real length, where the client lets us read it: a better crowding guess than the listed one
         local total = Call(dur.GetTotalDuration, dur)
         if not Secret(total) and type(total) == "number" and total > 1.5 then e.learned, e.known = total, true end
@@ -181,7 +218,10 @@ function P.Refresh(source)
     local confirms = COOLDOWN_EVENTS[source]
     local waiting = false
     for _, e in ipairs(P.entries) do
-        if (source and source ~= "settled") or e.state ~= "idle" or (source == "settled" and e.wait) then
+        local due
+        if source == "cast" then due, e.fresh = e.fresh, nil
+        else due = (source and source ~= "settled") or e.state ~= "idle" or (source == "settled" and e.wait) end
+        if due then
             if source == "settled" or source == "SPELL_UPDATE_COOLDOWN" then e.wait = nil end
             if e.source ~= "item" then e.id = Override(e.base) end
             local active, enabled, onGCD, charges, shared = Read(e, source)
@@ -198,15 +238,16 @@ function P.Refresh(source)
                 end
             elseif active and not onGCD then
                 if source and e.state ~= "riding" and e.source ~= "item" and not charges
-                    and source ~= "SPELL_UPDATE_COOLDOWN" and source ~= "settled" then
+                    and source ~= "SPELL_UPDATE_COOLDOWN" and source ~= "settled" and source ~= "cast" then
                     e.wait, waiting = true, true
                 elseif source then
                     e.charges = charges
-                    if Fetch(e) then
+                    local got, why = Fetch(e)
+                    if got then
                         if e.state ~= "riding" then
                             e.state, e.since = "riding", GetTime()
                             e.fromStart = source ~= "sweep" and source ~= "settled"
-                            e.confirmed = confirms == true or charges == true  -- a recharge is never the global cooldown
+                            e.confirmed = confirms == true or charges == true or source == "cast"  -- a recharge is never the global cooldown
                             P.stats.starts = P.stats.starts + 1
                             if InCombatLockdown() then P.stats.combatStarts = P.stats.combatStarts + 1 end
                             if source == "sweep" or source == "settled" then P.stats.adopted = P.stats.adopted + 1 end
@@ -214,6 +255,10 @@ function P.Refresh(source)
                             e.confirmed = true
                         end
                         Sink("Ride", e)
+                    elseif why == "notCast" then
+                        P.stats.notCast = P.stats.notCast + 1
+                    elseif why == "short" then
+                        if e.state == "riding" then Finish(e) end
                     elseif e.state == "riding" then
                         e.unread = true
                         P.stats.unknown = P.stats.unknown + 1
