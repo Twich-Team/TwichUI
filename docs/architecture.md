@@ -48,6 +48,10 @@ inventory. They have no guaranteed dedicated group; do not infer coverage from
 folder names. The [A1 responsibility map](audits/phase-a1-baseline.md) provides
 additional dated context.
 
+**Living Forge (2.8).** `!!!TwichUI/experience/` is the shared presentation layer: preferences, motion, context,
+presence (opacity policy), audio, visual anchors, pooled effects and presentation events. Modules consume it and never
+draw on each other; see [Living Forge](living-forge.md). The action bars are the first consumer (`actionbars/Light.lua`).
+
 ## Initialization, persistence and contracts
 
 Core manifest order is libraries, namespace/persistence/profiles/switches/launchers,
