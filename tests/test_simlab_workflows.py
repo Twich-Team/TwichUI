@@ -177,9 +177,9 @@ class AuctionAssertionCount(unittest.TestCase):
         spec.loader.exec_module(module)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for name, expected in (('shell', 136), ('categories', 141), ('liveprepare', 141), ('loading', 137), ('marketbridge', 147), ('scopedpriced', 147),
-                                   ('markethover', 141), ('marketdrag', 139), ('marketinterval', 137), ('summaryvalid', 149),
-                                   ('companionvalid', 163), ('companionnewer', 163), ('companionolder', 163)):
+            for name, expected in (('shell', 126), ('categories', 131), ('liveprepare', 131), ('loading', 127), ('marketbridge', 137), ('scopedpriced', 135),
+                                   ('market', 128), ('markethover', 133), ('marketdrag', 131), ('marketinterval', 129), ('marketmetadata', 130),
+                                   ('markettracked', 129), ('summaryvalid', 138), ('companionvalid', 145), ('companionnewer', 145), ('companionolder', 145)):
                 for count in (expected - 1, expected, expected + 1):
                     with self.subTest(pose=name, count=count):
                         layers = ('init', 'construct', 'interact', 'state')

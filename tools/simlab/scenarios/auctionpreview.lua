@@ -197,7 +197,7 @@ Lab.Step("explicit preview", function()
     Lab.Check("state", "Browse default", "browse", A.Mode())
 end)
 Lab.Step("navigation and lifecycle", function()
-    for _, key in ipairs({"browse", "shopping", "sell", "owned", "market"}) do
+    for _, key in ipairs({"browse", "shopping", "sell", "owned", "lists"}) do
         A.nav[key]:Click()
         Lab.Check("interact", "navigation " .. key, key, A.Mode())
         Lab.Check("state", "page shown " .. key, true, A.Page(key):IsVisible())
@@ -226,21 +226,21 @@ Lab.Step("Browse history and filters", function()
     Lab.Check("state","unit normalization",100,p.list.data[1] and p.list.data[1].unit)
     Lab.Check("state","aggregate estimated value",300,p.list.data[1] and p.list.data[1].estimate)
     Lab.Check("state","Buy unavailable",false,p.detail.buy:IsEnabled())
-    p.detail.track:Click()
-    Lab.Check("interact","shared tracking",true,R.Workshop.AdvisorData.Tracked()[7067])
+    -- Item tracking was taken out of the Auction House (04ca460); the Workshop advisor keeps it.
+    Lab.Check("state","no tracking control in the Auction House",nil,p.detail.track)
     p.reset:Click();Lab.Settle(0.4)
     Lab.Check("interact","reset restores catalog",8,#p.list.data)
     A.Browse.Select(7067)
 end)
 local bags={}
-local function Pick(button,label)
-    button:Click()
-    local menu=_G.Menu.GetManager():GetOpenMenu()
-    local found
-    if menu then menu:EnumerateElementDescriptions(function(_,d) if MenuUtil.GetElementText(d)==label then found=d end end) end
-    if not found then error("missing filter "..label) end
-    found:Pick(MenuInputContext.MouseButton,"LeftButton")
-    Lab.Settle(0.3)
+-- The shared Design Studio list: open it on the control and click the entry with this value.
+local function Pick(button,value)
+    button:OpenMenu();Lab.Settle(0.1)
+    local menu=button:PopupFrame()
+    for _,row in ipairs(menu.rows) do
+        if row:IsShown() and row.entry and row.entry.value==value then row:Click();Lab.Settle(0.3);return end
+    end
+    error("missing filter "..value)
 end
 local function ShoppingSeed(W)
     itemNames[10050]="Bolt of Silk Cloth";itemIcons[10050]="INV_Fabric_Silk_03"
@@ -274,12 +274,12 @@ Lab.Step("Shopping shared plan",function()
     Lab.Check("state","Shopping collect quantity",4,Find(4338) and Find(4338).missing)
     Lab.Check("state","Shopping unknown price",nil,Find(2604) and Find(2604).row.cash)
     Lab.Check("state","Shopping purchasing unavailable",false,p.detail.buy:IsEnabled())
-    Pick(p.sourceDrop,"Vendor")
+    Pick(p.sourceDrop,"vendor")
     Lab.Check("interact","Shopping source filter",1,#p.rows)
     Lab.Check("state","Shopping filtered source","vendor",p.rows[1] and p.rows[1].source)
-    Pick(p.sourceDrop,"All Sources");Pick(p.groupDrop,"By crafting purpose")
+    Pick(p.sourceDrop,"all");Pick(p.groupDrop,"purpose")
     Lab.Check("interact","Shopping purpose grouping","purpose",p.group)
-    Pick(p.groupDrop,"Group by item")
+    Pick(p.groupDrop,"item")
     for _,r in ipairs(p.list.rows) do if r.data and r.data.row.item==7067 then r:Click();break end end
     p.detail.browse:Click();Lab.Settle(0.4)
     Lab.Check("interact","Shopping opens Browse history","browse",A.Mode())
@@ -464,14 +464,16 @@ Lab.Step("Sell price preparation without transactions",function()
     Lab.Check("state","Sell quoted upfront deposit",123,p.draft.deposit)
     Lab.Check("state","Sell gross footer amount",W.UI.Money(37035),p.grossValue:GetText())
     Lab.Check("state","Sell deposit footer amount",W.UI.Money(123),p.depositValue:GetText())
-    Lab.Check("state","Sell fee footer stays unknown","Not yet verified",p.feesValue:GetText())
+    Lab.Check("state","Sell commission shown",W.UI.Money(1851),p.feesValue:GetText())
+    Lab.Check("state","Sell commission is labelled an estimate",true,p.feesLabel:GetText():find("est.",1,true)~=nil)
+    -- The totals and the review action share the scrolling "Create auction" card.
     local footer=p.post:GetParent()
-    Lab.Check("construct","Sell fixed footer and review fit",true,
-        footer:GetParent()==p and p.grossValue:GetParent():GetParent()==footer and
+    Lab.Check("construct","Sell totals and review fit",true,
+        footer==p.formBody and p.grossValue:GetParent():GetParent()==footer and
         p.post:GetBottom()>=footer:GetBottom()-1 and p.post:GetRight()<=footer:GetRight()+1 and
         p.post:GetTop()<=p.grossValue:GetParent():GetBottom()+1)
-    Lab.Check("state","Sell commission remains unknown",nil,p.draft.fees)
-    Lab.Check("state","Sell net remains unknown",nil,p.draft.net)
+    Lab.Check("state","Sell estimated commission",1851,p.draft.fees)
+    Lab.Check("state","Sell net after commission",35184,p.draft.net)
     SellLive(W,p)
     Lab.Check("state","Sell excludes owned competition",2,#p.competition.rows)
     Lab.Check("state","Sell exact competing total",299,p.competition.rows[1].total)
@@ -479,7 +481,7 @@ Lab.Step("Sell price preparation without transactions",function()
     p.competitionList.rows[1]:Click()
     Lab.Check("interact","Sell click copies only unit price",299,p.money:GetCopper())
     Lab.Settle(0.2)
-    Lab.Check("state","Sell deferred match provenance",true,p.priceOrigin=="Matched current listing" and p.matched==201)
+    Lab.Check("state","Sell deferred match provenance",true,p.priceOrigin=="Current comparable listing" and p.matched==p.competition.rows[1].key)
     Lab.Check("state","Sell broker total unmodified",299,Q.snapshot.rows[1].total)
     p.quantity:SetText("1");p.max:Click()
     Lab.Check("interact","Sell Max shortcut","3",p.quantity:GetText())
@@ -502,7 +504,7 @@ end)
 Lab.RunUntil(math.max(5.5,Lab.simSeconds))
 if P.resized then A.Resize(1720,1000);Lab.Settle(0.2) end
 if P.shopping then A.Go("shopping");Lab.Settle(0.5) end
-if P.purpose then Pick(A.Page("shopping").groupDrop,"By crafting purpose") end
+if P.purpose then Pick(A.Page("shopping").groupDrop,"purpose") end
 if P.empty then A.Browse.Search("no matching observations");Lab.Settle(0.4) end
 if P.filtered then A.Browse.Search("Cloth");Lab.Settle(0.4) end
 
@@ -577,6 +579,8 @@ if P.market then
         m.n=3008
     end
     if P.marketMetadata then itemNames[7067]="A Very Long Elemental Earth Name With Unavailable Late Metadata" end
+    -- The Auction House no longer adds to the watch list; put the item there as the Workshop advisor does.
+    if P.marketTracked then W.AdvisorData.Track(7067) end
     A.OpenMarket(7067,{market=P.marketError and "unavailable-fixture-source" or key})
     Lab.Settle(.5)
     local browse=A.Page("browse")
@@ -644,7 +648,10 @@ if P.market then
     end
     if P.marketTracked then Lab.Check("state","shared watch list survives UI removal",true,W.AdvisorData.Tracked()[7067]==true) end
     if P.marketMetadata then
-        Lab.Check("construct","Inline item title fits its heading",true,p.name:GetText()==itemNames[7067] and not p.name:IsTruncated() and p.name:GetStringHeight()<=p.name:GetHeight())
+        -- The header wraps a long title and grows to hold it; IsTruncated is not meaningful for wrapped text here.
+        local n,kind=p.name,A.Page("browse").detail.kind
+        Lab.Check("construct","Inline item title fits its heading",true,n:GetText()==itemNames[7067] and n:CanWordWrap() and n:GetStringHeight()<=n:GetHeight()+0.5)
+        Lab.Check("construct","details start below the title",true,kind:GetTop()<=n:GetBottom()+0.5)
     end
 end
 if P.bridge and not P.scopedState then
