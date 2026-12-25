@@ -85,6 +85,7 @@ S.Register("radial", function(w)
         capture:Show_(data.key)
         clear:SetEnabled(data.key ~= nil)
         local native = M.status == "ready" and GetBindingAction and GetBindingAction(data.key)
+        if native and native:find("^CLICK TwichUI") then native = nil end
         status:SetText((SAYS[M.status] or "") .. (native and native ~= ""
             and (" It takes this key from the game's %s while the menu is on."):format(_G["BINDING_NAME_" .. native] or native) or ""))
         for i, socket in ipairs(places) do
