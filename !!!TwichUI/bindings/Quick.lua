@@ -286,6 +286,9 @@ function Q.Close()
     R:Off("PLAYER_REGEN_ENABLED", OnRegen)
 end
 
+-- The bars were turned off while choosing: there is nothing left to point at.
+if Buttons() then Buttons().OnChange(function(what) if what == "gone" then Q.Close() end end) end
+
 function Q.Command(arg)
     local ok, why = Q.Open()
     if ok then return end
