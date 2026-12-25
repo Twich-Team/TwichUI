@@ -262,10 +262,12 @@ assert(C.QuestByID(5723).quest.endPoint[1] == 1456)
 assert(UI.BannerPath(C.Instance(389)):find("ragefire%-chasm"))
 assert(UI.BannerPath(C.Instance(349)):find("maraudon"))
 for _, inst in ipairs({ C.Instance(90), C.Instance(70), C.Instance(349), C.Instance(2959) }) do
-    local path = UI.BannerPath(inst):gsub("\\", "/"):gsub("^Interface/AddOns/!!!TwichUI/", ROOT) .. ".tga"
+    -- shipped as the game's compressed format (BLP2: width and height as 32-bit numbers from byte 13)
+    local path = UI.BannerPath(inst):gsub("\\", "/"):gsub("^Interface/AddOns/!!!TwichUI/", ROOT) .. ".blp"
     local asset = assert(io.open(path, "rb"), inst.name .. " dedicated banner exists")
-    local header = asset:read(18); asset:close()
-    assert(header:byte(14) == 4 and header:byte(16) == 2, inst.name .. " has a 1024 × 512 runtime landscape")
+    local header = asset:read(20); asset:close()
+    assert(header:sub(1, 4) == "BLP2" and header:byte(14) == 4 and header:byte(18) == 2,
+        inst.name .. " has a 1024 × 512 runtime landscape")
 end
 local texture = { SetTexCoord = function() end, SetTexture = function() end }
 c.SetPortraitTexture = function(t, unit, square) assert(t == texture and unit == "player" and square) end
