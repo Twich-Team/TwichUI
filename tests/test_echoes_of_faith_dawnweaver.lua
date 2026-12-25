@@ -72,5 +72,30 @@ Cf.Set("vfxBurst", true)
 Cf.ResetVfx(); Check(Cf.Get("vfxIntensity") == 65 and Cf.Get("vfxBurst") == true, "restore defaults")
 Check(Cf.Get("theme") == "dawnweaver", "restore defaults keeps the theme")
 
+-- the game's aura buttons: each crystal is placed as it is built, in its own units, and a refusal is counted
+do
+  local asked, refuse = {}, false
+  local function Button()
+    local b = Stub()
+    rawset(b, "GetEffectiveScale", function() return 1.28 end)
+    rawset(b, "SetPoint", function(self, _, _, _, x, y) if refuse then error("access denied") end asked[#asked + 1] = { self = self, x = x, y = y } end)
+    return b
+  end
+  local container = Stub()
+  rawset(container, "AddAuraSlot", function(_, _, _, opts) local b = Button(); opts.initializeFrame(b); return b end)
+  local entry = { container = container, pips = {} }
+  R.EchoesSlots.Slots = function() return { player = entry } end
+  c.CreateFrame = function() local f = Stub(); rawset(f, "GetStatusBarTexture", function() return Stub() end); return f end
+  Cf.Set("theme", "dawnweaver"); D.Apply()
+  local b, at = entry.dawn and entry.dawn.gemBtn[1], nil
+  for _, a in ipairs(asked) do if a.self == b then at = a end end
+  Check(at and math.abs(at.x - D.G.pips[1][1] * D.s / 1.28) < 1e-6 and math.abs(at.y + D.G.pips[1][2] * D.s / 1.28) < 1e-6,
+    "a crystal drawn at another scale is placed in its own units")
+  Check(D.placed.tried > 0 and D.placed.refused == 0, "placements are counted")
+  refuse = true; D.Place()
+  Check(D.placed.refused > 0 and D.placed.last:find("access denied"), "a refusal by the game is kept for the report")
+  local ok, err = pcall(D.Report); Check(ok, "the report never errors: " .. tostring(err))
+end
+
 if failures > 0 then print(failures .. " FAILED of " .. checks) os.exit(1) end
 print("ECHOES DAWNWEAVER TESTS PASSED (" .. checks .. " checks)")

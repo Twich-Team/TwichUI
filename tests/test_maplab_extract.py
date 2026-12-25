@@ -414,7 +414,7 @@ class Extract(unittest.TestCase):
     def test_paths_zip_compatibility_and_failure_publication_cleanup(self):
         with self.assertRaisesRegex(collect.ClientInputError, "outside"):
             self.run_collect(Storage({123: blp(), 124: blp(2)}), self.wow / "output")
-        for name in ("!!!TwichUI", "TwichUI_Diagnostics", "TwichUI_Settings", "TwichUI_NavData", "TwichUI_Workshop", "TwichUI_Layouts", "TwichUI_LayoutWizard", "TwichUI_FutureAddon"):
+        for name in ("!!!TwichUI", "TwichUI_Diagnostics", "TwichUI_Settings", "TwichUI_NavData", "TwichUI_Workshop", "TwichUI_FutureAddon"):
             with self.assertRaisesRegex(collect.ClientInputError, "addon package"):
                 self.run_collect(Storage({123: blp(), 124: blp(2)}), REPO / name / "private-cache")
         output = self.root / "new.zip"

@@ -48,7 +48,7 @@ class Selection(unittest.TestCase):
     def test_full_discovery_keeps_every_original_test_and_new_python_tests(self):
         tests = runner.discover(REPO)
         self.assertGreaterEqual(sum(n.endswith('.lua') for n in tests), 213)
-        for name in ('sv_inspect', 'release_tools', 'wizard_art', 'reminder_gallery', 'mutate', 'test_runner', 'simlab_png'):
+        for name in ('sv_inspect', 'release_tools', 'reminder_gallery', 'mutate', 'test_runner', 'simlab_png'):
             self.assertIn('test_' + name + '.py', tests)
         self.assertEqual(runner.plan(REPO, 'unit', None)['tests'], tests)
         full = runner.plan(REPO, 'full', None)

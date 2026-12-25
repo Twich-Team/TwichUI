@@ -186,6 +186,8 @@ local function Snapshot()
     return { elements = elements, anchors = d.anchors, groups = d.groups, screen = { w = U.Round(sw), h = U.Round(sh) } }
 end
 
+S.Snapshot = Snapshot
+
 function S.SaveCurrentLayout(name)
     local entry = Snapshot()
     entry.name = name
@@ -228,8 +230,9 @@ end
 
 -- A draft holding the layout: nothing is written until it is committed. Unknown elements and settings are ignored;
 -- values are held to each setting's limits.
-local function DraftFor(entry)
-    local d = U.NewDraft(Screen())
+local function DraftFor(entry, sw, sh)
+    if not sw then sw, sh = Screen() end
+    local d = U.NewDraft(sw, sh)
     local elements = type(entry.elements) == "table" and entry.elements or {}
     -- What the layout can't speak for (locked, not present, or not in it) keeps its anchor and its group.
     local function Untouched(id) return d:Locked(id) or elements[id] == nil end
@@ -269,8 +272,8 @@ end
 S.DraftFor = DraftFor
 
 -- What applying would change, one line each, in plain words.
-function S.LayoutChanges(entry)
-    local d, lines = DraftFor(entry), {}
+function S.LayoutChanges(entry, sw, sh)
+    local d, lines = DraftFor(entry, sw, sh), {}
     for _, spec in ipairs(U.Elements()) do
         local v, old = d.values[spec.id], d.original.values[spec.id]
         if v then
@@ -305,28 +308,8 @@ end
 ---------------------------------------------------------------------------
 -- Feature presets
 ---------------------------------------------------------------------------
--- The presets TwichUI ships (the setup wizard's "TwichUI helpers" answers), read only. Loads the layout engine.
-function S.BundledPresets()
-    if not (R.LayoutsLauncher and R.LayoutsLauncher.Load()) then return {} end
-    local out = {}
-    for _, choice in ipairs(R.Layouts.ADVENTURE_CHOICES or {}) do
-        if choice.kind == "preset" then
-            for _, option in ipairs(choice.options) do
-                local groups = option.twichui and option.twichui.groups
-                if groups then
-                    local switches = {}
-                    for _, group in pairs(groups) do
-                        for key, value in pairs(group.modules or {}) do
-                            if type(value) == "boolean" then switches[key] = value end
-                        end
-                    end
-                    out[#out + 1] = { name = option.label, hint = option.hint, switches = switches, bundled = true }
-                end
-            end
-        end
-    end
-    return out
-end
+-- The feature presets TwichUI ships, read only (unlock/Presets.lua).
+function S.BundledPresets() return R.ShippedPresets or {} end
 
 local function KnownSwitch(key) return type(key) == "string" and TwichUIDB and TwichUIDB.modules and TwichUIDB.modules[key] ~= nil end
 
@@ -369,12 +352,13 @@ end
 ---------------------------------------------------------------------------
 local function Finish() local A = R.DesignAppearance return A and A.Get("material.window"):gsub("^Materials/", "") end
 
-function S.ApplySetup(preset, layout, finish)
+function S.ApplySetup(preset, layout, finish, label)
     if InCombat() then return false, "combat" end
     if U.Active and U.Active() then return false, "editing" end
     local ui = Ui()
     if not ui then return false, "unavailable" end
     local back = {}
+    if not preset and layout and layout.switches then preset = { switches = layout.switches, name = layout.name } end
     if preset then
         local on, off = S.PresetChanges(preset)
         for _, key in ipairs(off) do on[#on + 1] = key end
@@ -394,7 +378,7 @@ function S.ApplySetup(preset, layout, finish)
         end
     end
     if back.finish then R.DesignAppearance.Set("material.window", finish) end
-    ui.unlockUndo = { kind = "setup", data = back, label = "Setup assistant" }
+    ui.unlockUndo = { kind = "setup", data = back, label = label or "Setup assistant" }
     return true
 end
 

@@ -3,7 +3,7 @@
 (assets/auction-list-bookmark/): media/auction/list-bookmark-{unsaved,saved}[-small].tga, 64 px and 32 px.
 
 Standard library only. The PNG reader, premultiplied-alpha resampler and colour bleed are the repo's shared ones
-(make_map_tool_icons.read_png, make_layout_wizard_art.fit, make_settings_icons.write_tga). The masters are scaled whole:
+(make_map_tool_icons.read_png, art_common.fit, make_settings_icons.write_tga). The masters are scaled whole:
 the canvas is not trimmed and both states use the identical box, so padding and alignment match exactly.
 
     python3 tools/make_auction_bookmark_art.py [--out '!!!TwichUI/media/auction']
@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_map_tool_icons import read_png  # noqa: E402
-from make_layout_wizard_art import fit  # noqa: E402
+from art_common import fit  # noqa: E402
 import make_settings_icons as SI  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]

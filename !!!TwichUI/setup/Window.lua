@@ -901,7 +901,7 @@ local function RefreshShare()
             end
         elseif o.stage == "done" then
             mine.bar:SetValue(1)
-            mine.status:SetText(("%sReceived.|r %s has your %s."):format(GREEN, who, o.kind == "layout" and "layout package" or "setup"))
+            mine.status:SetText(("%sReceived.|r %s has your %s."):format(GREEN, who, "setup"))
         elseif o.stage == "failed" then
             mine.bar:SetValue(0)
             mine.status:SetText(RED .. (o.reason or "That didn't work.") .. "|r")
@@ -1672,13 +1672,6 @@ local function BuildGet(p)
 end
 
 local function IncomingLabel(inc, who)
-    if inc.kind == "layout" then
-        if inc.stage == "checking" then
-            return InCombatLockdown() and "Layout check waits for combat to end." or "Checking the layout package..."
-        end
-        if inc.stage == "done" then return ("Stored %s's layout. Review it with /tui layout."):format(who) end
-        return ("%s's layout package"):format(who)
-    end
     return ("%s's setup"):format(who)
 end
 
@@ -1703,8 +1696,6 @@ local function RefreshGet()
         elseif inc.stage == "unpacking" then
             get.bar:SetValue(1)
             get.incoming:SetText(("Unpacking %s..."):format(IncomingLabel(inc, who)))
-        elseif inc.kind == "layout" and (inc.stage == "checking" or inc.stage == "done") then
-            get.incoming:SetText(IncomingLabel(inc, who))
         elseif inc.stage == "done" then
             get.incoming:SetText(("%sReceived|r %s's setup."):format(GREEN, who))
         elseif inc.stage == "failed" then
@@ -2494,13 +2485,11 @@ function W:UpdateToast()
         elseif o.stage == "sending" then
             frac = select(3, SH.OutgoingStatus(o))
             text = ("Sending to %s: %d%%"):format(who, frac * 100)
-        elseif o.stage == "done" then text, frac, finished = ("%s has your %s."):format(who, o.kind == "layout" and "layout package" or "setup"), 1, o
+        elseif o.stage == "done" then text, frac, finished = ("%s has your setup."):format(who), 1, o
         elseif o.stage == "failed" then text, frac, finished = RED .. (o.reason or "Sending failed.") .. "|r", 0, o end
     end
     for sender, inc in pairs(SH.incoming) do
-        if inc.kind == "layout" and inc.stage == "checking" then
-            text, frac, pagename, finished = IncomingLabel(inc, SH.Short(sender)), 1, "received", nil
-        elseif inc.stage == "unpacking" then
+        if inc.stage == "unpacking" then
             text, frac, pagename, finished = ("Unpacking %s..."):format(IncomingLabel(inc, SH.Short(sender))), 1, "received", nil
         elseif inc.stage == "waiting" or inc.stage == "receiving" then
             local who = SH.Short(sender)
@@ -2508,7 +2497,7 @@ function W:UpdateToast()
             text, pagename, finished = ("Receiving %s: %d%%"):format(IncomingLabel(inc, who), frac * 100), "received", nil
         elseif (inc.stage == "done" or inc.stage == "failed") and not inc.toasted then
             local who = SH.Short(sender)
-            text = inc.stage == "done" and (inc.kind == "layout" and IncomingLabel(inc, who) or ("%s's setup arrived. Click to open."):format(who))
+            text = inc.stage == "done" and ("%s's setup arrived. Click to open."):format(who)
                 or (RED .. (inc.reason or "Receiving failed.") .. "|r")
             frac, pagename, finished = inc.stage == "done" and 1 or 0, "received", inc
         end

@@ -17,21 +17,18 @@ K.Page({
         Button("Welcome", "Show welcome", function()
             K.CloseOptions()
             if R.Welcome then R.Welcome.Show() end
-        end, "Shows a short introduction to TwichUI and what can act for you (same as typing /tui about). It changes nothing. Setting up your interface is Layout setup, below.")
+        end, "Shows a short introduction to TwichUI and what can act for you (same as typing /tui about). It changes nothing. Setting up your interface is Guided setup, below.")
         Button("Chat commands", "View commands", function() R.RunCommand("help") end,
             "Prints the /tui commands in your chat window: this window, the Chronicle, the sharing window, the troubleshooting report and card previews.")
 
         -----------------------------------------------------------------------
-        -- The setup wizard is its own addon (TwichUI_LayoutWizard, load on demand): this only opens it. Not a settings page:
-        -- it is a workflow with a review, an apply and a restore, so it has its own window.
-        if R.LayoutsLauncher then
-            K.RegisterCapability("overview", "layout", "setup", {
-                available = function() return R.LayoutsLauncher and type(R.LayoutsLauncher.OpenWizard) == "function" end,
-                open = function() return R.LayoutsLauncher.OpenWizard() end,
-            })
-            Header("Interface layout", "Set up a complete interface: where chat, the minimap, the unit frames and the action bars sit, and how EllesmereUI and TwichUI look, worked out for your screen. Opening the setup changes nothing.")
-            Button("Layout setup", "Open layout setup", K.OpenLayoutSetup, "Opens the setup window (same as typing /tui layout). You choose a layout and a few personal options, review exactly what it would change, and only then apply it, with a restore point so your previous setup can be put back. Nothing changes until you apply, and nothing reloads by itself.")
-        end
+        -- Guided setup is a tab of Layout Studio; this only opens it.
+        K.RegisterCapability("overview", "layout", "setup", {
+            available = function() return R.LayoutStudio ~= nil end,
+            open = function() return K.OpenLayoutSetup() end,
+        })
+        Header("Interface layout", "Choose features, a layout and a window finish for your screen. Nothing changes until you apply, and you can undo it.")
+        Button("Guided setup", "Open Guided setup", K.OpenLayoutSetup, "Opens Layout Studio on Guided setup.")
 
         -----------------------------------------------------------------------
         Header("General", "Settings for TwichUI as a whole.")

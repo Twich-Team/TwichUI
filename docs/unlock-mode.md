@@ -6,6 +6,32 @@
   snapping; Ctrl+Z / Ctrl+Y undo and redo. Nothing is saved until Save & Lock.
 - Combat pauses the editor and keeps the draft; a profile change drops it.
 
+## Layouts that ship with TwichUI
+
+The author builds a layout in Unlock Mode, saves it, and releases it from Layout Studio.
+
+1. `/tui layout author` once (`author off` hides it again). This adds the **Release** tab; players never see it.
+2. Layout Studio > Release: choose the saved layout (or update or remove one already shipping), name and describe it,
+   check it at 1920x1080, 2560x1440, 3440x1440 and 3840x2160, then **Ship**.
+3. `/reload`, so the game writes the saved settings.
+4. In the repository run `tools/ship-layouts.sh` (or pass the path of `!!!TwichUI.lua` from SavedVariables). It
+   writes `!!!TwichUI/unlock/Shipped.lua`; review, commit and release it like any other change.
+
+A release holds positions, sizes, groups, what each piece shows and, only if ticked, which features are on. It never
+holds character names, profile names or anything personal. Players preview and apply shipped layouts in Layout Studio
+and in Guided setup, where positions are refitted to their screen. Guided setup is offered once to a new player.
+
+| File | What |
+|---|---|
+| `unlock/Release.lua` | staging a release and checking it against a screen size |
+| `unlock/Shipped.lua` | generated: the layouts in this build |
+| `unlock/Presets.lua` | the built-in feature presets |
+| `center/LayoutRelease.lua` | the Release tab |
+| `tools/ship_layouts.lua` | saved settings to `Shipped.lua` |
+
+The old layout wizard (`TwichUI_Layouts`, `TwichUI_LayoutWizard`) and its EllesmereUI profile layouts were removed.
+Layouts a player already installed with it stay exactly as they are.
+
 ## Adding an element (future action bars, unit frames, ...)
 One `TwichUI.Unlock.Register` call; the contract is at the top of `!!!TwichUI/unlock/Registry.lua`, and
 `unlock/Elements.lua` has the existing registrations. The editor has no feature-specific code.

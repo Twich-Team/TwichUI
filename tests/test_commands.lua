@@ -20,7 +20,7 @@ assert(SL.TWICHUI == a.TwichUI.RunCommand)
 
 -- help
 out = {}; SL.TWICHUI("")
-local n = #out; assert(n == 27, n); assert(out[1]:find("commands"))
+local n = #out; assert(n == 28, n); assert(out[1]:find("commands"))
 local noarg = table.concat(out, "\n")
 assert(noarg:find("/tui timeflow", 1, true), "Timeflow command is discoverable")
 assert(noarg:find("/tui mapdiag", 1, true), "map support command is discoverable")

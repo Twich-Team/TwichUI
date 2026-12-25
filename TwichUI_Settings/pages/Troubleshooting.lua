@@ -126,10 +126,6 @@ K.Page({
                 R.OpenPerformance()
             end, "Opens Performance in the Support Center: record a check, read what it found and copy it for an AI. Nothing is sent anywhere. The older detailed window is still on /tui perf.")
         end
-        if R.LayoutsLauncher then
-            Header("Layout setup", "Review the last installation and restore your previous layout when available.")
-            Button("Layout setup", "Set up layout", K.OpenLayoutSetup, "Opens the layout setup (same as typing /tui layout). With an install recorded it opens on its result: whether it read back as planned after the reload, and Restore. Opening it changes nothing.")
-        end
         Header("Full report", "Review and copy a locally generated report.")
         Button("Troubleshooting report", "Create report", function()
             K.CloseOptions()

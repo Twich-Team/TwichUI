@@ -1384,8 +1384,17 @@ do
     "diagOverview", "diagTimeline", "diagMemory", "diagOperations", "diagEvents", "diagCompare", "diagErrors", "diagExport",
     "auraweave", "timeflow" }
   local function TgaSide(path)
-    local f = io.open(ROOT .. path:gsub("^Interface\\AddOns\\!!!TwichUI\\", ""):gsub("\\", "/"):gsub("%.tga$", "") .. ".tga", "rb")
-    if not f then return nil end
+    local stem = ROOT .. path:gsub("^Interface\\AddOns\\!!!TwichUI\\", ""):gsub("\\", "/"):gsub("%.tga$", "")
+    local f = io.open(stem .. ".tga", "rb")
+    if not f then   -- shipped as the game's compressed format (tools/encode_blp.py)
+      f = io.open(stem .. ".blp", "rb")
+      if not f then return nil end
+      local head = f:read(20)
+      f:close()
+      assert(head:sub(1, 4) == "BLP2", path .. " is a BLP2")
+      local function U32(i) local a, b, c, d = head:byte(i, i + 3) return a + b * 256 + c * 65536 + d * 16777216 end
+      return U32(13), U32(17)
+    end
     local head = f:read(18)
     f:close()
     assert(head:byte(3) == 2 and head:byte(17) == 32, path .. " is an uncompressed 32-bit TGA")

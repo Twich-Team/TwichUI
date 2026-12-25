@@ -146,8 +146,8 @@
     "simulators": [{"script": "smoke"}]
   },
   "layouts": {
-    "tests": ["test_layout*.lua", "test_wizard_art.py"],
-    "syntax": ["TwichUI_Layouts/**/*.lua", "TwichUI_LayoutWizard/**/*.lua"],
+    "tests": ["test_unlock_library.lua", "test_layout_release.lua"],
+    "syntax": ["!!!TwichUI/unlock/*.lua"],
     "dependencies": ["settings", "core"],
     "simulators": [{"script": "smoke"}]
   },

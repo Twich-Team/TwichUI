@@ -1823,7 +1823,7 @@ local function BuildNav()
         end
         list:SetVerticalScroll(math.max(0, math.min(most, offset)))
     end
-    local all = Wg.Button(nav, R.LayoutsLauncher and "Layout setup" or "All features...", NAV_W - 12, "secondary")
+    local all = Wg.Button(nav, "Layout setup", NAV_W - 12, "secondary")
     all:SetPoint("BOTTOMLEFT", 6, 8); all:SetPoint("BOTTOMRIGHT", -6, 8); all:SetHeight(38)
     all.craftLabelInset = 40
     M.ReminderFont(all.text, 15)
@@ -1834,9 +1834,9 @@ local function BuildNav()
     all.text:SetWidth(NAV_W - 62)
     all.text:SetJustifyH("LEFT")
     all:SetScript("OnClick", function()
-        if R.LayoutsLauncher and K.OpenLayoutSetup then K.OpenLayoutSetup() else UI.Navigate("explore"); ScrollTo(0) end
+        K.OpenLayoutSetup()
     end)
-    I.Tip(all, R.LayoutsLauncher and "Layout setup" or "All features", R.LayoutsLauncher and "Open the layout setup workflow." or "Browse every TwichUI feature.")
+    I.Tip(all, "Layout setup", "Open Guided setup in Layout Studio.")
     list:SetScript("OnMouseWheel", function(self, delta)
         local most = math.max(0, child:GetHeight() - self:GetHeight())
         self:SetVerticalScroll(math.max(0, math.min(most, self:GetVerticalScroll() - delta * NAV_ROW * 2)))

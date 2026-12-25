@@ -555,8 +555,20 @@ COMMANDS = {
     { name = "unlock", usage = "unlock", desc = "Unlock Mode: move and size TwichUI's elements on your screen, then Save & Lock", fn = function()
         if R.Unlock and R.Unlock.Open then R.Unlock.Toggle() else Unavailable("Unlock Mode") end
     end },
-    { name = "layout", usage = "layout", desc = "the interface layout setup: review, apply with a way back, check, restore (listed on the Home page and Troubleshooting; loads only when used; /tui layout help lists the developer commands)", hidden = true, fn = function(arg)
-        if R.LayoutsLauncher then R.LayoutsLauncher.Command(arg) else Unavailable("Layout setup") end
+    { name = "layout", usage = "layout", desc = "Layout Studio: saved and included layouts, presets and guided setup", fn = function(arg)
+        local word, rest = (arg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
+        if word == "firstrun" and R.Onboarding then R.Onboarding.Command(rest) return end
+        local mode
+        -- for the person who makes TwichUI's layouts: the Release tab of Layout Studio
+        if word == "author" and R.LayoutRelease then
+            R.LayoutRelease.SetAuthor(rest ~= "off")
+            R.Print("layout releasing is %s.", rest == "off" and "off" or "on: Layout Studio has a Release tab")
+            if rest == "off" then return end
+            mode = "release"
+        end
+        if not R.LayoutStudio then Unavailable("Layout Studio") return end
+        R.LayoutStudio.openMode = mode
+        R:OpenSettings("layoutStudio")
     end },
     { name = "ahpreview", usage = "ahpreview", desc = "open the standalone Auction House preview (replacement and transactions off)", hidden = true, fn = function()
         if R.WorkshopLauncher then R.WorkshopLauncher.AuctionPreview() else Unavailable("Auction House preview") end
