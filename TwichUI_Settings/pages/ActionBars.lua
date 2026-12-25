@@ -55,28 +55,35 @@ local function Row(object, key, label, tip, heading, shown)
     return row
 end
 
-local function Status() return A().StatusText():gsub("^%l", string.upper) end
+local function Running() return A().status == "running" end
+local function Status()
+    if Running() then return "On" end
+    return (A().StatusText():gsub("^%l", string.upper))
+end
 
 local function Build()
     K.Header("Action bars", "TwichUI's own action bars, in place of the game's or another addon's. Your spells, items, macros and key bindings stay exactly as they are.")
-    Page.status = K.Status("Now", Status, function()
-        if A().status == "running" then return "TwichUI's bars show the same slots and use the same keys as the game's." end
+    Page.status = K.Status("TwichUI action bars", Status, function()
+        if Running() then return "They show the same slots and use the same keys as the game's bars." end
         local _, other = A().OtherProvider()
         if other then return other .. " provides your action bars now. TwichUI asks before it changes that." end
-        return "The game's own bars are in use. You can go back at any time."
-    end, "What draws your action bars at the moment.", function() return A().status == "running" and "ok" or A().status == "failed" and "warn" or "quiet" end).id
-    Page.choose = K.Button("Who draws them", function() return A().status == "running" and "Give them back" or "Use TwichUI's bars" end, function()
-        local ok = A().Choose(A().status == "running" and "game" or "twichui")
+        return "The game's own bars are in use. You can go back to them at any time."
+    end, "Whether TwichUI draws your action bars.", function() return Running() and "ok" or A().status == "failed" and "warn" or "quiet" end).id
+    Page.choose = K.Button("Change who draws the bars", function()
+        if not Running() then return "Use TwichUI's bars" end
+        return A().TookFromEllesmere() and "Go back to EllesmereUI" or "Go back to the game's"
+    end, function()
+        local ok = A().Choose(Running() and "game" or "twichui")
         if not ok then R.Print("action bars can't be changed during combat.") end
     end, "Switching does not change your spells, macros or key bindings. EllesmereUI's Action Bars addon is only turned off for this character, and only after you agree.").id
-    Page.move = K.Button("Where they are", "Open Unlock Mode", function() R.Unlock.Toggle() end,
+    Page.move = K.Button("Position", "Open Unlock Mode", function() R.Unlock.Toggle() end,
         "Drag each bar where you want it, with snapping, guides and undo.").id
     local move = K.rowsById and K.rowsById[Page.move]
-    if move then move:AddModifyPredicate(function() return A().status == "running" end) end
-    Page.reset = K.Button("Start over", "Reset every bar", function()
+    if move then move:AddModifyPredicate(function() return Running() end) end
+    Page.reset = K.Button("Look and shape", "Reset every bar", function()
         R.Interact.Confirm("TWICHUI_ACTION_BARS_RESET", "Put the look and shape of every TwichUI action bar back to how it shipped? Your spells, keys and the places of the bars stay.",
             function() A().Reset() R.SettingsCenter.Refresh() end, { accept = "Reset the bars" })
-    end, "Look and shape only.").id
+    end, "Puts every bar's look and shape back to how it shipped. Places and keys stay.").id
 
     K.Header("The bar")
     Row("whole", "show", "On screen", "The game itself shows and hides the bar, so this works in a fight. A bar that is away takes no clicks; its keys keep working.", "When it shows")
@@ -123,7 +130,7 @@ local function Build()
 end
 
 K.Page({
-    key = "actionBars", name = "Action Bars", nav = "Action Bars", icon = "barGlows", group = "class", order = 62,
+    key = "actionBars", name = "Action Bars", nav = "Action Bars", icon = "barGlows", group = "interface", order = 7,
     description = "TwichUI's own action bars: which ones, where and how they look.",
     keywords = "action bars bar buttons stance pet extra page hide fade mouseover combat size spacing rows keybind hotkey count macro cooldown border frame ellesmere bartender",
     overview = { label = "Action Bars", tip = "TwichUI's own action bars, with your spells and keys as they are.", status = Status },
