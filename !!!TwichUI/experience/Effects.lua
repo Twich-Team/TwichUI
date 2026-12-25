@@ -30,7 +30,8 @@ local function Layer()
     return layer
 end
 
--- A preview inside a window of TwichUI's own draws above it; nil puts the layer back over gameplay.
+-- A preview inside a window of TwichUI's own draws above it; nil puts the layer back over gameplay. A window that comes
+-- to the front when clicked outranks everything else in its own strata, so a preview asks for a strata above it.
 function F.Raise(strata)
     Layer():SetFrameStrata(strata or "HIGH")
 end

@@ -24,6 +24,10 @@ function UI.Fill(parent, role, alpha, layer) return C.Fill(ctx, parent, role, al
 function UI.Button(parent, label, width, click) return C.Button(ctx, parent, label, width, nil, click, 28) end
 
 local OWNER = "studio.forge"
+-- The effects layer goes over the Studio while it is open: the window is in FULLSCREEN_DIALOG and comes to the front when
+-- clicked, which hid everything that travelled in the same strata.
+local OVER_STUDIO = "TOOLTIP"
+local AUTO = 1.6   -- seconds between the travelling sample's own sparks
 local ICONS = { "Interface\\Icons\\Spell_Holy_FlashHeal", "Interface\\Icons\\Spell_Holy_PowerWordShield",
     "Interface\\Icons\\Spell_Holy_Renew", "Interface\\Icons\\Spell_Holy_PrayerOfHealing02" }
 local view = { page = "highlights", preset = "refined", reduced = false, strength = 100, easing = "smooth", duration = 600,
@@ -39,6 +43,15 @@ local function Label(parent, text, x, y, role, color, width)
     if width then fs:SetWordWrap(true) fs:SetHeight(64) fs:SetJustifyV("TOP") end
     fs:SetText(text or "")   -- measured again in the role's own face
     return fs
+end
+
+-- Why nothing can travel or grow right now, in words, or nil. The gallery says so rather than sit still.
+local function Still()
+    local v = X.Resolve()
+    if v.reduced then return "Reduced motion is on, so nothing travels or grows (Presets page, or TwichUI's Appearance settings)." end
+    if v.preset == "competitive" then return "The Competitive preset has no travelling effects. Pick Refined or Cinematic on the Presets page." end
+    if not v.decorative then return "Decorative effects are turned off, so nothing travels." end
+    if v.travel == 0 then return "Particles are set to none, so nothing travels." end
 end
 
 -- A button to look at: the same socket, icon and light an action button gets.
@@ -214,7 +227,10 @@ pages.motion = function(p)
             F.Highlight({ x = x * s, y = y * s, width = 56 * s, height = 56 * s }) end },
     }
     for i, m in ipairs(moves) do Button(p, (i - 1) % 8 * 105, 190 + math.floor((i - 1) / 8) * 34, m[1], 98, m[2]) end
-    Label(p, "Reduced motion (on the Presets page) skips anything that travels or grows.", 0, 262, "supporting", "supportText")
+    local note = Label(p, "", 0, 262, "supporting", "warning", 800)
+    p.refresh = function()
+        note:SetText(X.Resolve().reduced and Still() or "Press a button to play it. Reduced motion skips anything that travels or grows.")
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -339,13 +355,33 @@ pages.travel = function(p)
     local function Send(to, fallback, lift)
         local handle, why = F.Travel({ from = "studio.source", to = to, fallback = fallback, lift = lift,
             onArrive = function(at) result:SetText("Arrived at " .. at) dest.light:Flash("ready") end })
-        if not handle then result:SetText("Not travelling: " .. tostring(why)) end
+        if not handle then
+            result:SetText(Still() or why == "budget" and ("Not travelling: " .. X.Resolve().travel .. " are already in flight, the most this preset allows.")
+                or "Not travelling: " .. tostring(why))
+        end
     end
     Button(p, 0, 370, "Curved", 110, function() Send("studio.destination") end)
     Button(p, 120, 370, "Straight", 110, function() Send("studio.destination", nil, 0) end)
     Button(p, 240, 370, "Five at once", 130, function() for i = 1, 5 do Send("studio.destination", nil, i * 0.08) end end)
     Button(p, 380, 370, "Missing, with fallback", 200, function() Send("datatext.nothing", { "studio.destination" }) end)
     Button(p, 590, 370, "Missing", 110, function() Send("datatext.nothing") end)
+    -- it moves by itself while the page is open, so there is never anything to guess at
+    local ticker
+    local function Play()
+        local why = Still()
+        if why then result:SetText(why) return end
+        Send("studio.destination")
+    end
+    local function Run(on)
+        if ticker then ticker:Cancel() ticker = nil end
+        if on then ticker = C_Timer.NewTicker(AUTO, Play) end
+    end
+    p:HookScript("OnShow", function() Run(true) end)
+    p:HookScript("OnHide", function() Run(false) end)
+    p.refresh = function()
+        if not ticker then Run(true) end
+        Play()
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -373,7 +409,7 @@ end
 
 local function Enter()
     X.Preview(view.preset, view.reduced)
-    F.Raise("FULLSCREEN_DIALOG")
+    F.Raise(OVER_STUDIO)
     Show(view.page)
 end
 local function Leave()
