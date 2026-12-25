@@ -2,7 +2,7 @@
 -- Only immutable, implemented destinations enter the manifest. Retired IDs are discarded
 -- on the next explicit write so persistent data remains bounded by the manifest.
 local R = TwichUI
-local D = { VERSION = 1, RELEASE = "2.6" }
+local D = { VERSION = 1, RELEASE = "2.7" }
 R.SettingsDiscovery = D
 
 D.entries = {
