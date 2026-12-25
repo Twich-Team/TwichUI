@@ -232,6 +232,8 @@ function Bind.Move(id, by)
     local saved = Saved()
     local at = saved and Find(saved, id)
     local to = at and at + by
+    -- past anything the list doesn't show (a damaged entry), so a move is always seen
+    while to and saved.list[to] ~= nil and not Bind.Clean(saved.list[to]) do to = to + by end
     if not to or to < 1 or to > #saved.list then return false end
     Remember(saved)
     saved.list[at], saved.list[to] = saved.list[to], saved.list[at]

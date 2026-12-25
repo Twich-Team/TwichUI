@@ -146,6 +146,18 @@ A.OnChange(function(what, id)
 end)
 L.OnUpdate(B.Refreshed)
 
+-- The key text also says which of the player's own bindings (bindings/) casts what a button holds.
+local function DrawKeys()
+    if A.status ~= "running" then return end
+    B.Each(function(record) if not record.reads then L.DrawKey(record.button) end end)
+    M.Keys("stance")
+    M.Keys("pet")
+end
+B.OnChange(function(what, record)
+    if what ~= "content" or not record or A.status ~= "running" then return end
+    if record.reads then M.Keys(record.bar) else L.DrawKey(record.button) end
+end)
+
 ---------------------------------------------------------------------------
 -- Handing over
 ---------------------------------------------------------------------------
@@ -262,6 +274,8 @@ end
 local function OnLogin()
     ready = true
     Refresh()
+    -- "state" comes after a changed binding, spellbook or specialization has been applied
+    if R.Bindings then R.Bindings.OnChange(function(what) if what == "state" then DrawKeys() end end) end
 end
 R:On("PLAYER_LOGIN", OnLogin)
 if R.Profiles and R.Profiles.OnApply then

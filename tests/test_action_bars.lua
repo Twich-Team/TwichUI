@@ -145,13 +145,32 @@ Check(B.Action(form).kind == "stance" and B.Action(form).name == "Test Spell", "
 held[2] = "SECRET"
 Check(B.Action(form).spell == nil, "unless the game hides it")
 
+-- the key text: a slot's own key while it still reaches it, else the player's binding for what it holds
+Load("Library.lua")
+local taken, custom = {}, nil
+Check(R.ActionBarLibrary.KeyText("ACTIONBUTTON1", B.Action(one)) == "1", "a slot's key")
+R.BindingEngine = { Takes = function(key) return taken[key] end, KeyFor = function(action) return action.spell == 100 and custom or nil end }
+custom = "SHIFT-X"
+Check(R.ActionBarLibrary.KeyText("ACTIONBUTTON1", B.Action(one)) == "1", "stays when there is a binding too")
+taken["1"] = true
+Check(R.ActionBarLibrary.KeyText("ACTIONBUTTON1", B.Action(one)) == "SQ", "a key a binding took is not shown; the next one is")
+taken["SHIFT-Q"] = true
+Check(R.ActionBarLibrary.KeyText("ACTIONBUTTON1", B.Action(one)) == "SX", "with none left, the binding's key")
+Check(R.ActionBarLibrary.KeyText("ACTIONBUTTON9", B.Action(one)) == "SX" and R.ActionBarLibrary.KeyText("ACTIONBUTTON9") == nil, "also on a slot that never had one")
+taken["2"] = true
+Check(R.ActionBarLibrary.KeyText("ACTIONBUTTON2", B.Action(two)) == nil, "or nothing at all")
+R.BindingEngine = nil
+
 ---------------------------------------------------------------------------
 -- The handover
 ---------------------------------------------------------------------------
+local drawnKeys, bindingsTold = {}, nil
+R.Bindings = { OnChange = function(fn) bindingsTold = fn end }
 local calls, buildOk, verifyOk, available, boom = {}, true, true, true, false
 local function Call(name) calls[#calls + 1] = name end
 local function Said() local s = table.concat(calls, " ") calls = {} return s end
-R.ActionBarLibrary = { Available = function() return available, "no library" end, OnUpdate = function() end, CLICK = "Keybind" }
+R.ActionBarLibrary = { Available = function() return available, "no library" end, OnUpdate = function() end, CLICK = "Keybind",
+  DrawKey = function(button) drawnKeys[button] = (drawnKeys[button] or 0) + 1 end }
 R.ActionBarFrames = { headers = {}, Build = function() if boom then error("boom") end Call("build") return buildOk, "x" end,
   Verify = function() return verifyOk, "bar is incomplete" end, Layout = function() Call("layout") return not combat end,
   Keys = function(on) Call(on and "keys" or "nokeys") return true end, Show = function(on) Call(on and "show" or "hide") return true end,
@@ -175,6 +194,14 @@ Said()
 
 A.Choose("twichui")
 Check(A.status == "running" and Said() == "build layout show keys away", "the game's bars go away last, after ours are up")
+bindingsTold("config")
+Check(not next(drawnKeys), "a changed binding is first applied")
+bindingsTold("state")
+Check(drawnKeys[one.button] == 1 and not drawnKeys[form.button], "then the bars' key text follows")
+two.button.action = 1
+B.Refreshed(two.button)
+Check(drawnKeys[two.button] == 2 and drawnKeys[one.button] == 1, "and so it does when a button holds something else")
+two.button.action = 2
 A.Set("bar1", "spacing", 6)
 Check(Said() == "layout show keys", "a setting is applied at once")
 ready = false

@@ -8,6 +8,9 @@
 --   E.Map(key?)      every key TwichUI is set to use and what else wants it (the key map)
 --   E.problems[id]   what Compile.lua found
 --   E.Names(one)     the game's name for a binding's spell or item
+--   E.Takes(key)     whether that key presses a binding now, so whatever else it is bound to is not reached
+--   E.KeyFor(action) the first key that now casts or uses what an action button holds (a record of
+--                    actionbars/Registry.lua's B.Action), or nil
 
 local R = TwichUI
 local Bind, C = R.Bindings, R.BindingCompiler
@@ -67,6 +70,35 @@ function E.PagedBar(key)
     if not page or page == "none" then return nil end
     local action = GetBindingAction(base)
     return action and action:find("^ACTIONBUTTON%d+$") and turn[2] or nil
+end
+
+-- What each key in use does, for E.KeyFor: { key, kind, value, name, rank } in the order of the list.
+local reach = {}
+local function Reach(list, keys)
+    local byId = {}
+    for _, one in ipairs(list) do byId[one.id] = one end
+    wipe(reach)
+    for _, entry in ipairs(keys) do
+        for _, id in ipairs(entry.ids) do
+            local one = byId[id]
+            reach[#reach + 1] = { key = entry.key, kind = one.kind, value = one.value, name = E.Names(one) or one.name, rank = one.rank }
+        end
+    end
+end
+function E.Takes(key) return E.keys[key] ~= nil end
+function E.KeyFor(action)
+    for _, one in ipairs(reach) do
+        local same
+        if one.kind == "spell" and action.spell and action.kind ~= "macro" then
+            -- without a rank of its own a binding casts the highest, which any rank on a bar stands for
+            same = one.value == action.spell or action.name ~= nil and action.name == one.name
+            if same and one.rank then
+                same = one.rank == Readable(C_Spell and C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(action.spell))
+            end
+        elseif one.kind == "item" then same = action.item == one.value
+        elseif one.kind == "macro" then same = action.kind == "macro" and action.text == one.value end
+        if same then return one.key end
+    end
 end
 
 local buttons, owner, ready, waiting, given = {}, nil, false, false, ""
@@ -133,6 +165,7 @@ function Refresh()
         if not same then SetOverrideBindingClick(owner, true, entry.key, button:GetName()) end
         E.keys[entry.key] = entry
     end
+    Reach(list, keys)
     for i = #keys + 1, #buttons do
         buttons[i]:SetAttribute("type", nil)
         buttons[i]:SetAttribute("macro", nil)
@@ -247,7 +280,7 @@ R:On("PLAYER_LOGIN", function()
     Refresh()
     -- names and ranks arrive with the spellbook; a talent group switch changes which bindings load
     for _, event in ipairs({ "SPELLS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE",
-        "TRAIT_CONFIG_UPDATED" }) do
+        "CHARACTER_POINTS_CHANGED", "TRAIT_CONFIG_UPDATED" }) do
         R:On(event, E.OnSpells)
     end
 end)

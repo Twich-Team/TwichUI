@@ -87,6 +87,14 @@ local function GameFrames()
     local out = {}
     for i = 1, 5 do out[#out + 1] = _G["CompactPartyFrameMember" .. i] end
     for i = 1, 40 do out[#out + 1] = _G["CompactRaidFrame" .. i] end
+    for group = 1, 8 do   -- a raid kept in its groups
+        for i = 1, 5 do out[#out + 1] = _G["CompactRaidGroup" .. group .. "Member" .. i] end
+    end
+    -- the portrait party frames, shown unless "raid-style party frames" is on
+    local pool = PartyFrame and PartyFrame.PartyMemberFramePool
+    if pool then
+        for frame in pool:EnumerateActive() do out[#out + 1] = frame end
+    end
     return out
 end
 
@@ -110,5 +118,5 @@ end
 
 -- The game makes its group frames as a group forms.
 R:On("GROUP_ROSTER_UPDATE", function()
-    if Bind.ForFrames() and not InCombatLockdown() then R.BindingEngine.Refresh() end
+    if Bind.ForFrames() then R.BindingEngine.Refresh() end   -- in combat it waits for the end
 end)

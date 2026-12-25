@@ -7,7 +7,9 @@
 --   B.Bar("bar1")       a bar's records in order
 --   B.Each(fn)          fn(record) for every one
 --   B.Slot(record)      the action slot it shows now (a paged bar's changes), or nil
---   B.Action(record)    { slot, kind = "spell"|"macro"|"item"|..., id, spell, item, name }, or nil when it is empty
+--   B.Action(record)    { slot, kind = "spell"|"macro"|"item"|..., id, spell, item, name, text = a macro's name }, or nil
+--                       when it is empty
+--   B.Holds(slot)       the same for an action slot
 --   B.OnChange(fn)      fn(what, record): "added", "content" (what it holds or shows changed), "gone" (all, no record)
 
 local R = TwichUI
@@ -72,7 +74,9 @@ function B.Action(record)
         local kind, spell = record.reads()
         return kind and Named({ kind = kind, id = Plain(spell), spell = Plain(spell) }) or nil
     end
-    local slot = B.Slot(record)
+    return B.Holds(B.Slot(record))
+end
+function B.Holds(slot)
     if not (slot and GetActionInfo) then return nil end
     local kind, id = GetActionInfo(slot)
     kind, id = Plain(kind), Plain(id)
@@ -84,6 +88,7 @@ function B.Action(record)
         out.item = id
     elseif kind == "macro" and id then
         out.spell = GetMacroSpell and Plain((GetMacroSpell(id))) or nil
+        out.text = C_ActionBar and C_ActionBar.GetActionText and Plain(C_ActionBar.GetActionText(slot)) or nil
     end
     return Named(out)
 end

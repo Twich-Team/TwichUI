@@ -73,6 +73,8 @@ cooldown event. `states` draws every state of every look on dark and bright grou
 ## Rules it keeps
 
 - Slots and key bindings stay the game's. Keys are redirected with override bindings, which are never saved.
+- The key text is a slot's own key while it still reaches the slot. If it has none, or a binding (`bindings/`) took it, the
+  text is the key of the binding that casts or uses what the button holds, any rank unless the binding chose one.
 - One provider at a time. Another bar addon that is loaded always wins. EllesmereUI's bars are a separate addon
   (`EllesmereUIActionBars`): choosing TwichUI offers to disable that one for this character and reload, and choosing the
   game offers to enable it again.

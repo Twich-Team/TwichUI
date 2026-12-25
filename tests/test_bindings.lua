@@ -71,6 +71,35 @@ C_Spell.IsSpellHarmful = function() return true end
 Check(Line("spell", { "target", "player" }) == "/cast [@target,exists] Shield; [@player] Shield", "a spell that goes both ways")
 C_Spell = nil
 
+-- on a shared key the one before must not swallow the press
+local function Shared(...)
+    local list = {}
+    for i, one in ipairs({ ... }) do
+        one = Bind.Clean(one) one.id = i list[i] = one
+    end
+    return C.Keys(list, Bind.Me())
+end
+local shield = { kind = "spell", value = 17, name = "Shield", key = "Q", targets = { "target" } }
+local mine = { kind = "spell", value = 139, name = "Renew", key = "Q", targets = { "player" } }
+Check(Shared(shield, mine)[1].macrotext == "/cast [@target,exists] Shield; [@player] Renew", "the next binding is reached")
+shield.combat = "in"
+Check(Shared(shield, mine)[1].macrotext == "/cast [@target,exists,combat] Shield; [@player] Renew", "with a condition too")
+Check(Line("spell", { "player", "target" }) == "/cast [@player] Shield", "nothing is written after myself")
+
+-- the game allows 255 characters: a long name with every target still fits
+local long = { kind = "spell", value = 1, name = "Greater Blessing of Sanctuary", rank = "Rank 2", key = "Q",
+    targets = { "mouseover", "focus", "targettarget", "target", "player" } }
+local packed = Shared(long)[1].macrotext
+Check(#packed <= 255 and packed == "/cast [@mouseover,exists][@focus,exists][@targettarget,exists][@target,exists][@player] "
+    .. "Greater Blessing of Sanctuary(Rank 2)", "conditions share one name when they must")
+long.name = ("x"):rep(80)
+long.targets = { "mouseover", "focus", "targettarget", "target" }
+long.targets[5] = "player"
+long.form, long.stealth, long.combat = 1, true, "out"
+local none, why = Shared(long)
+Check(#none == 0 and why[1][1]:find("Too much"), "what can't fit leaves the key alone")
+C_Spell = nil
+
 ---------------------------------------------------------------------------
 -- Engine and click-casting
 ---------------------------------------------------------------------------
@@ -121,8 +150,29 @@ Check(bound == before and not bound.G and R.BindingEngine.status == "waiting", "
 combat = false
 events.PLAYER_REGEN_ENABLED()
 Check(bound.G, "it applies afterwards")
+-- what TwichUI's bars ask: which key casts what a button holds, and whether a slot's own key still reaches it
+local E = R.BindingEngine
+Check(E.KeyFor({ kind = "spell", spell = 17, name = "Shield" }) == "G", "a spell's key")
+Check(E.KeyFor({ kind = "spell", spell = 592, name = "Shield" }) == "G", "for any rank, as the highest is cast")
+Check(not E.KeyFor({ kind = "spell", spell = 5, name = "Nothing" }) and not E.KeyFor({ kind = "macro", spell = 17, name = "Shield", text = "Mine" }),
+    "nothing for another spell, or for a macro that only looks like it")
+Check(E.KeyFor({ kind = "item", item = 2455 }) == "F" and E.Takes("G") and not E.Takes("CTRL-G"), "an item's key; a key is taken as it is bound")
+C_Spell = { GetSpellSubtext = function(id) return id == 17 and "Rank 1" or "Rank 2" end }
+Put({ kind = "spell", value = 17, name = "Barrier", rank = "Rank 1", key = "CTRL-G" })
+Put({ kind = "macro", value = "Mine", key = "ALT-G" })
+Check(E.KeyFor({ kind = "spell", spell = 17, name = "Barrier" }) == "G" and not E.KeyFor({ kind = "spell", spell = 18, name = "Barrier" }),
+    "a chosen rank is that rank only")
+Check(E.KeyFor({ kind = "macro", text = "Mine" }) == "ALT-G", "a macro by its name")
+C_Spell = nil
+combat = true
+Bind.Delete(Bind.List()[#Bind.List()].id)
+Check(E.KeyFor({ kind = "macro", text = "Mine" }) == "ALT-G", "in combat it says what the keys still do")
+combat = false
+events.PLAYER_REGEN_ENABLED()
+Check(not E.KeyFor({ kind = "macro", text = "Mine" }), "and then what they do now")
 Bind.SetFlag("off", true)
 Check(next(bound) == nil, "off gives every key back")
+Check(not E.KeyFor({ kind = "spell", spell = 17, name = "Shield" }) and not E.Takes("G"), "and the bars show none")
 
 ---------------------------------------------------------------------------
 -- Groups, unknown spells, sharing and bad imports
@@ -135,7 +185,6 @@ Bind.SetGroup("Healing", false)
 Check(not bound.F and Bind.List()[1].off == nil, "a group gives its keys back and keeps its bindings")
 Bind.SetGroup("Healing", true)
 Check(bound.F, "and takes them again")
-local E = R.BindingEngine
 C_SpellBook = { IsSpellKnown = function(id) return id == 139 end }
 Check(E.Missing(Bind.List()[1]) == nil, "a learned spell")
 Check(E.Missing({ kind = "spell", value = 999, name = "Nope" }) == "You haven't learned this spell.", "an unlearned one is said")
@@ -359,5 +408,16 @@ local Words = R.BindingEngine.ActionWords
 Check(Words("CLICK PolestarStepButton:RightButton") == "Polestar" and Words("CLICK OtherThing:x") == "another add-on's button"
     and Words("SPELL Renew") == "Renew", "a game binding in plain words")
 C_AddOns.GetNumAddOns, C_AddOns.GetAddOnInfo = nil, nil
+
+-- every frame the game shows a group on
+TwichUIDB.ui.bindings = nil
+R.Bindings.Put({ kind = "spell", value = 17, name = "Shield", key = "SHIFT-BUTTON3", targets = { "mouseover" }, frames = true })
+local portrait, grouped = CreateFrame("Button"), CreateFrame("Button")
+PartyFrame = { PartyMemberFramePool = { EnumerateActive = function() return next, { [portrait] = true } end } }
+_G.CompactRaidGroup2Member3 = grouped
+R.BindingClicks.Apply(R.Bindings.List())
+Check(portrait:GetAttribute("shift-type3") == "macro" and grouped:GetAttribute("shift-type3") == "macro",
+    "portrait party frames and a grouped raid are click-cast on")
+PartyFrame, _G.CompactRaidGroup2Member3 = nil, nil
 
 print("test_bindings: " .. checks .. " checks PASSED")

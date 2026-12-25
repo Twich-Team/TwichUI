@@ -119,6 +119,15 @@ for _, e in ipairs(c.TwichUIChronicleDB.chars["Rich - Forever"].entries) do if e
 assert(noted, "the Chronicle note is there")
 assert(P.Report().lost == 0 and not heard(c, "reset or set aside"), "an ordinary upgrade loses and says nothing")
 
+-- Action bars came with 2.7: a save from before them keeps the bars it has until the player chooses TwichUI's.
+assert(fixture.TwichUIDB.modules.actionBars == nil and db.modules.actionBars == false and not R:Enabled("actionBars"),
+  "an updating player keeps their bars")
+assert(not Boot("New").TwichUI:Enabled("actionBars"), "and so does a new one")
+db.profiles.Older = { modules = { media = true }, ui = {} }   -- stored by an earlier version, so it has no such switch
+assert(PF.Switch("Older") and not R:Enabled("actionBars"), "switching to a profile from before them leaves them off")
+assert(PF.Switch("Default"))
+db.profiles.Older = nil
+
 -- The step is repeatable: run on its own result, it changes nothing.
 local again = copy(db)
 P.STEPS[2](again)

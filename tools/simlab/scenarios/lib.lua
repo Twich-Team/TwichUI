@@ -279,3 +279,13 @@ function Lab.Finish()
     Say("done", "steps=" .. Lab.steps, "simSeconds=" .. Lab.simSeconds, "passed=" .. Lab.passed, "failed=" .. Lab.failed,
         "aborted=" .. tostring(Lab.aborted == true), "stopped=" .. tostring(Lab.stopped == true))
 end
+
+-- The simulator gives every frame SetText; the game does not, and a page that calls it on a plain frame dies there.
+if CreateFrame then   -- the offline tests load this file without a client
+    local methods = getmetatable(CreateFrame("Frame")).__index
+    local real = methods.SetText
+    methods.SetText = function(self, ...)
+        if self:GetObjectType() == "Frame" then error("SetText on a plain frame, which the game doesn't have", 2) end
+        return real(self, ...)
+    end
+end
