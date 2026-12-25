@@ -17,6 +17,9 @@
 | Glows, States, Movement | button highlights, the trim's light states, easing and timing |
 | Places, Sound, Presets | how bars fade by place (simulated), sound gaps, the three presets and reduced motion |
 
+Simulator pictures of both are in the project files under `living-forge/review/` (`studio-stage.png`,
+`studio-layers-tab.png`).
+
 Nothing on these tabs is saved; Reset to shipped on the Layers tab, or leaving the page, drops it.
 
 ## Putting new art in
