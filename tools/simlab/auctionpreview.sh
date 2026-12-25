@@ -106,6 +106,8 @@ done
 fixture wrong '{ wrongAt = "Browse default" }'
 repo_before="$(git -C "$REPO" status --porcelain --ignored)"
 status=0
+simlab_views "shell replay small shopping sell owned market marketbridge wrong"
+SIMLAB_STAGE_ONCE=1
 selection=()
 read -r -a selection <<< "${SIMLAB_ONLY:-}"
 # Validate before native launches; the verdict uses exactly this same catalog.
@@ -116,14 +118,20 @@ from auctionpreview_verdict import select
 print(' '.join(select(sys.argv[2:])))
 PYSELECT
 )"
+one() {  # name width height
+  set +e
+  timeout 280 "$SIMLAB_DIR/sim.sh" --no-saved-vars --addons-path "$ROOT" --exec-lua "@$LAB/fixtures/auctionpreview-$1.lua" screenshot --png -o "$RUN/$1.png" --width "$2" --height "$3" > "$RUN/$1.stdout" 2> "$RUN/$1.stderr"
+  echo $? > "$RUN/$1.code"
+}
+simlab_stage
 for name in $poses; do
-  simlab_stage
   width=1600; height=1200
   if [[ "$name" = small || "$name" = shoppingsmall || "$name" = sellsmall || "$name" = ownedsmall || "$name" = marketsmall ]]; then width=1000; height=700; fi
-  set +e
-  timeout 280 "$SIMLAB_DIR/sim.sh" --no-saved-vars --addons-path "$ROOT" --exec-lua "@$LAB/fixtures/auctionpreview-$name.lua" screenshot --png -o "$RUN/$name.png" --width "$width" --height "$height" > "$RUN/$name.stdout" 2> "$RUN/$name.stderr"
-  code=$?
-  set -e
+  simlab_pool one "$name" "$width" "$height"
+done
+simlab_drain
+for name in $poses; do
+  code="$(cat "$RUN/$name.code" 2>/dev/null || echo 1)"
   echo "simulator exit status: $name $code"
   [ "$code" -eq 0 ] || status="$code"
 done

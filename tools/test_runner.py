@@ -408,6 +408,8 @@ def main(argv=None):
             env = simulator_env(tmp, args.profile)
             if args.measure:
                 env['SIMLAB_METRICS'] = '1'
+            if args.tier == 'release':
+                env['SIMLAB_ALL'] = '1'   # once before a release every view runs; otherwise the slow suites run a short set
             if worker is not None:
                 env['SIMLAB_WORKER'] = str(worker)
             cmd = (['bash', 'tools/simlab/tests/lab_guard.sh'] if spec['script'] == 'lab-guard' else

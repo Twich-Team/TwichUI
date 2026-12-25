@@ -38,6 +38,8 @@ set -euo pipefail
 
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+simlab_views "overview craft opps shop design small advisor ledger wrong"
+SIMLAB_STAGE_ONCE=1
 selection=()
 read -r -a selection <<< "${SIMLAB_ONLY:-}"
 for pose in "${selection[@]}"; do
@@ -111,18 +113,20 @@ fixture wrong "{ view = \"craft\", wrongAt = \"$WRONG_AT\" }"
 
 repo_before="$(git -C "$REPO" status --porcelain --ignored)"
 status=0
-launch() {  # name command...
+one() {  # name command...
   local name="$1"; shift
-  case " ${SIMLAB_ONLY:-$name} " in *" $name "*) ;; *) return 0 ;; esac
-  simlab_stage
-  [ -d "$ROOT/TwichUI_Workshop" ] || { echo "simlab: TwichUI_Workshop is not in the root" >&2; exit 2; }
   set +e
   timeout 280 "$SIMLAB_DIR/sim.sh" --no-saved-vars --addons-path "$ROOT" --exec-lua "@$LAB/fixtures/workshop-$name.lua" "$@" \
     > "$RUN/$name.stdout" 2> "$RUN/$name.stderr"
-  local code=$?
-  set -e
-  echo "simulator exit status: $name $code"
-  [ "$code" -eq 0 ] || status="$code"
+  echo $? > "$RUN/$name.code"
+}
+launched=()
+launch() {  # name command...
+  case " ${SIMLAB_ONLY:-$1} " in *" $1 "*) ;; *) return 0 ;; esac
+  [ "${#launched[@]}" -gt 0 ] || simlab_stage
+  [ -d "$ROOT/TwichUI_Workshop" ] || { echo "simlab: TwichUI_Workshop is not in the root" >&2; exit 2; }
+  launched+=("$1")
+  simlab_pool one "$@"
 }
 
 launch overview screenshot --png -o "$RUN/overview.png" --width 1600 --height 1200
@@ -171,6 +175,12 @@ launch ledgerauctionsmall screenshot --png -o "$RUN/ledgerauctionsmall.png" --wi
 for pose in ledgerhover ledgersparse ledger90 ledgerexpand ledgerbig; do launch "$pose" screenshot --png -o "$RUN/$pose.png" --width 1600 --height 1200; done
 launch wrong dump-tree --visible-only
 
+simlab_drain
+for name in "${launched[@]}"; do
+  code="$(cat "$RUN/$name.code" 2>/dev/null || echo 1)"
+  echo "simulator exit status: $name $code"
+  [ "$code" -eq 0 ] || status="$code"
+done
 echo "artifacts: $RUN"
 repo_after="$(git -C "$REPO" status --porcelain --ignored)"
 leak=0
