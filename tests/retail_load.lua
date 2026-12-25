@@ -344,12 +344,16 @@ local function Step(what, fn)
     for i, fault in ipairs(R.RecentFaults) do Problem(what .. ": " .. fault) R.RecentFaults[i] = nil end
 end
 
-c.TwichUIDB = { modules = { actionBars = true } }
+c.TwichUIDB = { modules = { actionBars = true, partyPins = true } }
 local R = c.TwichUI
 c.LOADED["!!!TwichUI"] = true
 Step("ADDON_LOADED", function() c.FireEvent("ADDON_LOADED", "!!!TwichUI") end)
 Step("PLAYER_LOGIN", function() c.FireEvent("PLAYER_LOGIN") end)
 Step("PLAYER_ENTERING_WORLD", function() c.FireEvent("PLAYER_ENTERING_WORLD", true, false) end)
+-- saved data from an older copy starts with its features off; then the player turns the bars on
+if R:Enabled("actionBars") or R:Enabled("partyPins") then Problem("older saved switches were left on") end
+if not (c.TwichUIDB.retailHarness and c.TwichUIDB.retailHarness.before.partyPins) then Problem("the old switches were not kept") end
+Step("bars on", function() R:SetEnabled("actionBars", true) end)
 Step("events", function()
     for _, e in ipairs({ "UPDATE_BINDINGS", "ACTIONBAR_SHOWGRID", "ACTIONBAR_HIDEGRID", "UPDATE_SHAPESHIFT_FORMS",
         "UPDATE_SHAPESHIFT_COOLDOWN", "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_UPDATE_COOLDOWN", "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW",

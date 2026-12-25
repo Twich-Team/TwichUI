@@ -8,7 +8,10 @@ Forever stays the final check. Nothing here has been run in a game yet.
 From the WSL checkout: `python3 tools/deploy_dev.py --retail --dry-run`, then without `--dry-run` (`--forever`, `--all`
 likewise; `--wow-root` if the game is not found). Retail has its own `WTF` folder, so settings and captures never mix with
 Forever's. Restart the game after the first deploy. Retail's build has the action bars, key bindings, radial menu, settings,
-Diagnostics and the Developer Lab, with every switch off. Turn the bars on with `/tui bars on`.
+Diagnostics and the Developer Lab, with every switch off. Turn the bars on with `/tui bars on`. If an older TwichUI copy
+left settings in Retail, the switches on in the current profile are turned off once, and their old values are kept.
+Older leftover folders (TwichUI_Layouts, TwichUI_LayoutWizard, TwichUI_NavData) load only on request, and nothing in this
+build asks for them; disable them in the addon list if you like.
 
 What differs between the clients: [compat/SUMMARY.md](compat/SUMMARY.md).
 
