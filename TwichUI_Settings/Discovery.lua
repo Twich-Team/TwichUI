@@ -6,7 +6,7 @@ local D = { VERSION = 1, RELEASE = "2.6" }
 R.SettingsDiscovery = D
 
 D.entries = {
-    { id = "2.7-action-bars", kind = "New", page = "actionBars", icon = "barGlows", title = "Action Bars",
+    { id = "2.7-action-bars", kind = "New", page = "actionBars", icon = "reminderShow", title = "Action Bars",
         description = "TwichUI's own action bars, with your spells and keys as they are. Off until you choose them." },
     { id = "2.6-support", kind = "New", page = "support", icon = "troubleshooting", title = "Support Center",
         description = "See errors TwichUI ran into and send one to a friend with a single click." },

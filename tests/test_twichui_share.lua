@@ -154,7 +154,7 @@ do
     return false
   end
   -- a saved table whose contents a custom group shares as a whole (not field by field): the group, by the table's name
-  local CUSTOM_UI = { classBarsOverrides = "classBarsOverrides", markerOrder = "markerOrder" }
+  local CUSTOM_UI = { classBarsOverrides = "classBarsOverrides", markerOrder = "markerOrder", actionBars = "actionBars" }
   local function CustomUi(sub)
     local g = CUSTOM_UI[sub] and TC.Group(CUSTOM_UI[sub])
     return g ~= nil and g.custom ~= nil

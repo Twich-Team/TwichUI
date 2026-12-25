@@ -179,7 +179,7 @@ local function Build()
 end
 
 K.Page({
-    key = "actionBars", name = "Action Bars", nav = "Action Bars", icon = "barGlows", group = "interface", order = 7,
+    key = "actionBars", name = "Action Bars", nav = "Action Bars", icon = "reminderShow", group = "interface", order = 7,
     description = "TwichUI's own action bars: which ones, where and how they look.",
     keywords = "effects proc glow shimmer press sound action bars bar buttons stance pet extra page hide fade mouseover combat size spacing rows keybind hotkey count macro cooldown border frame ellesmere bartender",
     overview = { label = "Action Bars", tip = "TwichUI's own action bars, with your spells and keys as they are.", status = Status },
