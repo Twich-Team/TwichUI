@@ -1,11 +1,12 @@
 -- TwichUI action bars: putting the game's own bars out of the way, and giving them back. Out of combat only, and only
 -- after TwichUI's bars were built and checked (Bars.lua). Nothing is unregistered, rewritten or destroyed.
 --
---   * Bars 2 to 8 are parked under a hidden frame. Their own Show and Hide keep working, they are just not on screen, so
+--   * Bars 2 to 8, and the stance and pet bars, are parked under a hidden frame. Their own Show and Hide keep working, they are just not on screen, so
 --     the game never has a protected call refused because of TwichUI.
 --   * The main bar keeps its place in the game's own chain (vehicles and special bars switch through it) and is only
 --     made see-through and deaf to the mouse. The game shows it again by itself, so its opacity is repeated then.
---   * The stance, pet, possess and vehicle bars, the micro menu, the bags and the experience bar are never touched.
+--   * The possess and vehicle bars, the extra action button, the micro menu, the bags and the experience bar are never
+--     touched.
 
 local R = TwichUI
 local T = { hidden = false }
@@ -42,7 +43,7 @@ function T.Hide()
     if T.hidden then return true end
     T.hidden = true
     for _, bar in ipairs(R.ActionBars.BARS) do
-        local frame = _G[bar.native]
+        local frame = bar.native and _G[bar.native]
         if frame and bar.pages then
             opacity = frame:GetAlpha()
             DeafenAll(frame)

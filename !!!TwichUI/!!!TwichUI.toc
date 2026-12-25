@@ -530,7 +530,9 @@ actionbars\Config.lua
 actionbars\Registry.lua
 actionbars\Library.lua
 actionbars\Look.lua
+actionbars\Small.lua
 actionbars\Bars.lua
+actionbars\Fade.lua
 actionbars\Takeover.lua
 actionbars\Main.lua
 

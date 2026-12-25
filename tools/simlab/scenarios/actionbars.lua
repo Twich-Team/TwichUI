@@ -87,6 +87,33 @@ Lab.Step("settings", function()
     A.Set("bar1", "size", 40)
 end)
 
+Lab.Step("every kind of bar", function()
+    A.Set("bar9", "enabled", "on")
+    Check("construct", "an extra bar is made when turned on", true, S.headers.bar9 ~= nil and S.headers.bar9:IsShown())
+    Check("construct", "its slots", 13, B.Slot(B.Get("bar9.1")))
+    Lab.Say("stances", GetNumShapeshiftForms(), "pet bar", tostring(PetHasActionBar and PetHasActionBar()))
+    if GetNumShapeshiftForms() > 0 then
+        Check("construct", "stance buttons are protected", true, (B.Get("stance.1").button:IsProtected()))
+    end
+    Check("construct", "pet bar is made", 10, #B.Bar("pet"))
+    -- the simulator's macro conditions do not know every word; where it knows this one, the bar must follow it
+    if SecureCmdOptionParse("[nopet] none; some") == (UnitExists("pet") and "some" or "none") then
+        Check("state", "no pet, no pet bar", UnitExists("pet") and true or false, S.headers.pet:IsShown())
+    else Lab.Say("not known to the simulator", "[nopet]") end
+    A.Set("bar2", "enabled", "on")
+    A.Set("bar2", "frame", "brass")
+    A.Set("bar2", "plate", "panel")
+    A.Set("bar9", "frame", "class")
+    A.Set("bar9", "fade", "mouse")
+    A.Set("bar9", "restOpacity", 40)
+    Check("state", "a bar that waits for the pointer is dim", 40, math.floor(S.headers.bar9:GetAlpha() * 100 + 0.5))
+    A.Set("bar2", "show", "combat")
+    Check("state", "a combat bar is away in peace", false, S.headers.bar2:IsShown())
+    A.Set("bar2", "show", "always")
+    Lab.Settle(0.3)
+    Check("state", "and back", true, S.headers.bar2:IsShown())
+end)
+
 if view == "back" then
     Lab.Step("and back to the game's", function()
         Check("interact", "chosen", true, (A.Choose("game")))
@@ -110,6 +137,17 @@ elseif view == "owner" then
         R:OpenSettings("interfaceOwnership")
         Lab.Settle(1)
         Check("state", "provider", "twichui", R.ActionBars.status == "running" and "twichui" or "?")
+    end)
+elseif view == "settings" or view == "design" then
+    Lab.Step("settings", function()
+        A.Set("bar9", "enabled", "off")
+        R:OpenSettings("actionBars")
+        Lab.Settle(1)
+        if view == "design" then
+            local w = R.SettingsCenter.Workspace()
+            Check("interact", "designer opens", true, w ~= nil and w.review.design("whole") and true or false)
+            Lab.Settle(1)
+        end
     end)
 end
 Lab.Finish()

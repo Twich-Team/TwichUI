@@ -1,0 +1,106 @@
+-- TwichUI action bars: a bar's opacity, and dimming it while it isn't needed. Opacity is not protected, so this works in a
+-- fight; whether a bar is there at all is the game's own secure visibility (Bars.lua). The client runs the fade: there
+-- is no OnUpdate. A dimmed bar still takes the pointer, which is what brings it back; its keys always work.
+--
+--   F.Apply(id)     reads the bar's settings and settles it; after a change
+--   F.Hold(on)      every bar at full opacity (an action on the pointer needs somewhere to go)
+
+local R = TwichUI
+local A, B, S = R.ActionBars, R.ActionButtons, R.ActionBarFrames
+local F = {}
+R.ActionBarFade = F
+
+local IN, OUT, LINGER = 0.12, 0.35, 0.25   -- seconds
+local bars, held, listening = {}, false, false
+
+local function Reduced() return not R.Look.Motion.Enabled() end
+
+local function Target(state)
+    if state.mode == "never" or held or state.over or (state.mode == "combat" and state.combat) then return state.full end
+    return state.rest
+end
+local function Settle(state, now)
+    local target = Target(state)
+    if state.target == target and not now then return end
+    state.target = target
+    local from = state.header:GetAlpha()
+    state.group:Stop()
+    state.header:SetAlpha(target)
+    if now or Reduced() or math.abs(from - target) < 0.01 or not state.header:IsVisible() then return end
+    state.anim:SetFromAlpha(from)
+    state.anim:SetToAlpha(target)
+    state.anim:SetDuration(target > from and IN or OUT)
+    state.group:Play()
+end
+
+-- Leaving one button for the next one is not leaving the bar.
+local function Look(state)
+    state.waiting = false
+    local over = state.header:IsMouseOver()
+    if over then
+        state.over = true
+        state.waiting = true
+        C_Timer.After(LINGER, state.look)
+    else state.over = false end
+    Settle(state)
+end
+local function OnEnter(self)
+    local record = B.Of(self)
+    local state = record and bars[record.bar]
+    if not state or state.mode == "never" then return end
+    state.over = true
+    Settle(state)
+end
+local function OnLeave(self)
+    local record = B.Of(self)
+    local state = record and bars[record.bar]
+    if not state or state.mode == "never" or state.waiting then return end
+    state.waiting = true
+    C_Timer.After(LINGER, state.look)
+end
+
+local function OnCombat(event)
+    for _, state in pairs(bars) do
+        state.combat = event == "PLAYER_REGEN_DISABLED"
+        if state.mode == "combat" then Settle(state) end
+    end
+end
+local function Listen(on)
+    if listening == on then return end
+    listening = on
+    for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+        if on then R:On(event, OnCombat) else R:Off(event, OnCombat) end
+    end
+end
+
+function F.Apply(id)
+    local header = S.headers[id]
+    if not header then return end
+    local state = bars[id]
+    if not state then
+        state = { header = header, combat = UnitAffectingCombat("player") and true or false }
+        state.look = function() Look(state) end
+        state.group = header:CreateAnimationGroup()
+        state.anim = state.group:CreateAnimation("Alpha")
+        for _, record in ipairs(B.Bar(id)) do
+            record.button:HookScript("OnEnter", OnEnter)
+            record.button:HookScript("OnLeave", OnLeave)
+        end
+        bars[id] = state
+    end
+    state.mode, state.full = A.Get(id, "fade"), A.Get(id, "opacity") / 100
+    state.rest = math.min(state.full, A.Get(id, "restOpacity") / 100)
+    Settle(state, true)
+    local any = false
+    for _, one in pairs(bars) do any = any or one.mode == "combat" end
+    Listen(any and B.live)
+end
+
+function F.Hold(on)
+    held = on and true or false
+    for _, state in pairs(bars) do if state.mode ~= "never" then Settle(state) end end
+end
+function F.Stop()
+    Listen(false)
+    held = false
+end

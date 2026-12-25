@@ -55,6 +55,8 @@ end
 --       remove(id)          optional
 --       move(id, before)    optional: only when the runtime keeps an order
 --       movable(id)         optional
+--       removable(id)       optional: false keeps a remove control off an element that must stay
+--       current()           optional: the element the list marks when a part without one of its own is selected
 --       listed(id)          optional catalogue filter; with filterLabel
 --       title, intro, used, addLabel, removeLabel, filterLabel
 --   vertical()         true when the composition runs top to bottom
@@ -69,6 +71,8 @@ end
 --   include(row)       limits the page's rows to the ones this editor presents
 --   extra              row ids from other pages shown with the behaviour rows
 --   scenarios          optional sample situations to look at: { list = { { key, label }, ... }, get(), set(key) }
+--   parts              { { object, label }, ... }  objects with settings that are not always drawn; "Select part" lists them
+--   onSelect(key, element)  after every selection, before anything is redrawn
 --   onHide()
 function S.VisualEditor(w, spec)
     w.hasWorkspace, w.contextualSettings = true, true
@@ -79,6 +83,8 @@ function S.VisualEditor(w, spec)
     local stage, view, bar, context, library, inspector, stack, behaviour, tabs, crumbs, title, detail, refresh, drag
     local parts, partByKey, popovers = {}, {}, {}
     local selected, editing, mode, maximized = nil, true, "design", false
+    local standing = {}
+    for _, entry in ipairs(spec.parts or {}) do standing[entry[1]] = entry[2] end
 
     local rows, objects, surfaces = {}, {}, {}
     for _, row in ipairs(K.pages[spec.page] and K.pages[spec.page].rows or {}) do
@@ -160,7 +166,7 @@ function S.VisualEditor(w, spec)
         if part then return part.title end
         local id = ElementOf(key)
         if id ~= nil then return E.name(id) end
-        local named = spec.objectName and spec.objectName(key)
+        local named = spec.objectName and spec.objectName(key) or standing[key]
         if named then return named end
         if key == "whole" then return wholeName elseif key == "background" then return "Background" elseif key == "border" then return "Border" end
         return spec.name
@@ -168,6 +174,7 @@ function S.VisualEditor(w, spec)
     local function Select(key)
         local changed = selected ~= key
         selected = key
+        if spec.onSelect then spec.onSelect(key, ElementOf(key)) end
         if changed then for _, p in pairs(popovers) do p.popover:Hide() end end
         refresh()
         if changed then stack:Top(); if S.ReflowText then S.ReflowText() end end
@@ -186,7 +193,7 @@ function S.VisualEditor(w, spec)
     -----------------------------------------------------------------------
     local function Included(id) return (E.state(id)) == true end
     local function Movable(id) return E.move ~= nil and (not E.movable or E.movable(id)) end
-    local function Removable(id) return E.remove ~= nil and Included(id) end
+    local function Removable(id) return E.remove ~= nil and Included(id) and (not E.removable or E.removable(id)) end
     -- The movable elements on the canvas, in the order drawn, each with the rectangle its parts cover.
     local function Units()
         local units, byId = {}, {}
@@ -522,6 +529,7 @@ function S.VisualEditor(w, spec)
             local out = { { label = wholeName, action = function() Select("whole") end } }
             if surfaces.background then out[#out + 1] = { label = ObjectName("background"), action = function() Select("background") end } end
             if surfaces.border then out[#out + 1] = { label = "Border", action = function() Select("border") end } end
+            for _, entry in ipairs(spec.parts or {}) do out[#out + 1] = { label = entry[2], action = function() Select(entry[1]) end } end
             return out
         end, {})
         choose:CloseMenu(); choose:OpenMenu()
@@ -703,12 +711,13 @@ function S.VisualEditor(w, spec)
         stage:Refresh()
         -- a part that is no longer drawn gives way to its element, or to nothing
         if selected and not partByKey[selected] and not selected:match("^element:")
-            and selected ~= "whole" and selected ~= "background" and selected ~= "border" then
+            and selected ~= "whole" and selected ~= "background" and selected ~= "border" and not standing[selected] then
             selected = nil; stage:Select(nil); stage:Refresh()
         end
         bar:Paint()
         if library then
             local id = ElementOf(selected)
+            if id == nil and E.current then id = E.current() end
             library:Paint(function(item)
                 local included, note, drawn = E.state(item)
                 local unavailable = E.listed ~= nil and not E.listed(item)

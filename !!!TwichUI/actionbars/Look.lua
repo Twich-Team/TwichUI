@@ -1,49 +1,90 @@
--- TwichUI action bars: how a button is drawn. The Design Studio's own socket (dark iron, a brass one around an action
--- in use), its cooldown and highlight masks and its lettering, on a gameplay button. The same drawing serves the real
--- bars and Unlock Mode's sample, so what is previewed is what is played with. Textures only: no scripts, no attributes.
+-- TwichUI action bars: how a button is drawn. The Design Studio's own sockets, cooldown and highlight masks and
+-- lettering, on a gameplay button. The same drawing serves the real bars, the settings' bar designer and Unlock Mode, so
+-- what is previewed is what is played with. Textures and lettering only: no scripts, no attributes, no OnUpdate.
+--
+-- Everything takes v, a bar's settings as A.Values(id) gives them.
+--   K.Attach(frame)          the art, once for each frame (a CheckButton of the game's, or K.Cell's)
+--   K.Fit(frame, v)          fits and styles it; after a change of size or look
+--   K.Text(v)                the lettering as three descriptors { font, color, position, justifyH }: key, count, name
+--   K.Letters(frame, v)      puts that lettering on frame.HotKey, .Count and .Name
+--   K.Plate(host, v)         the panel behind a whole bar
+--   K.Cell(parent)           a button to look at: the same parts, nothing to click
+--   K.Sample(parent, id)     { Update(self, v, scene) }: a whole bar of cells
 
 local R = TwichUI
 local D, C, G = R.DesignTheme, R.DesignComponents, R.GameplayLook
 local K = {}
 R.ActionBarLook = K
 
-local SOCKET, ACTIVE = "Gameplay/icon_socket_dark_iron", "Gameplay/icon_socket_antique_brass"
+-- frame setting -> socket art; "class" and "color" tint the brass one without its own color.
+local SOCKETS = { forged = "Gameplay/icon_socket_dark_iron", brass = "Gameplay/icon_socket_antique_brass",
+    minimal = "Gameplay/icon_socket_minimal_charcoal", class = "Gameplay/icon_socket_antique_brass", color = "Gameplay/icon_socket_antique_brass" }
+local ACTIVE = "Gameplay/icon_socket_antique_brass"
 local INSET = 6 / 64          -- the socket art's rim, as the Design Studio's socket insets its icon
 local BASE = 40               -- the button size the lettering's design sizes are meant for
+K.OUT_OF_RANGE, K.NO_POWER, K.UNUSABLE = { 0.8, 0.1, 0.1 }, { 0.5, 0.5, 1.0 }, { 0.4, 0.4, 0.4 }   -- the library's own
+
 local context
 local function Context()
     context = context or D.New()
     return context
 end
 
--- The lettering, scaled with the button but never below what can be read.
-local function Letter(size, color, flags)
-    local spec = D.Tokens.typography.gameplayValue
-    local points = math.max(10, math.floor(spec.size * size / BASE + 0.5))
-    return { font = { font = D.Font(spec.font), size = points, flags = flags or "OUTLINE" },
-        color = { Context():Color(color) } }
-end
-function K.Text(size)
-    local hotkey, count, name = Letter(size, "supportText"), Letter(size, "titleText"), Letter(size * 0.8, "supportText")
-    hotkey.position = { anchor = "TOPRIGHT", relAnchor = "TOPRIGHT", offsetX = -4, offsetY = -4 }
-    hotkey.justifyH = "RIGHT"
-    count.position = { anchor = "BOTTOMRIGHT", relAnchor = "BOTTOMRIGHT", offsetX = -4, offsetY = 4 }
-    count.justifyH = "RIGHT"
-    name.position = { anchor = "BOTTOM", relAnchor = "BOTTOM", offsetX = 0, offsetY = 4 }
-    name.justifyH = "CENTER"
-    return hotkey, count, name
+local function Rgb(argb)
+    return tonumber(argb:sub(3, 4), 16) / 255, tonumber(argb:sub(5, 6), 16) / 255, tonumber(argb:sub(7, 8), 16) / 255
 end
 
+---------------------------------------------------------------------------
+-- Lettering
+---------------------------------------------------------------------------
+local function Face(v)
+    local own = D.Font(D.Tokens.typography.gameplayValue.font)
+    if v.font == "default" or not (R.MenuStyle and R.MenuStyle.Fonts) then return own end
+    return (R.MenuStyle.Fonts.Resolve(v.font, own)) or own
+end
+local SIDE = { TOPLEFT = { 4, -4, "LEFT" }, TOP = { 0, -4, "CENTER" }, TOPRIGHT = { -4, -4, "RIGHT" }, CENTER = { 0, 0, "CENTER" },
+    BOTTOMLEFT = { 4, 4, "LEFT" }, BOTTOM = { 0, 4, "CENTER" }, BOTTOMRIGHT = { -4, 4, "RIGHT" } }
+-- Scaled with the button, but never below what can be read.
+local function Letter(v, label, design)
+    local points = math.max(9, math.floor(design * v.size / BASE * v[label .. "Size"] / 100 + 0.5))
+    local corner = v[label .. "Corner"]
+    local side = SIDE[corner]
+    local r, g, b = Rgb(v[label .. "Color"])
+    return { font = { font = Face(v), size = points, flags = v.outline == "NONE" and "" or v.outline }, color = { r, g, b },
+        position = { anchor = corner, relAnchor = corner, offsetX = side[1], offsetY = side[2] }, justifyH = side[3] }
+end
+function K.Text(v)
+    local design = D.Tokens.typography.gameplayValue.size
+    return Letter(v, "key", design), Letter(v, "count", design), Letter(v, "name", design * 0.8)
+end
+local function Write(region, frame, letter, width)
+    if not region then return end
+    region:SetFont(letter.font.font, letter.font.size, letter.font.flags)
+    region:SetVertexColor(letter.color[1], letter.color[2], letter.color[3])
+    region:SetJustifyH(letter.justifyH)
+    region:ClearAllPoints()
+    region:SetPoint(letter.position.anchor, frame, letter.position.relAnchor, letter.position.offsetX, letter.position.offsetY)
+    if width then region:SetWidth(width) end
+end
+function K.Letters(frame, v)
+    local key, count, name = K.Text(v)
+    Write(frame.HotKey, frame, key)
+    Write(frame.Count, frame, count)
+    Write(frame.Name, frame, name, v.size - 6)
+end
+
+---------------------------------------------------------------------------
+-- The button
+---------------------------------------------------------------------------
 local function Over(texture, anchor)
     texture:ClearAllPoints()
     texture:SetAllPoints(anchor)
 end
 
--- Puts the socket art on a frame with an icon texture. Once for each frame.
 function K.Attach(frame)
     if frame.twichSocket then return end
     frame.twichBed = G.Art(frame, "Materials/charcoal_panel", "BACKGROUND", -8)
-    frame.twichSocket = G.Art(frame, SOCKET, "OVERLAY", -1)
+    frame.twichSocket = G.Art(frame, SOCKETS.forged, "OVERLAY", -1)
     if frame.IconMask then frame.icon:RemoveMaskTexture(frame.IconMask) end
     for _, key in ipairs({ "SlotBackground", "SlotArt", "NormalTexture" }) do
         if frame[key] then frame[key]:SetAlpha(0) end
@@ -60,63 +101,200 @@ function K.Attach(frame)
         frame.CheckedTexture:SetBlendMode("BLEND")
         frame.CheckedTexture:SetDrawLayer("OVERLAY", 0)
     end
-    if frame.cooldown then
-        frame.cooldown:SetDrawEdge(false)
-        frame.cooldown:SetSwipeTexture(D.Asset("Gameplay/cooldown_mask"), 0, 0, 0, 0.72)
-    end
 end
 
--- Fits the art to the frame's size, on whole screen pixels. After every change of size.
-function K.Fit(frame, size)
+local function ClassColor()
+    local class = select(2, UnitClass("player"))
+    if class and not (issecretvalue and issecretvalue(class)) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class] then
+        local c = RAID_CLASS_COLORS[class]
+        return c.r, c.g, c.b
+    end
+    return 1, 1, 1
+end
+
+function K.Fit(frame, v)
     local ppu = D.PixelsPerUnit(frame)
-    local inset = math.ceil(size * INSET * ppu) / ppu
-    local icon = frame.icon
+    local plain = v.frame == "none"
+    local inset = plain and 0 or math.ceil(v.size * INSET * ppu) / ppu
+    local icon, cut = frame.icon, v.zoom / 100
     icon:ClearAllPoints()
     icon:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
     icon:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    icon:SetTexCoord(cut, 1 - cut, cut, 1 - cut)
     Over(frame.twichBed, icon)
-    C.SquareArt(Context(), frame.twichSocket, frame, SOCKET, false)
+    local socket = frame.twichSocket
+    socket:SetShown(not plain)
+    if not plain then
+        C.SquareArt(Context(), socket, frame, SOCKETS[v.frame], false)
+        local r, g, b = 1, 1, 1
+        if v.frame == "class" then r, g, b = ClassColor() elseif v.frame == "color" then r, g, b = Rgb(v.frameColor) end
+        socket:SetDesaturated(v.frame == "class" or v.frame == "color")
+        socket:SetVertexColor(r, g, b)
+    end
     for _, key in ipairs({ "HighlightTexture", "Border", "Flash" }) do
         if frame[key] then Over(frame[key], icon) end
     end
-    for _, key in ipairs({ "PushedTexture", "CheckedTexture", "NewActionTexture", "SpellHighlightTexture" }) do
+    for _, key in ipairs({ "PushedTexture", "CheckedTexture", "NewActionTexture", "SpellHighlightTexture", "AutoCastOverlay" }) do
         if frame[key] then Over(frame[key], frame) end
     end
     for _, key in ipairs({ "cooldown", "chargeCooldown", "lossOfControlCooldown" }) do
         if frame[key] then Over(frame[key], icon) end
     end
+    if frame.cooldown then
+        frame.cooldown:SetDrawEdge(v.edge)
+        frame.cooldown:SetSwipeTexture(D.Asset("Gameplay/cooldown_mask"), 0, 0, 0, v.swipe / 100)
+    end
 end
 
--- Unlock Mode's sample of a bar: the player's own icons in the same sockets, nothing to click.
-function K.Sample(parent, id)
+-- Whether cooldowns count down in numbers: true, false, or nil for the game's own setting.
+function K.Numbers(v)
+    if v.numbers == "game" then return nil end
+    return v.numbers == "on"
+end
+
+---------------------------------------------------------------------------
+-- The panel behind a bar: a frame of TwichUI's own under the buttons, made the first time a bar wants one.
+---------------------------------------------------------------------------
+function K.Plate(host, v)
+    local plate = host.twichPlate
+    if v.plate == "none" then
+        if plate then plate:Hide() end
+        return
+    end
+    if not plate then
+        plate = CreateFrame("Frame", nil, host)
+        plate:SetFrameLevel(math.max(0, host:GetFrameLevel() - 1))
+        plate:EnableMouse(false)
+        C.Floating(Context(), plate, plate)
+        host.twichPlate = plate
+    end
+    plate:ClearAllPoints()
+    plate:SetPoint("TOPLEFT", host, "TOPLEFT", -v.platePadding, v.platePadding)
+    plate:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", v.platePadding, -v.platePadding)
+    plate:SetAlpha(v.plateOpacity / 100)
+    plate:Show()
+end
+
+---------------------------------------------------------------------------
+-- Samples
+---------------------------------------------------------------------------
+function K.Cell(parent)
+    local cell = CreateFrame("Frame", nil, parent)
+    cell.icon = cell:CreateTexture(nil, "ARTWORK")
+    cell.cooldown = CreateFrame("Cooldown", nil, cell, "CooldownFrameTemplate")
+    -- lettering over the cooldown, as on the game's own button
+    local over = CreateFrame("Frame", nil, cell)
+    over:SetAllPoints()
+    over:SetFrameLevel(cell:GetFrameLevel() + 4)
+    for _, key in ipairs({ "HotKey", "Count", "Name" }) do
+        cell[key] = over:CreateFontString(nil, "OVERLAY")
+        cell[key]:SetWordWrap(false)
+    end
+    cell.PushedTexture = cell:CreateTexture(nil, "OVERLAY")
+    cell.CheckedTexture = cell:CreateTexture(nil, "OVERLAY")
+    K.Attach(cell)
+    cell.PushedTexture:Hide()
+    cell.CheckedTexture:Hide()
+    return cell
+end
+
+-- The situations a sample can show. Each says what one cell does; nil draws it at rest. Nothing is read from the game.
+local STOOD = 0.35   -- how far through a sample cooldown stands
+K.SCENES = {
+    { "idle", "Ready" }, { "cooldown", "On cooldown" }, { "global", "Global cooldown" }, { "active", "In use" },
+    { "pressed", "Pressed" }, { "proc", "Proc" }, { "range", "Out of range" }, { "power", "Not enough power" }, { "unusable", "Not usable" },
+    { "charges", "Charges and stacks" }, { "empty", "Empty slots" },
+}
+local function Pose(cell, v, scene, n)
+    local icon = cell.icon
+    local some = n % 3 == 1 or scene == "range" or scene == "power" or scene == "unusable"
+    icon:SetVertexColor(1, 1, 1)   -- guardrail: allow local-style -- a tint for a player-owned state is reset to plain
+    cell.PushedTexture:SetShown(scene == "pressed" and n == 1)
+    cell.CheckedTexture:SetShown(scene == "active" and some)
+    local key = K.Text(v)
+    cell.HotKey:SetVertexColor(key.color[1], key.color[2], key.color[3])
+    if scene == "range" then
+        if v.range == "button" then icon:SetVertexColor(unpack(K.OUT_OF_RANGE)) else cell.HotKey:SetVertexColor(unpack(K.OUT_OF_RANGE)) end
+    elseif scene == "power" then icon:SetVertexColor(unpack(K.NO_POWER))
+    elseif scene == "unusable" then icon:SetVertexColor(unpack(K.UNUSABLE)) end
+    -- a cooldown that stands still: started in the past and paused, so nothing ticks while a preview is open
+    local length = scene == "global" and 1.5 or scene == "cooldown" and some and 60 or nil
+    if length then
+        cell.cooldown:SetCooldown(GetTime() - length * STOOD, length)
+        if cell.cooldown.Pause then cell.cooldown:Pause() end
+        local numbers = K.Numbers(v)
+        if numbers == nil then numbers = GetCVarBool and GetCVarBool("countdownForCooldowns") end
+        cell.cooldown:SetHideCountdownNumbers(scene == "global" or not numbers)
+        cell.cooldown:Show()
+    else
+        cell.cooldown:Clear()
+        cell.cooldown:Hide()
+    end
+    if R.ActionBarEffects then R.ActionBarEffects.Pose(cell, scene == "proc" and some, v) end
+end
+
+local SAMPLE_KEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" }
+-- What the player has there, read without a change to anything; a stand-in where the slot is empty.
+local STANDINS = { 135940, 135907, 135924, 135987, 136207, 135871, 135915, 135953, 136090, 135981, 135898, 136149 }
+local function Held(bar, n)
+    local Small = R.ActionBarSmall
+    if bar.kind then return Small and Small.Icon(bar.kind, n) or nil end
+    local record = R.ActionButtons.Get(bar.id .. "." .. n)
+    local slot = record and R.ActionButtons.Slot(record) or (bar.page - 1) * R.ActionBars.PER_BAR + n
+    local art = C_ActionBar and C_ActionBar.GetActionTexture and C_ActionBar.GetActionTexture(slot)
+    if issecretvalue and issecretvalue(art) then art = nil end
+    return art
+end
+
+-- The first picture on a bar, to know it by.
+function K.First(id)
+    for n = 1, R.ActionBars.byId[id].count do
+        local art = Held(R.ActionBars.byId[id], n)
+        if art then return art end
+    end
+end
+
+-- full: every cell gets a picture, so a look can be judged on an empty bar.
+function K.Sample(parent, id, full)
     local A = R.ActionBars
-    local cells = {}
-    return { Update = function(_, v)
-        local bar = A.byId[id]
+    local cells, sample = {}, {}
+    sample.cells = cells
+    function sample.SetBar(_, other) id = other end
+    function sample.Update(_, v, scene)
+        local bar = A.byId[id] or A.BARS[1]
         for n = 1, A.PER_BAR do
             local cell = cells[n]
-            if not cell then
-                cell = CreateFrame("Frame", nil, parent)
-                cell.icon = cell:CreateTexture(nil, "ARTWORK")
-                K.Attach(cell)
+            local shown = n <= v.buttons
+            if shown and not cell then
+                cell = K.Cell(parent)
                 cells[n] = cell
             end
-            cell:SetShown(n <= v.buttons)
-            if n <= v.buttons then
+            if cell then cell:SetShown(shown) end
+            if shown then
                 local x, y = A.Cell(n, v)
                 cell:SetSize(v.size, v.size)
                 cell:ClearAllPoints()
                 cell:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-                local record = R.ActionButtons.Get(id .. "." .. n)
-                local slot = record and R.ActionButtons.Slot(record) or (bar.page - 1) * A.PER_BAR + n
-                local art = C_ActionBar and C_ActionBar.GetActionTexture and C_ActionBar.GetActionTexture(slot)
+                local art = Held(bar, n) or full and STANDINS[n] or nil
+                if scene == "empty" and n % 2 == 0 then art = nil end
                 cell.icon:SetTexture(art)
                 cell.icon:SetShown(art ~= nil)
-                K.Fit(cell, v.size)
+                K.Fit(cell, v)
+                K.Letters(cell, v)
+                local bound = GetBindingKey and GetBindingKey(A.Binding(bar, n))
+                local L = R.ActionBarLibrary
+                cell.HotKey:SetText(bound and L and L.ShortKey(bound) or full and SAMPLE_KEYS[n] or "")
+                cell.HotKey:SetShown(v.keyShow)
+                cell.Count:SetText(full and art and (n % 4 == 0 or scene == "charges") and tostring(n % 5 + 1) or "")
+                cell.Count:SetShown(v.countShow)
+                cell.Name:SetText(full and art and n % 4 == 2 and "Macro" or "")
+                cell.Name:SetShown(v.nameShow)
                 cell:SetAlpha((art or v.empties) and 1 or 0.35)   -- a hidden empty slot still shows where it is
+                Pose(cell, v, art and scene or nil, n)
             end
         end
+        K.Plate(parent, v)
         return A.Footprint(v)
-    end }
+    end
+    return sample
 end

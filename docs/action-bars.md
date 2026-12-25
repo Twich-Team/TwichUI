@@ -6,8 +6,8 @@ Off by default. Nothing here has been played yet; see "What only the game can sh
 ## Milestones
 
 1. **Foundation** (built): secure buttons, the registry, bars 1 to 8, the handover and the way back.
-2. Every bar (stance, pet, extra pages), visibility and fading, the shared renderer and themes, the Action Bars workspace
-   and Canvas bar designer.
+2. **Every bar** (built): stance, pet and two extra pages (9 is page 2, 10 is page 10), visibility and fading, the shared
+   renderer with ready-made looks, the Action Bars workspace and its Canvas bar designer.
 3. Bindings: quick bind, direct spell, item and macro bindings, conflicts, the click-casting contract.
 4. Effects and animation through the shared glow owners; Foresight and class resources.
 5. Utility bars on the same renderer, an optional radial menu, tuning from play.
@@ -16,14 +16,23 @@ Off by default. Nothing here has been played yet; see "What only the game can sh
 
 | File | Owns |
 | --- | --- |
-| `Config.lua` (`R.ActionBars`) | the bars, `Get(bar, key)`, `Set`, `Position`, `Footprint(values)`, `Cell(n, values)`, `OnChange(fn(what, bar))` with `config`, `position`, `state` |
+| `Config.lua` (`R.ActionBars`) | the bars and `SETTINGS` (each with its default, limits and whether it is shared); `Get(bar, key)`, `Set`, `Values(bar)`, `Position`, `Footprint(values)`, `Cell(n, values)`, `Binding(bar, n)`, `ApplyStyle`, `Arrange`; `OnChange(fn(what, bar))` with `config`, `position`, `state` |
 | `Registry.lua` (`R.ActionButtons`) | stable names (`bar1.3`), `Get`, `Of(button)`, `Bar`, `Each`, `Slot`, `Action`, `OnChange(fn(what, record))`; `live` says whether the bars are in use |
 | `Library.lua` | the only file that knows LibActionButton-1.0. Saved settings never mention it |
-| `Look.lua` (`R.ActionBarLook`) | `Attach(frame)`, `Fit(frame, size)`, `Text(size)`, `Sample(parent, bar)`: one drawing for play and previews |
-| `Bars.lua`, `Takeover.lua` | protected work, out of combat only |
+| `Look.lua` (`R.ActionBarLook`) | `Attach(frame)`, `Fit(frame, values)`, `Letters`, `Text(values)`, `Plate`, `Sample(parent, bar, full)` with `SCENES`: one drawing for play and previews |
+| `Small.lua` (`R.ActionBarSmall`) | stance and pet buttons, on the game's own secure templates |
+| `Fade.lua` (`R.ActionBarFade`) | opacity, dimming and mouseover: never whether a bar is there |
+| `Bars.lua`, `Takeover.lua` | protected work, out of combat only; `S.Condition(bar)` is the macro condition that shows a bar |
 | `Main.lua` | `Choose("twichui" or "game")`, `status`, `StatusText()`, `/tui bars` |
 
 Another feature that decorates buttons uses the registry and `glows/Draw.lua` owners. It never sets a protected attribute.
+
+## Settings
+
+`TwichUIDB.ui.actionBars.all` is the shared look; a bar saves only what differs from it (`A.Default` says what it would have
+without). Shape, keys and visibility belong to each bar and are never shared. The workspace edits one bar at a time:
+`TwichUI_Settings/pages/ActionBars.lua` registers one row for each setting, on whichever bar `Page.bar` names, and
+`center/ActionBars.lua` presents them on the shared Canvas.
 
 ## Rules it keeps
 
@@ -34,7 +43,8 @@ Another feature that decorates buttons uses the registry and `glows/Draw.lua` ow
   menu, bag bar and stance and pet bars; the game's own return in their place.
 - Our bars are built and verified before the game's are put away. On any failure the game's bars and keys return.
 - Ways back: Interface ownership, its Suspend switch, or `/tui bars off`. The bars return at once; a reload clears the rest.
-- Stance, pet, possess, vehicle and totem bars, the micro menu, bags and experience bars are never touched.
+- A bar that is away takes no clicks, and its keys still work. A dimmed bar does take the pointer: that is what wakes it.
+- Possess, vehicle and totem bars, the extra action button, the micro menu, bags and experience bars are never touched.
 
 ## The library
 
@@ -48,6 +58,8 @@ where one is missing. LibButtonGlow is not bundled, so proc glows are milestone 
 - No "action blocked" message after changing stance, entering a vehicle or being possessed in combat. The library calls
   back into ordinary Lua from the page change; the client isolates that (`RestrictedFrames.lua`, `CallMethod`).
 - A held key repeating a cast (press and hold) through a redirected key.
+- Pet attack, autocast by right click and dragging pet actions; stances by click and by key; a new stance learned.
+- Bars that show by combat, target or group, changing during a fight.
 - Dragging spells on and off, flyouts, items and macros, with the action bar lock on and off.
 - The game's bars staying away after Edit Mode, a cinematic, and a change of zone.
 

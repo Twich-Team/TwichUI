@@ -48,19 +48,48 @@ local function Load(file) assert(loadfile(ROOT .. "actionbars/" .. file))() end
 ---------------------------------------------------------------------------
 Load("Config.lua")
 local A = R.ActionBars
-Check(#A.BARS == 8 and A.byId.bar2.page == 6 and A.byId.bar4.page == 3, "the bars show the pages the game's own bars do")
+Check(#A.BARS == 12 and A.byId.bar2.page == 6 and A.byId.bar4.page == 3, "the bars show the pages the game's own bars do")
 local slots = {}
 for _, bar in ipairs(A.BARS) do
-  for n = 1, 12 do
+  for n = 1, bar.page and 12 or 0 do
     local slot = (bar.page - 1) * 12 + n
     Check(not slots[slot], "no two bars share a slot")
     slots[slot] = true
   end
 end
+Check(A.Binding(A.byId.bar3, 4) == "MULTIACTIONBAR2BUTTON4" and A.Binding(A.byId.bar9, 4) == "CLICK TwichUIActionBar9Button4:Keybind"
+  and A.Binding(A.byId.stance, 2) == "SHAPESHIFTBUTTON2", "each button has the game's binding, or its own")
 Check(A.Get("bar1", "perLine") == 12 and A.Get("bar4", "perLine") == 1, "side bars stand upright")
-Check(not A.Set("bar1", "size", 9) and not A.Set("bar1", "size", 40.5) and not A.Set("bar1", "nope", 1) and not A.Set("bar9", "size", 40), "bad settings are refused")
+Check(not A.Set("bar1", "size", 9) and not A.Set("bar1", "size", 40.5) and not A.Set("bar1", "nope", 1) and not A.Set("bar99", "size", 40)
+  and not A.Set("bar1", "frame", "gold") and not A.Set("bar1", "keyColor", "red") and not A.Set("pet", "buttons", 11)
+  and not A.Set("all", "perLine", 3), "bad settings are refused")
 Check(A.Set("bar1", "size", 48) and TwichUIDB.ui.actionBars.bar1.size == 48, "a change is saved")
 Check(A.Set("bar1", "size", 40) and TwichUIDB.ui.actionBars.bar1.size == nil, "a default is not")
+
+-- the shared look, and a bar's own
+A.Set("all", "size", 44)
+Check(A.Get("bar1", "size") == 44 and A.Get("bar8", "size") == 44 and A.Get("pet", "size") == 32, "bars follow the shared look; small bars stay small")
+A.Set("bar2", "size", 40)
+Check(A.Get("bar2", "size") == 40 and A.Overrides("bar2") == 1 and A.Overrides("bar1") == 0, "a bar may leave it, even for the shipped value")
+Check(A.UseShared("bar2") and A.Get("bar2", "size") == 44 and A.Overrides("bar2") == 0, "and return")
+A.Set("bar2", "perLine", 6)
+A.UseShared("bar2")
+Check(A.Get("bar2", "perLine") == 6, "its shape is not part of the look")
+A.Reset()
+Check(A.Get("bar1", "size") == 40 and A.Get("bar2", "perLine") == 12, "a reset forgets it all")
+local told = 0
+A.OnChange(function() told = told + 1 end)
+A.ApplyStyle("brass")
+Check(told == 1 and A.StyleInUse() == "brass" and A.Get("bar3", "frame") == "brass", "a ready-made look is one change")
+A.ApplyStyle("forged")
+Check(A.StyleInUse() == "forged" and next(TwichUIDB.ui.actionBars.all) == nil, "the shipped look leaves nothing saved")
+Check(A.ArrangementInUse() == "game", "bars start as the game has them")
+TwichUIDB.ui.actionBarPositions = { bar2 = { x = 5, y = 5 }, pet = { x = 6, y = 6 } }
+A.Arrange("expanded")
+Check(A.ArrangementInUse() == "expanded" and A.Shown("bar3") and A.Shown("bar5") and not A.Shown("bar6"), "an arrangement turns bars on and off")
+Check(not TwichUIDB.ui.actionBarPositions.bar2 and TwichUIDB.ui.actionBarPositions.pet.x == 6, "and puts only those bars in their places")
+A.Arrange("game")
+TwichUIDB.ui.actionBars.bar1 = {}
 TwichUIDB.ui.actionBars.bar1.size = "big"
 Check(A.Get("bar1", "size") == 40, "a damaged value reads as the default")
 TwichUIDB.ui.actionBars.bar1 = nil
@@ -71,12 +100,17 @@ local w, h = A.Footprint({ size = 40, spacing = 4, buttons = 12, perLine = 5 })
 Check(w == 5 * 40 + 4 * 4 and h == 3 * 40 + 2 * 4, "rows wrap")
 local x, y = A.Cell(7, { size = 40, spacing = 4, perLine = 5 })
 Check(x == 44 and y == -44, "button 7 is second in the second row")
+Check(A.Cell(1, { size = 40, spacing = 4, perLine = 5, buttons = 12, growLeft = true, growUp = true }) == 176
+  and select(2, A.Cell(1, { size = 40, spacing = 4, perLine = 5, buttons = 12, growUp = true })) == -88, "or the other way round")
 local x1, y1 = A.DefaultPosition("bar1")
 Check(x1 == 0 and y1 > -540 and select(2, A.DefaultPosition("bar2")) == y1 + 44, "bars stack upwards by default")
 Check(A.SetPosition("bar1", 10.4, 20.6) and A.Position("bar1") == 10 and select(2, A.Position("bar1")) == 21, "a place is kept in whole units")
 Check(not A.SetPosition("bar1", 0 / 0, 1), "and never nonsense")
 toggles = { true, false, false, true }
 Check(A.Shown("bar1") and A.Shown("bar2") and not A.Shown("bar3") and A.Shown("bar5"), "the game's own choice of bars is followed")
+A.Set("bar3", "enabled", "on") A.Set("bar2", "enabled", "off")
+Check(A.Shown("bar3") and not A.Shown("bar2") and not A.Shown("bar9") and A.Shown("pet"), "until the player makes their own")
+A.Set("bar3", "enabled", "game") A.Set("bar2", "enabled", "game")
 
 ---------------------------------------------------------------------------
 -- The registry
@@ -99,6 +133,11 @@ one.button.action = 2
 B.Refreshed(one.button)
 Check(#heard == 2, "a new slot is")
 one.button.action = 1
+local held = { "stance", 100 }
+local form = B.Add("stance", 1, Button(nil, "Form"), "SHAPESHIFTBUTTON1", function() return held[1], held[2] end)
+Check(B.Action(form).kind == "stance" and B.Action(form).name == "Test Spell", "a stance says its spell")
+held[2] = "SECRET"
+Check(B.Action(form).spell == nil, "unless the game hides it")
 
 ---------------------------------------------------------------------------
 -- The handover
@@ -110,7 +149,9 @@ R.ActionBarLibrary = { Available = function() return available, "no library" end
 R.ActionBarFrames = { headers = {}, Build = function() if boom then error("boom") end Call("build") return buildOk, "x" end,
   Verify = function() return verifyOk, "bar is incomplete" end, Layout = function() Call("layout") return not combat end,
   Keys = function(on) Call(on and "keys" or "nokeys") return true end, Show = function(on) Call(on and "show" or "hide") return true end,
-  Lock = function() return true end, Grid = function() end }
+  Lock = function() return true end, Grid = function() end, Ready = function() return ready ~= false end }
+R.ActionBarSmall = { Count = function() return 0 end, Keys = function() end }
+R.ActionBarFade = { Hold = function() end, Stop = function() end }
 R.ActionBarTakeover = { Hide = function() Call("away") return true end, Restore = function() Call("restore") return true end }
 Load("Main.lua")
 Fire("PLAYER_LOGIN")
@@ -128,7 +169,12 @@ Said()
 A.Choose("twichui")
 Check(A.status == "running" and Said() == "build layout show keys away", "the game's bars go away last, after ours are up")
 A.Set("bar1", "spacing", 6)
-Check(Said() == "layout", "a setting is applied at once")
+Check(Said() == "layout show keys", "a setting is applied at once")
+ready = false
+A.Set("bar9", "enabled", "on")
+Check(Said() == "build layout show keys away", "a bar turned on is made first")
+ready = true
+A.Set("bar9", "enabled", "off") Said()
 combat = true
 Check(not A.Choose("game") and A.status == "running", "no change of hands in combat")
 A.Set("bar1", "spacing", 4)

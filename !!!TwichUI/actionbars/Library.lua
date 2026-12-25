@@ -4,7 +4,8 @@
 --   L.Available()                         true, or false and why it can't be used on this client
 --   L.Create(name, index, header, command) a button, held by a secure header
 --   L.SetPage(button, state, slot)        what it shows while its header is in this state
---   L.Configure(button, look)             the library's own settings: { hotkey, count, name (fonts), empties, flyout }
+--   L.Configure(button, look)             the library's own settings: { key, count, name (lettering), keyShow, nameShow,
+--                                         empties, flyout, tooltip, range, numbers }
 --   L.Lock(button, on)                    whether actions can be dragged off without the pick-up key
 --   L.OnUpdate(fn)                        fn(button) after a button drew itself again
 
@@ -85,10 +86,14 @@ function L.SetPage(button, state, slot)
     button:SetState(state, "action", slot)
 end
 
+local TOOLTIP = { always = "enabled", peace = "nocombat", never = "disabled" }
 function L.Configure(button, look)
     button:UpdateConfig({
         showGrid = look.empties, flyoutDirection = look.flyout, keyBoundTarget = button.config.keyBoundTarget,
-        keyBoundClickButton = L.CLICK, text = { hotkey = look.hotkey, count = look.count, macro = look.name },
+        keyBoundClickButton = L.CLICK, text = { hotkey = look.key, count = look.count, macro = look.name },
+        hideElements = { hotkey = not look.keyShow, macro = not look.nameShow },
+        tooltip = TOOLTIP[look.tooltip], outOfRangeColoring = look.range == "key" and "hotkey" or "button",
+        cooldownCount = look.numbers,
     })
 end
 
