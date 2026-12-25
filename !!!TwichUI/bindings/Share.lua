@@ -58,7 +58,7 @@ function SH.plan(clean)
         have[Bind.Signature(one)] = true
         if one.key and not one.off and Bind.Loads(one, me) then taken[one.key] = taken[one.key] or Label(one) end
     end
-    local out, same = {}, 0
+    local out, same, room = {}, 0, Bind.Room()
     for _, one in ipairs(clean.list) do
         if have[Bind.Signature(one)] then
             same = same + 1
@@ -69,7 +69,7 @@ function SH.plan(clean)
             if keeps then add.off = true end
             local game = GetBindingAction and GetBindingAction(one.key)
             if game == "" or (game and game:find("^CLICK TwichUIBindKey")) then game = nil end
-            out[#out + 1] = { new = add, keeps = keeps, game = game }
+            out[#out + 1] = { new = add, keeps = keeps, game = game, full = #out >= room or nil }
         end
     end
     return out, same
@@ -87,6 +87,7 @@ function SH.review(clean)
         elseif change.game and not one.off then
             old = "the game's " .. (_G["BINDING_NAME_" .. change.game] or change.game)
         end
+        if change.full then result = "not added: your list is full" end
         rows[#rows + 1] = { label = one.key .. "  " .. Label(one), key = "bind:" .. Bind.Signature(one), old = old, new = result }
     end
     return rows, same

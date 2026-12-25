@@ -84,7 +84,9 @@ S.Register("radial", function(w)
         use:SetValue(data.on)
         capture:Show_(data.key)
         clear:SetEnabled(data.key ~= nil)
-        status:SetText(SAYS[M.status] or "")
+        local native = M.status == "ready" and GetBindingAction and GetBindingAction(data.key)
+        status:SetText((SAYS[M.status] or "") .. (native and native ~= ""
+            and (" It takes this key from the game's %s while the menu is on."):format(_G["BINDING_NAME_" .. native] or native) or ""))
         for i, socket in ipairs(places) do
             local entry = data.slots[i]
             socket:SetState(i == selected and "selected" or "empty")

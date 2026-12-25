@@ -104,6 +104,7 @@ function U.KeyCapture(parent, x, y, width, set, done)
     capture:EnableKeyboard(false)
     capture:EnableMouseWheel(false)
     capture:HookScript("OnHide", Stop)
+    function capture.Cancel() if capturing then Stop() done() end end
     function capture:Show_(key) if not capturing then self:SetLabel(key or "Set key") end end
     return capture
 end
@@ -112,7 +113,7 @@ S.Register("bindings", function(w)
     w.hasWorkspace = true
     local ctx, width = w.ctx, w.width
     local selected, search, rows, advanced = nil, "", {}, false
-    local Refresh
+    local Refresh, Select
 
     local function Text(parent, text, role, x, y, wide, lines)
         local t = U.Text(parent, text, role, x, y, wide)
@@ -123,10 +124,21 @@ S.Register("bindings", function(w)
         for _, one in ipairs(Bind.List()) do if one.id == selected then return one end end
     end
     local function Change(fields)   -- fields: { key = value or false to clear }
-        local one = Current()
-        if not one then return end
-        for k, v in pairs(fields) do one[k] = v or nil end
-        Bind.Put(one)
+        Bind.Edit(selected, fields)
+    end
+    -- A typed field writes to the binding it was filled for, whatever is chosen or whichever profile is in use by
+    -- the time the cursor leaves it.
+    local function Typed(input, field, applies)
+        input:HookScript("OnEditFocusGained", function(self) self.bound, self.stamp = selected, Bind.Stamp() end)
+        input:HookScript("OnEditFocusLost", function(self)
+            local id, stamp = self.bound, self.stamp
+            self.bound, self.stamp = nil, nil
+            for _, one in ipairs(id and Bind.List() or {}) do
+                if one.id == id and applies(one) and self:GetText() ~= (one[field] or "") then
+                    Bind.Edit(id, { [field] = self:GetText() }, stamp)
+                end
+            end
+        end)
     end
 
     -----------------------------------------------------------------------
@@ -135,8 +147,7 @@ S.Register("bindings", function(w)
     U.Button(w, "New binding", 0, 0, 150, function()
         local id, why = Bind.Put({ kind = "spell" })
         if not id then R.Print(why == "full" and "you have %d bindings already; delete one first." or "that couldn't be added.", Bind.MAX) return end
-        selected = id
-        Refresh()
+        Select(id)
     end, "primary")
     U.Button(w, "Quick bind", 162, 0, 140, function() R.QuickBind.Command() end)
     local undo = U.Button(w, "Undo", 314, 0, 90, function() Bind.Undo() end)
@@ -177,7 +188,7 @@ S.Register("bindings", function(w)
         row.note:SetWordWrap(false)
         row.key = C.Text(ctx, row, "controlLabel", "", "accentText")
         row.key:SetPoint("TOPRIGHT", -8, -7)
-        row:SetScript("OnClick", function(self) selected = self.id Refresh() end)
+        row:SetScript("OnClick", function(self) Select(self.id) end)
         rows[i] = row
         return row
     end
@@ -213,10 +224,7 @@ S.Register("bindings", function(w)
     U.Place(macro, form, X, 66)
     local text = C.Input(ctx, form, CW, "")
     text:SetMaxLetters(Bind.TEXT_MAX)
-    text:HookScript("OnEditFocusLost", function(self)
-        local one = Current()
-        if one and one.kind == "text" and self:GetText() ~= (one.value or "") then Change({ value = self:GetText() }) end
-    end)
+    Typed(text, "value", function(one) return one.kind == "text" end)
     U.Place(text, form, X, 66)
     U.Hint(text, "/cast [@mouseover,help] Renew; Renew")
     local highest = C.Check(ctx, form, "Always the highest rank", true, function(on)
@@ -290,10 +298,7 @@ S.Register("bindings", function(w)
     Text(adv, "Group", "controlLabel", 20, 192, 100, 1)
     local group = C.Input(ctx, adv, 260, "")
     group:SetMaxLetters(30)
-    group:HookScript("OnEditFocusLost", function(self)
-        local one = Current()
-        if one and self:GetText() ~= (one.group or "") then Change({ group = self:GetText() }) end
-    end)
+    Typed(group, "group", function() return true end)
     U.Place(group, adv, X, 188)
     U.Hint(group, "None")
     local groupOn = C.Check(ctx, adv, "Whole group on", true, function(on)
@@ -308,18 +313,29 @@ S.Register("bindings", function(w)
     wrong:SetTextColor(ctx:Color("warning"))
 
     local fy = HEIGHT - 72 - 48
+    -- leaves the fields and the key capture, writing what was typed where it belongs
+    local function Settle()
+        text:ClearFocus()
+        group:ClearFocus()
+        capture.Cancel()
+    end
+    Select = function(id)
+        Settle()
+        selected = id
+        Refresh()
+    end
     local on = C.Check(ctx, form, "On", true, function(value) Change({ off = not value }) end, true, { plain = true })
     U.Place(on, form, 20, fy, 90)
     U.Button(form, "Duplicate", rw - 472, fy, 110, function()
+        Settle()
         local one = Current()
         if not one then return end
         one.id, one.key = nil, nil
-        selected = Bind.Put(one) or selected
-        Refresh()
+        Select(Bind.Put(one) or selected)
     end)
     U.Button(form, "Move up", rw - 354, fy, 100, function() Bind.Move(selected, -1) end)
     U.Button(form, "Move down", rw - 246, fy, 110, function() Bind.Move(selected, 1) end)
-    U.Button(form, "Delete", rw - 128, fy, 108, function() Bind.Delete(selected) end, "destructive")
+    U.Button(form, "Delete", rw - 128, fy, 108, function() Settle() Bind.Delete(selected) end, "destructive")
 
     -----------------------------------------------------------------------
     local function Note(one)

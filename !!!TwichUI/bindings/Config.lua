@@ -239,6 +239,22 @@ function Bind.Signature(one)
         one.stealth and "s" or "", one.combat or "", load.class or "", tostring(load.spec or "") }, "|")
 end
 
+-- For an editor: stamp says which list it was filled from (a profile switch puts another in place), so what was
+-- typed for one binding is never written over another. Returns the id, or nil when that binding is gone.
+function Bind.Stamp() return Saved() end
+function Bind.Edit(id, fields, stamp)
+    if stamp and stamp ~= Saved() then return nil end
+    for _, one in ipairs(Bind.List()) do
+        if one.id == id then
+            for k, v in pairs(fields) do one[k] = v or nil end
+            return Bind.Put(one)
+        end
+    end
+end
+
+-- How many more the list can take.
+function Bind.Room() local saved = Saved() return Bind.MAX - (saved and #saved.list or 0) end
+
 -- Adds several at the end, in order, without touching what is there. Returns { { id, sig }, ... } for Remove.
 function Bind.Append(list)
     local saved, done = Saved(true), {}
