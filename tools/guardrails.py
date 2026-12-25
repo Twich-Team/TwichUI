@@ -11,6 +11,7 @@ never forced into a cleanup. This is static analysis: it cannot prove combat saf
 of a secret value. Those stay native checks.
 """
 import argparse
+import json
 import re
 import shutil
 import subprocess
@@ -355,6 +356,19 @@ def related_tests(repo, paths):
     return sorted(tests), unmatched
 
 
+def narrowest_group(repo, path):
+    """The test group with the fewest syntax files that covers path, or None."""
+    groups = repo / "tests/groups.json"
+    if not groups.is_file():
+        return None
+    found = []
+    for name, spec in json.loads(groups.read_text()).items():
+        files = {f.relative_to(repo).as_posix() for pattern in spec["syntax"] for f in repo.glob(pattern)}
+        if path in files and spec["tests"]:
+            found.append((len(files), name))
+    return min(found)[1] if found else None
+
+
 def run_tests(repo, tests):
     sys.path.insert(0, str(repo / "tools"))
     import test_runner
@@ -434,8 +448,10 @@ def main(argv=None):
         shown = " ".join(tests[:8]) + (f" and {len(tests) - 8} more" if len(tests) > 8 else "")
         print(f"targeted tests ({len(tests)}; add --test to run): {shown}")
     if unmatched:
-        print(f"no test names {len(unmatched)} changed file(s); choose a group with "
-              f"./tests/run.sh --recommend '{unmatched[0]}'")
+        groups = sorted({g for g in (narrowest_group(repo, p) for p in unmatched) if g})
+        print(f"no test names {len(unmatched)} changed file(s); " + (
+            "run " + "; ".join(f"./tests/run.sh development {g}" for g in groups[:4]) if groups else
+            f"choose a group with ./tests/run.sh --recommend '{unmatched[0]}'"))
     return 1 if errors else status
 
 
