@@ -80,6 +80,7 @@ local S = {
     fadeSpeed = One("soft", { "quick", "soft", "slow" }, true),
     tooltip = One("always", { "always", "peace", "never" }, true),
     frame = One("iron", { "iron", "brass", "minimal", "none" }, true),   -- the Design Studio's action button trims
+    trimWeight = One("medium", { "slim", "medium", "broad" }, true),   -- how broad the trim's metal is
     zoom = Range(8, 0, 20, true),                     -- how much of the icon's own edge is cut off, in percent
     plate = One("none", { "none", "panel" }, true),   -- something behind the whole bar
     platePadding = Range(6, 0, 16, true),

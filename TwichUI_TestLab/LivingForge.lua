@@ -42,16 +42,17 @@ local function Label(parent, text, x, y, role, color, width)
 end
 
 -- A button to look at: the same socket, icon and light an action button gets.
-local function Sample(parent, size, icon, x, y)
+local function Sample(parent, size, icon, x, y, weight)
     local cell = R.ActionBarLook.Cell(parent)
     cell:SetSize(size, size)
     cell:SetPoint("TOPLEFT", x, -y)
     local v = {}
     for key, value in pairs(R.ActionBars.Values("bar1")) do v[key] = value end
     v.size = size
+    v.trimWeight = weight or v.trimWeight
     R.ActionBarLook.Fit(cell, v)
     cell.icon:SetTexture(icon or ICONS[1])
-    cell.light = C.Illumination(cell, cell.icon)
+    cell.light = C.Illumination(cell, cell.icon, { kind = v.frame, weight = v.trimWeight })
     lights[#lights + 1] = cell.light
     return cell
 end
@@ -130,6 +131,13 @@ pages.highlights = function(p)
         Band(shimmer, true)
         Band(pulse, false)
     end)
+    Label(p, "Border thickness: resting, then glowing (Settings > Action Bars)", 0, 462, "controlLabel")
+    for i, key in ipairs(C.TRIM_WEIGHT_ORDER) do
+        local x = (i - 1) * 210
+        Sample(p, size, ICONS[1 + i % 4], x, 490, key)
+        Sample(p, size, ICONS[1 + i % 4], x + size + 6, 490, key).light:SetState("hover", 0)
+        Label(p, C.TRIM_WEIGHTS[key].name, x + 2 * size + 18, 490 + size / 2 - 9, "supporting", "supportText", 90):SetHeight(18)
+    end
     p.refresh = Paint
     p:HookScript("OnHide", function() G.ReleaseOwner(GLOW_OWNER) end)
 end

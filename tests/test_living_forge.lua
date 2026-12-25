@@ -253,6 +253,18 @@ light:SetState("hover", 0.1)
 M.Advance(1)
 light:SetLook("brass")
 Check(light.over.texture:find("glow_brass_warm", 1, true), "each trim has its own")
+light:SetLook("brass", "broad")
+Check(light.over.texture:find("glow_brass_warm_b", 1, true) and C.TrimArt("iron", "medium"):find("trim_iron_m", 1, true)
+    and not C.TrimArt("iron", "slim"), "a broader border has its own pictures, the slim one stays the approved art")
+for _, kind in ipairs({ "iron", "brass", "minimal", "active" }) do
+    for _, weight in ipairs({ "medium", "broad" }) do
+        local path = C.TrimArt(kind, weight):match("media\\.*"):gsub("\\", "/")
+        local file = io.open(ROOT .. path, "rb")
+        Check(file, "ships " .. path)
+        if file then file:close() end
+    end
+end
+light:SetLook("brass", "slim")
 light:SetLook("none")
 Check(not light.over.shown, "no trim, no glow")
 light:SetLook("iron")

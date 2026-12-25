@@ -32,10 +32,12 @@ local function Rest(button)
     return "dormant"
 end
 
--- which trim the bar wears
+-- which trim the bar wears, and how broad
 local function Dress(button, light)
     local record = B.Of(button)
-    if record then light:SetLook(R.ActionBars.Values(record.bar).frame) end
+    if not record then return end
+    local v = R.ActionBars.Values(record.bar)
+    light:SetLook(v.frame, v.trimWeight)
 end
 
 local function LightOf(button)

@@ -24,6 +24,10 @@ local ACTIVE, SHADE = "Gameplay/icon_socket_active", "Gameplay/cooldown_mask"
 local CLEAR = 2 / 64
 local BED = 2 / 60   -- the dark bed reaches under the rim this far, so the world never shows between metal and icon
 local INSET = 4 / 60          -- how much of a button a trim takes
+local function Grow(v)
+    local weight = C.TRIM_WEIGHTS and C.TRIM_WEIGHTS[v.trimWeight]
+    return weight and weight.grow or 1
+end
 local BASE = 40               -- the button size the lettering's design sizes are meant for
 K.OUT_OF_RANGE, K.NO_POWER, K.UNUSABLE = { 0.8, 0.1, 0.1 }, { 0.5, 0.5, 1.0 }, { 0.4, 0.4, 0.4 }   -- the library's own
 
@@ -69,7 +73,7 @@ local function Letter(v, label, design)
     local points, flags, far = Weight(v, label, design)
     local corner = v[label .. "Corner"]
     local side = SIDE[corner]
-    local clear = v.frame == "none" and 2 or math.ceil(v.size * INSET)   -- off the metal, on the icon
+    local clear = v.frame == "none" and 2 or math.ceil(v.size * INSET * Grow(v))   -- off the metal, on the icon
     local r, g, b = Rgb(v[label .. "Color"])
     return { font = { font = Face(v, label), size = points, flags = flags }, shadow = far, color = { r, g, b },
         position = { anchor = corner, relAnchor = corner, offsetX = side[1] * clear + v[label .. "X"], offsetY = side[2] * (clear - 1) + v[label .. "Y"] }, justifyH = side[3] }
@@ -162,8 +166,13 @@ end
 
 -- A trim over the whole button. Each side goes to the nearest pixel by itself: a size that is not a whole number of
 -- pixels would otherwise leave a gap between some neighbours.
-local function Trim(texture, frame, key, ppu)
-    C.SquareArt(Context(), texture, frame, key, false)
+local function Trim(texture, frame, key, ppu, art)
+    if art then
+        -- set once: a new layout reuses it, and the approved picture still comes back when it is asked for
+        if texture.designArtKey ~= art then texture:SetTexture(art) texture.designArtKey = art end
+    else
+        C.SquareArt(Context(), texture, frame, key, false)
+    end
     texture:SetTexCoord(CLEAR, 1 - CLEAR, CLEAR, 1 - CLEAR)
     local left, right, bottom, top = frame:GetLeft(), frame:GetRight(), frame:GetBottom(), frame:GetTop()
     if not (left and right and bottom and top) then Over(texture, frame) return end
@@ -176,14 +185,14 @@ local HOVER = { none = 0, soft = 0.55, bright = 1 }
 function K.Fit(frame, v)
     local ppu = D.PixelsPerUnit(frame)
     local plain = v.frame == "none"
-    local inset = plain and 0 or math.ceil(v.size * INSET * ppu) / ppu
+    local inset = plain and 0 or math.ceil(v.size * INSET * Grow(v) * ppu) / ppu
     local icon, cut = frame.icon, v.zoom / 100
     icon:ClearAllPoints()
     icon:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
     icon:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
     icon:SetTexCoord(cut, 1 - cut, cut, 1 - cut)
     if plain then Over(frame.twichBed, icon) else
-        local under = math.floor(v.size * BED * ppu) / ppu
+        local under = math.floor(v.size * BED * Grow(v) * ppu) / ppu
         frame.twichBed:ClearAllPoints()
         frame.twichBed:SetPoint("TOPLEFT", frame, "TOPLEFT", under, -under)
         frame.twichBed:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -under, under)
@@ -198,7 +207,7 @@ function K.Fit(frame, v)
     local socket = frame.twichSocket
     socket:SetShown(not plain)
     if not plain then
-        Trim(socket, frame, SOCKETS[v.frame], ppu)
+        Trim(socket, frame, SOCKETS[v.frame], ppu, C.TrimArt and C.TrimArt(v.frame, v.trimWeight))
     end
     for _, key in ipairs({ "HighlightTexture", "PushedTexture", "Border", "Flash" }) do
         if frame[key] then Over(frame[key], icon) end
@@ -206,7 +215,7 @@ function K.Fit(frame, v)
     for _, key in ipairs({ "CheckedTexture", "NewActionTexture", "SpellHighlightTexture", "AutoCastOverlay" }) do
         if frame[key] then Over(frame[key], frame) end
     end
-    if frame.CheckedTexture then Trim(frame.CheckedTexture, frame, ACTIVE, ppu) end
+    if frame.CheckedTexture then Trim(frame.CheckedTexture, frame, ACTIVE, ppu, C.TrimArt and C.TrimArt("active", v.trimWeight)) end
     if frame.HighlightTexture then frame.HighlightTexture:SetAlpha(HOVER[v.hover]) end
     for _, key in ipairs({ "cooldown", "chargeCooldown", "lossOfControlCooldown" }) do
         if frame[key] then Over(frame[key], icon) end

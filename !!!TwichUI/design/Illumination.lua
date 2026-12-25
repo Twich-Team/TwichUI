@@ -7,7 +7,9 @@
 --   local light = C.Illumination(frame, face, { module = "actionbars", trim = texture, kind = "iron" })
 --   light:SetState("hover" [, seconds])    one of C.LIGHT_STATES; light:GetState()
 --   light:Flash("ready")                    up to that state and back to the one set
---   light:SetLook(kind)                     which trim it is: C.TRIM_KINDS; anything else shows nothing
+--   light:SetLook(kind, weight)             which trim it is (C.TRIM_KINDS; anything else shows nothing) and how
+--                                           broad its metal is (C.TRIM_WEIGHTS)
+--   C.TrimArt(kind, weight)                 the resting picture of that weight, or nil for the approved slim one
 --   light:Refresh()                         after the settings changed
 --
 -- trim is the texture to follow (default frame.twichSocket, else the frame).
@@ -20,6 +22,15 @@ local ART = [[media\design-v1\Light\]]
 local CLEAR = 2 / 64   -- the trims' own clear margin, cut off as on the button
 
 C.TRIM_KINDS = { iron = true, brass = true, minimal = true }
+-- How broad the trim's metal is: the same art with its band stretched. grow is how much of a button it then takes.
+C.TRIM_WEIGHTS = { slim = { name = "Slim", grow = 1, suffix = "" }, medium = { name = "Medium", grow = 1.35, suffix = "_m" },
+    broad = { name = "Broad", grow = 1.7, suffix = "_b" } }
+C.TRIM_WEIGHT_ORDER = { "slim", "medium", "broad" }
+function C.TrimArt(kind, weight)
+    local w = C.TRIM_WEIGHTS[weight]
+    if not w or w.suffix == "" then return nil end
+    return R.PATH .. ART .. "trim_" .. kind .. w.suffix .. ".tga"
+end
 -- tone = which recolored trim (nil: the metal as it is); mix = how far it has crossed over at full illumination.
 C.LIGHT_STATES = {
     dormant = { mix = 0 },
@@ -50,7 +61,7 @@ local function Strength(self)
     return view.illumination, view.flash
 end
 
-local function Path(self, tone) return R.PATH .. ART .. "glow_" .. self.kind .. "_" .. tone .. ".tga" end
+local function Path(self, tone) return R.PATH .. ART .. "glow_" .. self.kind .. "_" .. tone .. C.TRIM_WEIGHTS[self.weight].suffix .. ".tga" end
 
 local function Layer(self, sub)
     local t = self.frame:CreateTexture(nil, "OVERLAY", nil, sub)
@@ -63,8 +74,8 @@ end
 local function Show(t, self, tone, mix, scale)
     local alpha = tone and math.min(1, mix * scale) or 0
     if alpha <= 0 then t:Hide() return end
-    if t.tone ~= tone or t.kind ~= self.kind then
-        t.tone, t.kind = tone, self.kind
+    if t.tone ~= tone or t.kind ~= self.kind or t.weight ~= self.weight then
+        t.tone, t.kind, t.weight = tone, self.kind, self.weight
         t:SetTexture(Path(self, tone))
     end
     t:SetAlpha(alpha)
@@ -122,16 +133,18 @@ function Light:Flash(name)
     return true
 end
 function Light:Refresh() Draw(self) end
-function Light:SetLook(kind)
-    if kind == self.kind then return end
-    self.kind = kind
+function Light:SetLook(kind, weight)
+    weight = C.TRIM_WEIGHTS[weight] and weight or self.weight
+    if kind == self.kind and weight == self.weight then return end
+    self.kind, self.weight = kind, weight
     if self.over then Draw(self) end
 end
 
 function C.Illumination(frame, face, options)
     local light = setmetatable({ frame = frame, face = face or frame, module = options and options.module,
         preview = options and options.preview, trim = options and options.trim or frame.twichSocket or frame,
-        kind = options and options.kind or "iron", state = "dormant", mix = 0, pastMix = 0, pastFrom = 0, from = 0, to = 0 },
+        kind = options and options.kind or "iron",
+        weight = options and options.weight or "slim", state = "dormant", mix = 0, pastMix = 0, pastFrom = 0, from = 0, to = 0 },
         Light)
     light.apply = function(_, p)
         light.mix = light.from + (light.to - light.from) * p

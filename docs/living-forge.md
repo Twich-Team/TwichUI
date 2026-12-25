@@ -77,6 +77,11 @@ thickness, recolored (`media/design-v1/Light/glow_<trim>_<tone>.tga`) and crossf
 brighter on a press and when a cooldown ends, muted Forged Blue while checked. Procs and Action Bar Glows keep their
 existing styles. Not yet approved in game.
 
+The slim trim proved too thin to see the change at real size (about 2 px of metal on a 39 px button). **Settings >
+Action Bars > Border thickness** offers Slim (the approved trim), Medium (default, metal 1.35 times as wide) and Broad
+(1.7). The wider pictures are the same art with its band stretched (`trim_<trim>_m|_b.tga`, glow pictures to match);
+they switch live, and the Design Studio's Highlights page shows the three side by side.
+
 In game, please judge: how warm the trim gets on hover, press and checked; whether Forged Blue reads as selected rather than
 available; ready and proc feedback in a busy fight; Sanctuary dimming in a city; Living fade leaving and re-entering
 combat; the three presets; reduced motion; a `/reload` in combat.

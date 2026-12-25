@@ -21,6 +21,7 @@ local CHOICES = {
     layer = { { "low", "Below most things" }, { "medium", "As usual" }, { "high", "Above most things" } },
     tooltip = { { "always", "Always" }, { "peace", "Out of combat" }, { "never", "Never" } },
     frame = { { "iron", "Dark Iron" }, { "brass", "Antique Brass" }, { "minimal", "Minimal Charcoal" }, { "none", "None" } },
+    trimWeight = { { "slim", "Slim" }, { "medium", "Medium" }, { "broad", "Broad" } },
     plate = { { "none", "None" }, { "panel", "Dark panel" } },
     numbers = { { "game", "As in the game's options" }, { "on", "Shown" }, { "off", "Hidden" } },
     global = { { "soft", "Lighter" }, { "same", "Like any other" }, { "none", "Hidden" } },
@@ -145,6 +146,7 @@ local function Build()
 
     K.Header("Buttons")
     Row("icon", "frame", "Button trim")
+    Row("icon", "trimWeight", "Border thickness", nil, nil, function() return Get("frame") ~= "none" end)
     Row("icon", "quality", "Item quality line", "A thin line in the color of an uncommon or better item.")
     Row("icon", "zoom", "Cut the icon's edge (%)", "Icons have a rim of their own; a little is cut away so only TwichUI's shows.")
     Row("icon", "range", "Out of range")
