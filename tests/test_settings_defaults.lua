@@ -99,7 +99,7 @@ local IMAGE_ONLY = { ["Background tiling"] = true, ["Background tile size"] = tr
   -- only while a card (not the shared look) is being edited in the notification appearance page
   ["Give this card its own look"] = true, ["Reset this card"] = true,
   ["Position on the frame"] = true }   -- only while the party sprite sits on the frame
-local RECOVERY_ONLY = { ["Recover saved profile"] = true }
+local RECOVERY_ONLY = { ["Recover saved profile"] = true, ["EllesmereUI's layout"] = true }   -- (the second: only with EllesmereUI there)
 assert(R.TargetArt.Get("style") == "modern", "modern portrait frames are the default")
 R.TargetArt.Set("style", "legacy") -- these checks include the preserved legacy customization controls
 R.EchoesConfig.Set("textCustomColor", true); R.EchoesConfig.Set("textShadow", true) -- their colors fold away otherwise
@@ -113,7 +113,7 @@ for _, i in ipairs(initializers) do
   local name = i:GetName()
   -- (a status line of the troubleshooting page is shown or folded away by whether its addon is there: test_status.lua)
   if RECOVERY_ONLY[name] then
-    assert(not i:Shown(), name .. " is hidden when the profile is available")
+    assert(not i:Shown(), name .. " is hidden when there is nothing to recover or bring over")
   elseif name and i.kind ~= "header" and i.kind ~= "status" then
     assert(IMAGE_ONLY[name] or i:Shown(), name .. " is drawn")
   end

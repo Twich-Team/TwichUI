@@ -1,8 +1,8 @@
 -- TwichUI action bars: taking over from EllesmereUI without losing a bar. Main.lua asks the player, this file reads what
 -- they have and sets ours out.
 --
--- EllesmereUI's saved settings and the places of its bars are read, once, while its addon is still running, and never
--- written. Only the layout comes over: which bars there are, where, how big, how many rows and when they show. What is on
+-- EllesmereUI's saved settings and the places of its bars are read, at the switch or when the player asks for it again,
+-- and never written. Only the layout comes over: which bars there are, where, how big, how many rows and when they show. What is on
 -- a bar and what its keys are is the game's and stays as it is.
 
 local R = TwichUI
@@ -104,8 +104,8 @@ local function Bar(bar, s, profile)
     local own = Number(s.buttonWidth)
     local x, y, size = Live(bar, frame, across, gap)
     size = size or own and own > 0 and own or bar.kind and 30 or 45   -- the game's own button sizes
+    local w, h = A.Footprint({ size = size, spacing = gap, buttons = v.buttons, perLine = v.perLine })
     if not x then
-        local w, h = A.Footprint({ size = size, spacing = gap, buttons = v.buttons, perLine = v.perLine })
         x, y = Saved(Table(Table(profile.barPositions) and profile.barPositions[Key(bar)]), w, h)
     end
     if x and (math.abs(x) > UIParent:GetWidth() / 2 or math.abs(y) > UIParent:GetHeight() / 2) then x, y = nil, nil end   -- off screen
@@ -115,7 +115,23 @@ local function Bar(bar, s, profile)
     local alpha = Number(pointer and s._savedBarAlpha or not pointer and s.mouseoverAlpha) or 1
     v.opacity = Within("opacity", 100 * (alpha > 0 and alpha or 1))
     if not bar.kind then v.empties = s.alwaysShowButtons ~= false end
-    return { on = true, x = x, y = y, values = v }
+    return { on = true, x = x, y = y, w = w, h = h, values = v }
+end
+
+-- A bar without a place of its own may hang on the side of another one, which may hang on a third.
+local function Hang(plan, bars, links, id, depth)
+    local one, link = plan[id], Table(links[bars[id]])
+    if not one.on or one.x or not link or depth > #A.BARS then return end
+    for target, key in pairs(bars) do
+        local at, side = key == link.target and plan[target], AT[link.side]
+        if at and at.on and side and link.mode ~= "POINT" then
+            Hang(plan, bars, links, target, depth + 1)
+            if at.x then
+                one.x = at.x + side[1] * (at.w + one.w) / 2 + (Number(link.offsetX) or 0)
+                one.y = at.y + side[2] * (at.h + one.h) / 2 + (Number(link.offsetY) or 0)
+            end
+        end
+    end
 end
 
 local function Profile()
@@ -127,8 +143,12 @@ end
 local function Read()
     local profile = Profile()
     if not profile then return nil end
-    local plan = {}
-    for _, bar in ipairs(A.BARS) do plan[bar.id] = Bar(bar, Table(profile.bars[Key(bar)]) or {}, profile) end
+    local plan, keys = {}, {}
+    for _, bar in ipairs(A.BARS) do
+        plan[bar.id], keys[bar.id] = Bar(bar, Table(profile.bars[Key(bar)]) or {}, profile), Key(bar)
+    end
+    local links = Table(EllesmereUIDB.unlockAnchors) or {}
+    for _, bar in ipairs(A.BARS) do Hang(plan, keys, links, bar.id, 1) end
     return plan
 end
 -- Their layout as it stands, or nil when it can't be read. It works with their bars running, and from what they saved

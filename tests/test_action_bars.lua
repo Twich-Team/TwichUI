@@ -311,6 +311,11 @@ Check(A.Get("bar1", "buttons") == 10 and A.Get("bar1", "size") == 34 and A.Get("
 Check(A.Get("bar2", "buttons") == 10 and A.Position("bar2") == 20 and select(2, A.Position("bar2")) == -540 + 200 + 23, "from any point of the screen")
 Check(A.Shown("bar4") and A.Position("bar4") == 7 and lost[1] == "Action Bar 4", "a bar without a place stays put, and is named")
 Check(not A.Shown("bar3") and not A.Shown("bar9") and A.Get("bar1", "frame") == "brass" and A.Get("bar3", "proc") == "ants", "and nothing else is lost")
+savedOnly.unlockAnchors = { Bar4 = { target = "Bar5", side = "LEFT", offsetX = -2, offsetY = 0 }, Bar5 = { target = "Bar2", side = "TOP", offsetX = 0, offsetY = 2 },
+  Bar6 = { target = "Bar7", side = "TOP" }, Bar7 = { target = "Bar6", side = "TOP" } }
+R.ActionBarAdopt.Apply(R.ActionBarAdopt.Read())
+Check(A.Position("bar5") == 20 and select(2, A.Position("bar5")) == -540 + 200 + 23 + 45 + 2, "a bar hanging on another is placed from it")
+Check(A.Position("bar4") < A.Position("bar5") - 500, "through a chain too, and a circle does no harm")
 bound.EUI_BAR9_BUTTON3 = { "F9" }
 Switch(theirs)
 Check(dialog.text:find("bars 9 and 10", 1, true), "keys only EllesmereUI can press are named")

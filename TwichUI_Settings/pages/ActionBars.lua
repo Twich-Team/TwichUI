@@ -102,7 +102,7 @@ local function Build()
         end, { accept = "Bring it over", combat = true })
     end, "Reads the layout of the EllesmereUI profile you use now. EllesmereUI's Action Bars can stay off.").id
     local adopt = K.rowsById and K.rowsById[Page.adopt]
-    if adopt then adopt:AddShownPredicate(function() return R.ActionBarAdopt.Available() end) end
+    if adopt then adopt:AddShownPredicate(function() return R.ActionBarAdopt ~= nil and R.ActionBarAdopt.Available() end) end
     Page.reset = K.Button("Look and shape", "Reset every bar", function()
         R.Interact.Confirm("TWICHUI_ACTION_BARS_RESET", "Put the look and shape of every TwichUI action bar back to how it shipped? Your spells, keys and the places of the bars stay.",
             function() A().Reset() R.SettingsCenter.Refresh() end, { accept = "Reset the bars" })
