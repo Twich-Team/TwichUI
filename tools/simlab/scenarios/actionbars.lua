@@ -12,6 +12,7 @@ Lab.Solo()
 for _, name in ipairs({ "IsActionInRange", "EnableActionRangeCheck" }) do
     if not C_ActionBar[name] then Lab.Say("stand-in", name) C_ActionBar[name] = function() end end
 end
+if not C_Item.GetItemQualityColor then Lab.Say("stand-in", "C_Item.GetItemQualityColor") C_Item.GetItemQualityColor = GetItemQualityColor end
 -- Its secure handlers run a snippet as plain Lua and lack a few methods of the client's restricted handles
 -- (RestrictedFrames.lua: Run, RunAttribute, RunFor, CallMethod) and of its environment (RestrictedEnvironment.lua). These do
 -- what those do minus the security, so the snippets' own logic runs; that the client accepts them is not shown.
@@ -21,9 +22,14 @@ do
         if own ~= nil then return own end
         return _G[key]
     end })
+    local compiled = {}   -- once for each text, as the client does
     local function Run(self, body, ...)
-        local fn = assert(loadstring("local self = ... return (function(...) " .. body .. "\nend)(select(2, ...))"))
-        setfenv(fn, env)
+        local fn = compiled[body]
+        if not fn then
+            fn = assert(loadstring("local self = ... return (function(...) " .. body .. "\nend)(select(2, ...))"))
+            setfenv(fn, env)
+            compiled[body] = fn
+        end
         return fn(self, ...)
     end
     for _, kind in ipairs({ "Frame", "CheckButton" }) do
@@ -95,6 +101,38 @@ Lab.Step("settings", function()
     A.Set("bar1", "empties", true)
     A.Set("bar1", "size", 40)
 end)
+
+-- Every state of every look at the size it is played at, over a dark and a bright place. Drawn by the bars' own renderer.
+if view == "states" then
+    Lab.Step("states", function()
+        local L, board = R.ActionBarLook, CreateFrame("Frame", nil, UIParent)
+        board:SetAllPoints() board:SetFrameStrata("FULLSCREEN_DIALOG")
+        local dark, bright = board:CreateTexture(nil, "BACKGROUND"), board:CreateTexture(nil, "BACKGROUND")
+        dark:SetPoint("TOPLEFT") dark:SetPoint("BOTTOMRIGHT", board, "BOTTOM") dark:SetColorTexture(0.05, 0.06, 0.07)
+        bright:SetPoint("TOPRIGHT") bright:SetPoint("BOTTOMLEFT", board, "BOTTOM") bright:SetColorTexture(0.86, 0.83, 0.74)
+        local half, drawn = board:GetWidth() / 2, 0
+        for side = 0, 1 do
+            for column, style in ipairs(A.STYLES) do
+                for row, scene in ipairs(L.SCENES) do
+                    local v = A.Trim("bar1", A.Values("bar1"))
+                    for key, value in pairs(style.values) do v[key] = value end
+                    v.plate, v.buttons, v.perLine, v.numbers = "none", 4, 4, "on"
+                    local holder = CreateFrame("Frame", nil, board)
+                    holder:SetSize(4 * 44, 40)
+                    holder:SetPoint("TOPLEFT", side * half + 40 + (column - 1) * 210, -60 - (row - 1) * 70)
+                    L.Sample(holder, "bar1", true):Update(v, scene[1])
+                    drawn = drawn + 1
+                end
+            end
+        end
+        Check("construct", "samples drawn", 2 * #A.STYLES * #L.SCENES, drawn)
+        Lab.Settle(1)
+        CloseSpecialWindows()
+        Lab.Settle(0.2)
+    end)
+    Lab.Finish()
+    return
+end
 
 -- What a new character sees: nothing chosen but TwichUI's bars.
 if view == "default" then
@@ -188,6 +226,23 @@ elseif view == "perf" then
         Cost("cooldown event", 200, function() onEvent(R.frame, "SPELL_UPDATE_COOLDOWN") end)
         Cost("proc on and off", 100, function(i) onEvent(R.frame, i % 2 == 1 and "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW" or "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", 133) end)
         Cost("page change", 40, function(i) S.headers.bar1:SetAttribute("state-page", tostring(i % 2 + 1)) end)
+        do   -- what of that is TwichUI's: the same change with nobody told
+            local E, page = R.ActionBarEffects, 0
+            for _, how in ipairs({ "with effects off", "without the glow owners" }) do
+                if how == "with effects off" then E.Stop() else B.SetLive(false) end
+                Cost("page change " .. how, 40, function() page = page + 1 S.headers.bar1:SetAttribute("state-page", tostring(page % 2 + 1)) end)
+            end
+            B.SetLive(true) E.Start()
+        end
+        local lab = LibStub("LibActionButton-1.0").eventFrame
+        local onLab = lab:GetScript("OnEvent")
+        Cost("library cooldown event, every bar on screen", 40, function() onLab(lab, "SPELL_UPDATE_COOLDOWN") end)
+        for i = 2, 10 do A.Set("bar" .. i, "show", "never") end
+        Lab.Settle(0.3)
+        Cost("library cooldown event, one bar on screen", 40, function() onLab(lab, "SPELL_UPDATE_COOLDOWN") end)
+        Cost("cooldown event, one bar on screen", 200, function() onEvent(R.frame, "SPELL_UPDATE_COOLDOWN") end)
+        for i = 2, 10 do A.Set("bar" .. i, "show", "always") end
+        Lab.Settle(0.3)
         Cost("one bar laid out", 20, function() S.Layout("bar1") end)
         Cost("every bar laid out", 5, function() S.Layout() end)
         Cost("keys looked over", 50, function() S.Keys(true) end)

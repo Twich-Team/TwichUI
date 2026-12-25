@@ -92,7 +92,7 @@ local function Build()
         if other then return other .. " provides your action bars now. TwichUI asks before it changes that." end
         return "The game's own bars are in use. You can go back to them at any time."
     end, "Whether TwichUI draws your action bars.", function() return Running() and "ok" or A().status == "failed" and "warn" or "quiet" end).id
-    Page.choose = K.Button("Change who draws the bars", function()
+    Page.choose = K.Button("Who provides your bars", function()
         if not Running() then return "Use TwichUI's bars" end
         return A().TookFromEllesmere() and "Go back to EllesmereUI" or "Go back to the game's"
     end, function()
@@ -115,27 +115,27 @@ local function Build()
     end, "Puts every bar's look and shape back to how it shipped. Places and keys stay.").id
 
     K.Header("The bar")
-    Row("whole", "show", "On screen", "The game itself shows and hides the bar, so this works in a fight. A bar that is away takes no clicks; its keys keep working.", "When it shows")
-    Row("whole", "fade", "Dim it", "A dimmed bar comes back when the pointer reaches it. Its keys always work.", "When it shows")
-    Row("whole", "restOpacity", "Opacity while dimmed (%)", "0 makes it invisible until it is needed.", "When it shows", function() return Get("fade") ~= "never" end)
-    Row("whole", "fadeWait", "Dims again", nil, "When it shows", function() return Get("fade") ~= "never" end)
-    Row("whole", "fadeSpeed", "Dims", nil, "When it shows", function() return Get("fade") ~= "never" end)
-    Row("whole", "opacity", "Opacity (%)", nil, "When it shows")
-    Row("whole", "tooltip", "Tooltips", nil, "When it shows")
-    Row("whole", "empties", "Show empty slots", "Off, an empty slot also lets clicks through to the world. It comes back while you carry a spell or item.", "When it shows")
     Row("whole", "size", "Button size", nil, "Shape")
     Row("whole", "spacing", "Space between buttons", nil, "Shape")
-    Row("whole", "buttons", "Buttons", "How many of the bar's slots are shown. The others keep what is on them.", "Shape")
+    Row("whole", "buttons", "Number of buttons", "How many of the bar's slots are shown. The others keep what is on them.", "Shape")
     Row("whole", "perLine", "Buttons in a row", "1 makes the bar stand upright.", "Shape")
     Row("whole", "growUp", "Next row goes above", nil, "Shape", function() return Get("perLine") < Get("buttons") end)
     Row("whole", "growLeft", "First button on the right", nil, "Shape")
+    Row("whole", "show", "On screen", "The game itself shows and hides the bar, so this works in a fight. A bar that is away takes no clicks; its keys keep working.", "When it shows")
+    Row("whole", "empties", "Show empty slots", "Off, an empty slot also lets clicks through to the world. It comes back while you carry a spell or item.", "When it shows")
+    Row("whole", "tooltip", "Tooltips", nil, "When it shows")
+    Row("whole", "opacity", "Opacity (%)", nil, "When it shows")
+    Row("whole", "fade", "Dim it", "A dimmed bar comes back when the pointer reaches it. Its keys always work.", "When it shows")
+    Row("whole", "restOpacity", "Opacity while dimmed (%)", "0 makes it invisible until it is needed.", "When it shows", function() return Get("fade") ~= "never" end)
+    Row("whole", "fadeWait", "Waits before dimming", nil, "When it shows", function() return Get("fade") ~= "never" end)
+    Row("whole", "fadeSpeed", "How fast it dims", nil, "When it shows", function() return Get("fade") ~= "never" end)
     local function First() return Page.bar == "bar1" end
     local turned = "The bar shows that bar's actions meanwhile, in a fight too. A key you bound together with this one still does its own thing."
     Row("whole", "turnShift", "While Shift is held", turned, "Another bar's actions", First)
     Row("whole", "turnCtrl", "While Ctrl is held", turned, "Another bar's actions", First)
     Row("whole", "turnAlt", "While Alt is held", turned, "Another bar's actions", First)
     Row("whole", "turnFriend", "With a friendly target", "For healing on the same keys as harm.", "Another bar's actions", First)
-    Row("whole", "layer", "Layer", "Where the bar lies when something else is in the same place.", "Shape")
+    Row("whole", "layer", "Layer", "Where the bar lies when something else is in the same place.", "Overlap")
     Row("whole", "font", "Font", "Used for keys, counts, names and cooldown numbers of TwichUI's own.", "Text")
     Row("whole", "outline", "Text outline", nil, "Text")
 
@@ -168,14 +168,14 @@ local function Build()
     Row("proc", "procSound", "Sound", "Once for each proc, and never more than once in a second and a half.", "Procs")
 
     K.Header("Cooldowns")
+    Row("cooldown", "swipe", "Darkness (%)")
+    Row("cooldown", "numbers", "Numbers", "Seconds counted down on the button.")
+    Row("cooldown", "numbersSize", "Number size (%)", nil, nil, function() return Get("numbers") ~= "off" end)
     Row("cooldown", "ready", "When it ends", "The global cooldown never does this.")
     Row("cooldown", "readyCharge", "Also when a charge returns", nil, nil, function() return Get("ready") ~= "none" end)
-    Row("cooldown", "swipe", "Darkness (%)")
     Row("cooldown", "global", "Global cooldown", "The short pause after every spell. Lighter, it is never mistaken for a spell's own cooldown.")
     Row("cooldown", "edge", "Bright edge", "A line that runs with the cooldown.")
     Row("cooldown", "reverse", "Fill instead of clear", "The dark part grows until the spell is ready.")
-    Row("cooldown", "numbers", "Numbers", "Seconds counted down on the button.")
-    Row("cooldown", "numbersSize", "Number size (%)", nil, nil, function() return Get("numbers") ~= "off" end)
 
     K.Header("Labels")
     for _, label in ipairs({ { "key", "Key" }, { "count", "Count" }, { "name", "Macro name" } }) do

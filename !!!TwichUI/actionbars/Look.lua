@@ -20,7 +20,8 @@ R.ActionBarLook = K
 local SOCKETS = { forged = "Gameplay/icon_socket_forged_steel", brass = "Gameplay/icon_socket_riveted_bronze",
     gilt = "Gameplay/icon_socket_gilt_bronze", leather = "Gameplay/icon_socket_leather_bronze",
     minimal = "Gameplay/icon_socket_minimal_charcoal", class = "Gameplay/icon_socket_forged_steel", color = "Gameplay/icon_socket_forged_steel" }
-local ACTIVE = "Gameplay/icon_socket_antique_brass"
+local ACTIVE, SHADE = "Gameplay/icon_socket_active", "Gameplay/cooldown_mask"
+local BED = 4 / 64   -- the dark bed reaches under the rim this far, so the world never shows between metal and icon
 local INSET, THIN = 0.125, 6 / 64   -- how much of a button the metal of a rim takes, and of the thin charcoal one
 local BASE = 40               -- the button size the lettering's design sizes are meant for
 K.OUT_OF_RANGE, K.NO_POWER, K.UNUSABLE = { 0.8, 0.1, 0.1 }, { 0.5, 0.5, 1.0 }, { 0.4, 0.4, 0.4 }   -- the library's own
@@ -67,6 +68,7 @@ end
 local function Write(region, frame, letter, width)
     if not region then return end
     region:SetFont(letter.font.font, letter.font.size, letter.font.flags)
+    region:SetTextColor(1, 1, 1)   -- guardrail: allow local-style -- the template's own gold would dull the chosen color
     region:SetVertexColor(letter.color[1], letter.color[2], letter.color[3])
     region:SetJustifyH(letter.justifyH)
     region:ClearAllPoints()
@@ -104,11 +106,11 @@ function K.Attach(frame)
     end
     if frame.HighlightTexture then frame.HighlightTexture:SetTexture(D.Asset("Gameplay/highlight_mask")) end
     if frame.PushedTexture then
-        frame.PushedTexture:SetTexture(D.Asset("Gameplay/icon_socket_pressed"))
+        frame.PushedTexture:SetTexture(D.Asset(SHADE))   -- the icon darkens under the finger, on any rim
+        frame.PushedTexture:SetVertexColor(0, 0, 0, 0.45)   -- guardrail: allow local-style -- the cooldown's own black
         frame.PushedTexture:SetDrawLayer("OVERLAY", 0)
     end
     if frame.CheckedTexture then
-        frame.CheckedTexture:SetTexture(D.Asset(ACTIVE))
         frame.CheckedTexture:SetBlendMode("BLEND")
         frame.CheckedTexture:SetDrawLayer("OVERLAY", 0)
     end
@@ -135,6 +137,8 @@ local function NumberFont(v)
         local font = CreateFont(name)
         font:SetFont(face, size, flags)
         font:SetTextColor(Context():Color("bodyText"))
+        font:SetShadowOffset(1, -1)
+        font:SetShadowColor(0, 0, 0, 1)   -- guardrail: allow local-style -- as the other lettering in K.Attach
         numberFonts[key] = name
     end
     return numberFonts[key]
@@ -169,22 +173,27 @@ function K.Fit(frame, v)
     icon:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
     icon:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
     icon:SetTexCoord(cut, 1 - cut, cut, 1 - cut)
-    Over(frame.twichBed, icon)
+    if plain then Over(frame.twichBed, icon) else
+        local under = math.floor(v.size * BED * ppu) / ppu
+        frame.twichBed:ClearAllPoints()
+        frame.twichBed:SetPoint("TOPLEFT", frame, "TOPLEFT", under, -under)
+        frame.twichBed:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -under, under)
+    end
     local socket = frame.twichSocket
     socket:SetShown(not plain)
     if not plain then
         C.SquareArt(Context(), socket, frame, SOCKETS[v.frame], false)
         local r, g, b = 1, 1, 1
         if v.frame == "class" then r, g, b = ClassColor() elseif v.frame == "color" then r, g, b = Rgb(v.frameColor) end
-        socket:SetDesaturated(v.frame == "class" or v.frame == "color")
         socket:SetVertexColor(r, g, b)
     end
-    for _, key in ipairs({ "HighlightTexture", "Border", "Flash" }) do
+    for _, key in ipairs({ "HighlightTexture", "PushedTexture", "Border", "Flash" }) do
         if frame[key] then Over(frame[key], icon) end
     end
-    for _, key in ipairs({ "PushedTexture", "CheckedTexture", "NewActionTexture", "SpellHighlightTexture", "AutoCastOverlay" }) do
+    for _, key in ipairs({ "CheckedTexture", "NewActionTexture", "SpellHighlightTexture", "AutoCastOverlay" }) do
         if frame[key] then Over(frame[key], frame) end
     end
+    if frame.CheckedTexture then C.SquareArt(Context(), frame.CheckedTexture, frame, ACTIVE, false) end
     if frame.HighlightTexture then frame.HighlightTexture:SetAlpha(HOVER[v.hover]) end
     for _, key in ipairs({ "cooldown", "chargeCooldown", "lossOfControlCooldown" }) do
         if frame[key] then Over(frame[key], icon) end

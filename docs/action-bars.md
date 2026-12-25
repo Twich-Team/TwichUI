@@ -50,8 +50,8 @@ without). Shape, keys and visibility belong to each bar and are never shared. Th
 - Client animation groups only, made when first needed. No `OnUpdate`. Stopping the bars releases everything.
 - Left out on purpose: icon masks other than the crop, and color gradients on frames (the sockets are finished art, and
   a mask would cut them); a second scale beside the button size, which would blur text; charges lost, and resource or execute hints, because those numbers can be hidden in a fight.
-- The sockets come from `tools/make_action_socket_art.py`. The Design Studio has no pressed or active socket for them, and
-  no text shadow token. The page itself has no painting of its own yet and borrows `reminderShow`: wanted is a 64 and
+- The sockets come from `tools/make_action_socket_art.py`. It also polishes the gilt one
+  into `icon_socket_active`, the rim of a button in use on every look. The Design Studio has no text shadow token. The page itself has no painting of its own yet and borrows `reminderShow`: wanted is a 64 and
   32 px forged button in the style of the other settings paintings, distinct from Action Bar Glows' leather strip.
 
 ## Sharing
@@ -64,7 +64,10 @@ the receiver's own (undo is exact) and never carries what is on a bar, a key, a 
 `bash tools/simlab/actionbars.sh perf` prints times in the simulator's own Lua with all bars on (133 buttons). They compare
 one version with the next and say nothing about the game. In the game, the Support Center's performance tab measures
 `actionbars.cooldowns` and `actionbars.layout`. Off, the bars listen to nothing and cost nothing for each event. A bar is only
-configured again when something the library draws has changed, which halved the cost of laying one out.
+configured again when something the library draws has changed, which halved the cost of laying one out. A page change redraws
+the first bar's twelve buttons inside the button library (about 4.7 ms there); with TwichUI's own effects and glow owners
+switched off it costs the same, so there is nothing of TwichUI's to save. A bar out of sight adds nothing measurable to a
+cooldown event. `states` draws every state of every look on dark and bright ground.
 
 ## Rules it keeps
 

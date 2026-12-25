@@ -2,7 +2,7 @@
 # TwichUI's own action bars in the simulator (docs/simulator-lab.md, docs/action-bars.md): the real secure buttons,
 # state driver and handover over the simulator's sample character, plus a screenshot per view. Run with bash.
 #
-#   bash tools/simlab/actionbars.sh [default|play|back|unlock|owner|settings|design|perf ...]     (default: the first four)
+#   bash tools/simlab/actionbars.sh [default|states|play|back|unlock|owner|settings|design|perf ...]     (default: the first four)
 #
 # SIMLAB_WIDTH and SIMLAB_HEIGHT change the screen (1920 x 1080).
 # scenarios/actionbars.lua says what is real. Not the real client, real input, or proof about combat or taint.

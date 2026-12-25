@@ -24,6 +24,23 @@ def write_tga(image, path):
     path.write_bytes(header + image.tobytes('raw', 'BGRA'))
 
 
+def lit(rim):
+    """The gilt rim polished to the palette's aged brass, antique gold and ivory: what marks a button in use on any look."""
+    ramp = ((0, (0x2A, 0x1E, 0x10)), (60, (0x8E, 0x74, 0x50)), (110, (0xC3, 0xA1, 0x6A)), (255, (0xEA, 0xE3, 0xD5)))
+    out = rim.copy()
+    pixels = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = pixels[x, y]
+            light = max(r, g, b)
+            for (low, dark), (high, bright) in zip(ramp, ramp[1:]):
+                if light <= high:
+                    part = (light - low) / (high - low)
+                    pixels[x, y] = (*(round(d + (c - d) * part) for d, c in zip(dark, bright)), a)
+                    break
+    return out
+
+
 for source, name in SOCKETS.items():
     sheet = Image.open(MEDIA / 'borders' / f'{source}.tga').convert('RGBA')
     cell = sheet.height
@@ -44,3 +61,5 @@ for source, name in SOCKETS.items():
         suffix = '' if size == SIZES[-1] else f'_{size}'
         small = square.resize((size, size), Image.Resampling.LANCZOS).convert('RGBA')
         write_tga(small, MEDIA / 'design-v1/Gameplay' / f'icon_socket_{name}{suffix}.tga')
+        if name == 'gilt_bronze':
+            write_tga(lit(small), MEDIA / 'design-v1/Gameplay' / f'icon_socket_active{suffix}.tga')

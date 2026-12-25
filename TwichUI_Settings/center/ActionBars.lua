@@ -226,7 +226,7 @@ end
 S.Register("actionBars", function(w)
     local Page = R.ActionBarSettings
     U.CombatWorkspace(w, {
-        previewTitle = "", previewWidth = 340, preview = Beside,
+        previewTitle = "", previewWidth = 340, height = 716, preview = Beside,
         tabs = {
             { key = "overview", label = "Overview", build = Overview, groups = {
                 { title = "Your action bars", rows = { Page.status, Page.choose, Page.move, Page.bind, Page.reset } },
