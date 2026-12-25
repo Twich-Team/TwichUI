@@ -6,6 +6,8 @@
 --   "eui:<key>" one of EllesmereUI's own, drawn by its ApplyBorderStyle on a frame of ours so it
 --               matches its bars. Listed and drawn only while EllesmereUI is installed; a saved
 --               choice whose addon has gone falls back to the line and stays listed.
+--   "socket:<key>" the Design Studio's button sockets, as TwichUI's action bars draw them. For square icon buttons
+--               only, so listed only where the caller asks; they have their own thickness and colour.
 -- Nothing here is saved; each feature keeps its own choice.
 
 local R = TwichUI
@@ -28,6 +30,23 @@ end
 function B.EllesmereKey(name)
     local prefix = B.EUI_PREFIX
     if type(name) == "string" and name:sub(1, #prefix) == prefix then return name:sub(#prefix + 1) end
+end
+
+local SOCKETS = {
+    { "forged", "Forged steel", "Gameplay/icon_socket_forged_steel", 0.125 },
+    { "brass", "Riveted bronze", "Gameplay/icon_socket_riveted_bronze", 0.125 },
+    { "gilt", "Gilt bronze", "Gameplay/icon_socket_gilt_bronze", 0.125 },
+    { "leather", "Leather and bronze", "Gameplay/icon_socket_leather_bronze", 0.125 },
+    { "minimal", "Minimal charcoal", "Gameplay/icon_socket_minimal_charcoal", 6 / 64 },
+}
+local SOCKET = {}
+for _, one in ipairs(SOCKETS) do SOCKET["socket:" .. one[1]] = one end
+
+function B.IsSocket(name) return SOCKET[name] ~= nil end
+-- How far into a button of this size a socket's metal reaches: where the icon should stop.
+function B.SocketInset(name, size)
+    local one = SOCKET[name]
+    return one and math.ceil(size * one[4]) or 0
 end
 
 -- Whether a value can be a saved texture name.
@@ -58,7 +77,7 @@ end
 -- rules: { defaultSize, defaultColor, solidMax, texturedMin, texturedSeed, maxSize }.
 -- Returns the size and colour to use with the new texture.
 function B.Reseed(old, new, size, color, rules)
-    if new == old then return size, color end
+    if new == old or SOCKET[new] then return size, color end   -- a socket uses neither
     local seed = B.Seed(new, rules.maxSize)
     if new == "solid" then
         if size > rules.solidMax then size = rules.defaultSize end
@@ -104,9 +123,13 @@ end
 
 -- { { value, label }, ... } for a texture choice: Solid, EllesmereUI's own textures (when it is
 -- installed), then every LibSharedMedia border (any addon's, sorted by name, leaving out a name
--- EllesmereUI already lists). current stays listed, marked, if it has gone.
-function B.Choices(current)
+-- EllesmereUI already lists). current stays listed, marked, if it has gone. sockets: a square icon button also
+-- offers the action bars' sockets.
+function B.Choices(current, sockets)
     local list, labelled = { { "solid", "Solid" } }, { solid = true }
+    for _, one in ipairs(sockets and SOCKETS or {}) do
+        list[#list + 1] = { "socket:" .. one[1], "Action bar look: " .. one[2] }
+    end
     for _, choice in ipairs(B.EllesmereChoices()) do
         list[#list + 1] = choice
         labelled[choice[2]] = true
@@ -132,6 +155,24 @@ end
 -- pixels whatever host's own scale (EllesmereUI's normalizeScale); without it, it is `edge` pixels at
 -- UIParent's scale and grows or shrinks with host's. Returns "ellesmere", "texture" or "line".
 function B.Draw(store, host, name, edge, r, g, b, a, outset, normalize)
+    local socket = SOCKET[name]
+    if socket and R.DesignComponents then
+        -- a texture of the host's own, under its count text, as on an action button
+        local art = store.socket
+        if not art then
+            art = host:CreateTexture(nil, "OVERLAY", nil, -1)
+            store.socket = art
+        end
+        store.context = store.context or R.DesignTheme.New()
+        R.DesignComponents.SquareArt(store.context, art, host, socket[3], false)
+        art:SetAlpha(a)
+        art:Show()
+        if store.ellesmere then store.ellesmere:Hide() end
+        if store.texture then store.texture:Hide() end
+        return "socket"
+    elseif store.socket then
+        store.socket:Hide()
+    end
     local mode, path = "line", nil
     local key, e = B.EllesmereKey(name), B.Ellesmere()
     local level = (host:GetFrameLevel() or 1) + 2
@@ -200,4 +241,5 @@ end
 function B.Hide(store)
     if store.ellesmere then store.ellesmere:Hide() end
     if store.texture then store.texture:Hide() end
+    if store.socket then store.socket:Hide() end
 end

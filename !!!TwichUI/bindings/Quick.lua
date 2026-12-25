@@ -238,10 +238,16 @@ local function Build()
     bar.keep = Button("Keep", 138, "secondary", function() Q.Replace(false) end)
 end
 
+-- TwichUI's other buttons that have a key binding of their own (Bindings.xml): offered while they are on screen.
+local UTILITY = {}
+for _, name in ipairs({ "TwichUICampingEat", "TwichUIRefreshmentsWater", "TwichUIRefreshmentsFood" }) do
+    UTILITY[#UTILITY + 1] = { name = name, command = "CLICK " .. name .. ":LeftButton" }
+end
+
 -- Overlays sit over the buttons by where they are on screen, not anchored to them (the buttons are protected).
 local function Place()
     local scale = UIParent:GetEffectiveScale()
-    Buttons().Each(function(record)
+    local function One(record)
         local button = record.button
         local left, bottom, width, height = button:GetRect()
         local o = overlays[record]
@@ -255,7 +261,12 @@ local function Place()
         elseif o then
             o:Hide()
         end
-    end)
+    end
+    Buttons().Each(One)
+    for _, record in ipairs(UTILITY) do
+        record.button = _G[record.name]
+        if record.button then One(record) end
+    end
 end
 
 local function OnCombat()
