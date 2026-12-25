@@ -55,6 +55,7 @@ local function NewLayer(kind)
     mount:SetAlpha(0)
     mount:SetAllPoints(UIParent)
     local container = CreateFrame("AuraContainer", nil, mount, "CustomAuraContainerTemplate")
+    if R.Support and R.Support.Watch then R.Support.Watch("reminder visuals", container) end
     container:EnableMouse(false)
     container:SetPoint("CENTER", mount, "CENTER")
     container:SetUnit("player")

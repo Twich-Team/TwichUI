@@ -32,6 +32,10 @@ assert(S.Attribute(A .. "Other/x.lua:1: boom", Stack("Other/x.lua", "!!!TwichUI/
 assert(S.Attribute(A .. "!!!TwichUI/libs/LibStub/LibStub.lua:1: boom", Stack("Other/x.lua", "!!!TwichUI/Core.lua")) == "unknown",
     "a shared library called by another addon is not provably ours")
 assert(S.Attribute(A .. "Blizzard_X/y.lua:3: bad argument", Stack("Blizzard_X/y.lua", "TwichUI_Workshop/a.lua")) == "ours")
+local taint = "attempted to iterate a table that cannot be accessed while tainted (execution tainted by '!!!TwichUI')"
+assert(S.Attribute(taint, "") == "ours", "no file, no stack: the client's taint note names us")
+assert(S.Attribute((taint:gsub("!!!TwichUI", "Other")), "") == nil, "tainted by another addon is not ours")
+assert(S.Context():find("aura displays live", 1, true), "an incident can say what was running")
 
 -- Grouping: repeats count, they don't pile up.
 local msg = A .. "!!!TwichUI/auction/Host.lua:42: attempt to index a nil value"

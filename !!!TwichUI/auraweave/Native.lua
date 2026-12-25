@@ -344,6 +344,7 @@ local function Build()
     holder:EnableMouse(false)
     holder:Hide()
     container = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
+    if R.Support and R.Support.Watch then R.Support.Watch("Auraweave", container) end
     for _, method in ipairs(required) do
         assert(type(container[method]) == "function", "Native aura container method unavailable: " .. method)
     end

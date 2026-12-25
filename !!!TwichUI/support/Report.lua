@@ -41,7 +41,7 @@ function P.Build(inc, note)
     for i, c in ipairs(inc.crumbs or {}) do crumbs[i] = { t = c.t, text = c.text } end
     return {
         schema = P.SCHEMA, test = inc.test or nil, id = inc.fp .. "-" .. tostring(inc.first or 0), fp = inc.fp, kind = inc.kind, ownership = inc.ownership,
-        module = inc.module, file = inc.file, line = inc.line, feature = inc.feature, during = inc.during,
+        module = inc.module, file = inc.file, line = inc.line, feature = inc.feature, during = inc.during, context = inc.context,
         message = inc.message, stack = inc.stack, count = inc.count, first = inc.first, last = inc.last,
         version = inc.version, build = inc.build, addonVersion = inc.addonVersion, client = inc.client, combat = inc.combat == true,
         instance = inc.instance, builds = builds, crumbs = crumbs,
@@ -73,7 +73,7 @@ function P.Clean(r)
         line = Num(r.line), count = math.max(1, math.min(1000000, Num(r.count) or 1)),
         first = Num(r.first), last = Num(r.last), combat = r.combat == true, builds = {}, crumbs = {},
     }
-    for _, key in ipairs({ "module", "file", "feature", "during", "version", "build", "addonVersion", "client", "instance" }) do
+    for _, key in ipairs({ "module", "file", "feature", "during", "context", "version", "build", "addonVersion", "client", "instance" }) do
         out[key] = Str(r[key], LIMIT.short)
     end
     out.feature = out.feature or (out.ownership == "other" and "Another addon" or "TwichUI")
@@ -111,6 +111,7 @@ function P.Format(r, from)
         or r.ownership == "other" and "another addon, not TwichUI" or "TwichUI")
     if r.addonVersion then Add("Addon version: %s", r.addonVersion) end
     if r.during then Add("Caught during: %s", r.during) end
+    if r.context then Add("Running at the time: %s", r.context) end
     Add("TwichUI version: %s (build: %s)", Missing(r.version), Missing(r.build))
     Add("Game client: %s", Missing(r.client))
     Add("Occurrences: %s", Missing(r.count))

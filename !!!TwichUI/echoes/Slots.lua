@@ -87,6 +87,7 @@ local spare = {}   -- the container of a refused build, for the one retry: frame
 local function Build(unit)
     local container = spare[unit] or CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
     spare[unit] = container
+    if R.Support and R.Support.Watch then R.Support.Watch("Echoes of Faith", container) end
     container:SetSize(1, 1)
     container:SetPoint("CENTER", holder, "CENTER")
     container:SetUnit(unit)

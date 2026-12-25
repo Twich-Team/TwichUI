@@ -248,6 +248,13 @@ local function Passing(f)
     return f.folder:match("^Blizzard_") or (OurAddon(f.folder) and (f.file:match("^libs/") or f.file:match("^support/Capture")))
 end
 
+-- Errors raised where the game shows us no code (its secure environment) have no file or stack; all that names
+-- anyone is the client's own "(execution tainted by 'Folder')". The frame it gives back has no file or line.
+local function Tainter(message)
+    local folder = message and message:match("tainted by '([^'\n]+)'")
+    if folder then return { folder = folder } end
+end
+
 -- "ours", with the frame it rests on; "unknown" when TwichUI is involved but not provably at fault; nil when not ours.
 function S.Attribute(message, stack)
     local at = Frames(message)[1]
@@ -271,7 +278,12 @@ function S.Attribute(message, stack)
     for _, f in ipairs(frames) do
         if OurAddon(f.folder) and not Passing(f) then return "unknown", f end
     end
-    if at and OurAddon(at.folder) then return "unknown", at end
+    if at then
+        if OurAddon(at.folder) then return "unknown", at end
+        return nil
+    end
+    local taint = Tainter(message)
+    if taint and OurAddon(taint.folder) then return "ours", taint end
 end
 
 -- The frame of the addon that isn't ours where the error was thrown, or that called the game's code. nil when
@@ -284,7 +296,44 @@ function S.OtherAddon(message, stack)
             if not Passing(f) then at = f; break end
         end
     end
+    at = at or Tainter(message)
     if at and not OurAddon(at.folder) then return at end
+end
+
+---------------------------------------------------------------------------
+-- What was running: an error with no stack can't say where it came from, so a new incident notes the restrictions
+-- in force and which of our aura containers (the game's code runs inside them) were live.
+---------------------------------------------------------------------------
+local containers = setmetatable({}, { __mode = "k" })
+function S.Watch(label, container) containers[container] = label end
+
+local function Yes(object, method)
+    local ok, v = pcall(function() return object[method](object) end)
+    return ok and not Secret(v) and v == true
+end
+
+function S.Context()
+    local parts = {}
+    local types, active = Enum and Enum.AddOnRestrictionType, C_RestrictedActions and C_RestrictedActions.IsAddOnRestrictionActive
+    if types and active then
+        local on = {}
+        for name, value in pairs(types) do
+            local ok, v = pcall(active, value)
+            if ok and not Secret(v) and v == true then on[#on + 1] = name end
+        end
+        table.sort(on)
+        parts[1] = "restricted: " .. (on[1] and table.concat(on, ", ") or "nothing")
+    end
+    local made, live, labels = {}, {}, {}
+    for container, label in pairs(containers) do
+        if not made[label] then labels[#labels + 1], made[label], live[label] = label, 0, 0 end
+        made[label] = made[label] + 1
+        if Yes(container, "IsVisible") and Yes(container, "IsEnabled") then live[label] = live[label] + 1 end
+    end
+    table.sort(labels)
+    for i, label in ipairs(labels) do labels[i] = ("%s %d of %d"):format(label, live[label], made[label]) end
+    parts[#parts + 1] = "aura displays live: " .. (labels[1] and table.concat(labels, ", ") or "none made")
+    return table.concat(parts, "; ")
 end
 
 -- FNV-like hash without bit operations.
@@ -389,6 +438,8 @@ local function Record(message, stack, info)
             instance = IsInInstance and select(2, IsInInstance()) or nil,
             crumbs = {},
         }
+        local ok, context = pcall(S.Context)
+        inc.context = ok and context or nil
         if not OurAddon(folder) then inc.addonVersion = AddOnInfo(folder, "Version") end
         if frame and frame.file == "support/Test.lua" then inc.test, inc.feature = true, "Test error" end
         for i, c in ipairs(crumbs) do inc.crumbs[i] = { t = c.t, text = c.text } end

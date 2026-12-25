@@ -103,6 +103,7 @@ local function Build(entry, config)
     entry.host:Hide()
     entry.container = CreateFrame("AuraContainer", nil, entry.host, "CustomAuraContainerTemplate")
     local container = entry.container
+    if R.Support and R.Support.Watch then R.Support.Watch("Divine Messenger", container) end
     container:EnableMouse(false)
     container:SetSize(1, 1)
     container:SetPoint("CENTER", entry.host, "CENTER")
