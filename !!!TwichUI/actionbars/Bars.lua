@@ -29,6 +29,17 @@ do
 end
 S.CONDITION = CONDITION
 
+-- The player's own turns come after a vehicle's bar and before everything else, a held key before a friendly target.
+local TURNS = { { "turnShift", "[mod:shift]" }, { "turnCtrl", "[mod:ctrl]" }, { "turnAlt", "[mod:alt]" }, { "turnFriend", "[@target,help,nodead]" } }
+function S.Pages()
+    local turns = {}
+    for _, turn in ipairs(TURNS) do
+        local other = A.byId[A.Get("bar1", turn[1])]
+        if other then turns[#turns + 1] = ("%s %d; "):format(turn[2], other.page) end
+    end
+    return SPECIAL .. table.concat(turns) .. CONDITION:sub(#SPECIAL + 1)
+end
+
 -- Runs in the game's secure environment, in combat too. Which special page it is only the game's functions say.
 local ON_PAGE = [[
     local page = newstate
@@ -74,7 +85,6 @@ local function BuildBar(bar)
     end
     if bar.pages then
         header:SetAttribute("_onstate-page", ON_PAGE)
-        RegisterStateDriver(header, "page", CONDITION)
     end
 end
 
@@ -121,6 +131,14 @@ local function Flyout(id, v)
     return y > 0 and "DOWN" or "UP"
 end
 
+local drawn = {}   -- [bar] = what its buttons were last configured with
+local function Signature(value)
+    if type(value) ~= "table" then return tostring(value) end
+    local parts = {}
+    for key, inner in pairs(value) do parts[#parts + 1] = tostring(key) .. "=" .. Signature(inner) end
+    table.sort(parts)
+    return "{" .. table.concat(parts, ",") .. "}"
+end
 local function LayoutBar(id)
     local header = S.headers[id]
     if not header then return end
@@ -130,10 +148,20 @@ local function LayoutBar(id)
     header:SetSize(A.Footprint(v))
     header:ClearAllPoints()
     header:SetPoint("CENTER", UIParent, "CENTER", x, y)
+    if bar.pages then
+        local pages = S.Pages()
+        if header.twichPages ~= pages then
+            header.twichPages = pages
+            RegisterStateDriver(header, "page", pages)
+        end
+    end
     local key, count, name = K.Text(v)
     local look = { empties = v.empties, flyout = Flyout(id, v), key = key, count = count, name = name, keyShow = v.keyShow,
         nameShow = v.nameShow, tooltip = v.tooltip, range = v.range, numbers = K.Numbers(v) }
     local locked = GetCVarBool("lockActionBars")
+    local signature = Signature(look)
+    local fresh = drawn[id] ~= signature   -- the library redraws a button whenever it is configured: only for a reason
+    drawn[id] = signature
     for n, record in ipairs(B.Bar(id)) do
         local button = record.button
         button:SetSize(v.size, v.size)
@@ -144,11 +172,13 @@ local function LayoutBar(id)
         if bar.kind then
             K.Letters(button, v)
         else
-            -- the snippet only runs on a bar that hides its empty slots: it costs a secure call for each redraw
-            button:SetAttribute("OnStateChanged", not v.empties and ON_STATE or nil)
-            button:EnableMouse(true)
             L.Lock(button, locked)
-            L.Configure(button, look)   -- redraws the button, which also runs ON_STATE
+            if fresh then
+                -- the snippet only runs on a bar that hides its empty slots: it costs a secure call for each redraw
+                button:SetAttribute("OnStateChanged", not v.empties and ON_STATE or nil)
+                button:EnableMouse(true)
+                L.Configure(button, look)   -- redraws the button, which also runs ON_STATE
+            end
             button.Count:SetAlpha(v.countShow and 1 or 0)
         end
         K.Fit(button, v)
@@ -163,9 +193,11 @@ end
 
 function S.Layout(id)
     if InCombatLockdown() then return false end
+    local pt = R.Perf.on and R.Perf.Start("actionbars.layout")
     if id then LayoutBar(id) else
         for _, bar in ipairs(A.BARS) do LayoutBar(bar.id) end
     end
+    if pt then R.Perf.Stop(pt) end
     return true
 end
 

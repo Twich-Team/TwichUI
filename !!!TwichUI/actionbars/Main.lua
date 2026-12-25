@@ -36,13 +36,17 @@ local function OnRegen()
     waiting = false
     R:Off("PLAYER_REGEN_ENABLED", OnRegen)
     Refresh()
+    A.Notify("state")
 end
 local function WaitForCombat()
     if waiting then return end
     waiting = true
     R.Life.Note("deferred-combat")
     R:On("PLAYER_REGEN_ENABLED", OnRegen)
+    A.Notify("state")
 end
+-- Whether something the player chose is held back until this fight ends.
+function A.Pending() return waiting end
 
 local M, F = R.ActionBarSmall, R.ActionBarFade
 local function OnBindings()
@@ -217,6 +221,7 @@ local WORDS = { off = "off", running = "in use", waiting = "waiting for combat t
 function A.StatusText()
     if A.status == "other" then return "standing aside: " .. A.why .. " provides them" end
     if A.status == "failed" then return "could not start: " .. tostring(A.why) end
+    if waiting and A.status == "running" then return "in use; your changes follow when combat ends" end
     return WORDS[A.status]
 end
 

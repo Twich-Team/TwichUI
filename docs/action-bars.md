@@ -11,7 +11,8 @@ Off by default. Nothing here has been played yet; see "What only the game can sh
 3. **Bindings** (built, `bindings/`): quick bind, direct spell, item and macro bindings, conflicts, the click-casting contract.
 4. **Effects** (built): procs, a cooldown that ends, presses, hover, a lighter global cooldown. Foresight shows through
    the shared glow owners already.
-5. Utility bars on the same renderer, an optional radial menu, tuning from play.
+5. Radial menu (built, `radial/`, off by default), measurements (below), tuning from play. The food and drink, camping,
+   marker and mage bars keep their own secure buttons and looks: they hold no action slots, and their appearance is approved.
 
 ## Contracts
 
@@ -49,7 +50,20 @@ without). Shape, keys and visibility belong to each bar and are never shared. Th
 - Client animation groups only, made when first needed. No `OnUpdate`. Stopping the bars releases everything.
 - Not built: charges lost, and resource or execute hints, because those numbers can be hidden in a fight.
 - The sockets come from `tools/make_action_socket_art.py`. The Design Studio has no pressed or active socket for them, and
-  no text shadow token.
+  no text shadow token. The page itself has no painting of its own yet and borrows `reminderShow`: wanted is a 64 and
+  32 px forged button in the style of the other settings paintings, distinct from Action Bar Glows' leather strip.
+
+## Sharing
+
+`Share.lua` is the `actionBars` group of the shared setup: which bars are on, shape, look and effects. It takes the place of
+the receiver's own (undo is exact) and never carries what is on a bar, a key, a place, or whether the bars are in use.
+
+## Cost
+
+`bash tools/simlab/actionbars.sh perf` prints times in the simulator's own Lua with all bars on (133 buttons). They compare
+one version with the next and say nothing about the game. In the game, the Support Center's performance tab measures
+`actionbars.cooldowns` and `actionbars.layout`. Off, the bars listen to nothing and cost nothing for each event. A bar is only
+configured again when something the library draws has changed, which halved the cost of laying one out.
 
 ## Rules it keeps
 
@@ -62,6 +76,9 @@ without). Shape, keys and visibility belong to each bar and are never shared. Th
 - Ways back: Interface ownership, its Suspend switch, or `/tui bars off`. The bars return at once; a reload clears the rest.
 - A bar that is away takes no clicks, and its keys still work. A dimmed bar does take the pointer: that is what wakes it.
 - Possess, vehicle and totem bars, the extra action button, the micro menu, bags and experience bars are never touched.
+
+- The first bar can show another bar's actions while Shift, Ctrl or Alt is held or with a friendly target: the game's own
+  state driver turns the page (`S.Pages`), after a vehicle's bar and before the player's page and stances.
 
 ## The library
 

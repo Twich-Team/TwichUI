@@ -97,7 +97,10 @@ function L.Configure(button, look)
     })
 end
 
-function L.Lock(button, on) button:SetAttribute("buttonlock", on and true or nil) end
+function L.Lock(button, on)
+    on = on and true or nil
+    if button:GetAttribute("buttonlock") ~= on then button:SetAttribute("buttonlock", on) end
+end
 
 local watcher = {}
 function L.OnUpdate(fn)

@@ -57,7 +57,10 @@ local function Row(object, key, label, tip, heading, shown)
             if spec.text then return R.MenuStyle.Fonts.Choices(Get(key), { { "default", "Quiet Forged (default)" } }) end
             if CHOICES[key] then return CHOICES[key] end
             local out = {}
-            for i, value in ipairs(spec.values) do out[i] = { value, CORNER_NAMES[value] } end
+            for i, value in ipairs(spec.values) do
+                local other = A().byId[value]
+                out[i] = { value, CORNER_NAMES[value] or other and other.name or "Its own" }
+            end
             return out
         end, tip)
     end
@@ -70,7 +73,7 @@ end
 
 local function Running() return A().status == "running" end
 local function Status()
-    if Running() then return "On" end
+    if Running() then return A().Pending() and "On. Your changes follow when combat ends." or "On" end
     return (A().StatusText():gsub("^%l", string.upper))
 end
 
@@ -93,6 +96,12 @@ local function Build()
         "Drag each bar where you want it, with snapping, guides and undo.").id
     local move = K.rowsById and K.rowsById[Page.move]
     if move then move:AddModifyPredicate(function() return Running() end) end
+    Page.bind = K.Button("Keys", "Bind keys on the bars", function()
+        local ok, why = R.QuickBind.Open()
+        if not ok then R.Print(why == "combat" and "keys can't be bound during combat." or "turn TwichUI's action bars on first.") end
+    end, "Point at a button and press the key you want there. Nothing is kept until you save.").id
+    local bind = K.rowsById and K.rowsById[Page.bind]
+    if bind then bind:AddModifyPredicate(Running) end
     Page.reset = K.Button("Look and shape", "Reset every bar", function()
         R.Interact.Confirm("TWICHUI_ACTION_BARS_RESET", "Put the look and shape of every TwichUI action bar back to how it shipped? Your spells, keys and the places of the bars stay.",
             function() A().Reset() R.SettingsCenter.Refresh() end, { accept = "Reset the bars" })
@@ -111,6 +120,12 @@ local function Build()
     Row("whole", "perLine", "Buttons in a row", "1 makes the bar stand upright.", "Shape")
     Row("whole", "growUp", "Next row goes above", nil, "Shape", function() return Get("perLine") < Get("buttons") end)
     Row("whole", "growLeft", "First button on the right", nil, "Shape")
+    local function First() return Page.bar == "bar1" end
+    local turned = "The bar shows that bar's actions meanwhile, in a fight too. A key you bound together with this one still does its own thing."
+    Row("whole", "turnShift", "While Shift is held", turned, "Another bar's actions", First)
+    Row("whole", "turnCtrl", "While Ctrl is held", turned, "Another bar's actions", First)
+    Row("whole", "turnAlt", "While Alt is held", turned, "Another bar's actions", First)
+    Row("whole", "turnFriend", "With a friendly target", "For healing on the same keys as harm.", "Another bar's actions", First)
     Row("whole", "font", "Font", "Used for keys, counts, names and cooldown numbers of TwichUI's own.", "Text")
     Row("whole", "outline", "Text outline", nil, "Text")
 
@@ -123,6 +138,7 @@ local function Build()
     K.Header("Buttons")
     Row("icon", "frame", "Button frame")
     Row("icon", "frameColor", "Frame color", nil, nil, function() return Get("frame") == "color" end)
+    Row("icon", "quality", "Item quality line", "A thin line in the color of an uncommon or better item.")
     Row("icon", "zoom", "Cut the icon's edge (%)", "Icons have a rim of their own; a little is cut away so only TwichUI's shows.")
     Row("icon", "range", "Out of range")
 
@@ -147,7 +163,9 @@ local function Build()
     Row("cooldown", "swipe", "Darkness (%)")
     Row("cooldown", "global", "Global cooldown", "The short pause after every spell. Lighter, it is never mistaken for a spell's own cooldown.")
     Row("cooldown", "edge", "Bright edge", "A line that runs with the cooldown.")
+    Row("cooldown", "reverse", "Fill instead of clear", "The dark part grows until the spell is ready.")
     Row("cooldown", "numbers", "Numbers", "Seconds counted down on the button.")
+    Row("cooldown", "numbersSize", "Number size (%)", nil, nil, function() return Get("numbers") ~= "off" end)
 
     K.Header("Labels")
     for _, label in ipairs({ { "key", "Key" }, { "count", "Count" }, { "name", "Macro name" } }) do
@@ -161,7 +179,7 @@ local function Build()
 end
 
 K.Page({
-    key = "actionBars", name = "Action Bars", nav = "Action Bars", icon = "barGlows", group = "interface", order = 7,
+    key = "actionBars", name = "Action Bars", nav = "Action Bars", icon = "reminderShow", group = "interface", order = 7,
     description = "TwichUI's own action bars: which ones, where and how they look.",
     keywords = "effects proc glow shimmer press sound action bars bar buttons stance pet extra page hide fade mouseover combat size spacing rows keybind hotkey count macro cooldown border frame ellesmere bartender",
     overview = { label = "Action Bars", tip = "TwichUI's own action bars, with your spells and keys as they are.", status = Status },

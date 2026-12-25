@@ -75,7 +75,7 @@ TC.LOCAL = {
     -- where things sit
     ["modules.foodDrinkUnlock"] = "place", ["ui.foodDrinkPosition"] = "place", ["ui.trainingPosition"] = "place",
     ["ui.welcomeBackPlace"] = "place", ["ui.friendLoginPlace"] = "place", ["ui.settingsWindow"] = "place", ["ui.euiMove"] = "other",
-    ["ui.markerBarPosition"] = "place", ["ui.actionBarPositions"] = "place", ["ui.actionBars"] = "other", ["ui.radial"] = "acts", ["modules.actionBars"] = "other", ["actionBars"] = "other", ["ui.campingBarPosition"] = "place", ["ui.campingRestPosition"] = "place", ["ui.campingBar.unlockMode"] = "place", ["ui.campingBar.eatItem"] = "other", ["ui.refreshments.position"] = "place", ["ui.partyPins.position"] = "place", ["ui.classBarsPosition"] = "place", ["ui.cozyBag"] = "place", ["ui.cozyBagButton.x"] = "place", ["ui.cozyBagButton.y"] = "place",
+    ["ui.markerBarPosition"] = "place", ["ui.actionBarPositions"] = "place", ["ui.radial"] = "acts", ["modules.actionBars"] = "other", ["actionBars"] = "other", ["ui.campingBarPosition"] = "place", ["ui.campingRestPosition"] = "place", ["ui.campingBar.unlockMode"] = "place", ["ui.campingBar.eatItem"] = "other", ["ui.refreshments.position"] = "place", ["ui.partyPins.position"] = "place", ["ui.classBarsPosition"] = "place", ["ui.cozyBag"] = "place", ["ui.cozyBagButton.x"] = "place", ["ui.cozyBagButton.y"] = "place",
     ["ui.navigation.position"] = "place", ["ui.navigation.arrowPosition"] = "place", ["ui.navigation.unlockMode"] = "place",
     ["ui.healerWatch.point"] = "place", ["ui.healerWatch.x"] = "place", ["ui.healerWatch.y"] = "place",
     
@@ -2175,6 +2175,10 @@ local function Define()
     g = Group("classBarsOverrides", "Class resource bar overrides", { page = "classBarsLook",
         note = "What one resource of one class does differently from the shared style (its color, text and when it shows). Merged: what the share names is set, every other class's is kept." })
     g.custom = ClassBarOverrides
+
+    g = Group("actionBars", "Action bars", { page = "actionBars",
+        note = "Which of TwichUI's bars are on, their shape, look and effects, in place of theirs. Never what is on the bars, a key, where a bar sits, or whether TwichUI's bars are in use." })
+    g.custom = R.ActionBarShare
 
     g = Group("bindings", "Key bindings", { page = "bindings",
         note = "Sends your actual keys, only when ticked. Spell and item bindings only: macros are never sent, nor bindings for one character or marked to leave out. Added to theirs; one on a key already in use arrives turned off." })

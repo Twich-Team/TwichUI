@@ -180,8 +180,9 @@ local function OnCooldowns()
     local now = GetTime()
     if seen == now then return end   -- the game says it many times over in one frame
     seen = now
+    local pt = R.Perf.on and R.Perf.Start("actionbars.cooldowns")
     B.Each(function(record)
-        if not record.held or record.reads then return end
+        if not record.held or record.reads or not record.button:IsVisible() then return end
         local button = record.button
         local on, shared = Cooling(record)
         local was = cooling[button]
@@ -192,6 +193,7 @@ local function OnCooldowns()
         end
         if was and not on then Ended(record) end
     end)
+    if pt then R.Perf.Stop(pt) end
 end
 
 ---------------------------------------------------------------------------
@@ -257,8 +259,14 @@ end
 -- With the bars
 ---------------------------------------------------------------------------
 -- What a button holds changed: its proc is asked for again, and the cooldown that ran belonged to something else.
+local function Quality(record)
+    local action = Setting(record.bar).quality and not record.reads and B.Action(record)
+    local quality = action and action.item and C_Item and C_Item.GetItemQualityByID and Plain(C_Item.GetItemQualityByID(action.item))
+    R.ActionBarLook.Quality(record.button, quality or nil)
+end
 local function Check(record)
     Hook(record)
+    Quality(record)
     cooling[record.button] = nil
     Light(record, Procced(record))
 end
@@ -271,6 +279,7 @@ function E.Refresh(id)
     if id then settings[id], styles[id] = nil, nil else wipe(settings) wipe(styles) end
     wipe(global)   -- the bars were drawn again
     if not running then return end
+    if id then for _, record in ipairs(B.Bar(id)) do Quality(record) end else B.Each(Quality) end
     for button in pairs(lit) do
         local record = B.Of(button)
         if not id or record.bar == id then

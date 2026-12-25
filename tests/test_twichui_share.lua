@@ -154,7 +154,7 @@ do
     return false
   end
   -- a saved table whose contents a custom group shares as a whole (not field by field): the group, by the table's name
-  local CUSTOM_UI = { classBarsOverrides = "classBarsOverrides", markerOrder = "markerOrder" }
+  local CUSTOM_UI = { classBarsOverrides = "classBarsOverrides", markerOrder = "markerOrder", actionBars = "actionBars" }
   local function CustomUi(sub)
     local g = CUSTOM_UI[sub] and TC.Group(CUSTOM_UI[sub])
     return g ~= nil and g.custom ~= nil
@@ -391,7 +391,7 @@ Check(byId.gearWeights and byId.gearWeights.state == "changed" and byId.gearWeig
 do   -- an empty list (Custom ammunition) , no saved layouts and an unused look (Pin appearance) are left out, and said
   local absent = {}
   for _, name in ipairs(plan.absent) do absent[name] = true end
-  Check(#plan.absent == 8 and absent["Key bindings"] and absent["Saved screen layouts"] and absent["Saved feature presets"] and absent["Pin appearance"] and absent["Known ammunition"] and absent["Hazard alert rules"]
+  Check(#plan.absent == 9 and absent["Key bindings"] and absent["Action bars"] and absent["Saved screen layouts"] and absent["Saved feature presets"] and absent["Pin appearance"] and absent["Known ammunition"] and absent["Hazard alert rules"]
     and absent["Timeflow ability choices"] and absent["Auraweave buff, debuff and player bar looks"], "what the sender left out is said: " .. table.concat(plan.absent, ","))
 end
 local beforeApply = Copy(B.TwichUIDB)
