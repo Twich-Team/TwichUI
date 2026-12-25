@@ -280,7 +280,7 @@ Check(not paged("SHIFT-1"), "not while the bars are off")
 GetBindingAction = action
 
 -- beside Clicked: stands aside unless the player says, never takes its unit frames, and the map says who wants what
-TwichUIDB.ui.bindings = { list = {}, unitFrames = true }
+TwichUIDB.ui.bindings = { list = {} }
 local loaded = C_AddOns.IsAddOnLoaded
 C_AddOns.IsAddOnLoaded = function(name) return name == "Clicked" end
 local Engine, action, override = R.BindingEngine, GetBindingAction, false
@@ -289,7 +289,8 @@ GetBindingAction = function(key, all)
     return key == "F" and "JUMP" or ""
 end
 R.Bindings.Put({ kind = "spell", value = 139, name = "Renew", key = "F" })
-R.Bindings.Put({ kind = "spell", value = 17, name = "Shield", key = "SHIFT-BUTTON3", targets = { "mouseover" } })
+R.Bindings.Put({ kind = "spell", value = 17, name = "Shield", key = "SHIFT-BUTTON3", targets = { "mouseover" },
+    frames = true })
 Engine.Refresh()
 Check(Engine.status == "other" and Engine.other == "Clicked" and not Engine.keys.F, "stands aside by default")
 R.Bindings.SetFlag("beside", true)
@@ -306,5 +307,39 @@ C_AddOns.IsAddOnLoaded = loaded
 Engine.Refresh()
 Check(table.concat(Engine.Map()[2].notes, " "):find("game's click casting") ~= nil, "the game's own click casting is named")
 C_ClickBindings, GetBindingAction = nil, action
+
+-- the old switch over every under-pointer mouse binding is now each binding's own choice
+TwichUIDB.ui.bindings = { unitFrames = true, list = {
+    { id = 1, kind = "spell", value = 139, name = "Renew", key = "SHIFT-BUTTON3", targets = { "mouseover" } },
+    { id = 2, kind = "spell", value = 17, name = "Shield", key = "F", targets = { "mouseover" } },
+    { id = 3, kind = "spell", value = 585, name = "Smite", key = "CTRL-BUTTON1", targets = { "target" } } } }
+local moved = R.Bindings.List()
+Check(moved[1].frames and not moved[2].frames and not moved[3].frames and TwichUIDB.ui.bindings.unitFrames == nil,
+    "who was click-cast on the game's frames still is")
+R.Bindings.Edit(1, { frames = false })
+Check(not R.Bindings.ForFrames(), "no binding asking, no game frame")
+R.Bindings.Edit(3, { frames = true })
+Check(R.Bindings.ForFrames(), "any mouse binding can ask, wherever it aims")
+
+-- a class, and a specialization within it: the tree with strictly the most points
+local points = { { 613, 5 }, { 56, 12 }, { 78, 0 } }
+R.GearData = { TalentSpent = function() return points end }
+local me = R.Bindings.Me()
+local holy = R.Bindings.Clean({ kind = "spell", value = 139, load = { class = "PRIEST", tree = 56 } })
+Check(me.tree == 56 and R.Bindings.Loads(holy, me), "loads for its specialization")
+points = { { 613, 8 }, { 56, 8 }, { 78, 0 } }
+Check(R.Bindings.Me().tree == nil and not R.Bindings.Loads(holy, R.Bindings.Me()), "tied trees are no specialization")
+Check(R.Bindings.Loads(R.Bindings.Clean({ kind = "spell", value = 139, load = { class = "PRIEST" } }), R.Bindings.Me()),
+    "a class binding needs no specialization")
+Check(R.Bindings.Clean({ kind = "spell", value = 139, load = { tree = 56 } }).load == nil, "a specialization names its class")
+R.GearData = nil
+
+-- warnings never show another add-on's internal button name
+C_AddOns.GetNumAddOns = function() return 1 end
+C_AddOns.GetAddOnInfo = function() return "Polestar" end
+local Words = R.BindingEngine.ActionWords
+Check(Words("CLICK PolestarStepButton:RightButton") == "Polestar" and Words("CLICK OtherThing:x") == "another add-on's button"
+    and Words("SPELL Renew") == "Renew", "a game binding in plain words")
+C_AddOns.GetNumAddOns, C_AddOns.GetAddOnInfo = nil, nil
 
 print("test_bindings: " .. checks .. " checks PASSED")

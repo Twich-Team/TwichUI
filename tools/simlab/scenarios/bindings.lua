@@ -37,7 +37,7 @@ end
 local Bind, E = R.Bindings, R.BindingEngine
 
 Lab.Step("sample bindings", function()
-    Bind.Put({ kind = "spell", value = 139, name = "Renew", key = "SHIFT-BUTTON3", targets = { "mouseover", "player" }, react = "help", life = "alive" })
+    Bind.Put({ kind = "spell", value = 139, name = "Renew", key = "SHIFT-BUTTON3", targets = { "mouseover", "player" }, react = "help", life = "alive", frames = true, load = { class = select(2, UnitClass("player")) } })
     Bind.Put({ kind = "spell", value = 2061, name = "Flash Heal", key = "SHIFT-F", targets = { "mouseover", "target", "player" }, react = "help", life = "alive" })
     Bind.Put({ kind = "spell", value = 585, name = "Smite", key = "SHIFT-F", targets = { "target" }, react = "harm" })
     Bind.Put({ kind = "spell", value = 17, name = "Power Word: Shield", key = "F", combat = "in" })
@@ -91,20 +91,49 @@ elseif view == "quick" then
         Lab.Settle(0.5)
     end)
 end
-if view == "conditions" then
-    Lab.Step("conditions", function()
-        local w = R.SettingsCenter.Frame()
+if view == "page" then
+    Lab.Step("delete from the list", function()
         local function Find(frame)
-            if frame.GetExpanded and frame:ReviewDetails().label == "Conditions and sharing" then return frame end
+            if frame.menu and frame.menu.OpenMenu and frame:IsVisible() then return frame end
             for _, child in ipairs({ frame:GetChildren() }) do
                 local found = Find(child)
                 if found then return found end
             end
         end
-        local more = Find(w)
-        more:SetExpanded(true, true)
+        local row = Find(R.SettingsCenter.Frame())
+        Check("construct", "a list row has a menu", true, row ~= nil)
+        local before = #Bind.List()
+        row:Click("RightButton")
+        Lab.Settle(0.3)
+        local menu = row.menu:PopupFrame()
+        Check("interact", "right-click opens it", true, menu:IsShown())
+        for _, item in ipairs(menu.rows) do
+            if item:IsShown() and item.entry and item.entry.label == "Delete" then item:Click() break end
+        end
+        Lab.Settle(0.3)
+        Check("state", "it deletes that binding", before - 1, #Bind.List())
+        Check("state", "and Undo brings it back", true, Bind.Undo() and #Bind.List() == before)
+        Lab.Settle(0.3)
+    end)
+end
+if view == "conditions" then
+    Lab.Step("conditions", function()
+        local function Find(frame)
+            if frame:GetObjectType() == "Button" then
+                for _, region in ipairs({ frame:GetRegions() }) do
+                    if region.GetText and region:GetText() == "Conditions and sharing" then return frame end
+                end
+            end
+            for _, child in ipairs({ frame:GetChildren() }) do
+                local found = Find(child)
+                if found then return found end
+            end
+        end
+        local tab = Find(R.SettingsCenter.Frame())
+        Check("construct", "conditions tab", true, tab ~= nil)
+        tab:Click()
         Lab.Settle(0.5)
-        Check("interact", "conditions open", true, more:GetExpanded())
+        Check("interact", "conditions shown", true, tab:IsShown())
     end)
 end
 if view == "radial" or view == "ring" then

@@ -1,12 +1,14 @@
 -- TwichUI bindings: what is saved, and the only code that changes it (no frames, no game actions).
 -- docs/bindings.md has the contracts and what only the game can show.
 --
--- Saved (the profile's): TwichUIDB.ui.bindings = { list = { binding, ... }, off = true?, unitFrames = true?, beside = true?,
+-- Saved (the profile's): TwichUIDB.ui.bindings = { list = { binding, ... }, off = true?, beside = true?,
 --   groupsOff = { [group] = true }? }
 --   binding = { id, key = "SHIFT-BUTTON3", kind = "spell"|"item"|"macro"|"text", value = id, macro name or macro text,
---               name, rank = "Rank 2"?, group = ""?, off = true?, load = { class?, character?, spec? }?,
+--               name, rank = "Rank 2"?, group = ""?, off = true?, load = { class?, tree?, character?, spec? }?,
 --               targets = { "mouseover", "target", ... }?, react = "help"|"harm"?, life = "alive"|"dead"?,
---               form = 0..6?, stealth = true?, combat = "in"|"out"?, private = true? (left out of sharing) }
+--               form = 0..6?, stealth = true?, combat = "in"|"out"?, frames = true? (click-cast on the game's group frames),
+--               private = true? (left out of sharing) }
+-- load.spec is a talent group (dual spec); load.tree is a talent tree's skill line, the specialization.
 -- Order matters: bindings that share a key are tried in list order. The vocabulary is closed: nothing here is ever run
 -- as Lua, and only a player's own "text" binding is passed to the game as it was typed.
 
@@ -104,6 +106,7 @@ function Bind.Clean(one)
     if type(one.load) == "table" then
         local load = { class = Plain(one.load.class, 20), character = Plain(one.load.character, 80),
             spec = Int(one.load.spec, 1, 6) }
+        if load.class then load.tree = Int(one.load.tree, 1, 1e6) end
         if next(load) then out.load = load end
     end
     if type(one.targets) == "table" then
@@ -117,11 +120,30 @@ function Bind.Clean(one)
     if one.life == "alive" or one.life == "dead" then out.life = one.life end
     out.form = Int(one.form, 0, 6)
     out.stealth = one.stealth == true or nil
+    if out.kind == "spell" or out.kind == "item" then out.frames = one.frames == true or nil end
     if one.combat == "in" or one.combat == "out" then out.combat = one.combat end
     return out
 end
 
 local function Ui() return type(TwichUIDB) == "table" and type(TwichUIDB.ui) == "table" and TwichUIDB.ui or nil end
+-- Whether a key is a mouse button: the only press that never reaches a key binding over a unit frame.
+function Bind.IsClick(key) return type(key) == "string" and key:match("BUTTON%d+$") ~= nil end
+
+-- Click-casting on the game's frames used to be one switch over every mouse binding aimed under the pointer. Those
+-- bindings keep it, each on its own now.
+local function EachBindingForFrames(saved)
+    if saved.unitFrames == nil then return end
+    for i, one in ipairs(saved.unitFrames == true and saved.list or {}) do
+        local clean = Bind.Clean(one)
+        if clean and Bind.IsClick(clean.key) and clean.targets and clean.targets[1] == "mouseover"
+            and (clean.kind == "spell" or clean.kind == "item") then
+            clean.frames = true
+            saved.list[i] = clean
+        end
+    end
+    saved.unitFrames = nil
+end
+
 local function Saved(create)
     local ui = Ui()
     if not ui then return nil end
@@ -130,13 +152,14 @@ local function Saved(create)
         ui.bindings = {}
     end
     if type(ui.bindings.list) ~= "table" then ui.bindings.list = {} end
+    EachBindingForFrames(ui.bindings)
     return ui.bindings
 end
 
 function Bind.Get(flag) local saved = Saved() return saved ~= nil and saved[flag] == true end
 function Bind.SetFlag(flag, on)
     local saved = Saved(true)
-    if not saved or (flag ~= "off" and flag ~= "unitFrames" and flag ~= "beside") then return false end
+    if not saved or (flag ~= "off" and flag ~= "beside") then return false end
     saved[flag] = on and true or nil
     Bind.Notify()
     return true
@@ -236,7 +259,7 @@ function Bind.Signature(one)
     local load = one.load or {}
     return table.concat({ one.key or "", one.kind, tostring(one.value or ""), one.rank or "",
         table.concat(one.targets or {}, ","), one.react or "", one.life or "", tostring(one.form or ""),
-        one.stealth and "s" or "", one.combat or "", load.class or "", tostring(load.spec or "") }, "|")
+        one.stealth and "s" or "", one.combat or "", load.class or "", tostring(load.spec or ""), tostring(load.tree or "") }, "|")
 end
 
 -- For an editor: stamp says which list it was filled from (a profile switch puts another in place), so what was
@@ -293,17 +316,39 @@ end
 ---------------------------------------------------------------------------
 -- Which bindings are this character's now
 ---------------------------------------------------------------------------
+-- The specialization, as TwichUI reads it everywhere: the talent tree of the active group with strictly the most points.
+-- nil while the game hasn't said, with no points spent, or with two trees tied.
+local function Tree(class)
+    local data = R.GearData
+    local ok, spent = pcall(function() return data and data.TalentSpent(class) end)
+    local best, points, tied = nil, 0, false
+    for _, row in ipairs(ok and spent or {}) do
+        if row[2] > points then best, points, tied = row[1], row[2], false
+        elseif row[2] == points then tied = true end
+    end
+    return not tied and best or nil
+end
+
 function Bind.Me()
     local class = UnitClass and select(2, UnitClass("player"))
     local name, realm = UnitName and UnitName("player"), GetRealmName and GetRealmName()
     local spec = C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup and C_SpecializationInfo.GetActiveSpecGroup()
     if issecretvalue and spec and issecretvalue(spec) then spec = nil end
-    return { class = class, character = name and realm and (name .. " - " .. realm) or nil, spec = spec }
+    return { class = class, character = name and realm and (name .. " - " .. realm) or nil, spec = spec, tree = Tree(class) }
 end
 
 function Bind.Loads(one, me)
     local load = one.load
     if not load then return true end
     return (not load.class or load.class == me.class) and (not load.character or load.character == me.character)
-        and (not load.spec or load.spec == me.spec)
+        and (not load.spec or load.spec == me.spec) and (not load.tree or load.tree == me.tree)
+end
+
+-- Whether any of this character's bindings wants the game's group frames.
+function Bind.ForFrames()
+    local me = Bind.Me()
+    for _, one in ipairs(Bind.List()) do
+        if one.frames and not one.off and Bind.IsClick(one.key) and Bind.Loads(one, me) then return true end
+    end
+    return false
 end
