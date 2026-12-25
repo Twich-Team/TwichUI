@@ -176,6 +176,8 @@ for _, display in ipairs({ {1920,1080,1}, {2560,1440,1}, {3440,1440,1}, {5120,14
     Same(l.centerX,w/2); Same(l.centerY,h/2-130); Same(l.edgeX,w-16)
 end
 local button = C.Button(ctx, c.UIParent, "Test", 120, "primary")
+button:SetText("Changed")
+assert(button.text:GetText() == "Changed", "a button's words change on the label that is seen")
 button:Fire("OnEnter"); Same(ctx:Active(), 1); button:Fire("OnLeave"); ctx:Stop(); Same(ctx:Active(),0)
 ctx:Set("motion.reduced", true); button:Fire("OnEnter"); Same(ctx:Active(),0)
 local values = {}

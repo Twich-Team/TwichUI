@@ -688,6 +688,7 @@ function C.Button(ctx, parent, label, width, variant, click, height)
     b.text, b.skin = text, skin
     b.designOwnedClickSound=true
     b.SetLabel = function(_, value) text:SetText(value) end
+    b.SetText = b.SetLabel   -- the game's own would fill a second, unseen label
     local focus,focused
     function b:SetFocused(on) focused=on==true; if not focus and on then focus=Focus(ctx,b,"Controls/"..base) end; if focus then focus(on) end end
     local icon

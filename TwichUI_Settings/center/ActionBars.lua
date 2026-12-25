@@ -137,7 +137,7 @@ function S.CombatBuilders.actionBars(pane, height)
     local quick = {}
     for i, key in ipairs(QUICK) do quick[i] = { Page.Id(key), key == "size" and "Size" or "Space" } end
     S.VisualEditor(pane, {
-        page = "actionBars", name = "Action bars", whole = "Whole bar", height = height - 44, single = true, values = enabled,
+        page = "actionBars", name = "Action bars", whole = "Whole bar", height = height - 62, single = true, values = enabled,
         margins = { 60, 60 }, maxFit = 2, keepTools = true, toolTitles = { text = "Font" },
         include = function(row) return Page.objects[row.id] ~= nil end,
         classify = function(row) return Page.objects[row.id] end,
@@ -218,7 +218,7 @@ function S.CombatBuilders.actionBars(pane, height)
     end, "secondary", 28)
     U.OnRefresh(pane, function()
         back:SetShown(not Shared() and A.Overrides(Page.bar) > 0)
-        reset:SetText(Shared() and "Reset the shared look" or "Reset this bar")
+        reset:SetLabel(Shared() and "Reset the shared look" or "Reset this bar")
     end)
 end
 
