@@ -2,8 +2,9 @@
 # TwichUI's own action bars in the simulator (docs/simulator-lab.md, docs/action-bars.md): the real secure buttons,
 # state driver and handover over the simulator's sample character, plus a screenshot per view. Run with bash.
 #
-#   bash tools/simlab/actionbars.sh [play|back|unlock|owner ...]     (default: all of them)
+#   bash tools/simlab/actionbars.sh [play|back|unlock|owner|settings|design|perf ...]     (default: the first four)
 #
+# SIMLAB_WIDTH and SIMLAB_HEIGHT change the screen (1920 x 1080).
 # scenarios/actionbars.lua says what is real. Not the real client, real input, or proof about combat or taint.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -16,7 +17,7 @@ simlab_stage
 for view in "$@"; do
     { printf 'SIMLAB_PARAMS = { view = "%s" }\n' "$view"; cat "$SIMLAB_DIR/scenarios/lib.lua" "$SIMLAB_DIR/scenarios/actionbars.lua"; } > "$LAB/fixtures/actionbars-$view.lua"
     timeout 280 "$SIMLAB_DIR/sim.sh" --no-saved-vars --addons-path "$ROOT" --exec-lua "@$LAB/fixtures/actionbars-$view.lua" \
-        screenshot --png -o "$RUN/$view.png" --width 1920 --height 1080 \
+        screenshot --png -o "$RUN/$view.png" --width "${SIMLAB_WIDTH:-1920}" --height "${SIMLAB_HEIGHT:-1080}" \
         > "$RUN/$view.stdout" 2> "$RUN/$view.stderr" || true &
 done
 wait
