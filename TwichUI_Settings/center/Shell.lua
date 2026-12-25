@@ -302,8 +302,8 @@ local function Build()
     win=CreateFrame("Frame","TwichUISettingsCenterWindow",UIParent); win:SetSize(WIDTH,HEIGHT); win:SetPoint("CENTER"); win:SetFrameStrata("DIALOG"); win:SetClampedToScreen(true); win:EnableMouse(true); win:SetMovable(true); win:Hide()
     -- Controls are the Design Studio's, unchanged. The window keeps only its own shell tone and underlined tabs.
     ctx=Q.Context(win); ctx.fill = S.Fill; ctx.quietTabs = true
-    -- tone, not noise: the shell keeps a trace of its material and the panels inside it are smooth
-    ctx.materialStrength = { window = .3, panel = .08 }
+    -- the window wears the Design Studio's background; the panels inside it stay smooth
+    ctx.materialStrength = { panel = .08 }
     -- secondary words a step brighter than the shared default, while the theme's own color is unchanged
     local hex = ctx.Hex
     function ctx:Hex(role)
@@ -311,7 +311,7 @@ local function Build()
         if role == "supportText" and tostring(value):lower() == "#a4a39f" then return "#BAB7B0" end
         return value
     end
-    Q.Window(win); S.Grain(win, 6, 6, "BACKGROUND", 7)
+    Q.Window(win)
     C.HeaderSurface(ctx,win,6,61,7)
     local brand=win:CreateTexture(nil,"ARTWORK"); brand:SetTexture(R.ICON); U.Place(brand,win,19,10,46,46)
     U.Text(win,"TwichUI","windowTitle",77,15,146)

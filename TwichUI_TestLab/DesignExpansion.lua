@@ -51,8 +51,8 @@ local function Sections(ctx, page, specs)
 end
 
 local function Interactions(ctx,p,review)
-    local sections,reflow=Sections(ctx,p,{{"Chips and tags",220},{"Tabs and segments",176},{"Floating surfaces",310},{"Precision controls",258},{"Drag and reorder",238},{"Utility and illustrated choice",340},{"Destructive buttons",214}})
-    local a,b,c,d,e,f,danger=unpack(sections)
+    local sections,reflow=Sections(ctx,p,{{"Chips and tags",220},{"Tabs and segments",176},{"Floating surfaces",310},{"Precision controls",258},{"Drag and reorder",238},{"Utility and illustrated choice",340},{"Destructive buttons",214},{"Adding and removing in a list",250}})
+    local a,b,c,d,e,f,danger,adding=unpack(sections)
     local result=Label(ctx,a,"Filters: Dungeon, Raid",0,182,"supporting","supportText")
     local removable=C.ChipStrip(ctx,a,380,{{label="Dungeon",value="Dungeon",width=108},{label="Raid",value="Raid",width=92}}, {kind="removable",onRemove=function() result:SetText("Filter removed") end})
     At(removable,a,0,44)
@@ -100,6 +100,33 @@ local function Interactions(ctx,p,review)
     local step=At(C.Stepper(ctx,d,168,1,20,1,4,function(v) result:SetText("Count: "..v) end),d,0,208)
     local rows={{id="primary",label="Primary rule",icon=132223},{id="secondary",label="Secondary rule",icon=135810},{id="tertiary",label="Tertiary rule",icon=134829}}
     local reorder=At(C.ReorderList(ctx,e,375,rows,function() result:SetText("Order updated") end),e,0,44)
+    do
+        local all={{id="target",label="Target"},{id="self",label="Myself"},{id="focus",label="Focus"},{id="pointer",label="Under pointer"}}
+        local used,list,spare={all[1],all[2]},nil,{}
+        local function Paint()
+            list:SetEntries(used)
+            local y,n=44+math.max(1,#used)*38+28,0
+            for _,entry in ipairs(all) do
+                local held=false; for _,u in ipairs(used) do if u.id==entry.id then held=true end end
+                local button=spare[entry.id]; button:SetShown(not held)
+                if not held then button:ClearAllPoints(); At(button,adding,(n%3)*128,y+math.floor(n/3)*36); n=n+1 end
+            end
+        end
+        local function Add(item,position)
+            for _,u in ipairs(used) do if u.id==item.id then return end end
+            table.insert(used,math.min(position or #used+1,#used+1),item); Paint()
+        end
+        list=At(C.ReorderList(ctx,adding,375,used,function(order) used=order end,{add=Add,
+            remove=function(_,position) table.remove(used,position); Paint() end}),adding,0,44)
+        for _,entry in ipairs(all) do
+            local button=Button(ctx,adding,entry.label,0,0,120,function() Add(entry) end)
+            button:RegisterForDrag("LeftButton")
+            button:SetScript("OnDragStart",function() list:BeginAdd(entry,true) end)
+            button:SetScript("OnDragStop",function() list:Drop() end)
+            spare[entry.id]=button
+        end
+        Paint()
+    end
     local utilityIcons={{Art([[textures\maptool-help]]),"Help"},{Art([[textures\maptool-filter]]),"Filter"},{Art([[textures\maptool-pin]]),"Pin"},{Art([[textures\nav-arrow-bronze]]),"Navigate"}}
     for i,s in ipairs(utilityIcons) do At(C.IconButton(ctx,f,38,s[1],s[2],function() result:SetText(s[2]) end),f,(i-1)*49,44) end
     local disclosureBody=C.Frame(ctx,"Frame",f); At(disclosureBody,f,0,132); disclosureBody:SetSize(378,110)

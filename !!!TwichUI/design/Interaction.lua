@@ -761,7 +761,8 @@ function C.DragHandle(ctx, parent, size)
 end
 
 -- Synthetic reorder transactions: the ghost follows only during an actual pointer drag;
--- a proposed destination never mutates the order until one successful release.
+-- a proposed destination never mutates the order until one successful release. config.remove(item, position) gives each
+-- row a remove button; config.add(item, position) takes an item dragged or clicked in from outside (BeginAdd, Drop).
 function C.ReorderList(ctx, parent, width, entries, changed, config)
     config = config or {}
     local f = C.Frame(ctx, "Frame", parent); f:SetWidth(width)
@@ -788,6 +789,10 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
                 local moving=source==i
                 row.text:SetText(moving and "Moving…" or (item.label or tostring(item.id))); row.text:SetAlpha(moving and .46 or (item.enabled==false and .74 or 1))
                 row.icon:SetTexture(item.icon); row.icon:SetShown(item.icon ~= nil); row.icon:SetAlpha(moving and .22 or (item.enabled==false and .65 or 1))
+                -- without a picture the words move up into its place
+                local textLeft = row.left + (item.icon ~= nil and 32 or 0)
+                if row.textLeft ~= textLeft then row.textLeft = textLeft; row.text:SetPoint("LEFT", textLeft, 0) end
+                if row.remove then row.remove:SetEnabled(not item.disabled) end
                 if row.handle then
                     row.handle:SetEnabled(not item.disabled); row.up:SetEnabled(i > 1 and not item.disabled and not items[i - 1].disabled)
                     row.down:SetEnabled(i < #items and not item.disabled and not items[i + 1].disabled)
@@ -828,6 +833,7 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
         self:EndDrag(false); source, target, valid = index, index, true
         local item=items[index]
         ghostLabel:SetText(item.ghostLabel or item.label or tostring(item.id)); ghostIcon:SetTexture(item.icon); ghostIcon:SetShown(item.icon~=nil)
+        ghostLabel:SetPoint("LEFT", item.icon ~= nil and 38 or 10, 0)
         ghost:ClearAllPoints(); ghost:SetPoint("LEFT", rows[index], "RIGHT", 10, 0)
         C.OpenFloating(ctx,ghost,rows[index],"drag"); Paint(); return true
     end
@@ -877,6 +883,7 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
         if not config.add or not item then return false end
         self:EndDrag(false); adding, source, target, valid = item, #items+1, #items+1, true
         ghostLabel:SetText(item.label or tostring(item.id)); ghostIcon:SetTexture(item.icon); ghostIcon:SetShown(item.icon~=nil)
+        ghostLabel:SetPoint("LEFT", item.icon ~= nil and 38 or 10, 0)
         ghost:ClearAllPoints(); ghost:SetPoint("TOPLEFT", f, "TOPRIGHT", 10, 0)
         C.OpenFloating(ctx,ghost,f,"drag"); Paint()
         if pointer then Track() end
@@ -896,7 +903,8 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
         row.handle:SetScript("OnDragStop",function() f:Drop() end)
         end
         local left=config.hideReorder and 8 or 36
-        local right=config.hideReorder and 8 or 66
+        local right=(config.hideReorder and 8 or 66)+(config.remove and 28 or 0)
+        row.left=left
         row.icon=row:CreateTexture(nil,"ARTWORK"); row.icon:SetSize(24,24); row.icon:SetPoint("LEFT",left,0)
         row.text=C.Text(ctx,row,"body",""); row.text:SetPoint("LEFT",left+32,0); row.text:SetPoint("RIGHT",-(right+(config.editorWidth or 0)),0); row.text:SetWordWrap(false)
         if config.onSelect then
@@ -924,6 +932,11 @@ function C.ReorderList(ctx, parent, width, entries, changed, config)
         end
         if not config.hideReorder then
             row.up=MoveButton(-1,-31,math.pi); row.down=MoveButton(1,-4,0)
+        end
+        if config.remove then
+            row.remove=C.Button(ctx,row,"×",24,"secondary",function() if items[i] then config.remove(items[i],i) end end,24)
+            row.remove:SetPoint("RIGHT",config.hideReorder and -4 or -58,0)
+            C.Tooltip(ctx,row.remove,{title="Remove",width=160})
         end
         return row
     end

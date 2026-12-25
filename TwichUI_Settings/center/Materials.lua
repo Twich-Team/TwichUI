@@ -84,7 +84,7 @@ end
 -- The client draws SetColorTexture's dark colors far lighter than their values (#101214 arrives near #47), so the
 -- window's dark fills come from files. A color the player has changed is left to the core.
 local INK = {
-    windowBackground = "#141618", panelBackground = "#1c1e20", overlayBackground = "#252729",
+    panelBackground = "#1c1e20", overlayBackground = "#252729",
     inputBackground = "#101214", selectionBackground = "#293b46", hoverBackground = "#282b2e",
 }
 function S.Fill(ctx, texture, role, alpha)

@@ -331,14 +331,7 @@ S.Register("bindings", function(w)
         SetTargets(list)
     end, {
         add = function(item, at) AddTarget(item.id, at) end,
-        editorWidth = 34,
-        createEditor = function(editor)
-            -- the same small button as the row's own up and down
-            editor.remove = C.Button(ctx, editor, "×", 24, "secondary", function() RemoveTarget(editor.itemId) end, 24)
-            editor.remove:SetPoint("RIGHT", 6, 0)
-            C.Tooltip(ctx, editor.remove, { title = "Take it out", width = 160 })
-        end,
-        bindEditor = function(editor, item) editor.itemId = item.id end,
+        remove = function(item) RemoveTarget(item.id) end,
     })
     U.Place(order, picks, 20, 24)
     local dropHere = C.DropSlot(ctx, picks, rw - 40, 40, "Drag a target here. With none, the game's usual target.")

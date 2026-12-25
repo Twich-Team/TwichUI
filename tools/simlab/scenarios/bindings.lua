@@ -159,7 +159,7 @@ if view == "targets" then
         list:EndDrag(true)
         Lab.Settle(0.3)
         Check("interact", "rows drag into a new order", "player,mouseover,target", Order())
-        list.rows[3].editor.remove:Click()
+        list.rows[3].remove:Click()
         Lab.Settle(0.3)
         Check("interact", "and can be taken out", "player,mouseover", Order())
     end)
