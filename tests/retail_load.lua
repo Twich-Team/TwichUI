@@ -296,7 +296,13 @@ local function Prepare(env)
         for fn in pairs(space) do if not t[fn] then t[fn] = Nothing end end
         env[name] = t
     end
-    env.C_ActionBar = env.C_ActionBar or {}
+    -- Without the Retail source nothing says which functions exist. What the action bars and their library need
+    -- answers nothing then, instead of missing.
+    if not SOURCE then
+        for _, name in ipairs({ "C_ActionBar", "C_LevelLink" }) do
+            env[name] = setmetatable({}, { __index = function() return Nothing end })
+        end
+    end
 end
 
 local function Toc(addon)
