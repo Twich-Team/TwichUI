@@ -258,6 +258,7 @@ local function Theirs()
   Set("Bar4", { barVisibility = "never", alwaysHidden = true })
   Set("Bar5", { enabled = false })
   Set("Bar6", { barVisibility = "solo", mouseoverAlpha = 0.5 })
+  Set("Bar7", { barVisibility = "in_combat", mouseoverEnabled = true, mouseoverAlpha = 0 })
   Set("Bar10", { barVisibility = "never", alwaysHidden = true })
   return { activeProfile = "Mine", profiles = { Mine = { addons = { EllesmereUIActionBars = { bars = bars } } } } }
 end
@@ -267,7 +268,7 @@ local function Copy(v) if type(v) ~= "table" then return tostring(v) end
 UIParent.GetEffectiveScale = function() return 1 end
 toggles = { true, true, true, true }
 local away, theirs = { shown = false }, Theirs()
-local frames = { Bar2 = { x = 500, y = 300, w = 6 * 36 + 5 * 2 }, Bar3 = { w = 32 }, Bar4 = away, Bar5 = away, Bar10 = away, PetBar = away, StanceBar = { w = 30 } }
+local frames = { Bar2 = { x = 500, y = 300, w = 6 * 36 + 5 * 2 }, Bar3 = { w = 32 }, Bar4 = away, Bar5 = away, Bar10 = away, PetBar = away, StanceBar = { w = 30 } }   -- no stance known
 local was = Copy(theirs)
 Switch(theirs, frames)
 Check(dialog.button3 and #addons == 0 and TwichUIDB.ui.actionBars == nil, "both layouts are offered, and looking changes nothing")
@@ -277,6 +278,8 @@ Check(A.Position("bar2") == -460 and select(2, A.Position("bar2")) == -240 and A
   and A.Get("bar1", "size") == 30 and A.Get("bar1", "spacing") == 2 and A.Get("bar2", "growUp"), "where they were, as big, in as many rows")
 Check(A.Get("bar2", "fade") == "mouse" and A.Get("bar3", "show") == "combat" and A.Get("bar3", "perLine") == 1 and A.Get("bar3", "buttons") == 6
   and A.Get("bar6", "show") == "always" and A.Get("bar6", "opacity") == 50, "shown when they were; a rule without an equal shows the bar")
+Check(A.Get("bar7", "show") == "combat" and A.Get("bar7", "opacity") == 100, "a bar with both rules is never left faint")
+Check(dialog.button3 and A.Shown("stance") and A.Get("stance", "size") == 32, "a character without stances still keeps the rest")
 Check(Copy(theirs) == was and addons[1]:find("^off"), "their settings are never written")
 Switch(theirs, frames, true)
 Check(A.Shown("bar2") and A.Shown("bar9") and not A.Shown("bar4") and not A.Shown("pet") and A.Get("bar2", "perLine") == 12 and not TwichUIDB.ui.actionBarPositions,

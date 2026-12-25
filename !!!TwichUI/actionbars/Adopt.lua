@@ -78,14 +78,16 @@ local function Bar(id, s)
     x, y = x * scale - UIParent:GetWidth() / 2, y * scale - UIParent:GetHeight() / 2
     if math.abs(x) > UIParent:GetWidth() / 2 or math.abs(y) > UIParent:GetHeight() / 2 then return nil end   -- off screen
     local v, across = Shape(s, bar.count)
-    if bar.kind == "stance" then across = math.min(across, math.max(1, R.ActionBarSmall and R.ActionBarSmall.Count("stance") or across)) end
+    local known = bar.kind == "stance" and R.ActionBarSmall and R.ActionBarSmall.Count("stance") or 0
+    if known > 0 then across = math.min(across, known) end   -- their stance bar is only as long as the stances known
     local gap = math.max(0, Number(s.buttonPadding) or 2)
     local size = (wide - (across - 1) * gap) / across * scale
     if size < 8 or size > 200 then return nil end
     local show, pointer = When(s)
     v.size, v.spacing, v.show = Within("size", size), Within("spacing", gap * scale), show
     v.fade, v.restOpacity = pointer and "mouse" or "never", 0
-    v.opacity = Within("opacity", 100 * (Number(pointer and s._savedBarAlpha or not pointer and s.mouseoverAlpha) or 1))
+    local alpha = Number(pointer and s._savedBarAlpha or not pointer and s.mouseoverAlpha) or 1
+    v.opacity = Within("opacity", 100 * (alpha > 0 and alpha or 1))
     if not bar.kind then v.empties = s.alwaysShowButtons ~= false end
     return { on = true, x = x, y = y, values = v }
 end
@@ -99,7 +101,9 @@ local function Read()
     local plan = {}
     for _, bar in ipairs(A.BARS) do
         local one = Bar(bar.id, Table(bars[THEIRS[bar.id] or "Bar" .. bar.index]))
-        if not one then return nil end   -- all of it, or none
+        -- all of it, or none; but a stance or pet bar may have nothing to measure yet, and keeps our own place and shape
+        if not one and bar.kind then one = { on = true, values = {} } end
+        if not one then return nil end
         plan[bar.id] = one
     end
     return plan
