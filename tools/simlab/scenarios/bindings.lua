@@ -1,0 +1,68 @@
+-- Simulator lab scenario (docs/simulator-lab.md, docs/bindings.md): the Key bindings page with a few sample bindings, and
+-- quick bind over TwichUI's bars. Run by tools/simlab/bindings.sh. Real: bindings/ and the page. Not real: the
+-- simulator's spells, keys and combat; nothing here shows that a press casts.
+local R, view = TwichUI, SIMLAB_PARAMS.view
+local Check = Lab.Check
+A_Admin.SetManualClock(GetTime())
+Lab.Solo()
+for _, name in ipairs({ "IsActionInRange", "EnableActionRangeCheck" }) do
+    if not C_ActionBar[name] then Lab.Say("stand-in", name) C_ActionBar[name] = function() end end
+end
+-- Its secure handlers run a snippet as plain Lua and lack a few methods of the client's restricted handles
+-- (RestrictedFrames.lua: Run, RunAttribute, RunFor, CallMethod) and of its environment (RestrictedEnvironment.lua). These do
+-- what those do minus the security, so the snippets' own logic runs; that the client accepts them is not shown.
+do
+    local env = setmetatable({}, { __index = function(_, key)
+        local own = C_ActionBar[key]
+        if own ~= nil then return own end
+        return _G[key]
+    end })
+    local function Run(self, body, ...)
+        local fn = assert(loadstring("local self = ... return (function(...) " .. body .. "\nend)(select(2, ...))"))
+        setfenv(fn, env)
+        return fn(self, ...)
+    end
+    for _, kind in ipairs({ "Frame", "CheckButton" }) do
+        local methods = getmetatable(CreateFrame(kind)).__index
+        if type(methods) == "table" and not methods.RunAttribute then
+            Lab.Say("stand-in", kind, "restricted handle methods")
+            methods.Run = Run
+            methods.RunAttribute = function(self, name, ...) return Run(self, self:GetAttribute(name), ...) end
+            methods.CallMethod = function(self, name, ...) self[name](self, ...) end
+        end
+    end
+    env.control = { RunFor = function(_, frame, body, ...) return Run(frame, body, ...) end }
+    control = control or env.control
+end
+local Bind, E = R.Bindings, R.BindingEngine
+
+Lab.Step("sample bindings", function()
+    Bind.Put({ kind = "spell", value = 139, name = "Renew", key = "SHIFT-BUTTON3", targets = { "mouseover", "player" }, react = "help", life = "alive" })
+    Bind.Put({ kind = "spell", value = 2061, name = "Flash Heal", key = "SHIFT-F", targets = { "mouseover", "target", "player" }, react = "help", life = "alive" })
+    Bind.Put({ kind = "spell", value = 585, name = "Smite", key = "SHIFT-F", targets = { "target" }, react = "harm" })
+    Bind.Put({ kind = "spell", value = 17, name = "Power Word: Shield", key = "F", combat = "in" })
+    Bind.Put({ kind = "item", value = 6948, name = "Hearthstone", key = "CTRL-H", combat = "out" })
+    Bind.Put({ kind = "text", name = "Fade and shield", value = "/cast Fade" })
+    Lab.Settle(0.5)
+    Lab.Say("status", E.status)
+    Check("state", "a button holds the key", true, E.keys["SHIFT-F"] ~= nil)
+    Check("state", "the override is set", "CLICK TwichUIBindKey1:LeftButton", GetBindingAction("SHIFT-BUTTON3", true))
+end)
+
+if view == "page" then
+    Lab.Step("the page", function()
+        R:OpenSettings("bindings")
+        Lab.Settle(1)
+        R.SettingsCenter.Open("bindings")
+        Lab.Settle(1)
+        Check("construct", "open", true, R.SettingsCenter.Frame():IsShown())
+    end)
+else
+    Lab.Step("quick bind", function()
+        R.ActionBars.Choose("twichui")
+        Lab.Settle(0.5)
+        Check("state", "opened", true, (R.QuickBind.Open()))
+        Lab.Settle(0.5)
+    end)
+end
+Lab.Finish()

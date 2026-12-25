@@ -84,6 +84,7 @@ Page("profiles", "Choose the settings this character uses.", { "Delete or reset"
 Page("troubleshooting", "Check status, then open the tools you need.", { "Optional integrations", "Temporary tracing" })
 Page("layoutStudio", "See your layout, keep the ones you like and share them.")
 Page("interfaceOwnership", "Choose which addon draws each part of your interface.")
+Page("bindings", "Give keys spells, items and macros, and see exactly what each press will do.")
 Page("support", "Errors TwichUI ran into, and sending them on.")
 
 function D.IsReference()

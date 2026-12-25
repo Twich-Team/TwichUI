@@ -556,6 +556,9 @@ COMMANDS = {
     { name = "bars", usage = "bars [on|off|status]", desc = "TwichUI's own action bars: use them, or go back to the bars you had", fn = function(arg)
         if R.ActionBars then R.ActionBars.Command(arg) else Unavailable("Action bars") end
     end },
+    { name = "bind", usage = "bind", desc = "quick bind: point at a TwichUI bar button and press a key", fn = function()
+        if R.QuickBind then R.QuickBind.Command() else Unavailable("Key bindings") end
+    end },
     { name = "layout", usage = "layout", desc = "Layout Studio: saved and included layouts, presets and guided setup", fn = function(arg)
         local word, rest = (arg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
         if word == "firstrun" and R.Onboarding then R.Onboarding.Command(rest) return end

@@ -151,6 +151,11 @@
     "dependencies": ["layouts", "settings"],
     "simulators": [{"script": "smoke"}]
   },
+  "bindings": {
+    "tests": ["test_bindings.lua"],
+    "syntax": ["!!!TwichUI/bindings/*.lua", "TwichUI_Settings/center/Bindings.lua"],
+    "dependencies": ["settings"]
+  },
   "layouts": {
     "tests": ["test_unlock_library.lua", "test_layout_release.lua"],
     "syntax": ["!!!TwichUI/unlock/*.lua"],

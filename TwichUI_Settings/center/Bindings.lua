@@ -1,0 +1,400 @@
+-- Settings Center: Key bindings. The list on the left, the chosen binding's editor on the right. bindings/ owns what is
+-- saved and every secure action; this only draws it and changes it through R.Bindings. Nothing here casts anything.
+-- The Design Studio has no multi-line text field and no key capture control: macro text is one line, and the key is
+-- captured by one of its buttons.
+
+local R = TwichUI
+local S, C = R.SettingsCenter, R.DesignComponents
+local U = S.Components
+local Bind, Compile, E = R.Bindings, R.BindingCompiler, R.BindingEngine
+if not (Bind and Compile and E) then return end
+
+local HEIGHT, LIST_W, ROW_H = 720, 380, 50
+local KINDS = { { value = "spell", label = "Spell" }, { value = "item", label = "Item" },
+    { value = "macro", label = "My macro" }, { value = "text", label = "Macro text" } }
+local UNITS = { mouseover = "Under pointer", target = "Target", focus = "Focus", targettarget = "Target's target",
+    player = "Myself", cursor = "Ground at pointer" }
+local REACT = { { value = "any", label = "Anyone" }, { value = "help", label = "Friendly" }, { value = "harm", label = "Hostile" } }
+local LIFE = { { value = "any", label = "Either" }, { value = "alive", label = "Alive" }, { value = "dead", label = "Dead" } }
+local COMBAT = { { value = "any", label = "Always" }, { value = "in", label = "In combat" }, { value = "out", label = "Out of combat" } }
+local STATUS = { off = "TwichUI's bindings are turned off.", waiting = "Saved. It applies when combat ends.",
+    idle = "No keys are in use yet." }
+
+local function Plain(v) return (tostring(v == nil and "" or v):gsub("|", "||")) end
+
+local function Icon(one)
+    local id, icon = one.value, nil
+    if type(id) == "number" then
+        if one.kind == "spell" then icon = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id)
+        elseif one.kind == "item" then icon = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id) end
+    elseif one.kind == "macro" and id and GetMacroInfo then
+        icon = select(2, GetMacroInfo(id))
+    end
+    if icon == nil or (issecretvalue and issecretvalue(icon)) then icon = R.Icons.Path("quickKeybind", 36) end
+    return icon
+end
+
+local function Title(one)
+    if not one.value then return "New binding" end
+    if one.kind == "macro" then return one.value end
+    if one.kind == "text" then return one.name or "Macro text" end
+    return Compile.Name(one, E.Names) or ("Unnamed " .. one.kind)
+end
+
+local function Macros()
+    local out = {}
+    if not (GetNumMacros and GetMacroInfo) then return out end
+    local account, character = GetNumMacros()
+    local first = (MAX_ACCOUNT_MACROS or 120) + 1
+    for i = 1, account or 0 do local name = GetMacroInfo(i) if name then out[#out + 1] = { label = Plain(name), value = name } end end
+    for i = first, first + (character or 0) - 1 do
+        local name = GetMacroInfo(i)
+        if name then out[#out + 1] = { label = Plain(name), value = name } end
+    end
+    return out
+end
+
+local function Forms()
+    local out = { { label = "Any form or stance", value = -1 }, { label = "No form or stance", value = 0 } }
+    for i = 1, GetNumShapeshiftForms and GetNumShapeshiftForms() or 0 do
+        local _, _, _, spell = GetShapeshiftFormInfo(i)
+        local name = spell and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spell)
+        out[#out + 1] = { label = name or ("Form " .. i), value = i }
+    end
+    return out
+end
+
+S.Register("bindings", function(w)
+    w.hasWorkspace = true
+    local ctx, width = w.ctx, w.width
+    local selected, search, rows = nil, "", {}
+    local Refresh
+
+    local function Text(parent, text, role, x, y, wide, lines)
+        local t = U.Text(parent, text, role, x, y, wide)
+        if lines == 1 then t:SetWordWrap(false) elseif lines then t:SetMaxLines(lines) end
+        return t
+    end
+    local function Current()
+        for _, one in ipairs(Bind.List()) do if one.id == selected then return one end end
+    end
+    local function Change(fields)   -- fields: { key = value or false to clear }
+        local one = Current()
+        if not one then return end
+        for k, v in pairs(fields) do one[k] = v or nil end
+        Bind.Put(one)
+    end
+
+    -----------------------------------------------------------------------
+    -- Top
+    -----------------------------------------------------------------------
+    U.Button(w, "New binding", 0, 0, 150, function()
+        local id, why = Bind.Put({ kind = "spell" })
+        if not id then R.Print(why == "full" and "you have %d bindings already; delete one first." or "that couldn't be added.", Bind.MAX) return end
+        selected = id
+        Refresh()
+    end, "primary")
+    U.Button(w, "Quick bind", 162, 0, 140, function() R.QuickBind.Command() end)
+    local undo = U.Button(w, "Undo", 314, 0, 90, function() Bind.Undo() end)
+    local use = C.Check(ctx, w, "Use these bindings", true, function(on) Bind.SetFlag("off", not on) end, true, { plain = true })
+    U.Place(use, w, 424, 0)
+    local frames = C.Check(ctx, w, "Click-cast on the game's party frames (untried)", false,
+        function(on) Bind.SetFlag("unitFrames", on) end, true, { plain = true })
+    U.Place(frames, w, 660, 0, 420)
+    local status = Text(w, "", "note", 0, 46, width, 1)
+
+    -----------------------------------------------------------------------
+    -- The list
+    -----------------------------------------------------------------------
+    local left = U.Panel(w, 0, 72, LIST_W, HEIGHT - 72)
+    local find = C.Input(ctx, left, LIST_W - 28, "", function(text, _, user) if user then search = text:lower() Refresh() end end)
+    U.Place(find, left, 14, 14)
+    U.Hint(find, "Search by name, key or group")
+    local scroll, content = C.Scroll(ctx, left)
+    U.Place(scroll, left, 14, 58, LIST_W - 44, HEIGHT - 72 - 72)
+    local empty = Text(left, "", "note", 14, 70, LIST_W - 40, 4)
+
+    local function Row(i)
+        if rows[i] then return rows[i] end
+        local row = C.Frame(ctx, "Button", content)
+        row.skin = C.RowState(ctx, row, {})
+        row.icon = row:CreateTexture(nil, "ARTWORK")
+        row.icon:SetSize(32, 32)
+        row.icon:SetPoint("LEFT", 8, 0)
+        row.name = C.Text(ctx, row, "body", "")
+        row.name:SetPoint("TOPLEFT", 50, -7)
+        row.name:SetPoint("RIGHT", -112, 0)
+        row.name:SetJustifyH("LEFT")
+        row.name:SetWordWrap(false)
+        row.note = C.Text(ctx, row, "supporting", "", "supportText")
+        row.note:SetPoint("TOPLEFT", 50, -28)
+        row.note:SetPoint("RIGHT", -8, 0)
+        row.note:SetJustifyH("LEFT")
+        row.note:SetWordWrap(false)
+        row.key = C.Text(ctx, row, "controlLabel", "", "accentText")
+        row.key:SetPoint("TOPRIGHT", -8, -7)
+        row:SetScript("OnClick", function(self) selected = self.id Refresh() end)
+        rows[i] = row
+        return row
+    end
+
+    -----------------------------------------------------------------------
+    -- The editor
+    -----------------------------------------------------------------------
+    local rx, rw = LIST_W + 14, width - LIST_W - 14
+    local right = U.Panel(w, rx, 72, rw, HEIGHT - 72)
+    local nothing = Text(right, "Choose a binding on the left, or make a new one.", "note", 24, 28, rw - 48, 2)
+    local form = C.Frame(ctx, "Frame", right)
+    U.Place(form, right, 0, 0, rw, HEIGHT - 72)
+    local X, CW = 124, rw - 144
+    local function Label(text, y) Text(form, text, "controlLabel", 20, y + 6, 100, 1) end
+
+    Label("Does", 16)
+    local kind = C.Segmented(ctx, form, math.min(CW, 460), KINDS, "spell", function(value)
+        Change({ kind = value, value = false, name = false, rank = false })
+    end)
+    U.Place(kind, form, X, 16)
+
+    local pickers = {}
+    for _, k in ipairs({ "spell", "item" }) do
+        local picker = C.EntitySelector(form, { kinds = { k }, width = math.min(CW, 460), ctx = ctx,
+            onSelect = function(entity)
+                Change({ value = entity.id, name = not entity.loading and entity.name or false, rank = false })
+            end })
+        U.Place(picker, form, X, 60)
+        pickers[k] = picker
+    end
+    local macro = C.Dropdown(ctx, form, math.min(CW, 460), Macros, nil, function(value) Change({ value = value }) end,
+        { searchable = true, maxRows = 8, placeholder = "Choose one of your macros", emptyLabel = "You have no macros" })
+    U.Place(macro, form, X, 66)
+    local text = C.Input(ctx, form, CW, "")
+    text:SetMaxLetters(Bind.TEXT_MAX)
+    text:HookScript("OnEditFocusLost", function(self)
+        local one = Current()
+        if one and one.kind == "text" and self:GetText() ~= (one.value or "") then Change({ value = self:GetText() }) end
+    end)
+    U.Place(text, form, X, 66)
+    U.Hint(text, "/cast [@mouseover,help] Renew; Renew")
+    local highest = C.Check(ctx, form, "Always the highest rank", true, function(on)
+        local one = Current()
+        local rank = one and C_Spell and C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(one.value)
+        if rank == "" or (issecretvalue and issecretvalue(rank)) then rank = nil end
+        Change({ rank = not on and rank or false })
+    end, false, { plain = true })
+    U.Place(highest, form, X + 476, 70, 220)
+
+    Label("Key", 124)
+    local capture, capturing
+    local function Stop()
+        capturing = false
+        capture:EnableKeyboard(false)
+        capture:EnableMouseWheel(false)
+    end
+    local function Take(input)
+        local key = Bind.Pressed(input)
+        if not key then return false end
+        Stop()
+        Change({ key = key })
+        return true
+    end
+    capture = U.Button(form, "Set key", X, 124, 260, function() end)
+    capture:RegisterForClicks("AnyUp")
+    capture:SetScript("OnClick", function(_, button)
+        if not capturing then
+            if button ~= "LeftButton" then return end
+            if InCombatLockdown() then R.Print("keys can't be set during combat.") return end
+            capturing = true
+            capture:SetPropagateKeyboardInput(false)
+            capture:EnableKeyboard(true)
+            capture:EnableMouseWheel(true)
+            capture:SetLabel("Press a key (Escape cancels)")
+        elseif not Take(button) then
+            Stop()
+            Refresh()
+        end
+    end)
+    capture:SetScript("OnKeyDown", function(self, key)
+        if not capturing then return end
+        if key == "ESCAPE" then Stop() Refresh() else Take(key) end
+    end)
+    capture:SetScript("OnMouseWheel", function(_, delta) if capturing then Take(delta > 0 and "up" or "down") end end)
+    capture:EnableKeyboard(false)
+    capture:EnableMouseWheel(false)
+    capture:HookScript("OnHide", Stop)
+    local clear = U.Button(form, "Clear", X + 272, 124, 90, function() Change({ key = false }) end)
+
+    local targeted = {}   -- controls a macro has no use for
+    local function Targeted(control) targeted[#targeted + 1] = control return control end
+
+    Targeted(Text(form, "On", "controlLabel", 20, 174, 100, 1))
+    local units = {}
+    local third = math.floor((CW - 16) / 3)
+    for i, unit in ipairs(Bind.UNITS) do
+        local button = U.Button(form, UNITS[unit], X + ((i - 1) % 3) * (third + 8), 168 + math.floor((i - 1) / 3) * 40, third, function()
+            local one = Current()
+            if not one then return end
+            local list, found = {}, false
+            for _, held in ipairs(one.targets or {}) do
+                if held == unit then found = true else list[#list + 1] = held end
+            end
+            if not found then list[#list + 1] = unit end
+            Change({ targets = list })
+        end)
+        units[unit] = Targeted(button)
+    end
+    Targeted(Text(form, "Tried in the order you pick them. None picked: the game's usual target.", "note", X, 250, CW, 1))
+
+    local function Choice(label, y, entries, field, targetOnly)
+        local title = Text(form, label, "controlLabel", 20, y + 6, 100, 1)
+        local control = C.Segmented(ctx, form, math.min(CW, 380), entries, "any", function(value)
+            Change({ [field] = value ~= "any" and value or false })
+        end)
+        U.Place(control, form, X, y)
+        if targetOnly then Targeted(title) Targeted(control) end
+        return control, title
+    end
+    local react = Choice("If it is", 274, REACT, "react", true)
+    local life = Choice("And", 314, LIFE, "life", true)
+    local combat, combatLabel = Choice("When", 354, COMBAT, "combat")
+    local formLabel = Text(form, "Form", "controlLabel", 20, 400, 100, 1)
+    local stance = C.Dropdown(ctx, form, 260, Forms, -1, function(value) Change({ form = value >= 0 and value or false }) end)
+    U.Place(stance, form, X, 394)
+    local stealth = C.Check(ctx, form, "Only while stealthed", false, function(on) Change({ stealth = on }) end, false, { plain = true })
+    U.Place(stealth, form, X + 276, 396, 220)
+
+    Label("For", 434)
+    local loads = C.Dropdown(ctx, form, 260, {
+        { label = "All my characters", value = "all" }, { label = "This class", value = "class" },
+        { label = "This character", value = "character" }, { label = "This talent group", value = "spec" },
+    }, "all", function(value)
+        local me = Bind.Me()
+        Change({ load = value ~= "all" and { [value] = me[value] } or false })
+    end)
+    U.Place(loads, form, X, 434)
+    local group = C.Input(ctx, form, 190, "")
+    group:SetMaxLetters(30)
+    group:HookScript("OnEditFocusLost", function(self)
+        local one = Current()
+        if one and self:GetText() ~= (one.group or "") then Change({ group = self:GetText() }) end
+    end)
+    U.Place(group, form, X + 272, 434)
+    U.Hint(group, "Group (optional)")
+
+    local says = Text(form, "", "body", 20, 478, rw - 40, 2)
+    local made = Text(form, "", "note", 20, 522, rw - 40, 2)
+    local wrong = Text(form, "", "body", 20, 562, rw - 40, 3)
+    wrong:SetTextColor(ctx:Color("warning"))
+
+    local fy = HEIGHT - 72 - 48
+    local on = C.Check(ctx, form, "On", true, function(value) Change({ off = not value }) end, true, { plain = true })
+    U.Place(on, form, 20, fy, 90)
+    U.Button(form, "Duplicate", rw - 472, fy, 110, function()
+        local one = Current()
+        if not one then return end
+        one.id, one.key = nil, nil
+        selected = Bind.Put(one) or selected
+        Refresh()
+    end)
+    U.Button(form, "Move up", rw - 354, fy, 100, function() Bind.Move(selected, -1) end)
+    U.Button(form, "Move down", rw - 246, fy, 110, function() Bind.Move(selected, 1) end)
+    U.Button(form, "Delete", rw - 128, fy, 108, function() Bind.Delete(selected) end, "destructive")
+
+    -----------------------------------------------------------------------
+    local function Note(one)
+        if E.problems[one.id] then return E.problems[one.id][1] end
+        if one.off then return "Turned off" end
+        if not Bind.Loads(one, Bind.Me()) then return "For another character, class or talent group" end
+        return one.group or Compile.Describe(one, E.Names)
+    end
+
+    Refresh = function()
+        if not w:IsVisible() then return end
+        local list = Bind.List()
+        local shown = 0
+        if not Current() then selected = list[1] and list[1].id or nil end
+        for _, one in ipairs(list) do
+            local hay = (Title(one) .. " " .. (one.key or "") .. " " .. (one.group or "")):lower()
+            if search == "" or hay:find(search, 1, true) then
+                shown = shown + 1
+                local row = Row(shown)
+                row.id = one.id
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", 0, -(shown - 1) * ROW_H)
+                row:SetSize(LIST_W - 44, ROW_H)
+                row.icon:SetTexture(Icon(one))
+                row.name:SetText(Plain(Title(one)))
+                row.key:SetText(one.key and R.ActionBarLibrary.ShortKey(one.key) or "no key")
+                row.note:SetText(Plain(Note(one)))
+                row.note:SetTextColor(ctx:Color(E.problems[one.id] and "warning" or "supportText"))
+                row.skin:SetSelected(one.id == selected)
+                row:Show()
+            end
+        end
+        for i = shown + 1, #rows do rows[i]:Hide() end
+        content:SetSize(LIST_W - 44, math.max(1, shown * ROW_H))
+        empty:SetShown(shown == 0)
+        empty:SetText(list[1] and "Nothing matches." or "No bindings yet. A binding gives a key a spell, item or macro without using a bar slot.")
+
+        use:SetValue(not Bind.Get("off"))
+        frames:SetValue(Bind.Get("unitFrames"))
+        undo:SetEnabled(Bind.CanUndo())
+        status:SetText(E.status == "other" and (E.other .. " provides bindings, so TwichUI's stand aside.")
+            or STATUS[E.status] or "Your keys are in use.")
+
+        local one = Current()
+        nothing:SetShown(not one)
+        form:SetShown(one ~= nil)
+        if not one then return end
+        local direct = one.kind == "spell" or one.kind == "item"
+        kind:SetValue(one.kind)
+        for k, picker in pairs(pickers) do
+            picker:SetShown(one.kind == k)
+            if one.kind == k and picker.twichHeld ~= one.value then
+                picker.twichHeld = one.value
+                picker:SetValue(one.value and { kind = k, id = one.value } or nil)
+            end
+        end
+        macro:SetShown(one.kind == "macro")
+        macro:SetValue(one.kind == "macro" and one.value or nil)
+        text:SetShown(one.kind == "text")
+        if not text:HasFocus() then text:SetText(one.kind == "text" and one.value or "") end
+        local rank = one.kind == "spell" and one.value and C_Spell and C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(one.value)
+        highest:SetShown(one.kind == "spell" and rank ~= nil and rank ~= false and rank ~= "")
+        highest:SetValue(one.rank == nil)
+        if not capturing then capture:SetLabel(one.key or "Set key") end
+        clear:SetEnabled(one.key ~= nil)
+        for _, control in ipairs(targeted) do control:SetShown(direct) end
+        local order = {}
+        for i, unit in ipairs(one.targets or {}) do order[unit] = i end
+        for unit, button in pairs(units) do
+            button:SetSelected(order[unit] ~= nil)
+            button:SetLabel(order[unit] and (order[unit] .. ". " .. UNITS[unit]) or UNITS[unit])
+        end
+        react:SetValue(one.react or "any")
+        life:SetValue(one.life or "any")
+        combat:SetValue(one.combat or "any")
+        combat:SetShown(direct) combatLabel:SetShown(direct)
+        stance:SetShown(direct) formLabel:SetShown(direct) stealth:SetShown(direct)
+        stance:SetValue(one.form or -1)
+        stealth:SetValue(one.stealth == true)
+        loads:SetValue(one.load and (one.load.spec and "spec" or one.load.character and "character" or "class") or "all")
+        if not group:HasFocus() then group:SetText(one.group or "") end
+        on:SetValue(not one.off)
+
+        says:SetText(Plain(Compile.Describe(one, E.Names)))
+        local entry = one.key and E.keys[one.key]
+        made:SetText(entry and entry.macrotext and ("On this key: " .. Plain(entry.macrotext)) or "")
+        local issues = {}
+        for _, problem in ipairs(E.problems[one.id] or {}) do issues[#issues + 1] = problem end
+        local native = one.key and GetBindingAction and GetBindingAction(one.key)
+        if native and native ~= "" and not native:find("^CLICK TwichUIBindKey") and not one.off then
+            issues[#issues + 1] = ("Takes this key from the game's %s while it applies."):format(_G["BINDING_NAME_" .. native] or native)
+        end
+        wrong:SetText(table.concat(issues, "\n"))
+    end
+
+    U.OnRefresh(w, function() Refresh() end)
+    Bind.OnChange(function() Refresh() end)
+    w:HookScript("OnShow", function() Refresh() end)
+    Refresh()
+end)

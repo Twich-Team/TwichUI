@@ -534,6 +534,14 @@ actionbars\Bars.lua
 actionbars\Takeover.lua
 actionbars\Main.lua
 
+# Key bindings (docs/bindings.md): keys for spells, items and macros that need no bar slot, quick bind on TwichUI's
+# bars, and click-casting on registered unit frames. Every cast is the player's own press on a secure button.
+bindings\Config.lua
+bindings\Compile.lua
+bindings\Engine.lua
+bindings\Clicks.lua
+bindings\Quick.lua
+
 # Action bar glows: your action bar buttons glow when a buff of yours is missing (on you, or on group members out of
 # combat), a weapon buff, seal or tracking is off, a reagent or an item you chose runs low, an important cooldown comes
 # back, a proc can be used, or a button holds an old rank. Each kind and each spell can be turned off, and each has its own

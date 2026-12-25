@@ -1,0 +1,124 @@
+-- TwichUI key bindings (bindings/): what may be saved, what a key is turned into, what is reported as impossible, and
+-- that nothing is bound in combat or before quick bind is saved. Frames and the client are stand-ins; whether a press
+-- casts needs the game.
+local checks = 0
+local function Check(cond, msg)
+  checks = checks + 1
+  if not cond then error("FAILED: " .. msg, 2) end
+end
+
+local combat = false
+InCombatLockdown = function() return combat end
+issecretvalue = function() return false end
+IsShiftKeyDown, IsControlKeyDown, IsAltKeyDown = function() return false end, function() return false end, function() return false end
+UnitClass = function() return "Priest", "PRIEST" end
+UnitName = function() return "Tester" end
+GetRealmName = function() return "Realm" end
+wipe = function(t) for k in pairs(t) do t[k] = nil end end
+TwichUIDB = { ui = {} }
+local R = { Fault = function(_, e) error(e) end, Print = function() end }
+TwichUI = R
+local events = {}
+function R:On(event, fn) events[event] = fn end
+function R:Off(event) events[event] = nil end
+local function Load(file) assert(loadfile(ROOT .. "bindings/" .. file))() end
+Load("Config.lua")
+Load("Compile.lua")
+local Bind, C = R.Bindings, R.BindingCompiler
+
+Check(Bind.Key("shift-ctrl-f") == "CTRL-SHIFT-F", "modifiers in the game's order")
+Check(Bind.Key("BUTTON1") == nil and Bind.Key("SHIFT-BUTTON1") == "SHIFT-BUTTON1", "bare mouse buttons stay the game's")
+Check(Bind.Key("ESCAPE") == nil and Bind.Key("LSHIFT") == nil and Bind.Key("-") == "-", "keys that can't be bound")
+Check(Bind.Clean({ kind = "script", value = 1 }) == nil, "a closed vocabulary")
+local clean = Bind.Clean({ kind = "spell", value = 139, name = "Renew] /quit;\n[", targets = { "target", "target", "boss1" }, form = 99 })
+Check(clean.name == "Renew /quit" and #clean.targets == 1 and clean.form == nil, "names can't add clauses or lines")
+
+local function Put(one) return assert(Bind.Put(one)) end
+local a = Put({ kind = "spell", value = 139, name = "Renew", key = "SHIFT-F", targets = { "mouseover", "player" }, react = "help", life = "alive" })
+local b = Put({ kind = "spell", value = 585, name = "Smite", key = "SHIFT-F", targets = { "target" }, react = "harm" })
+local keys, problems = C.Keys(Bind.List(), Bind.Me())
+Check(#keys == 1 and keys[1].macrotext == "/cast [@mouseover,help,nodead] Renew; [@player] Renew", "priorities become clauses")
+Check(problems[b] and problems[b][1]:find("Never happens"), "what can't be reached is reported")
+Bind.Move(b, -1)
+keys = C.Keys(Bind.List(), Bind.Me())
+Check(keys[1].macrotext == "/cast [@target,harm] Smite; [@mouseover,help,nodead] Renew; [@player] Renew", "order decides")
+Check(Bind.Undo() and Bind.List()[1].id == a, "the move is taken back")
+Put({ id = a, kind = "spell", value = 139, name = "Renew", key = "F", rank = "Rank 2", form = 0, combat = "in", load = { class = "DRUID" } })
+keys = C.Keys(Bind.List(), Bind.Me())
+Check(#keys == 1 and keys[1].macrotext == "/cast [@target,harm] Smite", "another class's binding doesn't load")
+Put({ id = a, kind = "spell", value = 139, name = "Renew", key = "F", rank = "Rank 2", form = 0, combat = "in" })
+keys = C.Keys(Bind.List(), Bind.Me())
+Check(keys[1].macrotext == "/cast [form:0,combat] Renew(Rank 2)", "a rank and conditions")
+local i = Put({ kind = "item", value = 2455, name = "Potion", key = "F" })
+keys = C.Keys(Bind.List(), Bind.Me())
+Check(keys[1].macrotext == "/cast [form:0,combat] Renew(Rank 2); Potion", "a fallback after a condition")
+
+---------------------------------------------------------------------------
+-- Engine and click-casting
+---------------------------------------------------------------------------
+local bound, made = {}, {}
+UIParent = {}
+CreateFrame = function(_, name)
+  local f = { attributes = {}, name = name }
+  function f:SetAttribute(k, v) self.attributes[k] = v end
+  function f:GetAttribute(k) return self.attributes[k] end
+  function f:GetName() return self.name end
+  function f:RegisterForClicks() end
+  function f:IsProtected() return true end
+  if name then made[name] = f end
+  return f
+end
+ClearOverrideBindings = function() bound = {} end
+SetOverrideBindingClick = function(_, priority, key, name) Check(priority, "wins over the bars' keys") bound[key] = name end
+C_AddOns = { IsAddOnLoaded = function() return false end }
+Load("Engine.lua")
+Load("Clicks.lua")
+events.PLAYER_LOGIN()
+Check(bound.F and bound["SHIFT-F"] and R.BindingEngine.status == "active", "keys are given")
+local frame = CreateFrame("Button", "Unit")
+frame:SetAttribute("type2", "togglemenu")
+Put({ kind = "spell", value = 139, name = "Renew", key = "SHIFT-BUTTON2", targets = { "mouseover" }, react = "help" })
+Check(R.BindingClicks.Register(frame), "a frame registers")
+Check(frame.attributes["shift-macrotext2"] == "/cast [@mouseover,help] Renew" and frame.attributes.type2 == "togglemenu", "its clicks cast")
+R.BindingClicks.Unregister(frame)
+Check(frame.attributes["shift-type2"] == nil and frame.attributes.type2 == "togglemenu", "and are given back")
+combat = true
+local before = bound
+Put({ kind = "spell", value = 17, name = "Shield", key = "G" })
+Check(bound == before and not bound.G and R.BindingEngine.status == "waiting", "nothing changes in combat")
+combat = false
+events.PLAYER_REGEN_ENABLED()
+Check(bound.G, "it applies afterwards")
+Bind.SetFlag("off", true)
+Check(next(bound) == nil, "off gives every key back")
+
+---------------------------------------------------------------------------
+-- Quick bind
+---------------------------------------------------------------------------
+local game, saves = { ["1"] = "ACTIONBUTTON1", ["Q"] = "STRAFELEFT" }, 0
+GetBindingKey = function(command) local out = {} for k, c in pairs(game) do if c == command then out[#out + 1] = k end end return unpack(out) end
+GetBindingAction = function(key) return game[key] or "" end
+SetBinding = function(key, command) game[key] = command return true end
+SaveBindings = function() saves = saves + 1 end
+GetCurrentBindingSet = function() return 2 end
+Load("Quick.lua")
+local Q = R.QuickBind
+Q.open = true
+local one, two = { command = "ACTIONBUTTON1" }, { command = "ACTIONBUTTON2" }
+R.ActionButtons = { Each = function() end }
+Q.Press(two, "Q")
+Check(not Q.Dirty(), "a taken key waits for an answer")
+Q.Replace(false)
+Check(not Q.Dirty(), "keeping changes nothing")
+Q.Press(two, "Q") Q.Replace(true)
+Check(Q.Keys("ACTIONBUTTON2")[1] == "Q" and game.Q == "STRAFELEFT" and saves == 0, "a draft until saved")
+Q.Undo()
+Check(not Q.Dirty(), "undo")
+Q.Press(two, "Q") Q.Replace(true)
+combat = true
+Check(not Q.Save() and game.Q == "STRAFELEFT", "no saving in combat")
+combat = false
+Q.Close = function() Q.open = false end
+Check(Q.Save() and game.Q == "ACTIONBUTTON2" and game["1"] == "ACTIONBUTTON1" and saves == 1, "saved to the game's bindings")
+
+print("test_bindings: " .. checks .. " checks PASSED")
