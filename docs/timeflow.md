@@ -123,3 +123,7 @@ Finish with `/tui timeflow report` and `/tuidiag` (operation `timeflow.update`),
 - A trinket cooldown and items found on action bars have not been separately confirmed.
 - Stacking guesses in combat use the real length of a cooldown once the client has let it be read (out of combat, or from an item), instead of the listed one. Kept until the next reload.
 - Simulator pass at 1080p and 3440x1440 over every Timeflow tab and toolbar panel found nothing to fix.
+
+## Wanding put every icon at NOW (December 25)
+
+In a fight a wand shot marks every spell as cooling down and does not call it the global cooldown, so Timeflow drew them all, at the NOW marker. Cooldown lengths are hidden then, so there a spell now starts only after your own cast of it (any rank, or a spell the client says shares its cooldown). A readable length under 2 seconds never counts. If the client hides casts too, everything starts as before. Known loss: a school lockout from an interrupt no longer shows in a fight. Not yet confirmed in game.

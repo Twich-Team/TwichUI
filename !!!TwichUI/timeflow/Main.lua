@@ -160,7 +160,17 @@ local function Retrack(scanBook)
     Visibility()
 end
 
-local function OnEvent(_, event, _, _, spell)
+-- These arrive in bursts (a stance change moves many action slots), so one reread answers the whole burst.
+local queued = false
+local function Reread()
+    queued = false
+    if not active then return end
+    -- the spellbook is only read out of combat
+    if Combat() then rescan = true; P.Refresh("sweep") else Retrack(true) end
+end
+
+local function OnEvent(_, event, first, _, spell)
+    if event == "SPELL_UPDATE_COOLDOWN" then P.Category(first, spell) end   -- spellID, baseSpellID, category
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         P.Cast(spell)
     elseif PLACE[event] then
@@ -174,8 +184,8 @@ local function OnEvent(_, event, _, _, spell)
         Visibility()
     elseif event == "SPELLS_CHANGED" or event == "ACTIONBAR_SLOT_CHANGED" then
         if event == "ACTIONBAR_SLOT_CHANGED" and not C.Get("items") then return end
-        -- the spellbook is only read out of combat
-        if Combat() then rescan = true; P.Refresh("sweep") else Retrack(true) end
+        if not (C_Timer and C_Timer.After) then Reread()
+        elseif not queued then queued = true; C_Timer.After(0, Reread) end
     elseif event == "PLAYER_ENTERING_WORLD" or event == "UPDATE_SHAPESHIFT_FORM" then
         P.Refresh("sweep")
         Visibility()
@@ -299,6 +309,8 @@ function M.Report()
     local charged = 0
     for _, e in ipairs(P.entries) do if e.charges then charged = charged + 1 end end
     print(("item cooldown reads the client hid: %d"):format(s.itemHidden))
+    print(("cooldowns left out in combat, not your cast: %d | casts readable: %s"):format(s.notCast,
+        P.castsHidden and "no" or P.sawCast and "yes" or "none seen"))
     print(("abilities with charges: %d | charge count in combat: hidden %d, readable %d"):format(charged,
         s.chargeHidden, s.chargeReadable))
     if view and debugprofilestop then

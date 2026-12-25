@@ -1,6 +1,6 @@
 -- TwichUI: Echoes of Faith, native aura slots (prototype)
 -- The game's own AuraContainer ("CustomAuraContainerTemplate", Blizzard_AuraContainer) draws auras on the game's side, so
--- it keeps working while aura data is hidden from Lua. One container per group unit (you and party1-4) watches that unit
+-- it keeps working while aura data is hidden from Lua. One container per group unit (you and party1-4, or raid1-40 in a raid) watches that unit
 -- for YOUR helpful aura ("HELPFUL|PLAYER") whose spell ID is Prayer of Mending. The game documents that filtering helpful
 -- auras on group members by spell ID is permitted even in combat. Each container has one aura slot whose button we dress
 -- with an icon, a native Cooldown, a native count and the unit's name; the game shows, hides and fills it. Lua never reads
@@ -10,8 +10,8 @@
 -- addon code is used or copied.
 --
 -- Limits we know of: the slot's own state is mostly hidden from us (that is the point), so what it shows is verified by
--- eye and by `/tui eof slots`, which reports what it can read. Frames are built out of combat only. Raid units are not
--- covered yet (party and you only). Opt-in: setting "slotDisplay" (replaces the scanner display while on).
+-- eye and by `/tui eof slots`, which reports what it can read. Frames are built out of combat only; in a raid all 40 are
+-- built at once, so members who join during a fight are already watched. Pets are not covered. Opt-in: setting "slotDisplay" (replaces the scanner display while on).
 
 local R = TwichUI
 local E, S, C, T = R.Echoes, R.EchoesSpell, R.EchoesConfig, R.EchoesTracker
@@ -19,7 +19,21 @@ local X = {}
 R.EchoesSlots = X
 
 local Plain = S.Plain
-local UNITS = { "player", "party1", "party2", "party3", "party4" }
+local PARTY = { "player", "party1", "party2", "party3", "party4" }
+local RAID = {}   -- the player is one of these, so "player" is not watched as well
+for i = 1, 40 do RAID[i] = "raid" .. i end
+local SWEEP = 10   -- raid units re-asked per combat tick, so all 40 come round every two seconds
+
+local function Units()
+    local ok, raid = pcall(function() return IsInRaid and IsInRaid() end)
+    return (ok and Plain(raid) and raid == true) and RAID or PARTY
+end
+
+local function Exists(unit)
+    if not UnitExists then return true end
+    local ok, v = pcall(UnitExists, unit)
+    return not ok or not Plain(v) or v == true
+end
 -- Design Studio typography where it is loaded (Native.lua owns the context)
 local function Role(fs, role)
     local N = R.EchoesNative
@@ -66,8 +80,10 @@ function X.NewPip(button)
     return bar
 end
 
+local spare = {}   -- the container of a refused build, for the one retry: frames cannot be destroyed
 local function Build(unit)
-    local container = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
+    local container = spare[unit] or CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
+    spare[unit] = container
     container:SetSize(1, 1)
     container:SetPoint("CENTER", holder, "CENTER")
     container:SetUnit(unit)
@@ -128,7 +144,7 @@ end
 X.refresh = { ok = 0, refused = 0, last = nil }
 local function Refresh(unit)
     local list = unit and { slots[unit] } or {}
-    if not unit then for _, u in ipairs(UNITS) do list[#list + 1] = slots[u] end end
+    if not unit then for _, u in ipairs(Units()) do list[#list + 1] = Exists(u) and slots[u] or nil end end
     for _, entry in ipairs(list) do
         if entry and entry.container then
             local ok, err = pcall(entry.container.UpdateAllAuras, entry.container)
@@ -137,33 +153,82 @@ local function Refresh(unit)
     end
 end
 
+-- The combat safety net: a party is re-asked whole, a raid a few units at a time.
+local nextRaid = 1
+local function Sweep()
+    if Units() ~= RAID then return Refresh() end
+    for _ = 1, SWEEP do
+        if Exists(RAID[nextRaid]) then Refresh(RAID[nextRaid]) end
+        nextRaid = nextRaid % #RAID + 1
+    end
+end
+
 -- Runs on every aura event, combat included: once the ring is full its oldest row is filled in again.
-local function Record(event)
+-- In a raid only the unit the event was about is read.
+local function Record(event, unit)
     local row = #X.log >= 20 and table.remove(X.log, 1) or { shown = {} }
     row.t, row.event, row.combat = GetTime(), event, InCombatLockdown and InCombatLockdown() or false
-    for _, unit in ipairs(UNITS) do row.shown[unit] = Shown(slots[unit]) end
+    local list = Units()
+    if list == RAID then list = { unit } end
+    for k in pairs(row.shown) do row.shown[k] = nil end
+    for _, u in ipairs(list) do row.shown[u] = Shown(slots[u]) end
     X.log[#X.log + 1] = row
 end
 
+-- Units move between raid slots during a fight, so the name under the icon follows the roster.
+local function Names(list)
+    for _, unit in ipairs(list) do
+        local entry = slots[unit]
+        if entry and entry.label then pcall(entry.label.SetText, entry.label, NameOf(unit)) end
+    end
+end
+
+local active   -- the list whose containers are switched on (PARTY or RAID)
+local function Activate(list)
+    active = list
+    local on = {}
+    for _, u in ipairs(list) do on[u] = true end
+    for unit, entry in pairs(slots) do
+        pcall(entry.container.SetEnabled, entry.container, on[unit] == true)
+        pcall(entry.container.SetShown, entry.container, on[unit] == true)
+    end
+end
+
 local function BuildAll()
-    if InCombatLockdown and InCombatLockdown() then X.status = "waiting"; return end
+    local list = Units()
+    if InCombatLockdown and InCombatLockdown() then
+        -- nothing can be built now; what is already built for this kind of group carries on
+        if active == list then Names(list) else X.status = "waiting" end
+        return
+    end
     holder = holder or CreateFrame("Frame", "TwichUIEchoesSlots", UIParent)
     holder:SetSize(SIZE, SIZE)
     holder:SetFrameStrata("HIGH")
     holder:EnableMouse(false)
     Anchor()
     holder:Show()
-    for _, unit in ipairs(UNITS) do
+    for _, unit in ipairs(list) do
         if not slots[unit] then
+            -- A build the client refuses is not tried again: each try leaves a container behind for good.
+            if X.refused then X.status = "unsupported"; return end
             local ok, entry = pcall(Build, unit)
-            if ok then slots[unit] = entry
-            else X.status, X.why = "unsupported", tostring(entry); return end
-        elseif slots[unit].label then
-            pcall(slots[unit].label.SetText, slots[unit].label, NameOf(unit))
+            if ok then slots[unit], spare[unit] = entry, nil
+            else X.status, X.why, X.refused = "unsupported", tostring(entry), true; return end
         end
     end
+    Activate(list)
+    Names(list)
     X.status, X.why = "ready", nil
     if R.EchoesDawn then R.EchoesDawn.Apply() end
+end
+
+local function OnEvent(event, unit)
+    if event == "UNIT_AURA" and not (type(unit) == "string" and slots[unit] and active) then return end
+    -- One more try when a fight ends, in case the refusal was only of the moment (a loading screen).
+    if event == "PLAYER_REGEN_ENABLED" and X.refused and not X.retried then X.retried, X.refused = true, nil end
+    if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_ENTERING_WORLD" then BuildAll() end
+    if event == "UNIT_AURA" then Refresh(unit) else Refresh() end
+    Record(event, unit)
 end
 
 function X.Refresh()
@@ -176,13 +241,9 @@ function X.Refresh()
     if want then
         if not evf then
             evf = CreateFrame("Frame")
+            -- one handler, not a closure per event: UNIT_AURA also fires for every nameplate
             evf:SetScript("OnEvent", function(_, event, unit)
-                local ok, err = pcall(function()
-                    if event == "UNIT_AURA" and not (type(unit) == "string" and (unit == "player" or unit:find("^party%d$"))) then return end
-                    if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_ENTERING_WORLD" then BuildAll() end
-                    if event == "UNIT_AURA" then Refresh(unit) else Refresh() end
-                    Record(event)
-                end)
+                local ok, err = pcall(OnEvent, event, unit)
                 if not ok then R.Fault("echoes of faith slots", err) end
             end)
         end
@@ -192,7 +253,7 @@ function X.Refresh()
         BuildAll()
         if not X.ticker then
             X.ticker = C_Timer.NewTicker(0.5, function()
-                if running and InCombatLockdown and InCombatLockdown() then Refresh() end
+                if running and InCombatLockdown and InCombatLockdown() then Sweep() end
             end)
         end
     else
@@ -206,7 +267,6 @@ end
 
 function X.Running() return running end
 function X.Slots() return slots end
-X.UNITS = UNITS
 function X.OwnsPortrait() return running and X.status == "ready" and R.EchoesDawn ~= nil and R.EchoesDawn.Wanted() end
 
 C.Subscribe(function()
@@ -218,7 +278,7 @@ end)
 
 function X.Diagnostics()
     local d = { running = running, status = X.status, why = X.why, units = {}, log = X.log }
-    for _, unit in ipairs(UNITS) do d.units[unit] = Shown(slots[unit]) end
+    for _, unit in ipairs(Units()) do if Exists(unit) then d.units[unit] = Shown(slots[unit]) end end
     return d
 end
 
@@ -226,11 +286,11 @@ function X.PrintDiagnostics(withLog)
     local d = X.Diagnostics()
     R.Print("Echoes slots: %s%s, running %s. Refresh calls ok %d, refused %d%s.", tostring(d.status), d.why and (" (" .. d.why .. ")") or "", tostring(d.running),
         X.refresh.ok, X.refresh.refused, X.refresh.last and (" (" .. X.refresh.last .. ")") or "")
-    for _, unit in ipairs(UNITS) do R.Print("  %s: slot %s", unit, tostring(d.units[unit])) end
+    for _, unit in ipairs(Units()) do if d.units[unit] then R.Print("  %s: slot %s", unit, d.units[unit]) end end
     if withLog then
         for _, row in ipairs(d.log) do
             local parts = {}
-            for _, unit in ipairs(UNITS) do parts[#parts + 1] = unit:gsub("party", "p") .. "=" .. tostring(row.shown[unit]) end
+            for _, unit in ipairs(Units()) do if row.shown[unit] then parts[#parts + 1] = unit:gsub("party", "p") .. "=" .. row.shown[unit] end end
             R.Print("  %.1f %s %s %s", row.t, row.event, row.combat and "COMBAT" or "calm", table.concat(parts, " "))
         end
     end

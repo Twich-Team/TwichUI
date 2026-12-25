@@ -241,7 +241,11 @@ do
   end
   for _, id in ipairs(TA.ART_ORDER) do
     local art = TA.ART[id]
-    local data = ReadTga(art.path:gsub("^Interface\\AddOns\\!!!TwichUI\\", "assets/originals/!!!TwichUI/"):gsub("\\", "/") .. ".tga")
+    -- the pixels are checked on the full-resolution original; what ships is its compressed copy, the same size
+    local rel = art.path:gsub("^Interface\\AddOns\\!!!TwichUI\\", ""):gsub("\\", "/")
+    local data = ReadTga(ROOT .. "../assets/originals/!!!TwichUI/" .. rel .. ".tga")
+    local shipped = ReadTga(ROOT .. rel .. ".blp")
+    Check(shipped:sub(1, 4) == "BLP2" and shipped:byte(14) == 1 and shipped:byte(18) == 1, id .. ": ships as a 256 x 256 BLP2")
     local b = function(i) return data:byte(i) end
     local w, h = b(13) + b(14) * 256, b(15) + b(16) * 256
     Check(b(3) == 2 and b(17) == 32 and b(18) == 8, id .. ": uncompressed 32-bit with 8 alpha bits")

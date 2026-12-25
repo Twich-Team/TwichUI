@@ -116,5 +116,4 @@ do
 end
 
 if failures > 0 then error(failures .. " failures") end
-print("test_unlock_library: ok")
-print("PASSED")
+print("test_unlock_library: PASSED")

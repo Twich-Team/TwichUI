@@ -800,6 +800,9 @@ local function WantList(sender, offer)
     return want, wantEM
 end
 
+-- How often each player has offered lately (handlers.offer). One you accept is not nagging, so it is not counted.
+local offerRate, offerRated = {}, 0
+
 function SH:Respond(sender, accept, always)
     if not sender then
         -- Fallback: the one configuration waiting for an answer.
@@ -814,6 +817,7 @@ function SH:Respond(sender, accept, always)
         Changed()
         return
     end
+    offerRate[sender] = nil
     local want, wantEM = WantList(sender, inc.offer)
     inc.stage = "waiting"
     inc.parts = #want
@@ -933,7 +937,6 @@ local handlers = {}
 SH.handlers = handlers   -- other modules add their own message types here
 
 -- One player can only offer so often: a few at once, then one every ten seconds.
-local offerRate, offerRated = {}, 0
 local function MayOffer(sender, dist)
     if dist == "LOOP" then return true end
     local now = GetTime()

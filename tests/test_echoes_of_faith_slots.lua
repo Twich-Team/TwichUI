@@ -22,10 +22,12 @@ end
 c.C_Timer = { NewTicker = function() return { Cancel = function() end } end, After = function() end }
 c.UIParent = Stub(); c.PlayerFrame = Stub()
 c.CreateFrame = function(kind, name, parent, tpl)
+  if kind == "Frame" and not name then w.frame = Stub({ SetScript = function(s, _, fn) s.fn = fn end }); return w.frame end
   if kind == "AuraContainer" then
-    if not w.supported then error("unknown frame type") end
+    if not w.supported then w.tries = (w.tries or 0) + 1; error("unknown frame type") end
     local f = Stub({ tpl = tpl })
     f.SetUnit = function(s, u) s.unit = u end
+    f.SetEnabled = function(s, v) s.on = v end
     f.AddAuraSlot = function(s, key, filter, opts) s.filter, s.opts = filter, opts; s.keys = (s.keys or {}); s.keys[#s.keys + 1] = key; s.slotFrame = Stub({ IsShown = function() return { secret = true } end }); return s.slotFrame end
     w.containers[#w.containers + 1] = f
     return f
@@ -45,8 +47,25 @@ Check(k.unit == "party1" and k.filter == "HELPFUL|PLAYER" and k.opts.candidateFi
 Check(#k.keys == 6 and k.keys[2] == "pip1" and k.keys[6] == "pip5", "one main slot and five plain pips per unit (Dawnweaver layers are built on demand)")
 Check(k.tpl == "CustomAuraContainerTemplate", "uses the game's template")
 local d = X.Diagnostics(); Check(d.units.party1 == "secret", "a hidden slot state is reported as secret, not shown or hidden")
+-- a raid (a battleground): all forty are watched, the party containers are switched off
+local raid = false
+c.IsInRaid = function() return raid end
+raid, w.combat = true, true; X.Refresh()
+w.combat = false; X.Refresh()
+local function Unit(u) for _, f in ipairs(w.containers) do if f.unit == u then return f end end end
+c.IsInRaid = function() return raid end
+R.EchoesConfig.Set("slotDisplay", false); R.EchoesConfig.Set("slotDisplay", true)
+Check(X.status == "ready" and #w.containers == 45 and Unit("raid40") ~= nil, "a raid gets a container for all forty")
+Check(X.Slots().party1.container.on == false and X.Slots().raid17.container.on == true, "only the raid containers are on")
+w.combat = true; X.Refresh(); Check(X.status == "ready", "a roster change in combat keeps the built display ready")
+w.combat, raid = false, false
 R.EchoesConfig.Set("slotDisplay", false); Check(X.status == "off", "opt-out")
 -- unsupported client: reported, no error
 w.supported = false; w.containers = {}; R.EchoesSlots.Refresh()
+Load("echoes/Slots.lua"); X = R.EchoesSlots
+R.EchoesConfig.Set("slotDisplay", true); X.Refresh(); X.Refresh()
+Check(X.status == "unsupported" and w.tries == 1, "a refused build is tried once, not on every group change")
+w.frame.fn(w.frame, "PLAYER_REGEN_ENABLED"); w.frame.fn(w.frame, "PLAYER_REGEN_ENABLED")
+Check(w.tries == 2, "the end of a fight allows exactly one more try")
 if failures > 0 then print(failures .. " FAILED of " .. checks) os.exit(1) end
 print("ECHOES SLOTS TESTS PASSED (" .. checks .. " checks)")

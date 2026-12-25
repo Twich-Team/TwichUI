@@ -256,6 +256,19 @@ end
 local EVENTS = { "UNIT_AURA", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
     "ADDON_RESTRICTION_STATE_CHANGED" }
 
+local function OnEvent(event, unit, info)
+    if event == "UNIT_AURA" then
+        -- a removal the game reports in plain numbers confirms the held aura is gone
+        if held and unit == held.unit and type(info) == "table" and Plain(info) and type(info.removedAuraInstanceIDs) == "table"
+            and Plain(info.removedAuraInstanceIDs) then
+            for _, rid in ipairs(info.removedAuraInstanceIDs) do
+                if Plain(rid) and rid == held.id then N.removed[rid] = true end
+            end
+        end
+        if type(unit) == "string" and (unit == "player" or unit == "pet" or unit:find("^party") or unit:find("^raid")) then ScanSoon() end
+    else ScanSoon() end
+end
+
 function N.Refresh()
     local want = E.Enabled() and E.Available() and C.Get("nativeDisplay") == true and C.Get("slotDisplay") ~= true
     if want == running then if want and frame then Anchor() end return end
@@ -263,19 +276,9 @@ function N.Refresh()
     if want then
         if not evf then
             evf = CreateFrame("Frame")
+            -- one handler, not a closure per event: UNIT_AURA also fires for every nameplate
             evf:SetScript("OnEvent", function(_, event, unit, info)
-                local ok, err = pcall(function()
-                    if event == "UNIT_AURA" then
-                        -- a removal the game reports in plain numbers confirms the held aura is gone
-                        if held and unit == held.unit and type(info) == "table" and Plain(info) and type(info.removedAuraInstanceIDs) == "table"
-                            and Plain(info.removedAuraInstanceIDs) then
-                            for _, rid in ipairs(info.removedAuraInstanceIDs) do
-                                if Plain(rid) and rid == held.id then N.removed[rid] = true end
-                            end
-                        end
-                        if type(unit) == "string" and (unit == "player" or unit == "pet" or unit:find("^party") or unit:find("^raid")) then ScanSoon() end
-                    else ScanSoon() end
-                end)
+                local ok, err = pcall(OnEvent, event, unit, info)
                 if not ok then R.Fault("echoes of faith native", err) end
             end)
         end
