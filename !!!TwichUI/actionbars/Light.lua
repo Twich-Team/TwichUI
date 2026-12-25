@@ -71,7 +71,8 @@ local function OnLeave(button)
 end
 local function OnHide(button)
     button.twichOver = nil
-    if lights[button] then X.Motion.Cancel(lights[button]) end
+    local light, record = lights[button], B.Of(button)
+    if light then light:Snap(running and record and Wanted(record) and Rest(button) or "dormant") end
 end
 local function OnChecked(button)
     if running then Settle(button) end
@@ -149,7 +150,7 @@ function G.Stop()
     presentation = nil
     for button, light in pairs(lights) do
         button.twichOver = nil
-        light:SetState("dormant", 0)
+        light:Snap("dormant")
     end
     B.Each(function(record) Material(record.button) end)
 end

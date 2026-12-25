@@ -7,6 +7,7 @@
 --   local light = C.Illumination(frame, face, { module = "actionbars", trim = texture, kind = "iron" })
 --   light:SetState("hover" [, seconds])    one of C.LIGHT_STATES; light:GetState()
 --   light:Flash("ready")                    up to that state and back to the one set
+--   light:Snap("dormant")                   there at once, ending any ease or flash
 --   light:SetLook(kind, weight)             which trim it is (C.TRIM_KINDS; anything else shows nothing) and how
 --                                           broad its metal is (C.TRIM_WEIGHTS)
 --   C.TrimArt(kind, weight)                 the resting picture of that weight, or nil for the approved slim one
@@ -123,6 +124,18 @@ function Light:SetState(name, seconds)
     return true
 end
 function Light:GetState() return self.state end
+-- Straight to a state, ending whatever was easing: for a button that goes away halfway through a press or a fade, which
+-- would otherwise come back still half lit, as SetState does nothing for the state it already has.
+function Light:Snap(name)
+    local state = C.LIGHT_STATES[name]
+    if not state then return false end
+    R.Experience.Motion.Cancel(self, "light")
+    self.state, self.done = name, nil
+    self.tone, self.mix = state.tone or self.tone, state.mix
+    self.past, self.pastMix = nil, 0
+    Draw(self)
+    return true
+end
 
 -- Reduced flashing lowers how far it goes, and takes it away entirely at 0.
 function Light:Flash(name)
