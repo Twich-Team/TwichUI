@@ -74,6 +74,11 @@ receiver can still refuse a sender whose own lists (stat weights, restock and so
 
 Groups added for 2.6: `auraweave`, `auraweaveStudio`, `auraweaveLooks`, `echoesSounds`, `timeflow`, `timeflowSpells`.
 
+Group added for 2.7: `bindings` (`bindings/Share.lua`). Off until ticked, because it sends real keys. Spell and item
+bindings only: a macro is text the game would run, so none is sent or accepted, and neither is a binding for one
+character or one marked "Leave out when I share". Merged: added to the receiver's, never replacing; turned off where the
+key is already in use, which the review says.
+
 ## What stays on this computer
 
 `TwichConfig.LOCAL` lists every key not shared and why; a test checks that every switch, every key of the feature

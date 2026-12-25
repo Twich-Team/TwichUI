@@ -63,7 +63,7 @@ end
 function C.Keys(list, me, names)
     local byKey, order, problems = {}, {}, {}
     for _, one in ipairs(list) do
-        if not one.off and Bind.Loads(one, me) then
+        if not one.off and Bind.Loads(one, me) and not (one.group and not Bind.GroupOn(one.group)) then
             if not one.key then Problem(problems, one.id, "No key yet.")
             elseif not one.value then Problem(problems, one.id, "Nothing chosen to do.")
             elseif (one.kind == "spell" or one.kind == "item") and not Name(one, names) then
@@ -123,6 +123,19 @@ function C.Keys(list, me, names)
         out[#out + 1] = entry
     end
     return out, problems
+end
+
+local SHORT = { mouseover = "Pointer", target = "Target", focus = "Focus", targettarget = "Target's target",
+    player = "Me", cursor = "Ground" }
+-- A list row's worth: who, then when. No sentence to cut off.
+function C.Summary(one)
+    local out = {}
+    for _, unit in ipairs(one.targets or {}) do out[#out + 1] = SHORT[unit] end
+    local parts = { out[1] and table.concat(out, ", then ") or (one.kind == "spell" or one.kind == "item") and "Usual target" or "Macro" }
+    if one.combat then parts[#parts + 1] = one.combat == "in" and "in combat" or "out of combat" end
+    if one.form then parts[#parts + 1] = "form " .. one.form end
+    if one.stealth then parts[#parts + 1] = "stealthed" end
+    return table.concat(parts, " · ")
 end
 
 function C.Describe(one, names)

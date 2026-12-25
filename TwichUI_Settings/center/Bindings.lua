@@ -9,14 +9,15 @@ local U = S.Components
 local Bind, Compile, E = R.Bindings, R.BindingCompiler, R.BindingEngine
 if not (Bind and Compile and E) then return end
 
-local HEIGHT, LIST_W, ROW_H = 720, 380, 50
-local KINDS = { { value = "spell", label = "Spell" }, { value = "item", label = "Item" },
+local HEIGHT, LIST_W, ROW_H = 720, 400, 50
+local CHOICES = {}
+CHOICES.kinds = { { value = "spell", label = "Spell" }, { value = "item", label = "Item" },
     { value = "macro", label = "My macro" }, { value = "text", label = "Macro text" } }
-local UNITS = { mouseover = "Under pointer", target = "Target", focus = "Focus", targettarget = "Target's target",
+CHOICES.units = { mouseover = "Under pointer", target = "Target", focus = "Focus", targettarget = "Target's target",
     player = "Myself", cursor = "Ground at pointer" }
-local REACT = { { value = "any", label = "Anyone" }, { value = "help", label = "Friendly" }, { value = "harm", label = "Hostile" } }
-local LIFE = { { value = "any", label = "Either" }, { value = "alive", label = "Alive" }, { value = "dead", label = "Dead" } }
-local COMBAT = { { value = "any", label = "Always" }, { value = "in", label = "In combat" }, { value = "out", label = "Out of combat" } }
+CHOICES.react = { { value = "any", label = "Anyone" }, { value = "help", label = "Friendly" }, { value = "harm", label = "Hostile" } }
+CHOICES.life = { { value = "any", label = "Either" }, { value = "alive", label = "Alive" }, { value = "dead", label = "Dead" } }
+CHOICES.combat = { { value = "any", label = "Always" }, { value = "in", label = "In combat" }, { value = "out", label = "Out of combat" } }
 local STATUS = { off = "TwichUI's bindings are turned off.", waiting = "Saved. It applies when combat ends.",
     idle = "No keys are in use yet." }
 
@@ -67,7 +68,7 @@ end
 S.Register("bindings", function(w)
     w.hasWorkspace = true
     local ctx, width = w.ctx, w.width
-    local selected, search, rows = nil, "", {}
+    local selected, search, rows, advanced = nil, "", {}, false
     local Refresh
 
     local function Text(parent, text, role, x, y, wide, lines)
@@ -100,7 +101,7 @@ S.Register("bindings", function(w)
     U.Place(use, w, 424, 0)
     local frames = C.Check(ctx, w, "Click-cast on the game's party frames (untried)", false,
         function(on) Bind.SetFlag("unitFrames", on) end, true, { plain = true })
-    U.Place(frames, w, 660, 0, 420)
+    U.Place(frames, w, 660, 0, 380)
     local status = Text(w, "", "note", 0, 46, width, 1)
 
     -----------------------------------------------------------------------
@@ -149,8 +150,8 @@ S.Register("bindings", function(w)
     local X, CW = 124, rw - 144
     local function Label(text, y) Text(form, text, "controlLabel", 20, y + 6, 100, 1) end
 
-    Label("Does", 16)
-    local kind = C.Segmented(ctx, form, math.min(CW, 460), KINDS, "spell", function(value)
+    Label("Action", 16)
+    local kind = C.Segmented(ctx, form, math.min(CW, 460), CHOICES.kinds, "spell", function(value)
         Change({ kind = value, value = false, name = false, rank = false })
     end)
     U.Place(kind, form, X, 16)
@@ -226,11 +227,11 @@ S.Register("bindings", function(w)
     local targeted = {}   -- controls a macro has no use for
     local function Targeted(control) targeted[#targeted + 1] = control return control end
 
-    Targeted(Text(form, "On", "controlLabel", 20, 174, 100, 1))
+    Targeted(Text(form, "Target", "controlLabel", 20, 174, 100, 1))
     local units = {}
     local third = math.floor((CW - 16) / 3)
     for i, unit in ipairs(Bind.UNITS) do
-        local button = U.Button(form, UNITS[unit], X + ((i - 1) % 3) * (third + 8), 168 + math.floor((i - 1) / 3) * 40, third, function()
+        local button = U.Button(form, CHOICES.units[unit], X + ((i - 1) % 3) * (third + 8), 168 + math.floor((i - 1) / 3) * 40, third, function()
             local one = Current()
             if not one then return end
             local list, found = {}, false
@@ -244,45 +245,59 @@ S.Register("bindings", function(w)
     end
     Targeted(Text(form, "Tried in the order you pick them. None picked: the game's usual target.", "note", X, 250, CW, 1))
 
+    local more = C.Disclosure(ctx, form, 260, "Conditions and sharing", false, function(on) advanced = on Refresh() end)
+    U.Place(more, form, X, 278)
+    local adv = C.Frame(ctx, "Frame", form)
+    U.Place(adv, form, 0, 314, rw, 232)
+
     local function Choice(label, y, entries, field, targetOnly)
-        local title = Text(form, label, "controlLabel", 20, y + 6, 100, 1)
-        local control = C.Segmented(ctx, form, math.min(CW, 380), entries, "any", function(value)
+        local title = Text(adv, label, "controlLabel", 20, y + 6, 100, 1)
+        local control = C.Segmented(ctx, adv, math.min(CW, 380), entries, "any", function(value)
             Change({ [field] = value ~= "any" and value or false })
         end)
-        U.Place(control, form, X, y)
+        U.Place(control, adv, X, y)
         if targetOnly then Targeted(title) Targeted(control) end
         return control, title
     end
-    local react = Choice("If it is", 274, REACT, "react", true)
-    local life = Choice("And", 314, LIFE, "life", true)
-    local combat, combatLabel = Choice("When", 354, COMBAT, "combat")
-    local formLabel = Text(form, "Form", "controlLabel", 20, 400, 100, 1)
-    local stance = C.Dropdown(ctx, form, 260, Forms, -1, function(value) Change({ form = value >= 0 and value or false }) end)
-    U.Place(stance, form, X, 394)
-    local stealth = C.Check(ctx, form, "Only while stealthed", false, function(on) Change({ stealth = on }) end, false, { plain = true })
-    U.Place(stealth, form, X + 276, 396, 220)
+    local react = Choice("Only on", 0, CHOICES.react, "react", true)
+    local life = Choice("Who is", 36, CHOICES.life, "life", true)
+    local combat, combatLabel = Choice("Combat", 72, CHOICES.combat, "combat")
+    local formLabel = Text(adv, "Form", "controlLabel", 20, 114, 100, 1)
+    local stance = C.Dropdown(ctx, adv, 260, Forms, -1, function(value) Change({ form = value >= 0 and value or false }) end)
+    U.Place(stance, adv, X, 108)
+    local stealth = C.Check(ctx, adv, "Only while stealthed", false, function(on) Change({ stealth = on }) end, false, { plain = true })
+    U.Place(stealth, adv, X + 276, 110, 220)
 
-    Label("For", 434)
-    local loads = C.Dropdown(ctx, form, 260, {
+    Text(adv, "Used by", "controlLabel", 20, 150, 100, 1)
+    local loads = C.Dropdown(ctx, adv, 260, {
         { label = "All my characters", value = "all" }, { label = "This class", value = "class" },
         { label = "This character", value = "character" }, { label = "This talent group", value = "spec" },
     }, "all", function(value)
         local me = Bind.Me()
         Change({ load = value ~= "all" and { [value] = me[value] } or false })
     end)
-    U.Place(loads, form, X, 434)
-    local group = C.Input(ctx, form, 190, "")
+    U.Place(loads, adv, X, 148)
+    local private = C.Check(ctx, adv, "Leave out when I share", false, function(on) Change({ private = on }) end, false, { plain = true })
+    U.Place(private, adv, X + 276, 150, 220)
+
+    Text(adv, "Group", "controlLabel", 20, 192, 100, 1)
+    local group = C.Input(ctx, adv, 260, "")
     group:SetMaxLetters(30)
     group:HookScript("OnEditFocusLost", function(self)
         local one = Current()
         if one and self:GetText() ~= (one.group or "") then Change({ group = self:GetText() }) end
     end)
-    U.Place(group, form, X + 272, 434)
-    U.Hint(group, "Group (optional)")
+    U.Place(group, adv, X, 188)
+    U.Hint(group, "None")
+    local groupOn = C.Check(ctx, adv, "Whole group on", true, function(on)
+        local one = Current()
+        if one then Bind.SetGroup(one.group, on) end
+    end, true, { plain = true })
+    U.Place(groupOn, adv, X + 276, 190, 220)
 
-    local says = Text(form, "", "body", 20, 478, rw - 40, 2)
-    local made = Text(form, "", "note", 20, 522, rw - 40, 2)
-    local wrong = Text(form, "", "body", 20, 562, rw - 40, 3)
+    local says = Text(form, "", "body", 20, 320, rw - 40, 2)
+    local made = Text(form, "", "note", 20, 362, rw - 40, 2)
+    local wrong = Text(form, "", "body", 20, 402, rw - 40, 4)
     wrong:SetTextColor(ctx:Color("warning"))
 
     local fy = HEIGHT - 72 - 48
@@ -303,9 +318,13 @@ S.Register("bindings", function(w)
     local function Note(one)
         if E.problems[one.id] then return E.problems[one.id][1] end
         if one.off then return "Turned off" end
+        if one.group and not Bind.GroupOn(one.group) then return one.group .. " is turned off" end
         if not Bind.Loads(one, Bind.Me()) then return "For another character, class or talent group" end
-        return one.group or Compile.Describe(one, E.Names)
+        if E.status == "waiting" then return "Applies when combat ends" end
+        return E.Missing(one) or (one.group and (one.group .. " · ") or "") .. Compile.Summary(one)
     end
+
+    local cond = { react = react, life = life, combat = combat, combatLabel = combatLabel, stance = stance, formLabel = formLabel, stealth = stealth, private = private, loads = loads, group = group, groupOn = groupOn, adv = adv, more = more }
 
     Refresh = function()
         if not w:IsVisible() then return end
@@ -325,7 +344,7 @@ S.Register("bindings", function(w)
                 row.name:SetText(Plain(Title(one)))
                 row.key:SetText(one.key and R.ActionBarLibrary.ShortKey(one.key) or "no key")
                 row.note:SetText(Plain(Note(one)))
-                row.note:SetTextColor(ctx:Color(E.problems[one.id] and "warning" or "supportText"))
+                row.note:SetTextColor(ctx:Color((E.problems[one.id] or E.Missing(one)) and "warning" or "supportText"))
                 row.skin:SetSelected(one.id == selected)
                 row:Show()
             end
@@ -368,23 +387,34 @@ S.Register("bindings", function(w)
         for i, unit in ipairs(one.targets or {}) do order[unit] = i end
         for unit, button in pairs(units) do
             button:SetSelected(order[unit] ~= nil)
-            button:SetLabel(order[unit] and (order[unit] .. ". " .. UNITS[unit]) or UNITS[unit])
+            button:SetLabel(order[unit] and (order[unit] .. ". " .. CHOICES.units[unit]) or CHOICES.units[unit])
         end
-        react:SetValue(one.react or "any")
-        life:SetValue(one.life or "any")
-        combat:SetValue(one.combat or "any")
-        combat:SetShown(direct) combatLabel:SetShown(direct)
-        stance:SetShown(direct) formLabel:SetShown(direct) stealth:SetShown(direct)
-        stance:SetValue(one.form or -1)
-        stealth:SetValue(one.stealth == true)
-        loads:SetValue(one.load and (one.load.spec and "spec" or one.load.character and "character" or "class") or "all")
-        if not group:HasFocus() then group:SetText(one.group or "") end
+        cond.react:SetValue(one.react or "any")
+        cond.life:SetValue(one.life or "any")
+        cond.combat:SetValue(one.combat or "any")
+        cond.combat:SetShown(direct) cond.combatLabel:SetShown(direct)
+        cond.stance:SetShown(direct) cond.formLabel:SetShown(direct) cond.stealth:SetShown(direct)
+        cond.stance:SetValue(one.form or -1)
+        cond.stealth:SetValue(one.stealth == true)
+        cond.private:SetValue(one.private == true)
+        cond.loads:SetValue(one.load and (one.load.spec and "spec" or one.load.character and "character" or "class") or "all")
+        if not cond.group:HasFocus() then cond.group:SetText(one.group or "") end
         on:SetValue(not one.off)
+        cond.groupOn:SetShown(one.group ~= nil)
+        cond.groupOn:SetValue(one.group == nil or Bind.GroupOn(one.group))
+        -- the conditions, or what they add up to
+        cond.more:SetExpanded(advanced)
+        cond.adv:SetShown(advanced)
+        says:SetShown(not advanced)
+        made:SetShown(not advanced)
+        wrong:ClearAllPoints()
+        wrong:SetPoint("TOPLEFT", 20, -(advanced and 552 or 402))
+        wrong:SetMaxLines(advanced and 2 or 4)
 
         says:SetText(Plain(Compile.Describe(one, E.Names)))
         local entry = one.key and E.keys[one.key]
         made:SetText(entry and entry.macrotext and ("On this key: " .. Plain(entry.macrotext)) or "")
-        local issues = {}
+        local issues = { E.Missing(one) }
         for _, problem in ipairs(E.problems[one.id] or {}) do issues[#issues + 1] = problem end
         local native = one.key and GetBindingAction and GetBindingAction(one.key)
         if native and native ~= "" and not native:find("^CLICK TwichUIBindKey") and not one.off then
