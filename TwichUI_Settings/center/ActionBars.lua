@@ -218,7 +218,7 @@ S.Register("actionBars", function(w)
         previewTitle = "", previewWidth = 340, preview = Beside,
         tabs = {
             { key = "overview", label = "Overview", build = Overview, groups = {
-                { title = "Your action bars", rows = { Page.status, Page.choose, Page.move, Page.reset } },
+                { title = "Your action bars", rows = { Page.status, Page.choose, Page.move, Page.bind, Page.reset } },
             } },
             { key = "appearance", label = "Bar Designer", canvas = S.CombatDesign("actionBars", w) },
         },

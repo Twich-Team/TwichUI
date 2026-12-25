@@ -64,8 +64,6 @@ local function Write(region, frame, letter, width)
     if not region then return end
     region:SetFont(letter.font.font, letter.font.size, letter.font.flags)
     region:SetVertexColor(letter.color[1], letter.color[2], letter.color[3])
-    region:SetShadowOffset(1, -1)
-    region:SetShadowColor(0, 0, 0, 1)   -- guardrail: allow local-style -- keeps a corner readable on a bright icon; the Design Studio has no text shadow token
     region:SetJustifyH(letter.justifyH)
     region:ClearAllPoints()
     region:SetPoint(letter.position.anchor, frame, letter.position.relAnchor, letter.position.offsetX, letter.position.offsetY)
@@ -90,6 +88,12 @@ function K.Attach(frame)
     if frame.twichSocket then return end
     frame.twichBed = G.Art(frame, "Materials/charcoal_panel", "BACKGROUND", -8)
     frame.twichSocket = G.Art(frame, SOCKETS.forged, "OVERLAY", -1)
+    for _, key in ipairs({ "HotKey", "Count", "Name" }) do
+        if frame[key] then
+            frame[key]:SetShadowOffset(1, -1)
+            frame[key]:SetShadowColor(0, 0, 0, 1)   -- guardrail: allow local-style -- keeps a corner readable on a bright icon; the Design Studio has no text shadow token
+        end
+    end
     if frame.IconMask then frame.icon:RemoveMaskTexture(frame.IconMask) end
     for _, key in ipairs({ "SlotBackground", "SlotArt", "NormalTexture" }) do
         if frame[key] then frame[key]:SetAlpha(0) end
@@ -113,6 +117,42 @@ local function ClassColor()
         return c.r, c.g, c.b
     end
     return 1, 1, 1
+end
+
+-- The cooldown widget takes its numbers' font by the name of a font object: one for each size and face in use.
+local numberFonts, numberCount = {}, 0
+local function NumberFont(v)
+    local size, face = math.max(9, math.floor(v.size * 0.42 * v.numbersSize / 100 + 0.5)), Face(v)
+    local flags = v.outline == "NONE" and "" or v.outline
+    local key = face .. size .. flags
+    if not numberFonts[key] then
+        numberCount = numberCount + 1
+        local name = "TwichUIActionBarNumbers" .. numberCount
+        local font = CreateFont(name)
+        font:SetFont(face, size, flags)
+        font:SetTextColor(Context():Color("bodyText"))
+        numberFonts[key] = name
+    end
+    return numberFonts[key]
+end
+
+-- A thin line inside the rim in an item's quality color; nil takes it away. Common things have none.
+function K.Quality(frame, quality)
+    local line = frame.twichQuality
+    if not quality or quality < 2 then
+        if line then line:Hide() end
+        return
+    end
+    if not line then
+        line = G.Art(frame, "Gameplay/cooldown_rim", "OVERLAY", 1)
+        line:SetAllPoints(frame.icon)
+        line:SetDesaturated(true)
+        line:SetBlendMode("ADD")
+        frame.twichQuality = line
+    end
+    local r, g, b = C_Item.GetItemQualityColor(quality)
+    line:SetVertexColor(r, g, b)
+    line:Show()
 end
 
 local HOVER = { none = 0, soft = 0.55, bright = 1 }
@@ -147,6 +187,8 @@ function K.Fit(frame, v)
     end
     if frame.cooldown then
         frame.cooldown:SetDrawEdge(v.edge)
+        frame.cooldown:SetReverse(v.reverse)
+        frame.cooldown:SetCountdownFont(NumberFont(v))
         frame.cooldown:SetSwipeTexture(D.Asset("Gameplay/cooldown_mask"), 0, 0, 0, v.swipe / 100)
     end
 end
@@ -214,7 +256,7 @@ local STOOD = 0.35   -- how far through a sample cooldown stands
 K.SCENES = {
     { "idle", "Ready" }, { "cooldown", "On cooldown" }, { "global", "Global cooldown" }, { "active", "In use" },
     { "pressed", "Pressed" }, { "proc", "Proc" }, { "ready", "Cooldown just ended" }, { "range", "Out of range" }, { "power", "Not enough power" }, { "unusable", "Not usable" },
-    { "charges", "Charges and stacks" }, { "empty", "Empty slots" },
+    { "charges", "Charges, stacks and items" }, { "empty", "Empty slots" },
 }
 local function Pose(cell, v, scene, n)
     local icon = cell.icon
@@ -231,6 +273,7 @@ local function Pose(cell, v, scene, n)
     -- a cooldown that stands still: started in the past and paused, so nothing ticks while a preview is open
     local length = scene == "global" and 1.5 or scene == "cooldown" and some and 60 or nil
     K.Swipe(cell, v, scene == "global")
+    K.Quality(cell, scene == "charges" and v.quality and n % 4 == 0 and 2 + n / 4 or nil)
     if length then
         cell.cooldown:SetCooldown(GetTime() - length * STOOD, length)
         if cell.cooldown.Pause then cell.cooldown:Pause() end

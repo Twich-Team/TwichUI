@@ -84,7 +84,8 @@ end
 local WORDS = { enabled = "on or off", perLine = "buttons in a row", growUp = "direction", growLeft = "direction", show = "when it shows",
     empties = "empty slots", restOpacity = "dimming", fade = "dimming", edge = "cooldowns", swipe = "cooldowns", numbers = "cooldowns",
     global = "cooldowns", ready = "cooldowns", readyCharge = "cooldowns", hover = "presses", press = "presses", zoom = "frame",
-    range = "out of range" }
+    range = "out of range", reverse = "cooldowns", quality = "item quality", turnShift = "page turns", turnCtrl = "page turns",
+    turnAlt = "page turns", turnFriend = "page turns" }
 local GROUPS = { "proc", "plate", "frame", "key", "count", "name" }
 -- "size, frame and procs": what a bar's settings touch, in a player's words.
 local function Says(one)

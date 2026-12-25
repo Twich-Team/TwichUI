@@ -269,6 +269,13 @@ S.Keys(false)
 Check(clears == 2 and next(sent) == nil, "given back")
 Check(S.CONDITION:find("^%[overridebar%]") and S.CONDITION:find("%[bar:6%] 6; %[bonusbar:1%] 7;") and S.CONDITION:find(" 1$"), "special bars first, then the page, then the stance")
 
+Check(S.Pages() == S.CONDITION, "no turns unless they are chosen")
+A.Set("bar1", "turnShift", "bar2")
+A.Set("bar1", "turnFriend", "bar9")
+Check(S.Pages() == S.CONDITION:gsub("special; ", "special; [mod:shift] 6; [@target,help,nodead] 2; ", 1), "a held key or a friendly target turns the page, after a vehicle's bar")
+Check(not A.Set("bar1", "turnShift", "bar1") and not A.Set("bar1", "turnShift", "pet"), "only to another bar of actions")
+A.Reset()
+
 Load("Library.lua")
 local L = R.ActionBarLibrary
 Check(L.ShortKey("SHIFT-1") == "S1" and L.ShortKey("CTRL-ALT-MOUSEWHEELUP") == "CAWU" and L.ShortKey("BUTTON4") == "M4" and L.ShortKey(nil) == nil, "keys are shortened")

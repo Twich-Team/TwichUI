@@ -55,6 +55,7 @@ local function One(default, values, shared)
 end
 local function Flag(default, shared) return { default = default, flag = true, shared = shared } end
 local function Color(default) return { default = default, color = true, shared = true } end
+local TURNS = { "none", "bar2", "bar3", "bar4", "bar5", "bar6", "bar7", "bar8", "bar9", "bar10" }
 local S = {
     -- one bar's own
     enabled = One("game", { "game", "on", "off" }),   -- "game": as the player's own Action Bars options say
@@ -63,6 +64,8 @@ local S = {
     growUp = Flag(false),                             -- the next row goes above
     growLeft = Flag(false),                           -- the first button is the rightmost
     show = One("always", { "always", "combat", "peace", "target", "group", "never" }),
+    -- the first bar only: another bar's actions while a key is held, or with a friendly target
+    turnShift = One("none", TURNS), turnCtrl = One("none", TURNS), turnAlt = One("none", TURNS), turnFriend = One("none", TURNS),
     -- the shared look
     size = Range(40, 24, 64, true),                   -- a button's width and height
     spacing = Range(4, 0, 16, true),
@@ -81,6 +84,9 @@ local S = {
     global = One("soft", { "same", "soft", "none" }, true),   -- how the global cooldown's sweep compares with a real one
     edge = Flag(false, true),                         -- the bright line at a cooldown's edge
     numbers = One("game", { "game", "on", "off" }, true),
+    reverse = Flag(false, true),                      -- the sweep fills the icon instead of clearing it
+    numbersSize = Range(100, 60, 160, true),
+    quality = Flag(true, true),                       -- a thin line in an item's quality color
     range = One("button", { "button", "key" }, true), -- what turns red when the target is too far away
     -- effects (Effects.lua)
     proc = One("proc", { "proc", "ants", "soft", "pixel", "none" }, true),       -- how a proc of the game's shows

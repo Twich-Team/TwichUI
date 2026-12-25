@@ -59,14 +59,14 @@ function R:Off(event) events[event] = nil end
 function R:ResolveSound(name) return name end
 R.ActionButtons = { Each = function(fn) for _, record in ipairs(records) do fn(record) end end, Of = function(b) return byButton[b] end,
   Slot = function(record) return record.slot end, Action = function(record) return record.spell and { spell = record.spell } or nil end,
-  OnChange = function(fn) changed = fn end }
+  Bar = function() return records end, OnChange = function(fn) changed = fn end }
 TwichUIDB = { ui = {} }
 UIParent = { GetWidth = function() return 1920 end, GetHeight = function() return 1080 end }
 assert(loadfile(ROOT .. "actionbars/Config.lua"))()
 assert(loadfile(ROOT .. "glows/Draw.lua"))()
 assert(loadfile(ROOT .. "actionbars/Effects.lua"))()
 local swipes = {}
-R.ActionBarLook = { Swipe = function(button, _, shared) swipes[#swipes + 1] = shared end }
+R.ActionBarLook = { Swipe = function(button, _, shared) swipes[#swipes + 1] = shared end, Quality = function() end }
 local A, D, E = R.ActionBars, R.BarGlowDraw, R.ActionBarEffects
 local one, two, three = records[1].button, records[2].button, records[3].button
 local function Beams() local n = 0 for _, f in ipairs(made) do if f.sweep and (f.sweep.playing or f.pulse.playing) and f.shown then n = n + 1 end end return n end

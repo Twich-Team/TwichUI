@@ -259,8 +259,14 @@ end
 -- With the bars
 ---------------------------------------------------------------------------
 -- What a button holds changed: its proc is asked for again, and the cooldown that ran belonged to something else.
+local function Quality(record)
+    local action = Setting(record.bar).quality and not record.reads and B.Action(record)
+    local quality = action and action.item and C_Item and C_Item.GetItemQualityByID and Plain(C_Item.GetItemQualityByID(action.item))
+    R.ActionBarLook.Quality(record.button, quality or nil)
+end
 local function Check(record)
     Hook(record)
+    Quality(record)
     cooling[record.button] = nil
     Light(record, Procced(record))
 end
@@ -273,6 +279,7 @@ function E.Refresh(id)
     if id then settings[id], styles[id] = nil, nil else wipe(settings) wipe(styles) end
     wipe(global)   -- the bars were drawn again
     if not running then return end
+    if id then for _, record in ipairs(B.Bar(id)) do Quality(record) end else B.Each(Quality) end
     for button in pairs(lit) do
         local record = B.Of(button)
         if not id or record.bar == id then
