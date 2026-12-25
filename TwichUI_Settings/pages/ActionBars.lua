@@ -150,7 +150,7 @@ local function Build()
     Row("icon", "range", "Out of range")
 
     Row("icon", "hover", "Under the pointer")
-    Row("icon", "light", "Lit rim", "The button's rim lights under the pointer, on a press and when a cooldown ends, and holds blue while the button is checked.")
+    Row("icon", "light", "Glowing border", "The button's own trim warms from bronze to champagne under the pointer, on a press and when a cooldown ends, and turns muted blue while the button is checked.")
     Row("icon", "press", "When pressed", "Only the picture moves, by key or mouse. The button's size and place never change.")
 
     K.Header("Procs")

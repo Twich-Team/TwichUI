@@ -16,7 +16,7 @@ approved yet.**
 | Audio | `experience/Audio.lua` | `Play(category, sound, module)` |
 | Visual anchors | `experience/Anchors.lua` | `Register`, `Resolve(id)`, `First({ids})`, `Release(owner)` |
 | Effects | `experience/Effects.lua` | `Travel(spec)`, `Highlight(place, color)`, `CancelAll`, `Stats` |
-| Lit rim (design element, candidate) | `design/Illumination.lua` | `C.Illumination(frame, face, options)` |
+| Glowing border (design element) | `design/Illumination.lua` | `C.Illumination(frame, face, options)` |
 | Action bar adapter | `actionbars/Light.lua` | hover, press, checked, ready, anchors |
 | Observatory gauges | `experience/Observe.lua` | `experience.*` gauges |
 
@@ -64,19 +64,20 @@ target, the pointer or a held key also shows it whole. Living fade is opt-in; th
 - **Design Studio**, `/tui dev design`, page **Living Forge**: Highlights, States, Movement, Surroundings, Sound,
   Presets, Travelling. The Developer Lab holds no design samples.
 - Settings Center, **Appearance > Living Forge** (preset, reduced motion, light, particles, sounds, context).
-- Settings Center, **Action Bars**: Lit rim, Living fade, resting opacity, ready sound.
+- Settings Center, **Action Bars**: Glowing border, Living fade, resting opacity, ready sound.
 - Simulator: set `DEVLAB_EXTRA=TwichUI_TestLab` and open the page from `DEVLAB_RUN` with `tools/simlab/devlab.sh`;
   `bash tools/simlab/actionbars.sh play perf` (set `SIMLAB_RUN` to a folder inside the lab to get the screenshot).
 - Observatory: **Diagnostic** or **Deep** recordings include the `experience.*` gauges; Passive does not.
 
-## Border direction
+## Glowing borders
 
-A heating-metal border (thicker, saturated red and blue) was tried in 4e1d6110 and rejected by the owner: too thick,
-too bright, too far from Quiet Forged. The bars are back to the lit rim. A next candidate starts from the current trim,
-warms in muted tones (aged bronze toward champagne or ember, Forged Blue for checked), keeps the metal's texture and
-bevel, stays close to the current thickness, and is shown as pictures before it reaches the bars.
+The owner chose "aged bronze to champagne" from pictures (2026-12-25), after rejecting a lit rim laid over the metal's
+edge as a direction and a thick, saturated heating border. The button's own trim changes color: the same art, shape and
+thickness, recolored (`media/design-v1/Light/glow_<trim>_<tone>.tga`) and crossfaded in. Warm under the pointer,
+brighter on a press and when a cooldown ends, muted Forged Blue while checked. Procs and Action Bar Glows keep their
+existing styles. Not yet approved in game.
 
-In game, please judge: rim brightness at rest, on hover and checked; whether Forged Blue reads as selected rather than
+In game, please judge: how warm the trim gets on hover, press and checked; whether Forged Blue reads as selected rather than
 available; ready and proc feedback in a busy fight; Sanctuary dimming in a city; Living fade leaving and re-entering
 combat; the three presets; reduced motion; a `/reload` in combat.
 
@@ -114,12 +115,9 @@ are set from these numbers; set them from a real Observatory capture.
 
 ## Artwork and sound requests
 
-The rim light (`media/design-v1/Light/rim_light.tga`, `rim_glow.tga`) is a procedural stand-in. If approved as a
-direction, replace with painted art:
-
-- **Rim light:** 64x64 white on transparent, a thin warm edge highlight following the trim's bevel.
-- **Inner spill:** 64x64 white on transparent, soft falloff inward, centre clear.
-- **Mote:** 32x32 ember with a soft halo, for travelling effects.
+The recolored trims are generated from the approved trim art. If painted versions are wanted, they need the same
+64x64 shape per trim: champagne, bright champagne, Forged Blue, jade and ember. Also a 32x32 ember mote with a soft
+halo for travelling effects.
 
 Sound prompts (ElevenLabs sound effects; mono, dry, no music, no voice):
 

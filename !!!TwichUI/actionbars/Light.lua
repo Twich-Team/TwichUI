@@ -1,4 +1,4 @@
--- TwichUI action bars on the Living Forge: the rim lights under the pointer, on a press and when a cooldown ends; a
+-- TwichUI action bars on the Living Forge: the border glows under the pointer, on a press and when a cooldown ends; a
 -- checked button holds Forged Blue; the metal is a little quieter in a city than in a fight. Also registers each bar and
 -- button as an anchor and says what happens (R.Experience.Events). Pictures of TwichUI's own only: no attributes, no
 -- sizes, no places, and nothing that reads as a cast having succeeded.
@@ -32,10 +32,17 @@ local function Rest(button)
     return "dormant"
 end
 
+-- which trim the bar wears
+local function Dress(button, light)
+    local record = B.Of(button)
+    if record then light:SetLook(R.ActionBars.Values(record.bar).frame) end
+end
+
 local function LightOf(button)
     local light = lights[button]
     if not light then
         light = C.Illumination(button, button.icon, { module = OWNER })
+        Dress(button, light)
         lights[button] = light
     end
     return light
@@ -96,7 +103,7 @@ function G.Refresh()
         local button = record.button
         Material(button)
         Settle(button, R.DesignTheme.Tokens.livingMs.environment / 1000)
-        if lights[button] then lights[button]:Refresh() end
+        if lights[button] then Dress(button, lights[button]) lights[button]:Refresh() end
     end)
 end
 

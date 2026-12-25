@@ -1,34 +1,39 @@
--- Design Studio element (2.8, a candidate until the owner approves it): light on forged metal. A lit edge over a
--- component's rim and a faint spill inwards (media/design-v1/Light, tools/make_living_forge_art.py).
--- The material underneath stays what it is. Textures only, made the first time something lights; no events, no
--- OnUpdate of its own (R.Experience.Motion eases it).
+-- Design Studio element (2.8): a button's own trim changing color so that the metal seems to glow. The same art in
+-- other colors (media/design-v1/Light, tools/make_living_forge_art.py) is crossfaded in exactly over the trim: same
+-- shape, thickness and grain, nothing around it or on the icon. Aged bronze warming to champagne is the owner's
+-- choice. Textures only, made the first time something lights; no events, no OnUpdate of its own
+-- (R.Experience.Motion eases it).
 --
---   local light = C.Illumination(frame, face, { module = "actionbars" })
+--   local light = C.Illumination(frame, face, { module = "actionbars", trim = texture, kind = "iron" })
 --   light:SetState("hover" [, seconds])    one of C.LIGHT_STATES; light:GetState()
 --   light:Flash("ready")                    up to that state and back to the one set
+--   light:SetLook(kind)                     which trim it is: C.TRIM_KINDS; anything else shows nothing
 --   light:Refresh()                         after the settings changed
+--
+-- trim is the texture to follow (default frame.twichSocket, else the frame).
 
 local R = TwichUI
 R.DesignComponents = R.DesignComponents or {}
 local C = R.DesignComponents
 
-local RIM, WASH = [[media\design-v1\Light\rim_light.tga]], [[media\design-v1\Light\rim_glow.tga]]
+local ART = [[media\design-v1\Light\]]
+local CLEAR = 2 / 64   -- the trims' own clear margin, cut off as on the button
 
--- light = a role of DesignTokens.light; edge and wash = strengths at full illumination. A shape differs as well as a
--- color where the state tells the player something (warning and critical light the face too).
+C.TRIM_KINDS = { iron = true, brass = true, minimal = true }
+-- tone = which recolored trim (nil: the metal as it is); mix = how far it has crossed over at full illumination.
 C.LIGHT_STATES = {
-    dormant = { light = "dormant", edge = 0, wash = 0 },
-    neutral = { light = "neutral", edge = 0.16, wash = 0 },
-    engaged = { light = "engaged", edge = 0.34, wash = 0 },
-    hover = { light = "engaged", edge = 0.62, wash = 0.16 },
-    focused = { light = "forged", edge = 0.75, wash = 0.14 },
-    selected = { light = "forged", edge = 0.65, wash = 0.08 },
-    pressed = { light = "champagne", edge = 0.8, wash = 0.4 },
-    ready = { light = "champagne", edge = 1, wash = 0.45 },
-    success = { light = "jade", edge = 0.75, wash = 0.22 },
-    unavailable = { light = "dormant", edge = 0.22, wash = 0 },
-    warning = { light = "ember", edge = 0.85, wash = 0.2 },
-    critical = { light = "ember", edge = 1, wash = 0.5 },
+    dormant = { mix = 0 },
+    neutral = { tone = "warm", mix = 0.2 },
+    engaged = { tone = "warm", mix = 0.45 },
+    hover = { tone = "warm", mix = 0.85 },
+    focused = { tone = "forged", mix = 1 },
+    selected = { tone = "forged", mix = 0.9 },
+    pressed = { tone = "bright", mix = 0.9 },
+    ready = { tone = "bright", mix = 1 },
+    success = { tone = "jade", mix = 0.9 },
+    unavailable = { mix = 0 },
+    warning = { tone = "ember", mix = 0.85 },
+    critical = { tone = "ember", mix = 1 },
 }
 C.LIGHT_ORDER = { "dormant", "neutral", "engaged", "hover", "focused", "selected", "pressed", "ready", "success",
     "unavailable", "warning", "critical" }
@@ -45,48 +50,54 @@ local function Strength(self)
     return view.illumination, view.flash
 end
 
+local function Path(self, tone) return R.PATH .. ART .. "glow_" .. self.kind .. "_" .. tone .. ".tga" end
+
+local function Layer(self, sub)
+    local t = self.frame:CreateTexture(nil, "OVERLAY", nil, sub)
+    t:SetAllPoints(self.trim)
+    t:SetTexCoord(CLEAR, 1 - CLEAR, CLEAR, 1 - CLEAR)
+    t:Hide()
+    return t
+end
+
+local function Show(t, self, tone, mix, scale)
+    local alpha = tone and math.min(1, mix * scale) or 0
+    if alpha <= 0 then t:Hide() return end
+    if t.tone ~= tone or t.kind ~= self.kind then
+        t.tone, t.kind = tone, self.kind
+        t:SetTexture(Path(self, tone))
+    end
+    t:SetAlpha(alpha)
+    t:Show()
+end
+
 local function Draw(self)
-    local v = self.v
-    if not self.edge then
-        if v[4] <= 0 and v[5] <= 0 then return end
+    if not self.over then
+        if not C.TRIM_KINDS[self.kind] or (self.mix <= 0 and self.pastMix <= 0) then return end
         made = made + 1
-        local edge = self.frame:CreateTexture(nil, "OVERLAY", nil, 2)
-        edge:SetTexture(R.PATH .. RIM)
-        edge:SetBlendMode("ADD")
-        edge:SetAllPoints(self.frame)
-        local wash = self.frame:CreateTexture(nil, "OVERLAY", nil, 2)
-        wash:SetTexture(R.PATH .. WASH)
-        wash:SetBlendMode("ADD")
-        wash:SetAllPoints(self.face)
-        self.edge, self.wash = edge, wash
+        self.under, self.over = Layer(self, 2), Layer(self, 3)
+    end
+    if not C.TRIM_KINDS[self.kind] then
+        self.under:Hide()
+        self.over:Hide()
+        return
     end
     local scale = Strength(self)
-    -- the color changes only while one state crosses into another
-    if self.r ~= v[1] or self.g ~= v[2] or self.b ~= v[3] then
-        self.r, self.g, self.b = v[1], v[2], v[3]
-        self.edge:SetVertexColor(v[1], v[2], v[3])
-        self.wash:SetVertexColor(v[1], v[2], v[3])
-    end
-    self.edge:SetAlpha(math.min(1, v[4] * scale))
-    self.wash:SetAlpha(math.min(1, v[5] * scale))
-    local lit = scale > 0 and (v[4] > 0 or v[5] > 0)
-    local washed = lit and v[5] > 0
-    if self.lit ~= lit then self.lit = lit; self.edge:SetShown(lit) end
-    if self.washed ~= washed then self.washed = washed; self.wash:SetShown(washed) end
+    Show(self.under, self, self.past, self.pastMix, scale)
+    Show(self.over, self, self.tone, self.mix, scale)
 end
 
-local function Target(name, out)
-    local state = C.LIGHT_STATES[name]
-    out[1], out[2], out[3] = R.Experience.Light(state.light)
-    out[4], out[5] = state.edge, state.wash
-    return out
-end
-
+-- Two layers: the color being left fades out under the one arriving, so blue crosses to bronze without a jump.
 local function Ease(self, name, seconds, after)
-    local from, to, v = self.from, Target(name, self.to), self.v
-    for i = 1, 5 do from[i] = v[i] end
-    -- coming from nothing there is no color to cross: it arrives in its own
-    if from[4] <= 0 and from[5] <= 0 then from[1], from[2], from[3] = to[1], to[2], to[3] end
+    local state = C.LIGHT_STATES[name]
+    local tone = state.tone or self.tone
+    if tone ~= self.tone then
+        self.past, self.pastFrom = self.tone, self.mix
+        self.tone, self.mix = tone, 0
+    else
+        self.pastFrom = self.pastMix
+    end
+    self.from, self.to = self.mix, state.mix
     self.done = after
     R.Experience.Motion.Play(self, "light", { duration = seconds, ease = "out", rank = R.Experience.Motion.RANK.interaction,
         apply = self.apply, done = self.finished })
@@ -111,13 +122,20 @@ function Light:Flash(name)
     return true
 end
 function Light:Refresh() Draw(self) end
+function Light:SetLook(kind)
+    if kind == self.kind then return end
+    self.kind = kind
+    if self.over then Draw(self) end
+end
 
 function C.Illumination(frame, face, options)
     local light = setmetatable({ frame = frame, face = face or frame, module = options and options.module,
-        preview = options and options.preview, state = "dormant", v = { 0, 0, 0, 0, 0 }, from = {}, to = {} }, Light)
+        preview = options and options.preview, trim = options and options.trim or frame.twichSocket or frame,
+        kind = options and options.kind or "iron", state = "dormant", mix = 0, pastMix = 0, pastFrom = 0, from = 0, to = 0 },
+        Light)
     light.apply = function(_, p)
-        local from, to, v = light.from, light.to, light.v
-        for i = 1, 5 do v[i] = from[i] + (to[i] - from[i]) * p end
+        light.mix = light.from + (light.to - light.from) * p
+        light.pastMix = light.pastFrom * (1 - p)
         Draw(light)
     end
     light.finished = function(_, finished)
@@ -125,7 +143,6 @@ function C.Illumination(frame, face, options)
         light.done = nil
         if finished and after then after() end
     end
-    Target("dormant", light.v)
     -- what Motion asks before easing something out of sight
     function light.IsVisible() return frame:IsVisible() end
     return light

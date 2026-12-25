@@ -1,53 +1,51 @@
 #!/usr/bin/env python3
-"""The Living Forge's neutral light layers (design/Illumination.lua). White, tinted in game, drawn with ADD.
+"""The Living Forge's glowing borders (design/Illumination.lua): the approved action button trims in other colors.
 
-Candidate art, made procedurally, awaiting the owner's approval. rim_light follows the metal of an action button's
-trim and catches a little more at the corners; rim_glow is the faint spill inwards. 64x64 RGBA TGA.
+Each picture is the trim itself, the same shape, thickness and light-to-dark grain, recolored; the game crossfades to
+it, so the metal seems to glow. The originals (media/design-v1/Gameplay/icon_socket_*.tga) are not touched.
+"warm" and "bright" are the owner's choice of 2026-12-25 (aged bronze to champagne); "forged" is checked.
     python3 tools/make_living_forge_art.py
 """
-import math
 from pathlib import Path
 from PIL import Image
 
-SIZE = 64
-OUT = Path(__file__).resolve().parents[1] / "!!!TwichUI" / "media" / "design-v1" / "Light"
+MEDIA = Path(__file__).resolve().parents[1] / "!!!TwichUI" / "media" / "design-v1"
+SOURCE, OUT = MEDIA / "Gameplay", MEDIA / "Light"
+TRIMS = {"iron": "icon_socket_dark_iron", "brass": "icon_socket_antique_brass", "minimal": "icon_socket_minimal_charcoal"}
+CHAMPAGNE = ("#4A3820", "#B08A55", "#EBD29C")
+TONES = {   # shadow, body, highlight of the metal; then how much brighter
+    "warm": (CHAMPAGNE, 1.0),
+    "bright": (CHAMPAGNE, 1.22),
+    "forged": (("#1E333D", "#5E8698", "#B7D3DE"), 1.0),
+    "jade": (("#1F3326", "#6F917A", "#BCD6C2"), 1.0),
+    "ember": (("#3E1C13", "#A65B42", "#E3A57C"), 1.0),
+}
 
 
-def edge(x, y):
-    """Distance in pixels inside the square's edge, with slightly softened corners."""
-    half, radius = SIZE / 2, 3.0
-    qx, qy = abs(x + 0.5 - half) - (half - radius), abs(y + 0.5 - half) - (half - radius)
-    outside = math.hypot(max(qx, 0), max(qy, 0))
-    return -(outside + min(max(qx, qy), 0) - radius)
+def rgb(text):
+    return tuple(int(text[i:i + 2], 16) for i in (1, 3, 5))
 
 
-def layer(alpha):
-    image = Image.new("RGBA", (SIZE, SIZE), (255, 255, 255, 0))
-    for y in range(SIZE):
-        for x in range(SIZE):
-            d = edge(x, y)
-            if d <= 0:
-                continue
-            # light from above and a little more where two edges meet
-            corner = max(0.0, 1 - math.hypot(min(x, SIZE - 1 - x), min(y, SIZE - 1 - y)) / 20)
-            lit = 1.0 - 0.22 * (y / (SIZE - 1))
-            a = min(1.0, alpha(d) * lit * (0.82 + 0.45 * corner))
-            image.putpixel((x, y), (255, 255, 255, round(a * 255)))
+def recolor(art, ramp, boost):
+    pixels = [art.getpixel((x, y)) for y in range(art.height) for x in range(art.width)]
+    lum = [0.3 * r + 0.55 * g + 0.15 * b for r, g, b, _ in pixels]
+    solid = sorted(v for v, p in zip(lum, pixels) if p[3] > 200)
+    low, high = solid[len(solid) // 25], solid[-len(solid) // 25 - 1]
+    shadow, body, light = map(rgb, ramp)
+    out = []
+    for v, p in zip(lum, pixels):
+        t = min(1.0, max(0.0, (v - low) / max(1.0, high - low)))
+        a, b, k = (shadow, body, t / 0.55) if t < 0.55 else (body, light, (t - 0.55) / 0.45)
+        out.append(tuple(min(255, round((a[i] + (b[i] - a[i]) * k) * boost)) for i in range(3)) + (p[3],))
+    image = Image.new("RGBA", art.size)
+    image.putdata(out)
     return image
-
-
-def rim(d):
-    line = math.exp(-((d - 2.2) / 1.25) ** 2)
-    skirt = 0.28 * math.exp(-((d - 4.5) / 2.6) ** 2)
-    return max(line, skirt)
-
-
-def glow(d):
-    return 0.75 * math.exp(-max(d - 3, 0) / 6.5) * min(1.0, d / 3)
 
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    layer(rim).save(OUT / "rim_light.tga")
-    layer(glow).save(OUT / "rim_glow.tga")
+    for kind, name in TRIMS.items():
+        art = Image.open(SOURCE / (name + ".tga")).convert("RGBA")
+        for tone, (ramp, boost) in TONES.items():
+            recolor(art, ramp, boost).save(OUT / f"glow_{kind}_{tone}.tga")
     print("wrote", OUT)

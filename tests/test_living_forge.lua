@@ -43,6 +43,7 @@ local function Region()
   function r:GetEffectiveScale() return self.scale or 1 end
   function r:SetScript(name, fn) self.scripts[name] = fn end
   function r:CreateTexture() return Region() end
+  function r:SetTexture(t) self.texture = t end
   return setmetatable(r, { __index = function(_, key) if key:find("^Set") or key == "ClearAllPoints" or key == "EnableMouse" then return function() end end end })
 end
 local made = {}
@@ -237,17 +238,31 @@ local light = C.Illumination(host, host)
 Check(C.IlluminationCount() == 0, "nothing is made until something lights")
 light:SetState("hover", 0.1)
 M.Advance(1)
-Check(C.IlluminationCount() == 1 and light.edge.shown and light.edge.alpha > 0.5, "hover lights the rim")
+Check(C.IlluminationCount() == 1 and light.over.shown and light.over.texture:find("glow_iron_warm", 1, true), "hover warms the trim itself")
+Check(math.abs(light.over.alpha - C.LIGHT_STATES.hover.mix) < 1e-6, "as far as the state says")
+light:SetState("selected", 0.1)
+M.Advance(1)
+Check(light.over.texture:find("forged", 1, true) and not light.under.shown, "checked is muted blue, and the bronze is gone")
 light:Flash("ready")
 M.Advance(2)
-Check(light:GetState() == "hover" and math.abs(light.edge.alpha - C.LIGHT_STATES.hover.edge) < 1e-6, "a flash comes back")
+Check(light:GetState() == "selected" and light.over.texture:find("forged", 1, true), "a flash comes back")
+light:SetState("dormant", 0.1)
+M.Advance(1)
+Check(not light.over.shown, "resting is the trim as it was")
+light:SetState("hover", 0.1)
+M.Advance(1)
+light:SetLook("brass")
+Check(light.over.texture:find("glow_brass_warm", 1, true), "each trim has its own")
+light:SetLook("none")
+Check(not light.over.shown, "no trim, no glow")
+light:SetLook("iron")
 X.Set("flash", 0)
 Check(not light:Flash("ready"), "flashing can be taken away")
 X.Set("illumination", 0)
 light:Refresh()
-Check(not light.edge.shown, "and so can the light")
+Check(not light.over.shown, "and so can the glow")
 X.Set("illumination", 100) X.Set("flash", 100)
-for _, name in ipairs(C.LIGHT_ORDER) do Check(C.LIGHT_STATES[name] and R.DesignTokens.light[C.LIGHT_STATES[name].light], name .. " has a color of the tokens") end
+for _, name in ipairs(C.LIGHT_ORDER) do Check(C.LIGHT_STATES[name] and C.LIGHT_STATES[name].mix, name .. " is defined") end
 
 Check(#faults == 0, faults[1] or "no faults")
 print(("test_living_forge: %d checks"):format(checks))

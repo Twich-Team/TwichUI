@@ -27,7 +27,7 @@ Constructors receive `(context,parent,...)`. Sizes use logical units. Consumers 
 | PointerInside | Native mouse-focus ancestry for pooled-row reconciliation; rectangle fallback only when the client lacks the read. |
 | BindReveal | Existing context fader, restrained opacity reveal, immediate interaction, reduced motion and hide cleanup. |
 | EmptyState | Illustrated title/text/optional action with measured responsive width; domain controller chooses the state. |
-| Illumination (**candidate, awaiting owner approval**) | `C.Illumination(frame,face,{module,preview})`: lit rim and inward spill over a component. SetState, GetState, Flash, Refresh; states in `C.LIGHT_STATES`. Eased by the Living Forge; see [Living Forge](../living-forge.md). |
+| Illumination | `C.Illumination(frame,face,{module,preview,trim,kind})`: the button trim itself changes color (the same art recolored and crossfaded), no overlay around it. SetState, GetState, Flash, SetLook, Refresh; `C.LIGHT_STATES`, `C.TRIM_KINDS`. Color direction chosen by the owner, in-game look not yet approved. See [Living Forge](../living-forge.md). |
 | CloseButton | Same secondary button, multiplication glyph, 38×32 logical hit target as Studio; optional compact width for overlay headers. Closing remains the caller's action. |
 | RowState | Existing-frame presentation controller shared by Table and QuietForged.Row. SetHot, SetSelected, SetStripe, SetFocused and Reset; managed mode preserves domain hover dispatch. Cached fader reuses context motion, stops on hide. |
 | HeaderSurface, HeaderFeedback, SortIndicator | Continuous flat table material with SetOffset; authored 10×8 chevron, six-unit text gap, shared tint and ascending/descending texture coordinates. Numeric labels remain right aligned. |
