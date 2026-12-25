@@ -3,10 +3,11 @@
 -- because the game's own state driver does that through the header's secure snippet.
 --
 --   S.Build()        makes the bars that show; true, or false and why. Nothing of the game's is touched here.
---   S.Verify()       whether every shown bar really has its secure buttons
+--   S.Used(id)       whether a bar is wanted and this character has a use for it
+--   S.Verify()       whether every bar in use really has its secure buttons
 --   S.Layout(id)     sizes, places and draws a bar (or all) from the settings
 --   S.Keys(on)       points the player's own action bar keys at these buttons, or gives them back
---   S.Show(on)       shows or hides them all
+--   S.Show(on)       puts them on screen when their settings say, or takes them all away
 
 local R = TwichUI
 local A, B, L, K = R.ActionBars, R.ActionButtons, R.ActionBarLibrary, R.ActionBarLook
@@ -42,24 +43,27 @@ local ON_PAGE = [[
     self:SetAttribute("state", page)
     self:ChildUpdate("state", page)
 ]]
--- With empty slots hidden, an empty button lets clicks through to the world; also when a page change empties it.
+-- For a bar that hides its empty slots: an empty button lets clicks through to the world, also when a page change
+-- empties it.
 local ON_STATE = [[
     local state, kind, action = ...
-    self:EnableMouse((self:GetAttribute("twich-empties") or HasAction(action)) and true or false)
+    self:EnableMouse(HasAction(action) and true or false)
 ]]
 
-local function Name(bar) return "TwichUIActionBar" .. bar.index end
+local M = R.ActionBarSmall
 
 local function BuildBar(bar)
-    local name = Name(bar)
-    local header = CreateFrame("Frame", name, UIParent, "SecureHandlerStateTemplate")
+    local header = CreateFrame("Frame", bar.frame, UIParent, "SecureHandlerStateTemplate")
     header:SetFrameStrata("MEDIUM")
     header:Hide()
     S.headers[bar.id] = header
+    if bar.kind then
+        M.Create(bar, header)
+        return
+    end
     for n = 1, PER_BAR do
-        local command = bar.command .. n
-        local button = L.Create(name .. "Button" .. n, n, header, command)
-        button:SetAttribute("OnStateChanged", ON_STATE)
+        local command = A.Binding(bar, n)
+        local button = L.Create(bar.frame .. "Button" .. n, n, header, command)
         if bar.pages then
             for page = 1, PAGES do L.SetPage(button, page, (page - 1) * PER_BAR + n) end
         else
@@ -74,21 +78,34 @@ local function BuildBar(bar)
     end
 end
 
+-- Whether a bar should exist now: wanted, and with something to show (a class without stances has no stance bar).
+local function Used(bar)
+    return A.Shown(bar.id) and (not bar.kind or M.Count(bar.kind) > 0)
+end
+S.Used = function(id) return Used(A.byId[id]) end
+
+-- Whether every bar in use has been made.
+function S.Ready()
+    for _, bar in ipairs(A.BARS) do if Used(bar) and not S.headers[bar.id] then return false end end
+    return true
+end
+
 function S.Build()
     if InCombatLockdown() then return false, "combat" end
     for _, bar in ipairs(A.BARS) do
-        if A.Shown(bar.id) and not S.headers[bar.id] then BuildBar(bar) end
+        if Used(bar) and not S.headers[bar.id] then BuildBar(bar) end
     end
     return true
 end
 
 function S.Verify()
     for _, bar in ipairs(A.BARS) do
-        if A.Shown(bar.id) then
+        if Used(bar) then
             local header, records = S.headers[bar.id], B.Bar(bar.id)
-            if not (header and header:IsProtected() and #records == PER_BAR) then return false, bar.name .. " is incomplete" end
+            if not (header and header:IsProtected() and #records == bar.count) then return false, bar.name .. " is incomplete" end
             for _, record in ipairs(records) do
-                if not (record.button:IsProtected() and record.button:GetAttribute("type") == "action" and B.Slot(record)) then
+                local button = record.button
+                if not (button:IsProtected() and (bar.kind or button:GetAttribute("type") == "action" and B.Slot(record))) then
                     return false, bar.name .. " button " .. record.index .. " is not an action button"
                 end
             end
@@ -107,26 +124,41 @@ end
 local function LayoutBar(id)
     local header = S.headers[id]
     if not header then return end
-    local v = A.Values(id)
+    local bar = A.byId[id]
+    local v = A.Trim(id, A.Values(id))
     local x, y = A.Position(id)
     header:SetSize(A.Footprint(v))
     header:ClearAllPoints()
     header:SetPoint("CENTER", UIParent, "CENTER", x, y)
-    local hotkey, count, name = K.Text(v.size)
-    local look = { empties = v.empties, flyout = Flyout(id, v), hotkey = hotkey, count = count, name = name }
+    local key, count, name = K.Text(v)
+    local look = { empties = v.empties, flyout = Flyout(id, v), key = key, count = count, name = name, keyShow = v.keyShow,
+        nameShow = v.nameShow, tooltip = v.tooltip, range = v.range, numbers = K.Numbers(v) }
     local locked = GetCVarBool("lockActionBars")
     for n, record in ipairs(B.Bar(id)) do
         local button = record.button
-        button:SetAttribute("twich-empties", v.empties or nil)
         button:SetSize(v.size, v.size)
         button:ClearAllPoints()
         local cx, cy = A.Cell(n, v)
         button:SetPoint("TOPLEFT", header, "TOPLEFT", cx, cy)
         button:SetShown(n <= v.buttons)
-        L.Lock(button, locked)
-        L.Configure(button, look)   -- redraws the button, which also runs ON_STATE
-        K.Fit(button, v.size)
+        if bar.kind then
+            K.Letters(button, v)
+        else
+            -- the snippet only runs on a bar that hides its empty slots: it costs a secure call for each redraw
+            button:SetAttribute("OnStateChanged", not v.empties and ON_STATE or nil)
+            button:EnableMouse(true)
+            L.Lock(button, locked)
+            L.Configure(button, look)   -- redraws the button, which also runs ON_STATE
+            button.Count:SetAlpha(v.countShow and 1 or 0)
+        end
+        K.Fit(button, v)
     end
+    if bar.kind then
+        M.Update(bar.kind)
+        M.Keys(bar.kind)
+    end
+    K.Plate(header, v)
+    R.ActionBarFade.Apply(id)
 end
 
 function S.Layout(id)
@@ -140,7 +172,7 @@ end
 function S.Lock()
     if InCombatLockdown() then return false end
     local locked = GetCVarBool("lockActionBars")
-    B.Each(function(record) L.Lock(record.button, locked) end)
+    B.Each(function(record) if not record.reads then L.Lock(record.button, locked) end end)
     return true
 end
 
@@ -148,7 +180,7 @@ end
 function S.Grid(on)
     if InCombatLockdown() then return end
     B.Each(function(record)
-        if not A.Get(record.bar, "empties") then
+        if not record.reads and not A.Get(record.bar, "empties") then
             record.button:EnableMouse(on or B.Action(record) ~= nil)
         end
     end)
@@ -162,9 +194,12 @@ function S.Keys(on)
     local list, signature = {}, {}
     if on then
         B.Each(function(record)
-            local bound = { GetBindingKey(record.command) }
+            if not S.Used(record.bar) then return end
+            -- the extra bars' keys are bound to their buttons already
+            local bound = not record.command:find("^CLICK") and { GetBindingKey(record.command) } or {}
             for _, key in ipairs(bound) do
-                list[#list + 1] = { key, record.button:GetName() }
+                -- the library turns its own word into a left click; the game's templates want the real thing
+                list[#list + 1] = { key, record.button:GetName(), record.reads and "LeftButton" or L.CLICK }
                 signature[#signature + 1] = key .. ">" .. record.id
             end
         end)
@@ -174,15 +209,40 @@ function S.Keys(on)
     given = signature
     owner = owner or CreateFrame("Frame", nil, UIParent)
     ClearOverrideBindings(owner)
-    for _, one in ipairs(list) do SetOverrideBindingClick(owner, false, one[1], one[2], L.CLICK) end
+    for _, one in ipairs(list) do SetOverrideBindingClick(owner, false, one[1], one[2], one[3]) end
     return true
 end
 
+-- When each bar is on screen, decided by the game's own state driver, in a fight too. A bar that is away takes no clicks;
+-- its keys still work. Every bar but the first leaves the screen for a vehicle's or an override bar, as the game's do.
+local WHEN = { always = "show", combat = "[combat] show; hide", peace = "[nocombat] show; hide", target = "[exists] show; hide",
+    group = "[group] show; hide", never = "hide" }
+local AWAY = "[overridebar][vehicleui] hide; "
+function S.Condition(id)
+    local bar, when = A.byId[id], WHEN[A.Get(id, "show")]
+    if bar.pages then return when end
+    if bar.kind == "pet" then return "[overridebar][vehicleui][possessbar][nopet] hide; " .. when end
+    if bar.kind == "stance" then return "[overridebar][vehicleui][possessbar] hide; " .. when end
+    return AWAY .. when
+end
+
+local driven = {}
 function S.Show(on)
     if InCombatLockdown() then return false end
     for _, bar in ipairs(A.BARS) do
-        local header = S.headers[bar.id]
-        if header then header:SetShown(on and A.Shown(bar.id)) end
+        local id, header = bar.id, S.headers[bar.id]
+        if header then
+            local condition = on and Used(bar) and S.Condition(id) or nil
+            if driven[id] ~= condition then
+                driven[id] = condition
+                if condition then RegisterStateDriver(header, "visibility", condition)
+                else
+                    UnregisterStateDriver(header, "visibility")
+                    header:Hide()
+                end
+            end
+            if bar.kind then M.Listen(bar.kind, condition ~= nil) end
+        end
     end
     return true
 end

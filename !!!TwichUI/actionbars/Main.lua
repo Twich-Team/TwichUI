@@ -44,19 +44,26 @@ local function WaitForCombat()
     R:On("PLAYER_REGEN_ENABLED", OnRegen)
 end
 
+local M, F = R.ActionBarSmall, R.ActionBarFade
 local function OnBindings()
+    M.Keys("stance")
+    M.Keys("pet")
     if not S.Keys(true) then WaitForCombat() end
 end
 local function OnCVar(_, name)
     if name == "lockActionBars" and not S.Lock() then WaitForCombat() end
 end
-local function OnGridShown() S.Grid(true) end
-local function OnGridHidden() S.Grid(false) end
+local function OnGridShown() S.Grid(true) F.Hold(true) end
+local function OnGridHidden() S.Grid(false) F.Hold(false) end
+local stances = 0
+local function OnForms()   -- a stance learned, or one lost
+    if M.Count("stance") ~= stances then Refresh() end
+end
 local function OnToggles() Refresh() end   -- the game's own choice of bars arrives with, or after, the world
 
 local EVENTS = { UPDATE_BINDINGS = OnBindings, CVAR_UPDATE = OnCVar, ACTIONBAR_SHOWGRID = OnGridShown,
     ACTIONBAR_HIDEGRID = OnGridHidden, PLAYER_ENTERING_WORLD = OnToggles, DISPLAY_SIZE_CHANGED = OnToggles,
-    UI_SCALE_CHANGED = OnToggles }
+    UI_SCALE_CHANGED = OnToggles, UPDATE_SHAPESHIFT_FORMS = OnForms }
 local function Listen(on)
     if listening == on then return end
     listening = on
@@ -74,6 +81,7 @@ local function Stop()
     S.Keys(false)
     S.Show(false)
     B.SetLive(false)
+    F.Stop()
     T.Restore()
 end
 
@@ -84,10 +92,11 @@ local function Start()
     if not ok then return false, why end
     ok, why = S.Verify()
     if not ok then return false, why end
+    B.SetLive(true)
+    stances = M.Count("stance")
     S.Layout()
     S.Show(true)
     S.Keys(true)
-    B.SetLive(true)
     T.Hide()
     Listen(true)
     return true
@@ -121,7 +130,12 @@ A.Refresh = Refresh   -- Switches.lua
 
 A.OnChange(function(what, id)
     if A.status ~= "running" or (what ~= "config" and what ~= "position") then return end
-    if not S.Layout(id) then WaitForCombat() end
+    -- a bar just turned on has to be made first, and its keys sent to it
+    if InCombatLockdown() then WaitForCombat() return end
+    if what == "config" and not S.Ready() then Refresh() return end
+    S.Layout(id)
+    S.Show(true)
+    S.Keys(true)
 end)
 L.OnUpdate(B.Refreshed)
 
@@ -186,7 +200,7 @@ function A.Choose(provider)
     end
     local addon, name = A.OtherProvider()
     if addon == ELLESMERE then
-        Dialog("TWICHUI_BARS_TAKE", "Use TwichUI's action bars?\n\nThis turns off EllesmereUI's Action Bars addon for this character and reloads your UI. That addon also draws its experience bar, micro menu, bag bar and stance and pet bars: the game's own come back in their place. The rest of EllesmereUI stays, its settings are not changed, and you can go back at any time.",
+        Dialog("TWICHUI_BARS_TAKE", "Use TwichUI's action bars?\n\nThis turns off EllesmereUI's Action Bars addon for this character and reloads your UI. That addon also draws an experience bar, micro menu and bag bar: the game's own come back in their place. The rest of EllesmereUI stays, its settings are not changed, and you can go back at any time.",
             "Switch and reload", TakeFromEllesmere)
         return true
     elseif addon then

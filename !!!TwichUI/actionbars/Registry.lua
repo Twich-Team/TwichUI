@@ -2,7 +2,7 @@
 -- Glows, Foresight and anything else that wants to decorate or read a button asks here; nothing outside actionbars/
 -- needs a frame's name or the library behind it. Reading only: a button's protected attributes are Bars.lua's.
 --
---   B.Get("bar1.3")     the record { id, bar, index, button, command }
+--   B.Get("bar1.3")     the record { id, bar, index, button, command, reads }; "stance.1" and "pet.1" are there too
 --   B.Of(button)        the record of a frame, or nil
 --   B.Bar("bar1")       a bar's records in order
 --   B.Each(fn)          fn(record) for every one
@@ -31,10 +31,11 @@ local function Plain(v)
     return v
 end
 
-function B.Add(bar, index, button, command)
+-- reads: for a button that is not an action slot, a function returning its kind ("stance", "pet") and spell.
+function B.Add(bar, index, button, command, reads)
     local id = bar .. "." .. index
     assert(not B.byId[id], "duplicate button " .. id)
-    local record = { id = id, bar = bar, index = index, button = button, command = command }
+    local record = { id = id, bar = bar, index = index, button = button, command = command, reads = reads }
     B.list[#B.list + 1] = record
     B.byId[id], B.byButton[button] = record, record
     B.byBar[bar] = B.byBar[bar] or {}
@@ -62,7 +63,15 @@ function B.Slot(record)
     return type(slot) == "number" and slot > 0 and slot or nil
 end
 
+local function Named(out)
+    if out.spell and C_Spell and C_Spell.GetSpellName then out.name = Plain(C_Spell.GetSpellName(out.spell)) end
+    return out
+end
 function B.Action(record)
+    if record.reads then
+        local kind, spell = record.reads()
+        return kind and Named({ kind = kind, id = Plain(spell), spell = Plain(spell) }) or nil
+    end
     local slot = B.Slot(record)
     if not (slot and GetActionInfo) then return nil end
     local kind, id = GetActionInfo(slot)
@@ -76,8 +85,7 @@ function B.Action(record)
     elseif kind == "macro" and id then
         out.spell = GetMacroSpell and Plain((GetMacroSpell(id))) or nil
     end
-    if out.spell and C_Spell and C_Spell.GetSpellName then out.name = Plain(C_Spell.GetSpellName(out.spell)) end
-    return out
+    return Named(out)
 end
 
 -- Called after a button redrew itself, which is often: only a real change of what it shows is passed on.
@@ -86,7 +94,9 @@ function B.Refreshed(button)
     if not record then return end
     local slot = B.Slot(record)
     local kind, id
-    if slot and GetActionInfo then kind, id = GetActionInfo(slot) end
+    if record.reads then
+        kind, id = record.reads()
+    elseif slot and GetActionInfo then kind, id = GetActionInfo(slot) end
     kind, id = Plain(kind), Plain(id)
     if record.slot == slot and record.kind == kind and record.held == id then return end
     record.slot, record.kind, record.held = slot, kind, id

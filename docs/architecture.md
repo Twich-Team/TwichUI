@@ -70,8 +70,7 @@ code. Preserve scope, receipt, digest and atomic-generation checks.
 
 ## Generated and external material
 
-`!!!TwichUI/libs/` is third-party: do not edit. NavData and `TwichUI_Layouts/ClassicData.lua` /
-`TwichUI_Layouts/CompactData.lua` are generated data; follow their source headers and existing tools.
+`!!!TwichUI/libs/` is third-party: do not edit. NavData is generated data; follow their source headers and existing tools.
 Artwork inputs are in `assets/`, runtime art in addon `media/`; use the matching
 existing generator only within authorized scope. Never regenerate unrelated art.
 `test-output/` contains historical evidence as well as ignored new run output;

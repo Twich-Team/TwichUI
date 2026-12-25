@@ -1,0 +1,132 @@
+-- The action bars' settings rows (!!!TwichUI/actionbars/Config.lua owns the values). Every row edits one bar at a time,
+-- the one Page.bar names, or the shared look ("all"); center/ActionBars.lua presents them and chooses the bar.
+local R, K = TwichUI, TwichUI.SettingsKit
+local Page = { objects = {}, headings = {}, keys = {}, bar = "bar1" }
+R.ActionBarSettings = Page
+
+local function A() return R.ActionBars end
+local function Shared() return Page.bar == A().SHARED end
+local function Get(key) return A().Get(Page.bar, key) end
+
+local CORNER_NAMES = { TOPLEFT = "Top left", TOP = "Top", TOPRIGHT = "Top right", CENTER = "Middle", BOTTOMLEFT = "Bottom left",
+    BOTTOM = "Bottom", BOTTOMRIGHT = "Bottom right" }
+local CHOICES = {
+    show = { { "always", "Always" }, { "combat", "In combat" }, { "peace", "Out of combat" }, { "target", "With a target" },
+        { "group", "In a group" }, { "never", "Never (keys still work)" } },
+    fade = { { "never", "Never" }, { "mouse", "Unless the pointer is on it" }, { "combat", "Out of combat, unless the pointer is on it" } },
+    tooltip = { { "always", "Always" }, { "peace", "Out of combat" }, { "never", "Never" } },
+    frame = { { "forged", "Dark iron" }, { "brass", "Antique brass" }, { "minimal", "Charcoal" }, { "class", "Class color" },
+        { "color", "Your own color" }, { "none", "None" } },
+    plate = { { "none", "None" }, { "panel", "Dark panel" } },
+    numbers = { { "game", "As in the game's options" }, { "on", "Shown" }, { "off", "Hidden" } },
+    range = { { "button", "The whole icon turns red" }, { "key", "Only the key turns red" } },
+    outline = { { "OUTLINE", "Outline" }, { "THICKOUTLINE", "Thick outline" }, { "NONE", "None" } },
+}
+
+local function Id(key) return "actionBars" .. key:sub(1, 1):upper() .. key:sub(2) end
+Page.Id = Id
+
+-- shown(): whether the row means anything with the other settings as they are.
+local function Row(object, key, label, tip, heading, shown)
+    local spec = A().SETTINGS[key]
+    local setting = K.Proxy(Id(key), type(spec.default), label, spec.default, function() return Get(key) end,
+        function(value) A().Set(Page.bar, key, value) end)
+    -- what "reset" means depends on the bar: the shared look for a bar, the shipped one for the shared look
+    function setting:GetDefaultValue() return A().Default(Page.bar, key) end
+    local row
+    if spec.flag then row = K.Checkbox(setting, tip)
+    elseif spec.low then
+        local high = (key == "buttons" or key == "perLine") and A().PER_BAR or spec.high
+        row = K.Slider(setting, spec.low, high, tip)
+    elseif spec.color then row = K.Swatch(setting, tip)
+    else
+        row = K.Dropdown(setting, function()
+            if spec.text then return R.MenuStyle.Fonts.Choices(Get(key), { { "default", "Quiet Forged (default)" } }) end
+            if CHOICES[key] then return CHOICES[key] end
+            local out = {}
+            for i, value in ipairs(spec.values) do out[i] = { value, CORNER_NAMES[value] } end
+            return out
+        end, tip)
+    end
+    if not row then return end
+    if not spec.shared then row:AddShownPredicate(function() return not Shared() end) end
+    if shown then row:AddShownPredicate(shown) end
+    Page.objects[row.id], Page.headings[row.id], Page.keys[row.id] = object, heading, key
+    return row
+end
+
+local function Status() return A().StatusText():gsub("^%l", string.upper) end
+
+local function Build()
+    K.Header("Action bars", "TwichUI's own action bars, in place of the game's or another addon's. Your spells, items, macros and key bindings stay exactly as they are.")
+    Page.status = K.Status("Now", Status, function()
+        if A().status == "running" then return "TwichUI's bars show the same slots and use the same keys as the game's." end
+        local _, other = A().OtherProvider()
+        if other then return other .. " provides your action bars now. TwichUI asks before it changes that." end
+        return "The game's own bars are in use. You can go back at any time."
+    end, "What draws your action bars at the moment.", function() return A().status == "running" and "ok" or A().status == "failed" and "warn" or "quiet" end).id
+    Page.choose = K.Button("Who draws them", function() return A().status == "running" and "Give them back" or "Use TwichUI's bars" end, function()
+        local ok = A().Choose(A().status == "running" and "game" or "twichui")
+        if not ok then R.Print("action bars can't be changed during combat.") end
+    end, "Switching does not change your spells, macros or key bindings. EllesmereUI's Action Bars addon is only turned off for this character, and only after you agree.").id
+    Page.move = K.Button("Where they are", "Open Unlock Mode", function() R.Unlock.Toggle() end,
+        "Drag each bar where you want it, with snapping, guides and undo.").id
+    local move = K.rowsById and K.rowsById[Page.move]
+    if move then move:AddModifyPredicate(function() return A().status == "running" end) end
+    Page.reset = K.Button("Start over", "Reset every bar", function()
+        R.Interact.Confirm("TWICHUI_ACTION_BARS_RESET", "Put the look and shape of every TwichUI action bar back to how it shipped? Your spells, keys and the places of the bars stay.",
+            function() A().Reset() R.SettingsCenter.Refresh() end, { accept = "Reset the bars" })
+    end, "Look and shape only.").id
+
+    K.Header("The bar")
+    Row("whole", "show", "On screen", "The game itself shows and hides the bar, so this works in a fight. A bar that is away takes no clicks; its keys keep working.", "When it shows")
+    Row("whole", "fade", "Dim it", "A dimmed bar comes back when the pointer reaches it. Its keys always work.", "When it shows")
+    Row("whole", "restOpacity", "Opacity while dimmed (%)", "0 makes it invisible until it is needed.", "When it shows", function() return Get("fade") ~= "never" end)
+    Row("whole", "opacity", "Opacity (%)", nil, "When it shows")
+    Row("whole", "tooltip", "Tooltips", nil, "When it shows")
+    Row("whole", "empties", "Show empty slots", "Off, an empty slot also lets clicks through to the world. It comes back while you carry a spell or item.", "When it shows")
+    Row("whole", "size", "Button size", nil, "Shape")
+    Row("whole", "spacing", "Space between buttons", nil, "Shape")
+    Row("whole", "buttons", "Buttons", "How many of the bar's slots are shown. The others keep what is on them.", "Shape")
+    Row("whole", "perLine", "Buttons in a row", "1 makes the bar stand upright.", "Shape")
+    Row("whole", "growUp", "Next row goes above", nil, "Shape", function() return Get("perLine") < Get("buttons") end)
+    Row("whole", "growLeft", "First button on the right", nil, "Shape")
+    Row("whole", "font", "Font", "Used for keys, counts, names and cooldown numbers of TwichUI's own.", "Text")
+    Row("whole", "outline", "Text outline", nil, "Text")
+
+    K.Header("Behind the bar")
+    Row("background", "plate", "Behind the bar")
+    local function Plate() return Get("plate") ~= "none" end
+    Row("background", "platePadding", "Room around the buttons", nil, nil, Plate)
+    Row("background", "plateOpacity", "Panel opacity (%)", nil, nil, Plate)
+
+    K.Header("Buttons")
+    Row("icon", "frame", "Button frame")
+    Row("icon", "frameColor", "Frame color", nil, nil, function() return Get("frame") == "color" end)
+    Row("icon", "zoom", "Cut the icon's edge (%)", "Icons have a rim of their own; a little is cut away so only TwichUI's shows.")
+    Row("icon", "range", "Out of range")
+
+    K.Header("Cooldowns")
+    Row("cooldown", "swipe", "Darkness (%)")
+    Row("cooldown", "edge", "Bright edge", "A line that runs with the cooldown.")
+    Row("cooldown", "numbers", "Numbers", "Seconds counted down on the button.")
+
+    K.Header("Labels")
+    for _, label in ipairs({ { "key", "Key" }, { "count", "Count" }, { "name", "Macro name" } }) do
+        local object, name = label[1], label[2]
+        local function On() return Get(object .. "Show") end
+        Row(object, object .. "Show", "Show the " .. name:lower())
+        Row(object, object .. "Size", name .. " size (%)", nil, nil, On)
+        Row(object, object .. "Color", name .. " color", nil, nil, On)
+        Row(object, object .. "Corner", name .. " place", nil, nil, On)
+    end
+end
+
+K.Page({
+    key = "actionBars", name = "Action Bars", nav = "Action Bars", icon = "barGlows", group = "class", order = 62,
+    description = "TwichUI's own action bars: which ones, where and how they look.",
+    keywords = "action bars bar buttons stance pet extra page hide fade mouseover combat size spacing rows keybind hotkey count macro cooldown border frame ellesmere bartender",
+    overview = { label = "Action Bars", tip = "TwichUI's own action bars, with your spells and keys as they are.", status = Status },
+    when = function() return R.ActionBars ~= nil end,
+    build = Build,
+})
