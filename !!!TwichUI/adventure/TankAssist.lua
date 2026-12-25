@@ -130,7 +130,7 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
     noteScroll:SetScrollChild(noteBody)
     if R.QuietForged then R.QuietForged.Scroll(noteScroll, { shared = true }) else R.CraftLook.ScrollRail(noteScroll) end
     panel.noteScroll = noteScroll
-    panel.note = UI.Text(noteBody, 14, false, UI.IVORY, true)
+    panel.note = UI.Text(noteBody, options.overlay and 13 or 14, false, UI.IVORY, true)
     panel.note:SetPoint("TOPLEFT")
     panel.note:SetWidth(noteBody:GetWidth())
     panel.note:SetJustifyV("TOP")
@@ -675,12 +675,12 @@ local function PaintPopout(map, id)
     map.atlasFloor = map.atlasArt and floor
     A.Cartography.PaintLandmarks(map, map.canvas, map.inst, nil, nil, false)
     map.canvas:SetShown(not map.landmarkMode)
-    map.mapControls:SetShown(floor ~= nil and not map.landmarkMode)
+    map.mapControls:SetShown(floor ~= nil and not map.landmarkMode and not map.compact)
     map.stops:SetShown(map.landmarkMode == true)
     map.approachToggle:SetShown(not (selected and selected.unavailable) and (selected ~= nil or map.backdrop ~= nil))
     map.approachToggle:SetText(map.landmarkMode and (map.hasInterior and "Dungeon map" or "Entrance map") or "Route stops")
-    map.guidance:SetPoint("RIGHT", map.approachToggle:IsShown() and -131 or -27, 0)
-    map.floorName:SetPoint("RIGHT", map.approachToggle:IsShown() and -241 or -139, 0)
+    map.guidance:SetPoint("RIGHT", map.approachToggle:IsShown() and -209 or -105, 0)
+    map.floorName:SetPoint("RIGHT", map.approachToggle:IsShown() and -319 or -217, 0)
     local selectableFloors = #map.floors > 1 and not map.landmarkMode
     map.floorSelect:SetShown(selectableFloors)
     map.floorName:SetShown(not selectableFloors)
@@ -688,6 +688,7 @@ local function PaintPopout(map, id)
         and A.DungeonPosition.BindMap(map.inst.instance, floor, selected ~= nil and not floor.atlasOnly) or nil
     if not floor then
         for _, tile in ipairs(map.tiles) do tile:Hide() end
+        if map.twin then map.twin:Hide() end
         if not map.browseStops or not (selected or map.backdrop) then map.canvas:SetSize(MAP_W, MAP_H) end
         local label = selected and selected.unavailable and selected[2] or nil
         map.floorName:SetText(label and FloorLabel(map, label, "Interior map unavailable")
@@ -705,6 +706,7 @@ local function PaintPopout(map, id)
         local texture = map.tiles[i] or map.canvas:CreateTexture(nil, "ARTWORK")
         map.tiles[i] = texture
         local piece = floor.pieces and floor.pieces[i]
+        texture.file = nil
         if piece then
             local x, y, w, h = unpack(piece)
             texture:ClearAllPoints(); texture:SetPoint("TOPLEFT", x, -y); texture:SetSize(w, h)
@@ -716,6 +718,7 @@ local function PaintPopout(map, id)
             local visible = file ~= 0 and x1 > x0 and y1 > y0
             if visible then
                 texture:ClearAllPoints(); texture:SetPoint("TOPLEFT", map.canvas, "TOPLEFT", x0 - left, top - y0); texture:SetSize(x1 - x0, y1 - y0)
+                texture.file = file
                 texture:SetTexture(file); texture:SetDrawLayer("ARTWORK", 0)
                 texture:SetTexCoord((x0 - x) / tileWidth, (x1 - x) / tileWidth, (y0 - y) / tileHeight, (y1 - y) / tileHeight)
             end
@@ -723,6 +726,16 @@ local function PaintPopout(map, id)
         end
     end
     for i = tileCount + 1, #map.tiles do map.tiles[i]:Hide() end
+    -- The live client can leave the first tile of this window undrawn, so a second copy of it sits underneath.
+    local first = tileCount > 0 and map.tiles[1]
+    if first and first:IsShown() and first.file then
+        local twin = map.twin or map.canvas:CreateTexture(nil, "ARTWORK", nil, -1)
+        map.twin = twin
+        twin:ClearAllPoints(); twin:SetAllPoints(first)
+        twin:SetTexture(first.file); twin:SetTexCoord(first:GetTexCoord()); twin:Show()
+    elseif map.twin then
+        map.twin:Hide()
+    end
     if map.atlasArt then
         map.floorName:SetText(map.atlasArt.detail)
     elseif selected then
@@ -768,19 +781,21 @@ local function BuildPopout()
         handle:EnableMouse(true); handle:RegisterForDrag("LeftButton")
         handle:SetScript("OnDragStart", function() if not store.Get("routeMapLocked") then frame:StartMoving() end end)
         handle:SetScript("OnDragStop", function()
-            if store.Get("routeMapLocked") then return end
-            frame:StopMovingOrSizing()
-            local x, y = frame:GetCenter()
-            local cx, cy = UIParent:GetCenter()
-            local scale = frame:GetScale()
-            if x and y and cx and cy then
-                store.Set("routeMapX", x * scale - cx); store.Set("routeMapY", y * scale - cy)
-            end
+            if not store.Get("routeMapLocked") then frame:FinishMove() end
         end)
+    end
+    function frame:FinishMove()
+        self:StopMovingOrSizing()
+        local x, y = self:GetCenter()
+        local cx, cy = UIParent:GetCenter()
+        local scale = self:GetScale()
+        if x and y and cx and cy then
+            store.Set("routeMapX", x * scale - cx); store.Set("routeMapY", y * scale - cy)
+        end
     end
     frame.tiles = {}
     frame.view = CreateFrame("Frame", nil, frame)
-    frame.view:SetPoint("TOPLEFT", 8, -8); frame.view:SetPoint("BOTTOMRIGHT", -8, 96)
+    frame.view:SetPoint("TOPLEFT", 8, -8); frame.view:SetPoint("BOTTOMRIGHT", -8, 116)
     if frame.view.SetClipsChildren then frame.view:SetClipsChildren(true) end
     frame.view:EnableMouse(true); frame.view:EnableMouseWheel(true)
     frame.view.face = R.CraftLook.PanelFace(frame.view, "espresso")
@@ -801,6 +816,7 @@ local function BuildPopout()
     local strip = CreateFrame("Frame", nil, frame.view)
     strip:SetPoint("TOPLEFT", 7, -7); strip:SetPoint("TOPRIGHT", -34, -7); strip:SetHeight(24)
     strip:SetFrameLevel(frame.canvas:GetFrameLevel() + 8)
+    frame.strip = strip
     frame.floorName = UI.Text(strip, 14, "strong", UI.IVORY)
     frame.floorName:SetPoint("LEFT", 7, 0); frame.floorName:SetPoint("RIGHT", -7, 0)
     MakeDraggable(strip)   -- no panel behind it: the buttons float over the view
@@ -845,6 +861,10 @@ local function BuildPopout()
     frame.view:SetScript("OnMouseWheel", function(_, delta) if not frame.landmarkMode then frame:Zoom(delta, true) end end)
     frame.view:SetScript("OnMouseDown", function(view, button)
         if button ~= "LeftButton" or frame.landmarkMode then return end
+        if frame.compact and frame.zoom <= 1 then
+            if not store.Get("routeMapLocked") then frame.moving = true; frame:StartMoving() end
+            return
+        end
         local lastX, lastY = Pointer()
         view:SetScript("OnUpdate", function(self)
             if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then self:SetScript("OnUpdate", nil); return end
@@ -855,7 +875,10 @@ local function BuildPopout()
             lastX, lastY = x, y
         end)
     end)
-    frame.view:SetScript("OnMouseUp", function(view) view:SetScript("OnUpdate", nil) end)
+    frame.view:SetScript("OnMouseUp", function(view)
+        view:SetScript("OnUpdate", nil)
+        if frame.moving then frame.moving = false; frame:FinishMove() end
+    end)
     local mapControls = CreateFrame("Frame", nil, frame.view)
     frame.mapControls = mapControls
     mapControls:SetPoint("TOPRIGHT", -6, -36); mapControls:SetSize(34, 126)
@@ -922,7 +945,10 @@ local function BuildPopout()
         "Dungeon, guide actions, appearance and behavior.")
     UI.Icon(frame.gear.icon, "reminderTest", 22); UI.Icon(frame.gear.hl, "reminderTest", 22)   -- "Checklist" in the art picker
     frame.gear:SetPoint("RIGHT", -1, 0)
-    frame.approachToggle:SetPoint("RIGHT", frame.gear, "LEFT", -4, 0)
+    frame.collapse = UI.Button(strip, "Compact", nil, nil, 74, 24, function() frame:SetCompact(true) end)
+    frame.collapse:SetPoint("RIGHT", frame.gear, "LEFT", -4, 0)
+    UI.Tip(frame.collapse, "Compact view", "Shrink to the map, with the next boss and step controls on top of it.")
+    frame.approachToggle:SetPoint("RIGHT", frame.collapse, "LEFT", -4, 0)
     UI.Tip(frame.approachToggle, function()
         if not frame.landmarkMode then return "Browse all route stops" end
         return frame.hasInterior and "Return to the dungeon map" or "View the outdoor entrance"
@@ -992,10 +1018,10 @@ local function BuildPopout()
             status = service.MapStatus(sample, liveFloor, reportedFloor, selectedID)
         end
         local area = status and service.AreaLabel(sample, self.inst.instance)
-        local showArea = status ~= nil or area ~= nil
+        local showArea = not self.compact and (status ~= nil or area ~= nil)
         if showArea ~= areaCard:IsShown() then
             areaCard:SetShown(showArea)
-            self.mapViewport:SetPoint("BOTTOMRIGHT", -42, showArea and 31 or 7)
+            if not self.compact then self.mapViewport:SetPoint("BOTTOMRIGHT", -42, showArea and 31 or 7) end
         end
         UI.Set(self.positionStatus, status or "")
         UI.Set(self.areaLabel, area or "")
@@ -1048,6 +1074,12 @@ local function BuildPopout()
             local boss = upcoming and A.Content.BossByKey(frame.inst, upcoming.boss)
             frame.bossIcon:SetShown(boss ~= nil)
             if boss then UI.EncounterPortrait(frame.bossIcon, boss, frame.inst) end
+            frame.upcoming = upcoming
+            UI.Set(frame.miniBoss, upcoming and upcoming.name or "")
+            frame.miniBossIcon:SetShown(boss ~= nil)
+            if boss then UI.EncounterPortrait(frame.miniBossIcon, boss, frame.inst) end
+            frame.miniCaption:SetText(("Step %d of %d"):format(point and panel.step or 0, #panel.points))
+            frame:SizeMiniBoss()
             local icon = point and MarkerVisual(point)
             frame.pullIcon:SetShown(icon ~= nil)
             if icon then frame.pullIcon:SetTexture(icon) end
@@ -1063,14 +1095,14 @@ local function BuildPopout()
         end,
     })
     local panel = frame.panel
-    panel:ClearAllPoints(); panel:SetPoint("BOTTOMLEFT", 8, 8); panel:SetPoint("BOTTOMRIGHT", -8, 8); panel:SetHeight(80)
+    panel:ClearAllPoints(); panel:SetPoint("BOTTOMLEFT", 8, 8); panel:SetPoint("BOTTOMRIGHT", -8, 8); panel:SetHeight(100)
     local function Place(region, point, relative, relativePoint, x, y, w, h)
         region:ClearAllPoints(); region:SetPoint(point, relative, relativePoint, x, y)
         if w then region:SetWidth(w) end
         if h then region:SetHeight(h) end
     end
     local guidance = CreateFrame("Frame", nil, panel)
-    guidance:SetPoint("TOPLEFT", 7, -6); guidance:SetPoint("BOTTOMRIGHT", panel, "BOTTOM", -21, 7)
+    guidance:SetPoint("TOPLEFT", 7, -6); guidance:SetPoint("BOTTOMRIGHT", panel, "BOTTOM", 4, 7)
     local bossCard = CreateFrame("Frame", nil, panel)
     bossCard:SetPoint("TOPLEFT", guidance, "TOPRIGHT", 6, 0)
     bossCard:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -151, 7)
@@ -1095,16 +1127,8 @@ local function BuildPopout()
     UI.FillWidth(frame.boss, bossCard, 53)
     frame.boss:SetJustifyV("TOP")
     panel.noteScroll:SetParent(guidance)
-    Place(panel.noteScroll, "TOPLEFT", guidance, "TOPLEFT", 8, -28)
-    panel.noteScroll:SetPoint("BOTTOMRIGHT", guidance, "BOTTOMRIGHT", -6, 4)
-    -- The cue text scrolls with the wheel; the bar itself is implied, so it is invisible and takes no clicks.
-    local bar = panel.noteScroll.ScrollBar
-    if bar then
-        bar:SetAlpha(0); bar:EnableMouse(false)
-        for _, arrow in ipairs({ bar.ScrollUpButton, bar.ScrollDownButton }) do
-            if arrow then arrow:EnableMouse(false) end
-        end
-    end
+    Place(panel.noteScroll, "TOPLEFT", guidance, "TOPLEFT", 8, -27)
+    panel.noteScroll:SetPoint("BOTTOMRIGHT", guidance, "BOTTOMRIGHT", -18, 4)
     local function NoteWidth(_, w)
         local child = panel.noteScroll:GetScrollChild()
         child:SetWidth(math.max(1, w)); panel.note:SetWidth(math.max(1, w))
@@ -1153,6 +1177,114 @@ local function BuildPopout()
         widget:SetParent(hidden)
     end
 
+    local atlasNote, SizeGuidance   -- built below
+    -- Compact view: the window is the map, with the next boss and the step controls laid over it.
+    local function Overlay(height)
+        local card = CreateFrame("Frame", nil, frame)
+        card.face = R.CraftLook.PanelFace(card, "card")
+        card:SetHeight(height); card:SetFrameLevel(frame.canvas:GetFrameLevel() + 12)
+        card:EnableMouse(true); card:Hide()
+        return card
+    end
+    local miniBoss = Overlay(30)
+    miniBoss:SetPoint("TOPLEFT", 7, -7)
+    MakeDraggable(miniBoss)
+    frame.miniBossIcon = miniBoss:CreateTexture(nil, "ARTWORK")
+    frame.miniBossIcon:SetPoint("LEFT", 4, 0); frame.miniBossIcon:SetSize(24, 24)
+    frame.miniBoss = UI.Text(miniBoss, 13, "strong", UI.IVORY)
+    frame.miniBoss:SetPoint("LEFT", 33, 0); frame.miniBoss:SetPoint("RIGHT", -6, 0)
+    UI.Tip(miniBoss, "Next boss", function() return frame.upcoming and frame.upcoming.name end)
+    local miniSteps = Overlay(36)
+    miniSteps:SetWidth(218); miniSteps:SetPoint("BOTTOM", 0, 7)
+    MakeDraggable(miniSteps)
+    frame.miniCaption = UI.Text(miniSteps, 13, "strong", UI.IVORY)
+    frame.miniCaption:SetPoint("RIGHT", -38, 0); frame.miniCaption:SetWidth(74); frame.miniCaption:SetJustifyH("CENTER")
+    UI.Tip(miniSteps, function() return frame.pullLabel:GetText() end, function() return panel.note:GetText() end)
+    local expand = UI.Button(frame, "Expand", nil, nil, 66, 22, function() frame:SetCompact(false) end)
+    expand:SetPoint("TOPRIGHT", close, "TOPLEFT", -4, 0)
+    expand:SetFrameLevel(frame.canvas:GetFrameLevel() + 12); expand:Hide()
+    frame.expand, frame.miniBossCard, frame.miniSteps = expand, miniBoss, miniSteps
+
+    local function PlaceSteps(compact)
+        for _, button in ipairs({ panel.back, panel.play, panel.next }) do button:SetParent(compact and miniSteps or controls) end
+        if compact then
+            Place(panel.back, "LEFT", miniSteps, "LEFT", 4, 0, 27, 28)
+            Place(panel.play, "LEFT", miniSteps, "LEFT", 33, 0, 68, 28)
+            Place(panel.next, "RIGHT", miniSteps, "RIGHT", -4, 0, 27, 28)
+        else
+            Place(panel.back, "BOTTOMLEFT", controls, "BOTTOMLEFT", 5, 6, 27, 29)
+            Place(panel.play, "BOTTOMLEFT", controls, "BOTTOMLEFT", 34, 6, 71, 29)
+            Place(panel.next, "BOTTOMRIGHT", controls, "BOTTOMRIGHT", -5, 6, 27, 29)
+        end
+    end
+    function frame:SizeMiniBoss()
+        miniBoss:SetShown(self.compact == true and not self.atlasOnly and self.upcoming ~= nil)
+        local text = self.miniBoss:GetStringWidth() or 0
+        miniBoss:SetWidth(math.max(80, math.min(text + 44, self:GetWidth() - 118)))
+    end
+    -- Everything the two views arrange differently. SetAtlasOnly ends here, so a repaint cannot bring a card back.
+    function frame:Arrange()
+        local compact, atlasOnly = self.compact, self.atlasOnly
+        strip:SetShown(not compact)
+        expand:SetShown(compact == true)
+        miniSteps:SetShown(compact == true and not atlasOnly)
+        self:SizeMiniBoss()
+        self.view:ClearAllPoints()
+        self.mapViewport:ClearAllPoints()
+        if compact then
+            self.view:SetPoint("TOPLEFT", 3, -3); self.view:SetPoint("BOTTOMRIGHT", -3, 3)
+            self.mapViewport:SetPoint("TOPLEFT", 2, -2)
+            self.mapViewport:SetPoint("BOTTOMRIGHT", -2, atlasOnly and 2 or 38)   -- the step controls sit below the map
+            areaCard:Hide(); atlasNote:Hide(); self.mapControls:Hide()
+            panel.face:SetShown(false); panel.face.rim:SetShown(false); guidance:Hide(); bossCard:Hide(); controls:Hide()
+        else
+            self.view:SetPoint("TOPLEFT", 8, -8); self.view:SetPoint("BOTTOMRIGHT", -8, atlasOnly and 38 or 116)
+            self.mapViewport:SetPoint("TOPLEFT", 6, -33)
+            self.mapViewport:SetPoint("BOTTOMRIGHT", -42, areaCard:IsShown() and 31 or 7)
+            panel.face:SetShown(not atlasOnly); panel.face.rim:SetShown(not atlasOnly)
+            guidance:SetShown(not atlasOnly); controls:SetShown(not atlasOnly); atlasNote:SetShown(atlasOnly == true)
+            self.mapControls:SetShown(self.canvas:IsShown() and self.floor ~= nil or self.canvas:IsShown() and self.backdrop ~= nil)
+            SizeGuidance()
+        end
+    end
+    local function Fit()
+        local compact = frame.compact
+        if compact then frame:SetResizeBounds(240, 180, 640, 520) else frame:SetResizeBounds(480, 340, 960, 800) end
+        frame:SetSize(store.Get(compact and "routeMapMiniWidth" or "routeMapWidth"),
+            store.Get(compact and "routeMapMiniHeight" or "routeMapHeight"))
+    end
+    function frame:SetCompact(compact)
+        if compact == (self.compact == true) then return end
+        local x, y = self:GetCenter()
+        local ux = UIParent:GetCenter()
+        local width, height, scale = self:GetWidth(), self:GetHeight(), self:GetScale()
+        store.Set("routeMapCompact", compact)
+        self.compact = compact
+        PlaceSteps(compact)
+        Fit()
+        -- The top edge and the side nearer the screen edge stay where they are.
+        if x and y and ux then
+            local side = x * scale >= ux and 1 or -1
+            x, y = x + side * (width - self:GetWidth()) / 2, y + (height - self:GetHeight()) / 2
+            local cx, cy = UIParent:GetCenter()
+            self:ClearAllPoints()
+            self:SetPoint("CENTER", UIParent, "CENTER", (x * scale - cx) / scale, (y * scale - cy) / scale)
+            store.Set("routeMapX", x * scale - cx); store.Set("routeMapY", y * scale - cy)
+        end
+        if compact and self.hasInterior then self.browseStops = false end
+        PaintPopout(self, self.floor and self.floor[1] or self.backdrop and self.backdrop[1])
+        self:Arrange()
+        self:ResetView()
+        panel:Refresh(true, true)
+        self:Position(A.DungeonPosition and A.DungeonPosition.Snapshot(), true)
+    end
+    frame.RestoreSize = function()
+        frame.compact = store.Get("routeMapCompact") == true
+        PlaceSteps(frame.compact)
+        Fit()
+        frame:Arrange()
+    end
+
     local resize = CreateFrame("Button", nil, frame)
     resize:SetPoint("BOTTOMRIGHT", -2, 1); resize:SetSize(19, 17)
     resize:SetNormalTexture([[Interface\ChatFrame\UI-ChatIM-SizeGrabber-Up]])
@@ -1161,10 +1293,10 @@ local function BuildPopout()
     resize:SetScript("OnMouseUp", function()
         if store.Get("routeMapLocked") then return end
         frame:StopMovingOrSizing()
-        store.Set("routeMapWidth", math.floor(frame:GetWidth() + .5))
-        store.Set("routeMapHeight", math.floor(frame:GetHeight() + .5))
+        store.Set(frame.compact and "routeMapMiniWidth" or "routeMapWidth", math.floor(frame:GetWidth() + .5))
+        store.Set(frame.compact and "routeMapMiniHeight" or "routeMapHeight", math.floor(frame:GetHeight() + .5))
     end)
-    local material = { frame, panel, frame.view, guidance, bossCard, controls, areaCard }
+    local material = { frame, panel, frame.view, guidance, bossCard, controls, areaCard, frame.miniBossCard, frame.miniSteps }
     local function Appearance()
         frame:SetScale(store.Get("routeMapScale"))
         local opacity = store.Get("routeMapOpacity") / 100
@@ -1296,21 +1428,21 @@ local function BuildPopout()
     end, "Map floor")
     frame.floorSelect:SetPoint("LEFT", strip, "LEFT")
     UI.Tip(frame.floorSelect, "Map floor", function() return frame.floor and frame.floor[2] end)
-    local atlasNote = UI.Text(frame, 14, false, UI.MUTED)
+    atlasNote = UI.Text(frame, 14, false, UI.MUTED)
     atlasNote:SetPoint("BOTTOMLEFT", 12, 12); atlasNote:SetPoint("BOTTOMRIGHT", -12, 12)
     atlasNote:SetText("Atlas reference · No verified route guidance")
     atlasNote:Hide()
-    local function SizeGuidance()
+    function SizeGuidance()
         local width = frame:GetWidth()
         local narrow = width < 620
-        frame.floorSelect:SetWidth(math.min(246, width - 295))
-        bossCard:SetShown(not frame.atlasOnly and not narrow)
-        guidance:SetPoint("BOTTOMRIGHT", panel, narrow and "BOTTOMRIGHT" or "BOTTOM", narrow and -151 or -21, 7)
+        frame.floorSelect:SetWidth(math.max(1, math.min(246, width - 373)))
+        bossCard:SetShown(not frame.atlasOnly and not narrow and not frame.compact)
+        guidance:SetPoint("BOTTOMRIGHT", panel, narrow and "BOTTOMRIGHT" or "BOTTOM", narrow and -151 or 4, 7)
     end
     frame:HookScript("OnSizeChanged", SizeGuidance)
     function frame:SetAtlasOnly(atlasOnly)
         self.atlasOnly = atlasOnly
-        self.view:SetPoint("BOTTOMRIGHT", -8, atlasOnly and 38 or 96)
+        self.view:SetPoint("BOTTOMRIGHT", -8, atlasOnly and 38 or 116)
         self.guidance:SetShown(not atlasOnly)
         self.approachToggle:SetShown(not atlasOnly and not (self.floor and self.floor.unavailable)
             and (self.floor ~= nil or self.backdrop ~= nil))
@@ -1320,6 +1452,7 @@ local function BuildPopout()
         controls:SetShown(not atlasOnly)
         atlasNote:SetShown(atlasOnly)
         SizeGuidance()
+        self:Arrange()
     end
     frame.ApplyAppearance = Appearance
     frame:SetScript("OnHide", function(self)
@@ -1329,7 +1462,7 @@ local function BuildPopout()
         if A.DungeonPosition then A.DungeonPosition.Unsubscribe(self) end
         self:Position()
     end)
-    frame:SetSize(store.Get("routeMapWidth"), store.Get("routeMapHeight"))
+    frame.RestoreSize()
     Appearance()
     local x, y, scale = store.Get("routeMapX"), store.Get("routeMapY"), frame:GetScale()
     frame:SetPoint("CENTER", UIParent, "CENTER", (x or 210) / scale, (y or 0) / scale)
@@ -1364,7 +1497,11 @@ function Routing.ShowPopout(inst, floor, mode, step, detours)
             C_Timer.After(delay, function()
                 if not (popout and popout:IsShown() and popout.inst == inst and not popout.landmarkMode) then return end
                 for _, tile in ipairs(popout.tiles) do
-                    if tile:IsShown() then tile:Hide(); tile:Show() end
+                    if tile:IsShown() then
+                        -- Ask for the picture again: showing the same texture twice did not bring a missing one back.
+                        if tile.file then tile:SetTexture(nil); tile:SetTexture(tile.file) end
+                        tile:Hide(); tile:Show()
+                    end
                 end
                 popout.canvas:Hide(); popout.canvas:Show()
                 if popout.mapViewport.SetClipsChildren then

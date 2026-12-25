@@ -1225,6 +1225,33 @@ if pose == "tank-assist-zulfarrak" or pose == "tank-assist-popout" then
     Lab.Finish(); return
 end
 
+if pose == "tank-assist-ragefire-popout" or pose == "tank-assist-compact" then
+    Lab.Step("open the standalone map over play", function()
+        local route = assert(A.Routing.ShowPopout(A.Content.Instance(389), 213))
+        W.Hide()
+        Lab.Settle(.3)
+        if pose == "tank-assist-ragefire-popout" then
+            Lab.Check("layout", "the step text leaves room for its scroll bar", true,
+                route.panel.noteScroll:GetRight() < route.panel.noteScroll.ScrollBar:GetRight())
+            return
+        end
+        local width = route:GetWidth()
+        route.collapse:Click()
+        Lab.Settle(.3)
+        Lab.Check("construct", "compact view keeps the step controls over the map", true,
+            route.compact and route.panel.next:IsVisible() and route.miniBossCard:IsVisible() and route.canvas:IsVisible())
+        Lab.Check("state", "compact view is smaller", true, route:GetWidth() < width)
+        route.panel.next:Click()
+        Lab.Check("state", "stepping works in compact view", 2, route.panel.step)
+        route.expand:Click()
+        Lab.Check("construct", "expanding restores the full window", true,
+            not route.compact and route:GetWidth() == width and route.gear:IsVisible() and route.panel.next:IsVisible())
+        route.collapse:Click()
+        Lab.Settle(.3)
+    end)
+    Lab.Finish(); return
+end
+
 if pose == "progression-key-guide" then
     Lab.Step("follow a verified key source from progression", function()
         A.Open("progression")
