@@ -35,29 +35,10 @@ function Atlas.Art(instance, floor)
     if art and not floor[8] and floor[4] == art.width and floor[5] == art.height then return art end
 end
 
--- Temporary, until a compressed map has been seen in game: /tui mapcompare swaps these maps between the shipped
--- BLP and the TGA original kept in cartography\compare. Session only. Remove with that folder and the command.
-local compared = { ["wailing-caverns"] = true, ["ruins-of-lordaeron"] = true, ["stratholme-crusaders-square"] = true }
-local painted = setmetatable({}, { __mode = "k" })
-
-local function File(name)
-    local folder = R.PATH .. [[media\adventure\cartography\]]
-    if Atlas.original and compared[name] then return folder .. [[compare\]] .. name .. ".tga" end
-    return folder .. name .. ".blp"
-end
-
-function Atlas.ToggleCompare()
-    Atlas.original = not Atlas.original
-    for texture, name in pairs(painted) do texture:SetTexture(File(name)) end
-    R.Print("Maps: showing the %s. Test maps: Wailing Caverns, Ruins of Lordaeron, Stratholme Crusader's Square.",
-        Atlas.original and "ORIGINALS" or "COMPRESSED copies")
-end
-
 function Atlas.Paint(texture, instance, floor)
     local art = Atlas.Art(instance, floor)
-    painted[texture] = art and art.art or nil
     if art then
-        texture:SetTexture(File(art.art))
+        texture:SetTexture(R.PATH .. [[media\adventure\cartography\]] .. art.art .. ".blp")
         texture:SetTexCoord(0, (art.pixelsWide or art.width) / art.textureWidth,
             0, (art.pixelsHigh or art.height) / art.textureHeight)
     end

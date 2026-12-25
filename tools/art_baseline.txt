@@ -1,6 +1,3 @@
-!!!TwichUI/media/adventure/cartography/compare/ruins-of-lordaeron.tga
-!!!TwichUI/media/adventure/cartography/compare/stratholme-crusaders-square.tga
-!!!TwichUI/media/adventure/cartography/compare/wailing-caverns.tga
 !!!TwichUI/media/adventure/readiness-dial-bezel.tga
 !!!TwichUI/media/adventure/readiness-dial-fill.tga
 !!!TwichUI/media/adventure/readiness-dial-track.tga
