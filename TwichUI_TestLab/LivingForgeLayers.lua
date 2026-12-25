@@ -77,7 +77,7 @@ local function Build(p)
             row.art:SetShown(layer ~= nil)
             row.note:SetShown(layer ~= nil)
             if layer then
-                row.check:SetChecked(not state.without[i])
+                row.check:SetValue(not state.without[i])
                 row.art:SetValue(state.art[layer.art] or layer.art)
                 row.note:SetText(("%s, %d sprite%s, from %.2f s for %.2f s"):format(layer.path, layer.count or 1,
                     (layer.count or 1) > 1 and "s" or "", layer.delay or 0, layer.life))

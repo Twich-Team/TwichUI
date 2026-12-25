@@ -426,6 +426,28 @@ G.Cooling(record, true, true)
 Check(button.metal > 0.7, "switched off, a cooldown changes nothing")
 G.Stop()
 
+-- the Studio's Layers tab asks its shared controls only for what they have (the client errors on anything else)
+do
+  local function Only(...)
+    local o = {}
+    for _, name in ipairs({ "SetPoint", ... }) do o[name] = function() end end
+    return o
+  end
+  local function Control() return Only("SetValue", "SetShown") end
+  R.DesignComponents.Dropdown = Control
+  R.TestLab = { LivingForge = { pages = {}, kit = {
+    UI = { Panel = Region, Fill = Region, Frame = Region, Context = function() end },
+    Label = function() return Only("SetText", "SetShown", "SetHeight") end,
+    Button = Control, Toggle = Control, Still = function() end } } }
+  assert(loadfile(ROOT .. "../TwichUI_TestLab/LivingForgeLayers.lua"))()
+  local page = Region()
+  page.HookScript = function() end
+  R.TestLab.LivingForge.pages.layers(page)
+  page.refresh()
+  Check(true, "the Layers tab refreshes")
+  F.CancelAll()
+end
+
 -- the effect catalog and the art list are the code's own
 LIVING_FORGE_ROOT, LIVING_FORGE_CHECK = ROOT, true
 for path, text in pairs(assert(loadfile(ROOT .. "../tools/living_forge_catalog.lua"))()) do
