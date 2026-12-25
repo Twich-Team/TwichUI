@@ -63,6 +63,8 @@ function O.InTheWay()
     if UnitOnTaxi and UnitOnTaxi("player") then return "flight" end
     if UIParent and UIParent.IsShown and not UIParent:IsShown() then return "interface-hidden" end
     if Toasting() or Cinematic() then return "banner" end
+    local center = R.SettingsCenter
+    if center and center.IsShown and center.IsShown() then return "settings-open" end   -- never pull them off a page
     if CardsUp() then return "cards" end
     local E = rawget(_G, "EllesmereUI")
     if type(E) == "table" and rawget(E, "_firstInstallPending") == true then return "ellesmereui-setup" end
