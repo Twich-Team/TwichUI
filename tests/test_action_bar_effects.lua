@@ -1,0 +1,163 @@
+-- Effects on TwichUI's action bars (actionbars/Effects.lua): the game's procs share the buttons' one glow with the
+-- player's own reminders, a cooldown that ends is told from the global one, hidden values never decide anything, and
+-- stopping leaves nothing behind. Drawing is a stand-in; how it looks is for the simulator and the game.
+local checks = 0
+local function Check(cond, msg)
+  checks = checks + 1
+  if not cond then error("FAILED: " .. msg, 2) end
+end
+
+local now, motion, events, sounds = 100, true, {}, 0
+GetTime = function() return now end
+issecretvalue = function(v) return v == "SECRET" end
+wipe = function(t) for k in pairs(t) do t[k] = nil end end
+UnitClass = function() return "Mage", "MAGE" end
+RAID_CLASS_COLORS = { MAGE = { r = 0, g = 0.5, b = 1 } }
+PlaySoundFile = function() sounds = sounds + 1 end
+local overlayed, cooldowns = {}, {}
+C_SpellActivationOverlay = { IsSpellOverlayed = function(id) return overlayed[id] or false end }
+C_ActionBar = { GetActionCooldown = function(slot) return cooldowns[slot] or { isActive = false, isOnGCD = false } end }
+
+-- A frame that remembers its scripts, whether it shows and what plays.
+local function Region()
+  local r = { shown = true, scripts = {}, groups = {} }
+  function r:Show() self.shown = true end
+  function r:Hide() self.shown = false end
+  function r:SetShown(on) self.shown = on end
+  function r:IsShown() return self.shown end
+  function r:IsVisible() return self.shown end
+  function r:GetFrameLevel() return 1 end
+  function r:GetParent() return self.parent end
+  function r:GetAlpha() return 1 end
+  function r:GetWidth() return 40 end
+  function r:GetHeight() return 40 end
+  function r:SetScript(name, fn) self.scripts[name] = fn end
+  function r:HookScript(name, fn) assert(not self.scripts[name], "hooked once") self.scripts[name] = fn end
+  function r:Play() self.playing = true end
+  function r:Stop() self.playing = false end
+  function r:CreateTexture() return Region() end
+  function r:CreateAnimation() return Region() end
+  function r:CreateAnimationGroup() local g = Region() self.groups[#self.groups + 1] = g return g end
+  return setmetatable(r, { __index = function(_, key) if key:find("^Set") or key == "ClearAllPoints" then return function() end end end })
+end
+local made = {}
+CreateFrame = function() local f = Region() made[#made + 1] = f return f end
+
+local records, byButton, changed = {}, {}, nil
+local spells = { 10, 20, 10 }
+for i, spell in ipairs(spells) do
+  local button = Region()
+  button.icon, button.cooldown = Region(), Region()
+  button.cooldown.parent = button
+  records[i] = { id = "bar1." .. i, bar = "bar1", button = button, held = spell, spell = spell, slot = i }
+  byButton[button] = records[i]
+end
+local R = { PATH = "", Look = { Motion = { Enabled = function() return motion end } }, DesignTheme = { Asset = function(k) return k end } }
+TwichUI = R
+function R:On(event, fn) events[event] = fn end
+function R:Off(event) events[event] = nil end
+function R:ResolveSound(name) return name end
+R.ActionButtons = { Each = function(fn) for _, record in ipairs(records) do fn(record) end end, Of = function(b) return byButton[b] end,
+  Slot = function(record) return record.slot end, Action = function(record) return record.spell and { spell = record.spell } or nil end,
+  OnChange = function(fn) changed = fn end }
+TwichUIDB = { ui = {} }
+UIParent = { GetWidth = function() return 1920 end, GetHeight = function() return 1080 end }
+assert(loadfile(ROOT .. "actionbars/Config.lua"))()
+assert(loadfile(ROOT .. "glows/Draw.lua"))()
+assert(loadfile(ROOT .. "actionbars/Effects.lua"))()
+local swipes = {}
+R.ActionBarLook = { Swipe = function(button, _, shared) swipes[#swipes + 1] = shared end }
+local A, D, E = R.ActionBars, R.BarGlowDraw, R.ActionBarEffects
+local one, two, three = records[1].button, records[2].button, records[3].button
+local function Beams() local n = 0 for _, f in ipairs(made) do if f.sweep and (f.sweep.playing or f.pulse.playing) and f.shown then n = n + 1 end end return n end
+local function Still() for _, f in ipairs(made) do if f.sweep then f.sweep:Stop() f.pulse:Stop() f:Hide() end end end
+
+-- procs
+Check(next(events) == nil, "nothing is listened to before the bars run")
+overlayed[20] = true
+E.Start()
+Check(D.WinnerOf(two) == "procs" and D.WinnerOf(one) == nil, "a proc already there shows at once")
+A.Set("all", "procSound", "Bell")
+events.SPELL_ACTIVATION_OVERLAY_GLOW_SHOW(10)
+Check(D.WinnerOf(one) == "procs" and D.WinnerOf(three) == "procs" and sounds == 1, "every button with the spell lights, with one sound")
+events.SPELL_ACTIVATION_OVERLAY_GLOW_SHOW("SECRET")
+events.SPELL_ACTIVATION_OVERLAY_GLOW_HIDE(20)
+Check(D.WinnerOf(two) == nil, "it goes when the game says so")
+events.SPELL_ACTIVATION_OVERLAY_GLOW_SHOW(20)
+Check(sounds == 1, "sounds keep their distance")
+
+-- owners
+local mine = { look = "pixel", color = "ffff0000" }
+D.Request("reminders", one, mine)
+Check(D.WinnerOf(one) == "reminders", "the player's own reminder shows in its place")
+events.SPELL_ACTIVATION_OVERLAY_GLOW_HIDE(10)
+Check(D.WinnerOf(one) == "reminders" and D.WinnerOf(three) == nil, "a proc that ends leaves it")
+events.SPELL_ACTIVATION_OVERLAY_GLOW_SHOW(10)
+D.Release("reminders", one)
+Check(D.WinnerOf(one) == "procs", "and the proc is there when the reminder lets go")
+
+-- settings
+A.Set("bar1", "proc", "ants")
+Check(D.Owned("procs")[one].look == "ants", "a change shows on a proc already lit")
+A.Set("bar1", "procTint", "class")
+Check(D.Owned("procs")[one].color == "ff007fff", "in the class color")
+A.Set("bar1", "proc", "none")
+Check(D.WinnerOf(one) == nil, "or not at all")
+A.Set("bar1", "proc", "proc")
+Check(D.WinnerOf(one) == "procs", "and back")
+motion = false
+Check(E.Style(A.Values("bar1")).motion == "still", "reduced motion keeps the proc and stops it moving")
+motion = true
+
+-- what a button holds changes
+records[1].spell = 30
+changed("content", records[1])
+Check(D.WinnerOf(one) == nil and D.WinnerOf(three) == "procs", "another spell on the button does not inherit the glow")
+
+-- cooldowns
+local function Tick() now = now + 0.1 events.SPELL_UPDATE_COOLDOWN() end
+cooldowns[2] = { isActive = true, isOnGCD = true, duration = "SECRET" }
+Tick()
+cooldowns[2] = nil
+Tick()
+Check(Beams() == 0 and #swipes == 1 and swipes[1] == true, "the global cooldown looks different and ends in silence")
+cooldowns[2] = { isActive = true, isOnGCD = false, startTime = "SECRET", duration = "SECRET" }
+Tick()
+cooldowns[2] = { isActive = true, isOnGCD = true }
+Tick()
+Check(Beams() == 1, "a real one shows, also under the global one, with its times hidden")
+Still()
+cooldowns[2] = { isActive = true, isOnGCD = false }
+Tick()
+cooldowns[2] = nil
+two.cooldown.scripts.OnCooldownDone(two.cooldown)
+Check(Beams() == 1, "and when no event says so")
+Tick()
+Still()
+Tick()
+Check(Beams() == 0, "once")
+two:Hide()
+cooldowns[2] = { isActive = true, isOnGCD = false } Tick()
+cooldowns[2] = nil Tick()
+Check(Beams() == 0, "nothing plays out of sight")
+two:Show()
+cooldowns[2] = { isActive = true, isOnGCD = false } Tick()
+changed("content", records[2])
+cooldowns[2] = nil Tick()
+Check(Beams() == 0, "a page turn is not a cooldown that ended")
+
+-- presses
+one.scripts.PostClick(one, "LeftButton", true)
+Check(one.icon.groups[1].playing, "a press moves the picture")
+one.icon.groups[1]:Stop()
+A.Set("all", "press", "none")
+one.scripts.PostClick(one, "LeftButton", true)
+Check(not one.icon.groups[1].playing, "unless the player does not want it")
+
+-- stopping
+E.Stop()
+Check(next(events) == nil and next(D.Owned("procs")) == nil and E.Snapshot().lit == 0, "stopping lets go of everything")
+one.scripts.PostClick(one, "LeftButton", true)
+E.Start()
+Check(D.WinnerOf(two) == "procs", "and it starts again, hooking nothing twice")
+print("test_action_bar_effects: " .. checks .. " checks PASSED")

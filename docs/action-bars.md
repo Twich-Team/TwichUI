@@ -8,8 +8,9 @@ Off by default. Nothing here has been played yet; see "What only the game can sh
 1. **Foundation** (built): secure buttons, the registry, bars 1 to 8, the handover and the way back.
 2. **Every bar** (built): stance, pet and two extra pages (9 is page 2, 10 is page 10), visibility and fading, the shared
    renderer with ready-made looks, the Action Bars workspace and its Canvas bar designer.
-3. Bindings: quick bind, direct spell, item and macro bindings, conflicts, the click-casting contract.
-4. Effects and animation through the shared glow owners; Foresight and class resources.
+3. **Bindings** (built, `bindings/`): quick bind, direct spell, item and macro bindings, conflicts, the click-casting contract.
+4. **Effects** (built): procs, a cooldown that ends, presses, hover, a lighter global cooldown. Foresight shows through
+   the shared glow owners already.
 5. Utility bars on the same renderer, an optional radial menu, tuning from play.
 
 ## Contracts
@@ -20,6 +21,7 @@ Off by default. Nothing here has been played yet; see "What only the game can sh
 | `Registry.lua` (`R.ActionButtons`) | stable names (`bar1.3`), `Get`, `Of(button)`, `Bar`, `Each`, `Slot`, `Action`, `OnChange(fn(what, record))`; `live` says whether the bars are in use |
 | `Library.lua` | the only file that knows LibActionButton-1.0. Saved settings never mention it |
 | `Look.lua` (`R.ActionBarLook`) | `Attach(frame)`, `Fit(frame, values)`, `Letters`, `Text(values)`, `Plate`, `Sample(parent, bar, full)` with `SCENES`: one drawing for play and previews |
+| `Effects.lua` (`R.ActionBarEffects`) | procs (owner `procs` in `glows/Draw.lua`), the light when a cooldown ends, presses; `Style(values)`, `Pose(cell, what, values)` for previews |
 | `Small.lua` (`R.ActionBarSmall`) | stance and pet buttons, on the game's own secure templates |
 | `Fade.lua` (`R.ActionBarFade`) | opacity, dimming and mouseover: never whether a bar is there |
 | `Bars.lua`, `Takeover.lua` | protected work, out of combat only; `S.Condition(bar)` is the macro condition that shows a bar |
@@ -33,6 +35,21 @@ Another feature that decorates buttons uses the registry and `glows/Draw.lua` ow
 without). Shape, keys and visibility belong to each bar and are never shared. The workspace edits one bar at a time:
 `TwichUI_Settings/pages/ActionBars.lua` registers one row for each setting, on whichever bar `Page.bar` names, and
 `center/ActionBars.lua` presents them on the shared Canvas.
+
+## Effects
+
+- One glow for each button. Who shows is fixed by rank: a Reminder or Foresight rule, then Action Bar Glows, then the
+  game's own proc. Letting go of one never touches another's request.
+- A proc is what `SPELL_ACTIVATION_OVERLAY_GLOW_SHOW` and `C_SpellActivationOverlay.IsSpellOverlayed` say. The proc
+  sound plays once for each proc and at most every 1.5 seconds.
+- A real cooldown and the global one are told apart by `isActive` and `isOnGCD` of `C_ActionBar.GetActionCooldown`, which
+  the client documents as never hidden. Start and length are never read.
+- A press and a light move the icon or a frame of TwichUI's over it, never the button. Reduced motion keeps the proc
+  (still) and turns the band of light into a flash.
+- Client animation groups only, made when first needed. No `OnUpdate`. Stopping the bars releases everything.
+- Not built: charges lost, and resource or execute hints, because those numbers can be hidden in a fight.
+- The sockets come from `tools/make_action_socket_art.py`. The Design Studio has no pressed or active socket for them, and
+  no text shadow token.
 
 ## Rules it keeps
 
@@ -51,7 +68,7 @@ without). Shape, keys and visibility belong to each bar and are never shared. Th
 LibActionButton-1.0 minor 171, commit `4fd370a`, BSD, unmodified. Chosen because it names this client (16001 to 19999),
 handles hidden cooldown values with duration objects, and needs only LibStub and CallbackHandler. It reads actions through
 global functions that this client defines only with `loadDeprecationFallbacks` on; `Library.lua` answers from `C_ActionBar`
-where one is missing. LibButtonGlow is not bundled, so proc glows are milestone 4's.
+where one is missing. LibButtonGlow is not bundled, so `Effects.lua` draws procs.
 
 ## What only the game can show
 
@@ -60,6 +77,7 @@ where one is missing. LibButtonGlow is not bundled, so proc glows are milestone 
 - A held key repeating a cast (press and hold) through a redirected key.
 - Pet attack, autocast by right click and dragging pet actions; stances by click and by key; a new stance learned.
 - Bars that show by combat, target or group, changing during a fight.
+- Procs of real spells, the light when a cooldown ends and the lighter global cooldown, in a fight.
 - Dragging spells on and off, flyouts, items and macros, with the action bar lock on and off.
 - The game's bars staying away after Edit Mode, a cinematic, and a change of zone.
 

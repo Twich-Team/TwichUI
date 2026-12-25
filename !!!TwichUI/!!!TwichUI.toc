@@ -559,6 +559,8 @@ glows\State.lua
 glows\Draw.lua
 glows\Notice.lua
 glows\Controller.lua
+# On the action bars: procs, cooldowns that end, presses (after glows\Draw.lua, whose overlay the procs share)
+actionbars\Effects.lua
 
 # Target Portrait Decorations: a dragon of your choosing on EllesmereUI's target frame for bosses, world bosses, rare elites,
 # elites and rares, by the game's own classification (off until turned on; needs EllesmereUI's unit frames with its

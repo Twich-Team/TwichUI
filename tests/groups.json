@@ -146,7 +146,7 @@
     "simulators": [{"script": "smoke"}]
   },
   "action-bars": {
-    "tests": ["test_action_bars.lua", "test_bar_glows.lua", "test_backup_own.lua"],
+    "tests": ["test_action_bars.lua", "test_action_bar_effects.lua", "test_bar_glows.lua", "test_backup_own.lua"],
     "syntax": ["!!!TwichUI/actionbars/*.lua", "tools/simlab/scenarios/actionbars.lua"],
     "dependencies": ["layouts", "settings"],
     "simulators": [{"script": "smoke"}]

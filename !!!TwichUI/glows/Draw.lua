@@ -247,6 +247,7 @@ end
 -- owner ever clears another's request, so turning one feature off leaves the other's glows as they are.
 --
 --   D.Request(owner, button, style)  this owner wants the button to glow in this look (asking again only updates it)
+--                                    style.arrive: it comes in and leaves softly rather than at once
 --   D.Release(owner, button)         this owner no longer wants it
 --   D.ReleaseOwner(owner)            every button this owner asked for
 --   D.Sync(owner, desired)           desired = { [button] = style }: exactly these for this owner (one notice)
@@ -257,14 +258,15 @@ end
 --
 -- Which look shows (deterministic, whatever the order the requests came in): the owner with the lowest rank (RANK;
 -- an unknown owner after the known ones), then the owner's name. A Reminder is something the player made for that one
--- spell, so it ranks before Action bar glows' catalogue. A look that is the same as the one showing changes nothing:
+-- spell, so it ranks before Action bar glows' catalogue, and what the player chose there before the game's own procs
+-- on TwichUI's action bars (actionbars/Effects.lua). A look that is the same as the one showing changes nothing:
 -- the animation is not restarted.
 --
 -- The older single-owner calls are Action bar glows' own and keep their meaning for it:
 --   D.Set(button, style) = D.Request("barGlows", ...), D.Clear(button), D.ClearAll(), D.IsGlowing(button), D.Glowing()
 ---------------------------------------------------------------------------
 D.OWNER = "barGlows"
-local RANK = { reminders = 1, barGlows = 2 }
+local RANK = { reminders = 1, barGlows = 2, procs = 3 }
 local requests = {}      -- [button] = { [owner] = style }
 local owned = {}         -- [owner] = { [button] = style }
 local requestListeners = {}
@@ -285,17 +287,59 @@ local function Winner(button)
     return best, best and list[best]
 end
 
+-- Coming and going: a short fade with a slight settling in size. Only for a style that asks, and never with motion off.
+local ARRIVE, LEAVE, ARRIVE_SCALE = 0.18, 0.22, 1.18
+local function Quit(o)
+    HideParts(o)
+    o:Hide()
+    o.key, o.owner = nil, nil
+end
+local function Moves() return R.Look and R.Look.Motion.Enabled() end
+local function Arrive(o)
+    if not o.arrive then
+        local group = o:CreateAnimationGroup()
+        o.arriveFade = group:CreateAnimation("Alpha")
+        o.arriveFade:SetDuration(ARRIVE)
+        local settle = group:CreateAnimation("Scale")
+        settle:SetScaleFrom(ARRIVE_SCALE, ARRIVE_SCALE)
+        settle:SetScaleTo(1, 1)
+        settle:SetDuration(ARRIVE)
+        settle:SetSmoothing("OUT")
+        o.arrive = group
+    end
+    o.arriveFade:SetFromAlpha(0)
+    o.arriveFade:SetToAlpha(Number(o:GetAlpha(), 1))
+    o.arrive:Play()
+end
+local function Leave(o)
+    if o.arrive then o.arrive:Stop() end
+    if not o.leave then
+        local group = o:CreateAnimationGroup()
+        o.leaveFade = group:CreateAnimation("Alpha")
+        o.leaveFade:SetDuration(LEAVE)
+        group:SetScript("OnFinished", function() Quit(o) end)
+        o.leave = group
+    end
+    o.leaveFade:SetFromAlpha(Number(o:GetAlpha(), 1))
+    o.leaveFade:SetToAlpha(0)
+    o.leave:Play()
+end
+
 -- Shows the winning look on the button's one overlay, or hides it when nobody wants it.
 local function Paint(button)
     local owner, style = Winner(button)
     if owner then
         local o = Overlay(button)
         local key = StyleKey(style)
+        if o.leave then o.leave:Stop() end
         if o.key ~= key or not o:IsShown() then
+            local fresh = not o:IsShown()
             o.key = key
             Apply(o, button, style)
             o:Show()
+            if fresh and style.arrive and Moves() then Arrive(o) end
         end
+        o.leaves = style.arrive
         o.owner = owner
         if not glowing[button] then
             glowing[button] = true
@@ -307,9 +351,8 @@ local function Paint(button)
     if not o or not glowing[button] then return end
     glowing[button] = nil
     D.shown = D.shown - 1
-    HideParts(o)
-    o:Hide()
-    o.key, o.owner = nil, nil
+    -- nothing fades on a button that is out of sight: its animation would wait there
+    if o.leaves and Moves() and o:IsVisible() then Leave(o) else Quit(o) end
 end
 
 local function Notify(owner)

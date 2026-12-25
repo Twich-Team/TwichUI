@@ -16,11 +16,12 @@ local D, C, G = R.DesignTheme, R.DesignComponents, R.GameplayLook
 local K = {}
 R.ActionBarLook = K
 
--- frame setting -> socket art; "class" and "color" tint the brass one without its own color.
-local SOCKETS = { forged = "Gameplay/icon_socket_dark_iron", brass = "Gameplay/icon_socket_antique_brass",
-    minimal = "Gameplay/icon_socket_minimal_charcoal", class = "Gameplay/icon_socket_antique_brass", color = "Gameplay/icon_socket_antique_brass" }
+-- frame setting -> socket art; "class" and "color" tint the steel one without its own color.
+local SOCKETS = { forged = "Gameplay/icon_socket_forged_steel", brass = "Gameplay/icon_socket_riveted_bronze",
+    gilt = "Gameplay/icon_socket_gilt_bronze", leather = "Gameplay/icon_socket_leather_bronze",
+    minimal = "Gameplay/icon_socket_minimal_charcoal", class = "Gameplay/icon_socket_forged_steel", color = "Gameplay/icon_socket_forged_steel" }
 local ACTIVE = "Gameplay/icon_socket_antique_brass"
-local INSET = 6 / 64          -- the socket art's rim, as the Design Studio's socket insets its icon
+local INSET, THIN = 0.125, 6 / 64   -- how much of a button the metal of a rim takes, and of the thin charcoal one
 local BASE = 40               -- the button size the lettering's design sizes are meant for
 K.OUT_OF_RANGE, K.NO_POWER, K.UNUSABLE = { 0.8, 0.1, 0.1 }, { 0.5, 0.5, 1.0 }, { 0.4, 0.4, 0.4 }   -- the library's own
 
@@ -42,16 +43,18 @@ local function Face(v)
     if v.font == "default" or not (R.MenuStyle and R.MenuStyle.Fonts) then return own end
     return (R.MenuStyle.Fonts.Resolve(v.font, own)) or own
 end
-local SIDE = { TOPLEFT = { 4, -4, "LEFT" }, TOP = { 0, -4, "CENTER" }, TOPRIGHT = { -4, -4, "RIGHT" }, CENTER = { 0, 0, "CENTER" },
-    BOTTOMLEFT = { 4, 4, "LEFT" }, BOTTOM = { 0, 4, "CENTER" }, BOTTOMRIGHT = { -4, 4, "RIGHT" } }
+-- where a corner's lettering sits: a direction inwards and a side to line up with
+local SIDE = { TOPLEFT = { 1, -1, "LEFT" }, TOP = { 0, -1, "CENTER" }, TOPRIGHT = { -1, -1, "RIGHT" }, CENTER = { 0, 0, "CENTER" },
+    BOTTOMLEFT = { 1, 1, "LEFT" }, BOTTOM = { 0, 1, "CENTER" }, BOTTOMRIGHT = { -1, 1, "RIGHT" } }
 -- Scaled with the button, but never below what can be read.
 local function Letter(v, label, design)
     local points = math.max(9, math.floor(design * v.size / BASE * v[label .. "Size"] / 100 + 0.5))
     local corner = v[label .. "Corner"]
     local side = SIDE[corner]
+    local clear = v.frame == "none" and 2 or math.ceil(v.size * INSET)   -- off the metal, on the icon
     local r, g, b = Rgb(v[label .. "Color"])
     return { font = { font = Face(v), size = points, flags = v.outline == "NONE" and "" or v.outline }, color = { r, g, b },
-        position = { anchor = corner, relAnchor = corner, offsetX = side[1], offsetY = side[2] }, justifyH = side[3] }
+        position = { anchor = corner, relAnchor = corner, offsetX = side[1] * clear, offsetY = side[2] * (clear - 1) }, justifyH = side[3] }
 end
 function K.Text(v)
     local design = D.Tokens.typography.gameplayValue.size
@@ -61,6 +64,8 @@ local function Write(region, frame, letter, width)
     if not region then return end
     region:SetFont(letter.font.font, letter.font.size, letter.font.flags)
     region:SetVertexColor(letter.color[1], letter.color[2], letter.color[3])
+    region:SetShadowOffset(1, -1)
+    region:SetShadowColor(0, 0, 0, 1)   -- guardrail: allow local-style -- keeps a corner readable on a bright icon; the Design Studio has no text shadow token
     region:SetJustifyH(letter.justifyH)
     region:ClearAllPoints()
     region:SetPoint(letter.position.anchor, frame, letter.position.relAnchor, letter.position.offsetX, letter.position.offsetY)
@@ -89,9 +94,7 @@ function K.Attach(frame)
     for _, key in ipairs({ "SlotBackground", "SlotArt", "NormalTexture" }) do
         if frame[key] then frame[key]:SetAlpha(0) end
     end
-    if frame.HighlightTexture then
-        frame.HighlightTexture:SetTexture(D.Asset("Gameplay/highlight_mask"))
-    end
+    if frame.HighlightTexture then frame.HighlightTexture:SetTexture(D.Asset("Gameplay/highlight_mask")) end
     if frame.PushedTexture then
         frame.PushedTexture:SetTexture(D.Asset("Gameplay/icon_socket_pressed"))
         frame.PushedTexture:SetDrawLayer("OVERLAY", 0)
@@ -112,10 +115,11 @@ local function ClassColor()
     return 1, 1, 1
 end
 
+local HOVER = { none = 0, soft = 0.55, bright = 1 }
 function K.Fit(frame, v)
     local ppu = D.PixelsPerUnit(frame)
     local plain = v.frame == "none"
-    local inset = plain and 0 or math.ceil(v.size * INSET * ppu) / ppu
+    local inset = plain and 0 or math.ceil(v.size * (v.frame == "minimal" and THIN or INSET) * ppu) / ppu
     local icon, cut = frame.icon, v.zoom / 100
     icon:ClearAllPoints()
     icon:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
@@ -137,6 +141,7 @@ function K.Fit(frame, v)
     for _, key in ipairs({ "PushedTexture", "CheckedTexture", "NewActionTexture", "SpellHighlightTexture", "AutoCastOverlay" }) do
         if frame[key] then Over(frame[key], frame) end
     end
+    if frame.HighlightTexture then frame.HighlightTexture:SetAlpha(HOVER[v.hover]) end
     for _, key in ipairs({ "cooldown", "chargeCooldown", "lossOfControlCooldown" }) do
         if frame[key] then Over(frame[key], icon) end
     end
@@ -144,6 +149,12 @@ function K.Fit(frame, v)
         frame.cooldown:SetDrawEdge(v.edge)
         frame.cooldown:SetSwipeTexture(D.Asset("Gameplay/cooldown_mask"), 0, 0, 0, v.swipe / 100)
     end
+end
+
+-- The global cooldown sweeps lighter than a spell's own, so the two are told apart at a glance.
+local GLOBAL = { same = 1, soft = 0.45, none = 0 }
+function K.Swipe(frame, v, global)
+    frame.cooldown:SetSwipeColor(0, 0, 0, v.swipe / 100 * (global and GLOBAL[v.global] or 1))
 end
 
 -- Whether cooldowns count down in numbers: true, false, or nil for the game's own setting.
@@ -202,7 +213,7 @@ end
 local STOOD = 0.35   -- how far through a sample cooldown stands
 K.SCENES = {
     { "idle", "Ready" }, { "cooldown", "On cooldown" }, { "global", "Global cooldown" }, { "active", "In use" },
-    { "pressed", "Pressed" }, { "proc", "Proc" }, { "range", "Out of range" }, { "power", "Not enough power" }, { "unusable", "Not usable" },
+    { "pressed", "Pressed" }, { "proc", "Proc" }, { "ready", "Cooldown just ended" }, { "range", "Out of range" }, { "power", "Not enough power" }, { "unusable", "Not usable" },
     { "charges", "Charges and stacks" }, { "empty", "Empty slots" },
 }
 local function Pose(cell, v, scene, n)
@@ -219,6 +230,7 @@ local function Pose(cell, v, scene, n)
     elseif scene == "unusable" then icon:SetVertexColor(unpack(K.UNUSABLE)) end
     -- a cooldown that stands still: started in the past and paused, so nothing ticks while a preview is open
     local length = scene == "global" and 1.5 or scene == "cooldown" and some and 60 or nil
+    K.Swipe(cell, v, scene == "global")
     if length then
         cell.cooldown:SetCooldown(GetTime() - length * STOOD, length)
         if cell.cooldown.Pause then cell.cooldown:Pause() end
@@ -230,7 +242,7 @@ local function Pose(cell, v, scene, n)
         cell.cooldown:Clear()
         cell.cooldown:Hide()
     end
-    if R.ActionBarEffects then R.ActionBarEffects.Pose(cell, scene == "proc" and some, v) end
+    if R.ActionBarEffects then R.ActionBarEffects.Pose(cell, scene == "proc" and some and "proc" or scene == "ready" and some and "ready" or nil, v) end
 end
 
 local SAMPLE_KEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" }
@@ -287,7 +299,7 @@ function K.Sample(parent, id, full)
                 cell.HotKey:SetShown(v.keyShow)
                 cell.Count:SetText(full and art and (n % 4 == 0 or scene == "charges") and tostring(n % 5 + 1) or "")
                 cell.Count:SetShown(v.countShow)
-                cell.Name:SetText(full and art and n % 4 == 2 and "Macro" or "")
+                cell.Name:SetText(full and art and n == 2 and "Macro" or "")
                 cell.Name:SetShown(v.nameShow)
                 cell:SetAlpha((art or v.empties) and 1 or 0.35)   -- a hidden empty slot still shows where it is
                 Pose(cell, v, art and scene or nil, n)

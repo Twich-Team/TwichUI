@@ -117,7 +117,7 @@ end
 ---------------------------------------------------------------------------
 -- Bar designer
 ---------------------------------------------------------------------------
-local NAMES = { icon = "Buttons", cooldown = "Cooldowns", key = "Key", count = "Count", name = "Macro name", background = "Behind the bar" }
+local NAMES = { icon = "Buttons", cooldown = "Cooldowns", proc = "Procs", key = "Key", count = "Count", name = "Macro name", background = "Behind the bar" }
 -- what a word processor keeps in its toolbar; the rest stays beside the canvas
 local TOOL = { font = "text", outline = "text" }
 local QUICK = { "size", "spacing" }
@@ -133,6 +133,7 @@ function S.CombatBuilders.actionBars(pane, height)
             SetValue = function(_, value) A.Set(bar.id, "enabled", value) end }
     end
     local function Shared() return Page.bar == A.SHARED end
+    pane.setScene = function(key) scene = key end   -- for captures
     local quick = {}
     for i, key in ipairs(QUICK) do quick[i] = { Page.Id(key), key == "size" and "Size" or "Space" } end
     S.VisualEditor(pane, {
@@ -148,7 +149,7 @@ function S.CombatBuilders.actionBars(pane, height)
         end,
         surfaceNote = "Drawn behind every button of the bar.",
         partNote = "These settings apply to every button of the bar.",
-        parts = { { "icon", "Buttons" }, { "cooldown", "Cooldowns" }, { "key", "Key" }, { "count", "Count" }, { "name", "Macro name" } },
+        parts = { { "icon", "Buttons" }, { "cooldown", "Cooldowns" }, { "proc", "Procs" }, { "key", "Key" }, { "count", "Count" }, { "name", "Macro name" } },
         quick = { whole = quick },
         onSelect = function(_, element) if element ~= nil then Page.bar = element end end,
         scenarios = { list = L.SCENES, get = function() return scene end, set = function(key) scene = key end },

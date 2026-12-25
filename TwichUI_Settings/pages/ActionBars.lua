@@ -15,11 +15,18 @@ local CHOICES = {
         { "group", "In a group" }, { "never", "Never (keys still work)" } },
     fade = { { "never", "Never" }, { "mouse", "Unless the pointer is on it" }, { "combat", "Out of combat, unless the pointer is on it" } },
     tooltip = { { "always", "Always" }, { "peace", "Out of combat" }, { "never", "Never" } },
-    frame = { { "forged", "Dark iron" }, { "brass", "Antique brass" }, { "minimal", "Charcoal" }, { "class", "Class color" },
+    frame = { { "forged", "Steel and bronze" }, { "brass", "Riveted bronze" }, { "gilt", "Gilt bronze" }, { "leather", "Leather and bronze" }, { "minimal", "Thin charcoal" }, { "class", "Class color" },
         { "color", "Your own color" }, { "none", "None" } },
     plate = { { "none", "None" }, { "panel", "Dark panel" } },
     numbers = { { "game", "As in the game's options" }, { "on", "Shown" }, { "off", "Hidden" } },
+    global = { { "soft", "Lighter" }, { "same", "Like any other" }, { "none", "Hidden" } },
     range = { { "button", "The whole icon turns red" }, { "key", "Only the key turns red" } },
+    proc = { { "proc", "Flowing light" }, { "ants", "Running edge" }, { "soft", "Soft halo" }, { "pixel", "Clean outline" }, { "none", "Nothing" } },
+    procTint = { { "gold", "Holy gold" }, { "class", "Class color" }, { "color", "Your own color" } },
+    procMotion = { { "moving", "Moving" }, { "breathing", "Breathing" }, { "still", "Still" } },
+    ready = { { "shimmer", "A band of light" }, { "pulse", "A soft flash" }, { "none", "Nothing" } },
+    press = { { "soft", "Gives a little" }, { "strong", "Gives a lot" }, { "none", "Nothing" } },
+    hover = { { "soft", "Soft light" }, { "bright", "Bright light" }, { "none", "Nothing" } },
     outline = { { "OUTLINE", "Outline" }, { "THICKOUTLINE", "Thick outline" }, { "NONE", "None" } },
 }
 
@@ -41,6 +48,12 @@ local function Row(object, key, label, tip, heading, shown)
     elseif spec.color then row = K.Swatch(setting, tip)
     else
         row = K.Dropdown(setting, function()
+            if key == "procSound" then
+                local now = Get(key)
+                local list = { { "none", "No sound" } }
+                for _, choice in ipairs(R:SoundChoices(now ~= "none" and now or nil)) do list[#list + 1] = choice end
+                return list
+            end
             if spec.text then return R.MenuStyle.Fonts.Choices(Get(key), { { "default", "Quiet Forged (default)" } }) end
             if CHOICES[key] then return CHOICES[key] end
             local out = {}
@@ -113,8 +126,26 @@ local function Build()
     Row("icon", "zoom", "Cut the icon's edge (%)", "Icons have a rim of their own; a little is cut away so only TwichUI's shows.")
     Row("icon", "range", "Out of range")
 
+    Row("icon", "hover", "Under the pointer")
+    Row("icon", "press", "When pressed", "Only the picture moves, by key or mouse. The button's size and place never change.")
+
+    K.Header("Procs")
+    local function Proc() return Get("proc") ~= "none" end
+    Row("proc", "proc", "A proc shows as", "When the game lights up a spell. A Reminder or an Action Bar Glow of yours on the same button shows in its place, so you never see two.", "Procs")
+    Row("proc", "procTint", "Color", nil, "Procs", Proc)
+    Row("proc", "procColor", "Your color", nil, "Procs", function() return Proc() and Get("procTint") == "color" end)
+    Row("proc", "procMotion", "Motion", "TwichUI's reduced motion setting always wins.", "Procs", Proc)
+    Row("proc", "procSpeed", "Speed (%)", nil, "Procs", function() return Proc() and Get("procMotion") ~= "still" end)
+    Row("proc", "procSize", "Size (%)", nil, "Procs", Proc)
+    Row("proc", "procOpacity", "Strength (%)", nil, "Procs", Proc)
+    Row("proc", "procThickness", "Thickness", nil, "Procs", function() return Get("proc") == "pixel" end)
+    Row("proc", "procSound", "Sound", "Once for each proc, and never more than once in a second and a half.", "Procs")
+
     K.Header("Cooldowns")
+    Row("cooldown", "ready", "When it ends", "The global cooldown never does this.")
+    Row("cooldown", "readyCharge", "Also when a charge returns", nil, nil, function() return Get("ready") ~= "none" end)
     Row("cooldown", "swipe", "Darkness (%)")
+    Row("cooldown", "global", "Global cooldown", "The short pause after every spell. Lighter, it is never mistaken for a spell's own cooldown.")
     Row("cooldown", "edge", "Bright edge", "A line that runs with the cooldown.")
     Row("cooldown", "numbers", "Numbers", "Seconds counted down on the button.")
 
@@ -132,7 +163,7 @@ end
 K.Page({
     key = "actionBars", name = "Action Bars", nav = "Action Bars", icon = "barGlows", group = "interface", order = 7,
     description = "TwichUI's own action bars: which ones, where and how they look.",
-    keywords = "action bars bar buttons stance pet extra page hide fade mouseover combat size spacing rows keybind hotkey count macro cooldown border frame ellesmere bartender",
+    keywords = "effects proc glow shimmer press sound action bars bar buttons stance pet extra page hide fade mouseover combat size spacing rows keybind hotkey count macro cooldown border frame ellesmere bartender",
     overview = { label = "Action Bars", tip = "TwichUI's own action bars, with your spells and keys as they are.", status = Status },
     when = function() return R.ActionBars ~= nil end,
     build = Build,
