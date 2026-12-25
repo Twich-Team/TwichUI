@@ -206,6 +206,11 @@ function A.Choose(provider)
     end
     local addon, name = A.OtherProvider()
     if addon == ELLESMERE then
+        local able, why = L.Available()   -- never take the bars someone has for some that can't start here
+        if not able then
+            R.Print("TwichUI's action bars can't start on this client (%s), so EllesmereUI's stay on.", why)
+            return true
+        end
         Dialog("TWICHUI_BARS_TAKE", "Use TwichUI's action bars?\n\nThis turns off EllesmereUI's Action Bars addon for this character and reloads your UI. That addon also draws an experience bar, micro menu and bag bar: the game's own come back in their place. The rest of EllesmereUI stays, its settings are not changed, and you can go back at any time.",
             "Switch and reload", TakeFromEllesmere)
         return true

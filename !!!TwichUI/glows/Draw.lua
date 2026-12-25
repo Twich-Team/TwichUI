@@ -277,13 +277,19 @@ local function Before(a, b)
     return a < b
 end
 
+-- Of several owners, the one whose look shows. owners = { [owner] = anything }
+function D.First(owners)
+    local best
+    for owner in pairs(owners) do
+        if not best or Before(owner, best) then best = owner end
+    end
+    return best
+end
+
 local function Winner(button)
     local list = requests[button]
     if not list then return nil end
-    local best
-    for owner in pairs(list) do
-        if not best or Before(owner, best) then best = owner end
-    end
+    local best = D.First(list)
     return best, best and list[best]
 end
 

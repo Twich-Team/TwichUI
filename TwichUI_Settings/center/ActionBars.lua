@@ -120,6 +120,7 @@ end
 local NAMES = { icon = "Buttons", cooldown = "Cooldowns", proc = "Procs", key = "Key", count = "Count", name = "Macro name", background = "Behind the bar" }
 -- what a word processor keeps in its toolbar; the rest stays beside the canvas
 local TOOL = { font = "text", outline = "text" }
+for _, label in ipairs({ "key", "count", "name" }) do TOOL[label .. "Font"], TOOL[label .. "Outline"] = "text", "text" end
 local QUICK = { "size", "spacing" }
 
 function S.CombatBuilders.actionBars(pane, height)
@@ -209,7 +210,17 @@ function S.CombatBuilders.actionBars(pane, height)
     local back = U.Button(pane, "Use the shared look", 208, height + 32, 190, function()
         Write(function() A.UseShared(Page.bar) end)
     end, "secondary", 28)
-    U.OnRefresh(pane, function() back:SetShown(not Shared() and A.Overrides(Page.bar) > 0) end)
+    -- what one reset takes with it is said on the button: this bar, or the look they share
+    local reset = U.Button(pane, "", 406, height + 32, 220, function()
+        local id = Page.bar
+        local text = Shared() and "Put the look every bar shares back to how it shipped? A bar's own look, its shape and your keys stay."
+            or ("Put the look and shape of %s back to how they shipped? Its place, your spells and keys stay."):format(A.byId[id].name)
+        R.Interact.Confirm("TWICHUI_ACTION_BAR_RESET", text, function() Write(function() A.Reset(id) end) end, { accept = "Reset" })
+    end, "secondary", 28)
+    U.OnRefresh(pane, function()
+        back:SetShown(not Shared() and A.Overrides(Page.bar) > 0)
+        reset:SetText(Shared() and "Reset the shared look" or "Reset this bar")
+    end)
 end
 
 S.Register("actionBars", function(w)

@@ -38,10 +38,12 @@ end
 ---------------------------------------------------------------------------
 -- Lettering
 ---------------------------------------------------------------------------
-local function Face(v)
+local function Face(v, label)
     local own = D.Font(D.Tokens.typography.gameplayValue.font)
-    if v.font == "default" or not (R.MenuStyle and R.MenuStyle.Fonts) then return own end
-    return (R.MenuStyle.Fonts.Resolve(v.font, own)) or own
+    local chosen = label and v[label .. "Font"] or "bar"
+    if chosen == "bar" then chosen = v.font end
+    if chosen == "default" or not (R.MenuStyle and R.MenuStyle.Fonts) then return own end
+    return (R.MenuStyle.Fonts.Resolve(chosen, own)) or own
 end
 -- where a corner's lettering sits: a direction inwards and a side to line up with
 local SIDE = { TOPLEFT = { 1, -1, "LEFT" }, TOP = { 0, -1, "CENTER" }, TOPRIGHT = { -1, -1, "RIGHT" }, CENTER = { 0, 0, "CENTER" },
@@ -53,8 +55,10 @@ local function Letter(v, label, design)
     local side = SIDE[corner]
     local clear = v.frame == "none" and 2 or math.ceil(v.size * INSET)   -- off the metal, on the icon
     local r, g, b = Rgb(v[label .. "Color"])
-    return { font = { font = Face(v), size = points, flags = v.outline == "NONE" and "" or v.outline }, color = { r, g, b },
-        position = { anchor = corner, relAnchor = corner, offsetX = side[1] * clear, offsetY = side[2] * (clear - 1) }, justifyH = side[3] }
+    local outline = v[label .. "Outline"]
+    if outline == "bar" then outline = v.outline end
+    return { font = { font = Face(v, label), size = points, flags = outline == "NONE" and "" or outline }, color = { r, g, b },
+        position = { anchor = corner, relAnchor = corner, offsetX = side[1] * clear + v[label .. "X"], offsetY = side[2] * (clear - 1) + v[label .. "Y"] }, justifyH = side[3] }
 end
 function K.Text(v)
     local design = D.Tokens.typography.gameplayValue.size
@@ -256,7 +260,7 @@ local STOOD = 0.35   -- how far through a sample cooldown stands
 K.SCENES = {
     { "idle", "Ready" }, { "cooldown", "On cooldown" }, { "global", "Global cooldown" }, { "active", "In use" },
     { "pressed", "Pressed" }, { "proc", "Proc" }, { "ready", "Cooldown just ended" }, { "range", "Out of range" }, { "power", "Not enough power" }, { "unusable", "Not usable" },
-    { "charges", "Charges, stacks and items" }, { "empty", "Empty slots" },
+    { "charges", "Charges, stacks and items" }, { "page", "Another page" }, { "empty", "Empty slots" },
 }
 local function Pose(cell, v, scene, n)
     local icon = cell.icon
@@ -291,11 +295,16 @@ end
 local SAMPLE_KEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" }
 -- What the player has there, read without a change to anything; a stand-in where the slot is empty.
 local STANDINS = { 135940, 135907, 135924, 135987, 136207, 135871, 135915, 135953, 136090, 135981, 135898, 136149 }
-local function Held(bar, n)
+local function Held(bar, n, scene)
     local Small = R.ActionBarSmall
     if bar.kind then return Small and Small.Icon(bar.kind, n) or nil end
     local record = R.ActionButtons.Get(bar.id .. "." .. n)
     local slot = record and R.ActionButtons.Slot(record) or (bar.page - 1) * R.ActionBars.PER_BAR + n
+    -- what the first bar turns to: the bar chosen for a held key, else the first stance or form page
+    if scene == "page" and bar.pages then
+        local other = R.ActionBars.byId[R.ActionBars.Get(bar.id, "turnShift")]
+        slot = ((other and other.page or 7) - 1) * R.ActionBars.PER_BAR + n
+    end
     local art = C_ActionBar and C_ActionBar.GetActionTexture and C_ActionBar.GetActionTexture(slot)
     if issecretvalue and issecretvalue(art) then art = nil end
     return art
@@ -330,7 +339,7 @@ function K.Sample(parent, id, full)
                 cell:SetSize(v.size, v.size)
                 cell:ClearAllPoints()
                 cell:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-                local art = Held(bar, n) or full and STANDINS[n] or nil
+                local art = Held(bar, n, scene) or full and STANDINS[scene == "page" and #STANDINS + 1 - n or n] or nil
                 if scene == "empty" and n % 2 == 0 then art = nil end
                 cell.icon:SetTexture(art)
                 cell.icon:SetShown(art ~= nil)

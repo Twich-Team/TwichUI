@@ -48,7 +48,8 @@ without). Shape, keys and visibility belong to each bar and are never shared. Th
 - A press and a light move the icon or a frame of TwichUI's over it, never the button. Reduced motion keeps the proc
   (still) and turns the band of light into a flash.
 - Client animation groups only, made when first needed. No `OnUpdate`. Stopping the bars releases everything.
-- Not built: charges lost, and resource or execute hints, because those numbers can be hidden in a fight.
+- Left out on purpose: icon masks other than the crop, and color gradients on frames (the sockets are finished art, and
+  a mask would cut them); a second scale beside the button size, which would blur text; charges lost, and resource or execute hints, because those numbers can be hidden in a fight.
 - The sockets come from `tools/make_action_socket_art.py`. The Design Studio has no pressed or active socket for them, and
   no text shadow token. The page itself has no painting of its own yet and borrows `reminderShow`: wanted is a 64 and
   32 px forged button in the style of the other settings paintings, distinct from Action Bar Glows' leather strip.
@@ -75,8 +76,11 @@ configured again when something the library draws has changed, which halved the 
 - Our bars are built and verified before the game's are put away. On any failure the game's bars and keys return.
 - Ways back: Interface ownership, its Suspend switch, or `/tui bars off`. The bars return at once; a reload clears the rest.
 - A bar that is away takes no clicks, and its keys still work. A dimmed bar does take the pointer: that is what wakes it.
-- Possess, vehicle and totem bars, the extra action button, the micro menu, bags and experience bars are never touched.
-
+- Possess, override and totem bars, the extra action and zone ability buttons, the micro menu, bags and experience bars are
+  the game's own frames and never touched. The button that leaves a vehicle or lands a flight early is a child of the
+  game's main bar: `Takeover.lua` keeps it visible, clickable and above TwichUI's bars.
+- TwichUI's buttons answer the self-cast and focus-cast keys and mouseover casting as the game's do (`Library.lua`).
+- Only the first bar shows its empty slots unless told otherwise, so a new character sees one tidy row.
 - The first bar can show another bar's actions while Shift, Ctrl or Alt is held or with a friendly target: the game's own
   state driver turns the page (`S.Pages`), after a vehicle's bar and before the player's page and stances.
 
@@ -100,5 +104,6 @@ where one is missing. LibButtonGlow is not bundled, so `Effects.lua` draws procs
 
 ## Checks
 
-`./tests/run.sh development action-bars`; `bash tools/simlab/actionbars.sh` (the real library over Blizzard's action bars,
+`./tests/run.sh development action-bars`; the Developer Lab's Action Bars scenarios (pages, glow owners, cooldowns, broken
+setups), in the game or with `./tests/run.sh development devlab`; `bash tools/simlab/actionbars.sh` (the real library over Blizzard's action bars,
 with stand-ins it lists for what the simulator lacks).

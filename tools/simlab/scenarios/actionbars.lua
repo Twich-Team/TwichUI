@@ -61,6 +61,15 @@ Lab.Step("the first bar", function()
     Check("state", "header on screen", true, S.headers.bar1:IsVisible())
     Check("state", "native bar see-through", 0, MainActionBar:GetAlpha())
     Check("state", "native bar 2 off screen", false, MultiBarBottomLeft:IsVisible())
+    local exit = MainMenuBarVehicleLeaveButton
+    if exit then
+        exit:Show()
+        Check("state", "the way out of a vehicle stays", true, exit:IsVisible() and exit:IsMouseEnabled() and exit:GetEffectiveAlpha() > 0.9)
+        exit:Hide()
+    end
+    for _, cast in ipairs({ "checkselfcast", "checkfocuscast", "checkmouseovercast" }) do
+        Check("construct", cast, true, record.button:GetAttribute(cast))
+    end
     for i = 1, 12 do
         local a = B.Action(B.Get("bar1." .. i))
         Lab.Say("slot", i, a and a.kind or "empty", a and tostring(a.name) or "")
@@ -86,6 +95,19 @@ Lab.Step("settings", function()
     A.Set("bar1", "empties", true)
     A.Set("bar1", "size", 40)
 end)
+
+-- What a new character sees: nothing chosen but TwichUI's bars.
+if view == "default" then
+    Lab.Step("as shipped", function()
+        Check("state", "nothing of its own", 0, A.Overrides("bar1") + A.Overrides("bar2"))
+        Check("state", "bar 2 hides its empty slots", false, A.Get("bar2", "empties"))
+        Lab.Settle(1)
+        CloseSpecialWindows()   -- the welcome window
+        Lab.Settle(0.3)
+    end)
+    Lab.Finish()
+    return
+end
 
 Lab.Step("every kind of bar", function()
     A.Set("bar9", "enabled", "on")

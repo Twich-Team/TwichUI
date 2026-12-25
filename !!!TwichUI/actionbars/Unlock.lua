@@ -36,6 +36,7 @@ for _, bar in ipairs(A.BARS) do
         fields = {
             Number(id, "size", "Button size"), Number(id, "spacing", "Spacing"),
             Number(id, "buttons", "Buttons"), Number(id, "perLine", "Buttons per row"),
+            Number(id, "opacity", "Opacity", 5),
             { key = "empties", label = "Show empty slots", kind = "toggle", default = A.Default(id, "empties"),
                 get = function() return A.Get(id, "empties") end, set = function(v) A.Set(id, "empties", v) end },
         },

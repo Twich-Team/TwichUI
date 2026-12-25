@@ -165,12 +165,14 @@ end
 -- Whether a button's own cooldown runs, not the global one. The game keeps both answers readable in a fight, and vouches
 -- for the second only while it is telling us that cooldowns changed.
 local cooling, global = {}, {}
-local function Cooling(record)   -- its own cooldown runs, the global one does
-    local slot = B.Slot(record)
-    local info = slot and C_ActionBar.GetActionCooldown(slot)
+function E.Cooling(info)   -- its own cooldown runs, the global one does
     if type(info) ~= "table" or Plain(info.isActive) ~= true then return false, false end
     local shared = Plain(info.isOnGCD) == true
     return not shared, shared
+end
+local function Cooling(record)
+    local slot = B.Slot(record)
+    return E.Cooling(slot and C_ActionBar.GetActionCooldown(slot) or nil)
 end
 local function Ended(record)
     if record.button:IsVisible() then Ready(record.button, Setting(record.bar)) end

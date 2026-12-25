@@ -209,6 +209,10 @@ R:SetEnabled("actionBars", false)
 Said()
 
 loaded.EllesmereUIActionBars = true
+available = false
+A.Choose("twichui")
+Check(not dialog and #addons == 0 and printed[#printed]:find("can't start", 1, true), "EllesmereUI's bars are never given up for some that can't start")
+available = true
 A.Choose("twichui")
 Check(dialog and #addons == 0 and not R:Enabled("actionBars"), "EllesmereUI's bars are only turned off by the player's click")
 dialog.OnAccept()
@@ -280,4 +284,36 @@ Load("Library.lua")
 local L = R.ActionBarLibrary
 Check(L.ShortKey("SHIFT-1") == "S1" and L.ShortKey("CTRL-ALT-MOUSEWHEELUP") == "CAWU" and L.ShortKey("BUTTON4") == "M4" and L.ShortKey(nil) == nil, "keys are shortened")
 Check(L.Available() == false, "without the library there is nothing to use")
+local given = {}
+LibStub = function() return { CreateButton = function() return { SetAttribute = function(_, name, value) given[name] = value end } end } end
+L.Create("TwichTest", 1, {}, "ACTIONBUTTON1")
+Check(given.checkselfcast and given.checkfocuscast and given.checkmouseovercast, "self-cast, focus-cast and mouseover casting work as on the game's buttons")
+LibStub = nil
+
+---------------------------------------------------------------------------
+-- The game's bars put away: the way out of a vehicle or a flight is a child of the main one and has to stay
+---------------------------------------------------------------------------
+local function Native(parent, ...)
+  local f = { alpha = 1, mouse = true, parent = parent, strata = "MEDIUM", kids = { ... } }
+  function f:GetAlpha() return self.alpha end function f:SetAlpha(a) self.alpha = a end
+  function f:GetParent() return self.parent end function f:SetParent(p) self.parent = p end
+  function f:IsMouseEnabled() return self.mouse end function f:EnableMouse(on) self.mouse = on end
+  function f:GetFrameStrata() return self.strata end function f:SetFrameStrata(s) self.strata = s end
+  function f:SetIgnoreParentAlpha(on) self.own = on end
+  function f:GetChildren() return unpack(self.kids) end function f:HookScript() end
+  function f:SetAllPoints() end function f:Hide() end
+  return f
+end
+CreateFrame = function() return Native() end
+local arrow = Native()
+MainMenuBarVehicleLeaveButton = Native()
+MainActionBar, MultiBarBottomLeft = Native(UIParent, arrow, MainMenuBarVehicleLeaveButton), Native(UIParent)
+Load("Takeover.lua")
+local T, exit = R.ActionBarTakeover, MainMenuBarVehicleLeaveButton
+combat = true
+Check(not T.Hide() and MainActionBar.alpha == 1, "nothing is put away in combat")
+combat = false
+Check(T.Hide() and MainActionBar.alpha == 0 and not arrow.mouse and MultiBarBottomLeft.parent ~= UIParent, "the game's bars go")
+Check(exit.own and exit.mouse and exit.strata == "HIGH", "the way out of a vehicle stays, over our bars")
+Check(T.Restore() and MainActionBar.alpha == 1 and arrow.mouse and MultiBarBottomLeft.parent == UIParent and not exit.own and exit.strata == "MEDIUM", "all of it comes back as it was")
 print("test_action_bars: " .. checks .. " checks PASSED")

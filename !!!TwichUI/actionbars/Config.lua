@@ -64,15 +64,18 @@ local S = {
     growUp = Flag(false),                             -- the next row goes above
     growLeft = Flag(false),                           -- the first button is the rightmost
     show = One("always", { "always", "combat", "peace", "target", "group", "never" }),
+    layer = One("medium", { "low", "medium", "high" }),   -- which of TwichUI's and other addons' frames it lies over
     -- the first bar only: another bar's actions while a key is held, or with a friendly target
     turnShift = One("none", TURNS), turnCtrl = One("none", TURNS), turnAlt = One("none", TURNS), turnFriend = One("none", TURNS),
     -- the shared look
     size = Range(40, 24, 64, true),                   -- a button's width and height
     spacing = Range(4, 0, 16, true),
-    empties = Flag(true, true),                       -- show the empty slots
+    empties = Flag(false, true),                      -- show the empty slots; the first bar does unless told otherwise
     opacity = Range(100, 10, 100, true),
     fade = One("never", { "never", "mouse", "combat" }, true),   -- when it dims to restOpacity
     restOpacity = Range(0, 0, 90, true),
+    fadeWait = One("short", { "short", "medium", "long" }, true),   -- how long it stays after the pointer left
+    fadeSpeed = One("soft", { "quick", "soft", "slow" }, true),
     tooltip = One("always", { "always", "peace", "never" }, true),
     frame = One("forged", { "forged", "brass", "gilt", "leather", "minimal", "class", "color", "none" }, true),
     frameColor = Color("ffc3a16a"),
@@ -112,14 +115,17 @@ for label, d in pairs({ key = { true, "TOPRIGHT", "ffd8cfbc" }, count = { true, 
     S[label .. "Size"] = Range(100, 60, 160, true)
     S[label .. "Color"] = Color(d[3])
     S[label .. "Corner"] = One(d[2], CORNERS, true)
+    S[label .. "X"], S[label .. "Y"] = Range(0, -16, 16, true), Range(0, -16, 16, true)   -- from that corner
+    S[label .. "Font"] = { default = "bar", text = true, shared = true }                  -- "bar": the bar's font and outline
+    S[label .. "Outline"] = One("bar", { "bar", "OUTLINE", "THICKOUTLINE", "NONE" }, true)
 end
 A.SETTINGS = S
 A.SHARED = "all"
 
 -- The two side bars stand upright, as the game's do; stance and pet buttons are small.
-local OWN = { bar4 = { perLine = 1 }, bar5 = { perLine = 1 }, bar9 = { enabled = "off" }, bar10 = { enabled = "off" },
-    stance = { size = 32, buttons = 10, perLine = 10, nameShow = false, empties = false },
-    pet = { size = 32, buttons = 10, perLine = 10, nameShow = false, empties = false } }
+local OWN = { bar1 = { empties = true }, bar4 = { perLine = 1 }, bar5 = { perLine = 1 }, bar9 = { enabled = "off" }, bar10 = { enabled = "off" },
+    stance = { size = 32, buttons = 10, perLine = 10, nameShow = false },
+    pet = { size = 32, buttons = 10, perLine = 10, nameShow = false } }
 
 local function Known(id) return id == A.SHARED or A.byId[id] ~= nil end
 

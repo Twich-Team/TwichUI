@@ -10,7 +10,8 @@ local A, B, S = R.ActionBars, R.ActionButtons, R.ActionBarFrames
 local F = {}
 R.ActionBarFade = F
 
-local IN, OUT, LINGER = 0.12, 0.35, 0.25   -- seconds
+local IN = 0.12   -- seconds
+local OUT, LINGER = { quick = 0.15, soft = 0.35, slow = 1 }, { short = 0.25, medium = 1, long = 3 }
 local bars, held, listening = {}, false, false
 
 local function Reduced() return not R.Look.Motion.Enabled() end
@@ -29,7 +30,7 @@ local function Settle(state, now)
     if now or Reduced() or math.abs(from - target) < 0.01 or not state.header:IsVisible() then return end
     state.anim:SetFromAlpha(from)
     state.anim:SetToAlpha(target)
-    state.anim:SetDuration(target > from and IN or OUT)
+    state.anim:SetDuration(target > from and IN or state.out)
     state.group:Play()
 end
 
@@ -40,7 +41,7 @@ local function Look(state)
     if over then
         state.over = true
         state.waiting = true
-        C_Timer.After(LINGER, state.look)
+        C_Timer.After(state.linger, state.look)
     else state.over = false end
     Settle(state)
 end
@@ -56,7 +57,7 @@ local function OnLeave(self)
     local state = record and bars[record.bar]
     if not state or state.mode == "never" or state.waiting then return end
     state.waiting = true
-    C_Timer.After(LINGER, state.look)
+    C_Timer.After(state.linger, state.look)
 end
 
 local function OnCombat(event)
@@ -90,6 +91,7 @@ function F.Apply(id)
     end
     state.mode, state.full = A.Get(id, "fade"), A.Get(id, "opacity") / 100
     state.rest = math.min(state.full, A.Get(id, "restOpacity") / 100)
+    state.out, state.linger = OUT[A.Get(id, "fadeSpeed")], LINGER[A.Get(id, "fadeWait")]
     Settle(state, true)
     local any = false
     for _, one in pairs(bars) do any = any or one.mode == "combat" end

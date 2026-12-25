@@ -68,6 +68,8 @@ local function Hotkey(self) return L.ShortKey((GetBindingKey(self.config.keyBoun
 
 function L.Create(name, index, header, command)
     local button = Lib():CreateButton(index, name, header, { keyBoundTarget = command, keyBoundClickButton = L.CLICK })
+    -- the game's own buttons answer the self-cast and focus-cast keys and mouseover casting; the library's leave it to us
+    for _, cast in ipairs({ "checkselfcast", "checkfocuscast", "checkmouseovercast" }) do button:SetAttribute(cast, true) end
     button.GetHotkey = Hotkey
     button.MasqueSkinned = true   -- the library's word for "someone else draws the art": Look.lua does
     return button

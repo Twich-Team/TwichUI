@@ -10,10 +10,14 @@ local function Get(key) return A().Get(Page.bar, key) end
 
 local CORNER_NAMES = { TOPLEFT = "Top left", TOP = "Top", TOPRIGHT = "Top right", CENTER = "Middle", BOTTOMLEFT = "Bottom left",
     BOTTOM = "Bottom", BOTTOMRIGHT = "Bottom right" }
+local OUTLINES = { bar = "The bar's outline", OUTLINE = "Outline", THICKOUTLINE = "Thick outline", NONE = "None" }
 local CHOICES = {
     show = { { "always", "Always" }, { "combat", "In combat" }, { "peace", "Out of combat" }, { "target", "With a target" },
         { "group", "In a group" }, { "never", "Never (keys still work)" } },
     fade = { { "never", "Never" }, { "mouse", "Unless the pointer is on it" }, { "combat", "Out of combat, unless the pointer is on it" } },
+    fadeWait = { { "short", "At once" }, { "medium", "After a second" }, { "long", "After three seconds" } },
+    fadeSpeed = { { "quick", "Quickly" }, { "soft", "Softly" }, { "slow", "Slowly" } },
+    layer = { { "low", "Below most things" }, { "medium", "As usual" }, { "high", "Above most things" } },
     tooltip = { { "always", "Always" }, { "peace", "Out of combat" }, { "never", "Never" } },
     frame = { { "forged", "Steel and bronze" }, { "brass", "Riveted bronze" }, { "gilt", "Gilt bronze" }, { "leather", "Leather and bronze" }, { "minimal", "Thin charcoal" }, { "class", "Class color" },
         { "color", "Your own color" }, { "none", "None" } },
@@ -54,12 +58,15 @@ local function Row(object, key, label, tip, heading, shown)
                 for _, choice in ipairs(R:SoundChoices(now ~= "none" and now or nil)) do list[#list + 1] = choice end
                 return list
             end
-            if spec.text then return R.MenuStyle.Fonts.Choices(Get(key), { { "default", "Quiet Forged (default)" } }) end
+            if spec.text then
+                local first = spec.default == "bar" and { "bar", "The bar's font" } or { "default", "Quiet Forged (default)" }
+                return R.MenuStyle.Fonts.Choices(Get(key), { first })
+            end
             if CHOICES[key] then return CHOICES[key] end
             local out = {}
             for i, value in ipairs(spec.values) do
                 local other = A().byId[value]
-                out[i] = { value, CORNER_NAMES[value] or other and other.name or "Its own" }
+                out[i] = { value, CORNER_NAMES[value] or OUTLINES[value] or other and other.name or "Its own" }
             end
             return out
         end, tip)
@@ -111,6 +118,8 @@ local function Build()
     Row("whole", "show", "On screen", "The game itself shows and hides the bar, so this works in a fight. A bar that is away takes no clicks; its keys keep working.", "When it shows")
     Row("whole", "fade", "Dim it", "A dimmed bar comes back when the pointer reaches it. Its keys always work.", "When it shows")
     Row("whole", "restOpacity", "Opacity while dimmed (%)", "0 makes it invisible until it is needed.", "When it shows", function() return Get("fade") ~= "never" end)
+    Row("whole", "fadeWait", "Dims again", nil, "When it shows", function() return Get("fade") ~= "never" end)
+    Row("whole", "fadeSpeed", "Dims", nil, "When it shows", function() return Get("fade") ~= "never" end)
     Row("whole", "opacity", "Opacity (%)", nil, "When it shows")
     Row("whole", "tooltip", "Tooltips", nil, "When it shows")
     Row("whole", "empties", "Show empty slots", "Off, an empty slot also lets clicks through to the world. It comes back while you carry a spell or item.", "When it shows")
@@ -126,6 +135,7 @@ local function Build()
     Row("whole", "turnCtrl", "While Ctrl is held", turned, "Another bar's actions", First)
     Row("whole", "turnAlt", "While Alt is held", turned, "Another bar's actions", First)
     Row("whole", "turnFriend", "With a friendly target", "For healing on the same keys as harm.", "Another bar's actions", First)
+    Row("whole", "layer", "Layer", "Where the bar lies when something else is in the same place.", "Shape")
     Row("whole", "font", "Font", "Used for keys, counts, names and cooldown numbers of TwichUI's own.", "Text")
     Row("whole", "outline", "Text outline", nil, "Text")
 
@@ -175,6 +185,10 @@ local function Build()
         Row(object, object .. "Size", name .. " size (%)", nil, nil, On)
         Row(object, object .. "Color", name .. " color", nil, nil, On)
         Row(object, object .. "Corner", name .. " place", nil, nil, On)
+        Row(object, object .. "X", name .. " right or left", nil, nil, On)
+        Row(object, object .. "Y", name .. " up or down", nil, nil, On)
+        Row(object, object .. "Font", name .. " font", nil, nil, On)
+        Row(object, object .. "Outline", name .. " outline", nil, nil, On)
     end
 end
 

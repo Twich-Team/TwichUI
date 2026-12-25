@@ -31,10 +31,10 @@ S.CONDITION = CONDITION
 
 -- The player's own turns come after a vehicle's bar and before everything else, a held key before a friendly target.
 local TURNS = { { "turnShift", "[mod:shift]" }, { "turnCtrl", "[mod:ctrl]" }, { "turnAlt", "[mod:alt]" }, { "turnFriend", "[@target,help,nodead]" } }
-function S.Pages()
+function S.Pages(chosen)   -- chosen: other turns than the player's, for the Developer Lab
     local turns = {}
     for _, turn in ipairs(TURNS) do
-        local other = A.byId[A.Get("bar1", turn[1])]
+        local other = A.byId[chosen and (chosen[turn[1]] or "none") or A.Get("bar1", turn[1])]
         if other then turns[#turns + 1] = ("%s %d; "):format(turn[2], other.page) end
     end
     return SPECIAL .. table.concat(turns) .. CONDITION:sub(#SPECIAL + 1)
@@ -146,6 +146,7 @@ local function LayoutBar(id)
     local v = A.Trim(id, A.Values(id))
     local x, y = A.Position(id)
     header:SetSize(A.Footprint(v))
+    header:SetFrameStrata(v.layer:upper())
     header:ClearAllPoints()
     header:SetPoint("CENTER", UIParent, "CENTER", x, y)
     if bar.pages then

@@ -5,8 +5,10 @@
 --     the game never has a protected call refused because of TwichUI.
 --   * The main bar keeps its place in the game's own chain (vehicles and special bars switch through it) and is only
 --     made see-through and deaf to the mouse. The game shows it again by itself, so its opacity is repeated then.
---   * The possess and vehicle bars, the extra action button, the micro menu, the bags and the experience bar are never
---     touched.
+--   * The button that leaves a vehicle or lands a flight early is a child of the main bar. It stays the game's, and stays
+--     visible and clickable, over TwichUI's bars.
+--   * The possess, override and totem bars, the extra action and zone ability buttons, the micro menu, the bags and the
+--     experience bar are frames of their own and never touched.
 
 local R = TwichUI
 local T = { hidden = false }
@@ -29,10 +31,20 @@ local function Deafen(frame)
     mice[frame] = true
     frame:EnableMouse(false)
 end
--- A frame and everything in it. The pager's arrows are nested in the main bar.
+-- A frame and everything in it but the way out of a vehicle. The pager's arrows are nested in the main bar.
 local function DeafenAll(frame)
+    if frame == MainMenuBarVehicleLeaveButton then return end
     Deafen(frame)
     for _, child in ipairs({ frame:GetChildren() }) do DeafenAll(child) end
+end
+
+local strata
+local function KeepExit(on)
+    local exit = MainMenuBarVehicleLeaveButton
+    if not exit then return end
+    if on then strata = exit:GetFrameStrata() end
+    exit:SetIgnoreParentAlpha(on)
+    exit:SetFrameStrata(on and "HIGH" or strata or "MEDIUM")
 end
 
 local hooked = false
@@ -47,6 +59,7 @@ function T.Hide()
         if frame and bar.pages then
             opacity = frame:GetAlpha()
             DeafenAll(frame)
+            KeepExit(true)
             frame:SetAlpha(0)
             if not hooked then
                 hooked = true
@@ -70,5 +83,6 @@ function T.Restore()
     wipe(mice)
     local main = _G[R.ActionBars.BARS[1].native]
     if main then main:SetAlpha(opacity or 1) end
+    KeepExit(false)
     return true
 end
