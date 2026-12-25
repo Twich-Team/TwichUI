@@ -22,6 +22,7 @@ end
 c.C_Timer = { NewTicker = function() return { Cancel = function() end } end, After = function() end }
 c.UIParent = Stub(); c.PlayerFrame = Stub()
 c.CreateFrame = function(kind, name, parent, tpl)
+  if kind == "Frame" and not name then w.frame = Stub({ SetScript = function(s, _, fn) s.fn = fn end }); return w.frame end
   if kind == "AuraContainer" then
     if not w.supported then w.tries = (w.tries or 0) + 1; error("unknown frame type") end
     local f = Stub({ tpl = tpl })
@@ -51,5 +52,7 @@ w.supported = false; w.containers = {}; R.EchoesSlots.Refresh()
 Load("echoes/Slots.lua"); X = R.EchoesSlots
 R.EchoesConfig.Set("slotDisplay", true); X.Refresh(); X.Refresh()
 Check(X.status == "unsupported" and w.tries == 1, "a refused build is tried once, not on every group change")
+w.frame.fn(w.frame, "PLAYER_REGEN_ENABLED"); w.frame.fn(w.frame, "PLAYER_REGEN_ENABLED")
+Check(w.tries == 2, "the end of a fight allows exactly one more try")
 if failures > 0 then print(failures .. " FAILED of " .. checks) os.exit(1) end
 print("ECHOES SLOTS TESTS PASSED (" .. checks .. " checks)")
