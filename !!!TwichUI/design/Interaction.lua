@@ -1032,3 +1032,91 @@ function C.ResizeGrip(ctx, parent, change)
     b:SetScript("OnMouseUp",function() edge(false); if change then change(false) end end); b:HookScript("OnHide",function() edge(false); if change then change(false) end end)
     return b
 end
+
+-- A button that takes the next key or mouse button pressed on it, shown chosen while it listens. options.read(input)
+-- names the key (nil leaves it listening), options.set(key) takes it, options.done() hears that nothing was taken, and
+-- options.blocked() may refuse to start. SetKey(key) shows the current one; Cancel() stops listening.
+function C.KeyCapture(ctx, parent, width, options)
+    local b, listening, current
+    local function Label() b:SetLabel(listening and "Press a key (Escape cancels)" or current or "Set key") end
+    local function Stop()
+        listening = false
+        b:EnableKeyboard(false); b:EnableMouseWheel(false); b:SetSelected(false); Label()
+    end
+    local function Take(input)
+        local key = options.read(input)
+        if not key then return end
+        Stop(); options.set(key)
+        return true
+    end
+    local function Cancel() if listening then Stop(); if options.done then options.done() end end end
+    b = C.Button(ctx, parent, "Set key", width, "secondary")
+    b:RegisterForClicks("AnyUp")
+    b:SetScript("OnClick", function(_, button)
+        if listening then
+            if not Take(button) then Cancel() end
+        elseif button == "LeftButton" and not (options.blocked and options.blocked()) then
+            listening = true
+            b:SetPropagateKeyboardInput(false)
+            b:EnableKeyboard(true); b:EnableMouseWheel(true); b:SetSelected(true); Label()
+        end
+    end)
+    b:SetScript("OnKeyDown", function(_, key)
+        if not listening then return end
+        if key == "ESCAPE" then Cancel() else Take(key) end
+    end)
+    b:SetScript("OnMouseWheel", function(_, delta) if listening then Take(delta > 0 and "up" or "down") end end)
+    b:EnableKeyboard(false); b:EnableMouseWheel(false)
+    b:HookScript("OnHide", function() if listening then Stop() end end)
+    function b:SetKey(key) current = key; if not listening then Label() end end
+    b.Cancel = Cancel
+    return b
+end
+
+-- Several lines of text on the single-line field's own surface. The EditBox is .input; change(text, user) hears edits.
+-- The text scrolls inside the box, which keeps its size.
+function C.TextArea(ctx, parent, width, height, value, change, hint)
+    local f = C.Frame(ctx, "Frame", parent); f:SetSize(width, height); f:EnableMouse(true)
+    local skin = C.Nine(ctx, f, "Controls/text_field", 8)
+    local scroll = C.Frame(ctx, "ScrollFrame", f)
+    scroll:SetPoint("TOPLEFT", 10, -7); scroll:SetPoint("BOTTOMRIGHT", -10, 7)
+    local input = C.Frame(ctx, "EditBox", scroll)
+    input:SetMultiLine(true); input:SetAutoFocus(false); input:SetWidth(width - 20); input:SetHeight(height - 14)
+    input:SetMaxLetters(1000); input:SetJustifyH("LEFT")
+    scroll:SetScrollChild(input)
+    local words = C.Text(ctx, f, "body", hint or "", "supportText")
+    words:SetPoint("TOPLEFT", 10, -7); words:SetPoint("RIGHT", -10, 0); words:SetJustifyH("LEFT"); words:SetWordWrap(true)
+    local over, focused, asset = false, false, "Controls/text_field"
+    local function Paint()
+        local enabled = not input.IsEnabled or input:IsEnabled()
+        local state = not enabled and "disabled" or focused and "focus" or over and "hover" or nil
+        local key = "Controls/text_field" .. (state and ("_" .. state) or "")
+        if key ~= asset then asset = key; skin:SetArt(key) end
+        input:SetTextColor(ctx:Color(enabled and "bodyText" or "disabledForeground"))
+        words:SetShown(input:GetText() == "" and not focused)
+    end
+    local function Scroll(to)
+        local most = math.max(0, input:GetHeight() - scroll:GetHeight())
+        scroll:SetVerticalScroll(math.max(0, math.min(most, to)))
+    end
+    input:SetScript("OnTextChanged", function(self, user) Paint(); if change then change(self:GetText(), user) end end)
+    input:SetScript("OnCursorChanged", function(_, _, y, _, lineHeight)
+        local top, seen = scroll:GetVerticalScroll(), scroll:GetHeight()
+        if -y < top then Scroll(-y) elseif -y + lineHeight > top + seen then Scroll(-y + lineHeight - seen) end
+    end)
+    scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseWheel", function(_, delta) Scroll(scroll:GetVerticalScroll() - delta * 16) end)
+    input:SetScript("OnEscapePressed", input.ClearFocus)
+    input:HookScript("OnEditFocusGained", function() focused = true; Paint() end)
+    input:HookScript("OnEditFocusLost", function() focused = false; Paint() end)
+    for _, target in ipairs({ f, input }) do
+        target:HookScript("OnEnter", function() over = true; Paint() end)
+        target:HookScript("OnLeave", function() over = false; Paint() end)
+    end
+    f:SetScript("OnMouseDown", function() input:SetFocus() end)
+    f:HookScript("OnHide", function() over, focused = false, false; input:ClearFocus(); Paint() end)
+    ctx:Bind(f, function() ctx:Font(input, "body"); Paint() end)
+    input:SetText(value or "")
+    f.input = input
+    return f
+end

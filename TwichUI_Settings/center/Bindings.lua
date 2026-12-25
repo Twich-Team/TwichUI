@@ -1,7 +1,5 @@
 -- Settings Center: Key bindings. The list on the left, the chosen binding's editor on the right. bindings/ owns what is
 -- saved and every secure action; this only draws it and changes it through R.Bindings. Nothing here casts anything.
--- The Design Studio has no multi-line text field and no key capture control: macro text is one line, and the key is
--- captured by one of its buttons.
 
 local R = TwichUI
 local S, C = R.SettingsCenter, R.DesignComponents
@@ -95,48 +93,13 @@ local function Forms()
     return out
 end
 
--- A button that takes the next key or mouse button pressed on it. set(key); done() when nothing was taken.
+-- The Design Studio's key capture, reading keys as bindings are written. set(key); done() when nothing was taken.
 function U.KeyCapture(parent, x, y, width, set, done)
-    local capture, capturing
-    local function Stop()
-        capturing = false
-        capture:EnableKeyboard(false)
-        capture:EnableMouseWheel(false)
-    end
-    local function Take(input)
-        local key = Bind.Pressed(input)
-        if not key then return false end
-        Stop()
-        set(key)
-        return true
-    end
-    capture = U.Button(parent, "Set key", x, y, width, function() end)
-    capture:RegisterForClicks("AnyUp")
-    capture:SetScript("OnClick", function(_, button)
-        if not capturing then
-            if button ~= "LeftButton" then return end
-            if InCombatLockdown() then R.Print("keys can't be set during combat.") return end
-            capturing = true
-            capture:SetPropagateKeyboardInput(false)
-            capture:EnableKeyboard(true)
-            capture:EnableMouseWheel(true)
-            capture:SetLabel("Press a key (Escape cancels)")
-        elseif not Take(button) then
-            Stop()
-            done()
-        end
-    end)
-    capture:SetScript("OnKeyDown", function(_, key)
-        if not capturing then return end
-        if key == "ESCAPE" then Stop() done() else Take(key) end
-    end)
-    capture:SetScript("OnMouseWheel", function(_, delta) if capturing then Take(delta > 0 and "up" or "down") end end)
-    capture:EnableKeyboard(false)
-    capture:EnableMouseWheel(false)
-    capture:HookScript("OnHide", Stop)
-    function capture.Cancel() if capturing then Stop() done() end end
-    function capture:Show_(key) if not capturing then self:SetLabel(key or "Set key") end end
-    return capture
+    local capture = C.KeyCapture(U.Context(parent), parent, width, { read = Bind.Pressed, set = set, done = done,
+        blocked = function()
+            if InCombatLockdown() then R.Print("keys can't be set during combat.") return true end
+        end })
+    return U.Place(capture, parent, x, y)
 end
 
 S.Register("bindings", function(w)
@@ -277,11 +240,11 @@ S.Register("bindings", function(w)
     local macro = C.Dropdown(ctx, act, math.min(CW, 460), Macros, nil, function(value) Change({ value = value }) end,
         { searchable = true, maxRows = 8, placeholder = "Choose one of your macros", emptyLabel = "You have no macros" })
     U.Place(macro, act, X, 48)
-    local text = C.Input(ctx, act, CW, "")
+    local area = C.TextArea(ctx, act, CW, 80, "", nil, "/cast [@mouseover,help] Renew; Renew")
+    local text = area.input
     text:SetMaxLetters(Bind.TEXT_MAX)
     Typed(text, "value", function(one) return one.kind == "text" end)
-    U.Place(text, act, X, 48)
-    U.Hint(text, "/cast [@mouseover,help] Renew; Renew")
+    U.Place(area, act, X, 42)
     local highest = C.Check(ctx, act, "Always the highest rank", true, function(on)
         local one = Current()
         local rank = one and C_Spell and C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(one.value)
@@ -584,12 +547,12 @@ S.Register("bindings", function(w)
         end
         macro:SetShown(one.kind == "macro")
         macro:SetValue(one.kind == "macro" and one.value or nil)
-        text:SetShown(one.kind == "text")
+        area:SetShown(one.kind == "text")
         if not text:HasFocus() then text:SetText(one.kind == "text" and one.value or "") end
         local rank = one.kind == "spell" and one.value and C_Spell and C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(one.value)
         highest:SetShown(one.kind == "spell" and rank ~= nil and rank ~= false and rank ~= "")
         highest:SetValue(one.rank == nil)
-        capture:Show_(one.key)
+        capture:SetKey(one.key)
         local click = direct and Bind.IsClick(one.key)
         frames:SetShown(click == true)
         frames:SetValue(one.frames == true)

@@ -51,8 +51,8 @@ local function Sections(ctx, page, specs)
 end
 
 local function Interactions(ctx,p,review)
-    local sections,reflow=Sections(ctx,p,{{"Chips and tags",220},{"Tabs and segments",176},{"Floating surfaces",310},{"Precision controls",258},{"Drag and reorder",238},{"Utility and illustrated choice",340},{"Destructive buttons",214},{"Adding and removing in a list",250}})
-    local a,b,c,d,e,f,danger,adding=unpack(sections)
+    local sections,reflow=Sections(ctx,p,{{"Chips and tags",220},{"Tabs and segments",176},{"Floating surfaces",310},{"Precision controls",258},{"Drag and reorder",238},{"Utility and illustrated choice",340},{"Destructive buttons",214},{"Adding and removing in a list",250},{"Keys and longer text",200}})
+    local a,b,c,d,e,f,danger,adding,typed=unpack(sections)
     local result=Label(ctx,a,"Filters: Dungeon, Raid",0,182,"supporting","supportText")
     local removable=C.ChipStrip(ctx,a,380,{{label="Dungeon",value="Dungeon",width=108},{label="Raid",value="Raid",width=92}}, {kind="removable",onRemove=function() result:SetText("Filter removed") end})
     At(removable,a,0,44)
@@ -126,6 +126,14 @@ local function Interactions(ctx,p,review)
             spare[entry.id]=button
         end
         Paint()
+    end
+    do
+        Label(ctx,typed,"Key",0,44,"controlLabel",nil,80)
+        local capture
+        capture=At(C.KeyCapture(ctx,typed,260,{read=function(input) return tostring(input):upper() end,
+            set=function(key) capture:SetKey(key) end}),typed,90,38)
+        Label(ctx,typed,"Text",0,88,"controlLabel",nil,80)
+        At(C.TextArea(ctx,typed,285,80,"",nil,"/cast [@mouseover,help] Renew; Renew"),typed,90,82)
     end
     local utilityIcons={{Art([[textures\maptool-help]]),"Help"},{Art([[textures\maptool-filter]]),"Filter"},{Art([[textures\maptool-pin]]),"Pin"},{Art([[textures\nav-arrow-bronze]]),"Navigate"}}
     for i,s in ipairs(utilityIcons) do At(C.IconButton(ctx,f,38,s[1],s[2],function() result:SetText(s[2]) end),f,(i-1)*49,44) end

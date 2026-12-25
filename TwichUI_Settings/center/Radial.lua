@@ -82,7 +82,7 @@ S.Register("radial", function(w)
         if not w:IsVisible() then return end
         local data = M.Get()
         use:SetValue(data.on)
-        capture:Show_(data.key)
+        capture:SetKey(data.key)
         clear:SetEnabled(data.key ~= nil)
         local native = M.status == "ready" and GetBindingAction and GetBindingAction(data.key)
         if native and native:find("^CLICK TwichUI") then native = nil end
