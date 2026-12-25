@@ -121,8 +121,29 @@ Check(bound == before and not bound.G and R.BindingEngine.status == "waiting", "
 combat = false
 events.PLAYER_REGEN_ENABLED()
 Check(bound.G, "it applies afterwards")
+-- what TwichUI's bars ask: which key casts what a button holds, and whether a slot's own key still reaches it
+local E = R.BindingEngine
+Check(E.KeyFor({ kind = "spell", spell = 17, name = "Shield" }) == "G", "a spell's key")
+Check(E.KeyFor({ kind = "spell", spell = 592, name = "Shield" }) == "G", "for any rank, as the highest is cast")
+Check(not E.KeyFor({ kind = "spell", spell = 5, name = "Nothing" }) and not E.KeyFor({ kind = "macro", spell = 17, name = "Shield", text = "Mine" }),
+    "nothing for another spell, or for a macro that only looks like it")
+Check(E.KeyFor({ kind = "item", item = 2455 }) == "F" and E.Takes("G") and not E.Takes("CTRL-G"), "an item's key; a key is taken as it is bound")
+C_Spell = { GetSpellSubtext = function(id) return id == 17 and "Rank 1" or "Rank 2" end }
+Put({ kind = "spell", value = 17, name = "Barrier", rank = "Rank 1", key = "CTRL-G" })
+Put({ kind = "macro", value = "Mine", key = "ALT-G" })
+Check(E.KeyFor({ kind = "spell", spell = 17, name = "Barrier" }) == "G" and not E.KeyFor({ kind = "spell", spell = 18, name = "Barrier" }),
+    "a chosen rank is that rank only")
+Check(E.KeyFor({ kind = "macro", text = "Mine" }) == "ALT-G", "a macro by its name")
+C_Spell = nil
+combat = true
+Bind.Delete(Bind.List()[#Bind.List()].id)
+Check(E.KeyFor({ kind = "macro", text = "Mine" }) == "ALT-G", "in combat it says what the keys still do")
+combat = false
+events.PLAYER_REGEN_ENABLED()
+Check(not E.KeyFor({ kind = "macro", text = "Mine" }), "and then what they do now")
 Bind.SetFlag("off", true)
 Check(next(bound) == nil, "off gives every key back")
+Check(not E.KeyFor({ kind = "spell", spell = 17, name = "Shield" }) and not E.Takes("G"), "and the bars show none")
 
 ---------------------------------------------------------------------------
 -- Groups, unknown spells, sharing and bad imports
@@ -135,7 +156,6 @@ Bind.SetGroup("Healing", false)
 Check(not bound.F and Bind.List()[1].off == nil, "a group gives its keys back and keeps its bindings")
 Bind.SetGroup("Healing", true)
 Check(bound.F, "and takes them again")
-local E = R.BindingEngine
 C_SpellBook = { IsSpellKnown = function(id) return id == 139 end }
 Check(E.Missing(Bind.List()[1]) == nil, "a learned spell")
 Check(E.Missing({ kind = "spell", value = 999, name = "Nope" }) == "You haven't learned this spell.", "an unlearned one is said")

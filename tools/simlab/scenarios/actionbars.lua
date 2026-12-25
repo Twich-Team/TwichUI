@@ -102,6 +102,23 @@ Lab.Step("settings", function()
     A.Set("bar1", "size", 40)
 end)
 
+-- The player's own bindings show on the button that holds what they cast, and a key they took is not shown.
+Lab.Step("own bindings", function()
+    local Bind, record = R.Bindings, nil
+    B.Each(function(one) local a = B.Action(one) if not record and one.bar == "bar1" and GetBindingKey(one.command) and a and a.kind == "spell" then record = one end end)
+    if not record then Lab.Say("no bound spell on the first bar") return end
+    local own = record.button.HotKey:GetText()
+    local a = B.Action(record)
+    local mine = Bind.Put({ kind = "spell", value = a.spell, name = a.name, key = "CTRL-X" })
+    Check("state", "a slot keeps its own key", own, record.button.HotKey:GetText())
+    local taker = Bind.Put({ kind = "text", value = "/wave", key = (GetBindingKey(record.command)) })
+    Check("state", "a taken key gives way to the binding's", "CX", record.button.HotKey:GetText())
+    Bind.Delete(mine)
+    Check("state", "or to nothing", false, record.button.HotKey:IsShown())
+    Bind.Delete(taker)
+    Check("state", "and comes back", own, record.button.HotKey:GetText())
+end)
+
 -- Every state of every look at the size it is played at, over a dark and a bright place. Drawn by the bars' own renderer.
 if view == "states" then
     Lab.Step("states", function()

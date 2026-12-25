@@ -79,7 +79,7 @@ end
 function M.Keys(kind)
     local show = A.Get(kind, "keyShow")
     for _, record in ipairs(B.Bar(kind)) do
-        local key = R.ActionBarLibrary.ShortKey((GetBindingKey(record.command)))
+        local key = R.ActionBarLibrary.KeyText(record.command, B.Action(record))
         record.button.HotKey:SetText(key or "")
         record.button.HotKey:SetShown(show and key ~= nil)
     end

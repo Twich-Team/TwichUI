@@ -64,7 +64,25 @@ function L.ShortKey(key)
     for _, pair in ipairs(SHORT) do key = key:gsub(pair[1], pair[2]) end
     return key
 end
-local function Hotkey(self) return L.ShortKey((GetBindingKey(self.config.keyBoundTarget))) end
+-- The key text of a button: the first key of its own that still reaches it, else the key of a binding (bindings/) that
+-- casts or uses what it holds. command: the button's; action: what it holds, as B.Action gives it, or nil.
+function L.KeyText(command, action)
+    local E = R.BindingEngine
+    for _, key in ipairs({ GetBindingKey(command) }) do
+        if not (E and E.Takes(key)) then return L.ShortKey(key) end
+    end
+    return E and action and L.ShortKey(E.KeyFor(action)) or nil
+end
+local function Hotkey(self)
+    local record = R.ActionButtons.Of(self)
+    return L.KeyText(self.config.keyBoundTarget, record and R.ActionButtons.Action(record))
+end
+-- Writes it again, as the library does when a key changes. Lettering only, so also in a fight.
+function L.DrawKey(button)
+    local key = not button.config.hideElements.hotkey and button:GetHotkey()
+    button.HotKey:SetText(key or RANGE_INDICATOR)
+    button.HotKey:SetShown(key and true or false)
+end
 
 function L.Create(name, index, header, command)
     local button = Lib():CreateButton(index, name, header, { keyBoundTarget = command, keyBoundClickButton = L.CLICK })
