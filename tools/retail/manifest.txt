@@ -1,0 +1,135 @@
+# What the Retail development build loads (tools/client_build.py). An allow-list: anything not named here stays out.
+# Forever builds never read this file. Order comes from each addon's .toc, not from this list.
+#
+#   <addon>/<file>   a file of that addon's .toc
+#   <addon>/*        every file of that addon's .toc (new files are picked up by themselves)
+# Media folders are copied because the listed code names them (client_build.py finds them); nothing to list.
+
+# --- Core: libraries
+!!!TwichUI/libs/LibStub/LibStub.lua
+!!!TwichUI/libs/CallbackHandler-1.0/CallbackHandler-1.0.lua
+!!!TwichUI/libs/LibSharedMedia-3.0/LibSharedMedia-3.0.lua
+!!!TwichUI/libs/AceComm-3.0/ChatThrottleLib.lua
+!!!TwichUI/libs/AceComm-3.0/AceComm-3.0.lua
+!!!TwichUI/libs/LibSerialize/LibSerialize.lua
+!!!TwichUI/libs/LibDeflate/LibDeflate.lua
+!!!TwichUI/libs/LibActionButton-1.0/LibActionButton-1.0.lua
+
+# --- Core: start-up, saved data, error capture
+!!!TwichUI/Core.lua
+!!!TwichUI/support/Capture.lua
+!!!TwichUI/support/Report.lua
+!!!TwichUI/Persist.lua
+!!!TwichUI/ProfileRecovery.lua
+!!!TwichUI/Profiles.lua
+!!!TwichUI/Switches.lua
+!!!TwichUI/QuietScreen.lua
+!!!TwichUI/SettingsLauncher.lua
+!!!TwichUI/DiagnosticsLauncher.lua
+!!!TwichUI/modules/Interact.lua
+!!!TwichUI/modules/Media.lua
+
+# --- Core: the look (Style Engine, Design Studio)
+!!!TwichUI/Look.lua
+!!!TwichUI/FrameLook.lua
+!!!TwichUI/CraftLook.lua
+!!!TwichUI/chronicle/Style.lua
+!!!TwichUI/Icons.lua
+!!!TwichUI/artwork/Catalog.lua
+!!!TwichUI/modules/Notify.lua
+!!!TwichUI/modules/NotifyLook.lua
+!!!TwichUI/modules/Borders.lua
+!!!TwichUI/modules/MenuStyle.lua
+!!!TwichUI/design/*
+
+# --- Core: the Support Center (errors caught, shown and copied; sending them needs the sharing engine)
+!!!TwichUI/setup/Share.lua
+!!!TwichUI/support/Share.lua
+!!!TwichUI/support/Notice.lua
+!!!TwichUI/support/Test.lua
+
+# --- Core: action bars, bindings, radial menu
+!!!TwichUI/actionbars/*
+!!!TwichUI/bindings/*
+!!!TwichUI/radial/Radial.lua
+# the glow catalog, rules and drawing that the action bars' proc effects share (not the Action bar glows feature)
+!!!TwichUI/glows/Catalog.lua
+!!!TwichUI/glows/Config.lua
+!!!TwichUI/glows/Logic.lua
+!!!TwichUI/glows/Draw.lua
+
+# --- Core: Unlock Mode and Layout Studio (where the bars are moved and Interface ownership is chosen)
+!!!TwichUI/unlock/Registry.lua
+!!!TwichUI/unlock/Draft.lua
+!!!TwichUI/unlock/Elements.lua
+!!!TwichUI/unlock/Studio.lua
+!!!TwichUI/unlock/Presets.lua
+!!!TwichUI/unlock/Shipped.lua
+!!!TwichUI/unlock/Release.lua
+!!!TwichUI/unlock/Ownership.lua
+!!!TwichUI/unlock/Editor.lua
+
+# --- Core: troubleshooting report
+!!!TwichUI/diag/Diagnostics.lua
+!!!TwichUI/diag/Environment.lua
+!!!TwichUI/diag/Lifecycle.lua
+!!!TwichUI/diag/Memory.lua
+!!!TwichUI/diag/Status.lua
+!!!TwichUI/diag/SupportWindow.lua
+!!!TwichUI/diag/Window.lua
+
+# --- Settings window
+TwichUI_Settings/Kit.lua
+TwichUI_Settings/Platform.lua
+TwichUI_Settings/pages/Overview.lua
+TwichUI_Settings/pages/GlobalAppearance.lua
+TwichUI_Settings/pages/ActionBars.lua
+TwichUI_Settings/pages/Profiles.lua
+TwichUI_Settings/pages/LayoutStudio.lua
+TwichUI_Settings/pages/Bindings.lua
+TwichUI_Settings/pages/Radial.lua
+TwichUI_Settings/pages/Troubleshooting.lua
+TwichUI_Settings/pages/Support.lua
+TwichUI_Settings/Search.lua
+TwichUI_Settings/Widgets.lua
+TwichUI_Settings/Material.lua
+TwichUI_Settings/ArtworkPicker.lua
+TwichUI_Settings/Craft.lua
+TwichUI_Settings/Design.lua
+TwichUI_Settings/Companion.lua
+TwichUI_Settings/Previews.lua
+TwichUI_Settings/Cards.lua
+TwichUI_Settings/Discovery.lua
+TwichUI_Settings/Home.lua
+TwichUI_Settings/QuickAccess.lua
+TwichUI_Settings/ProfileRecoveryGuide.lua
+TwichUI_Settings/Window.lua
+TwichUI_Settings/center/Components.lua
+TwichUI_Settings/center/Materials.lua
+TwichUI_Settings/center/FeatureCard.lua
+TwichUI_Settings/center/Workflow.lua
+TwichUI_Settings/center/Workspace.lua
+TwichUI_Settings/center/CombatWorkspace.lua
+TwichUI_Settings/center/CombatDesigns.lua
+TwichUI_Settings/center/Home.lua
+TwichUI_Settings/center/Bindings.lua
+TwichUI_Settings/center/Radial.lua
+TwichUI_Settings/center/ActionBars.lua
+TwichUI_Settings/center/Canvas.lua
+TwichUI_Settings/center/CanvasChrome.lua
+TwichUI_Settings/center/CanvasPanels.lua
+TwichUI_Settings/center/VisualEditor.lua
+TwichUI_Settings/center/Appearance.lua
+TwichUI_Settings/center/Backups.lua
+TwichUI_Settings/center/Profiles.lua
+TwichUI_Settings/center/LayoutStudio.lua
+TwichUI_Settings/center/LayoutRelease.lua
+TwichUI_Settings/center/System.lua
+TwichUI_Settings/center/Performance.lua
+TwichUI_Settings/center/Support.lua
+TwichUI_Settings/center/Sidebar.lua
+TwichUI_Settings/center/Shell.lua
+
+# --- Tools
+TwichUI_Diagnostics/*
+TwichUI_DeveloperLab/*
