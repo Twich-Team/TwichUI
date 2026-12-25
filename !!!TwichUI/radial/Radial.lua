@@ -228,7 +228,7 @@ function Refresh()
     ClearOverrideBindings(owner)
     ring:Hide()
     local n = Fill(data.slots)
-    if not data.on or E.OtherProvider() then Status("off") return end
+    if not data.on or E.StandsAside() then Status("off") return end
     if n == 0 then Status("empty") return end
     if not data.key then Status("no key") return end
     if E.keys[data.key] then Status("taken") return end

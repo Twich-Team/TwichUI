@@ -57,6 +57,32 @@ if view == "page" or view == "conditions" then
         Lab.Settle(1)
         Check("construct", "open", true, R.SettingsCenter.Frame():IsShown())
     end)
+elseif view == "map" then
+    Lab.Step("the key map beside another binding add-on", function()
+        local loaded = C_AddOns.IsAddOnLoaded
+        C_AddOns.IsAddOnLoaded = function(name) if name == "Clicked" then return true end return loaded(name) end
+        Bind.SetFlag("beside", true)
+        R:OpenSettings("bindings")
+        Lab.Settle(1)
+        R.SettingsCenter.Open("bindings")
+        Lab.Settle(1)
+        local function Find(frame)
+            if frame:GetObjectType() == "Button" then
+                for _, region in ipairs({ frame:GetRegions() }) do
+                    if region.GetText and region:GetText() == "Key map" then return frame end
+                end
+            end
+            for _, child in ipairs({ frame:GetChildren() }) do
+                local found = Find(child)
+                if found then return found end
+            end
+        end
+        local toggle = Find(R.SettingsCenter.Frame())
+        Check("construct", "key map button", true, toggle ~= nil)
+        toggle:GetScript("OnClick")(toggle, "LeftButton")
+        Lab.Settle(1)
+        Check("state", "both in use", "active", E.status)
+    end)
 elseif view == "quick" then
     Lab.Step("quick bind", function()
         R.ActionBars.Choose("twichui")

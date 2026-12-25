@@ -25,10 +25,28 @@ bindings of their own). Food and drink and the Camping bar offer the action bars
 - A closed vocabulary: units, friendly or hostile, alive or dead, combat, form, stealth. The game decides at the press.
 - Spell and item keys are override bindings (never saved) that win over the game's and TwichUI's bar keys. The page says
   when a key is taken from the game. Turning them off gives every key back.
-- Clicked or Clique loaded: TwichUI's bindings stand aside.
+- Clicked or Clique loaded: TwichUI's bindings and radial menu stand aside until the player ticks "Use TwichUI's
+  anyway". Unit frames stay with the other add-on either way. Which one answers a key both use is not promised.
+- The key map lists each key TwichUI is set to use and what else wants it (the game's action, a paged first bar, the
+  other add-on where it could be seen, the game's click casting on unit frames).
 - Click-casting touches only registered frames. The game's party and raid frames only when the player turns it on. A mouse
   binding reaches a frame only when its first target is the unit under the pointer. Bare left and right click stay the
   game's.
+
+## Unit frames (the contract for 2.8)
+
+`R.BindingClicks.Register(frame)` / `Unregister(frame)`, out of combat only (both return false in it).
+
+- `frame` is a protected unit button with a `unit` attribute, registered for the clicks it wants (`AnyUp`, as
+  `SecureUnitButton_OnLoad` does). A button registered for left and right only never receives the others.
+- It gets `[mods-]type<n>` and `macro`/`macrotext<n>` for each mouse binding whose first target is the unit under the
+  pointer, and is rewritten when bindings change. Bare left and right click are never set.
+- Unregistering puts back what was there, except where something else has written over TwichUI's value since.
+- The game's party and raid frames: the same, only with the setting on. `SecureUnitButton_OnClick` asks the game's own
+  click casting (`C_ClickBindings`) first, so its bindings win there. Untried in game, so it stays off.
+- EllesmereUI's frames are not registered: their names and click setup were not checked. Keys and the wheel with
+  `@mouseover` priorities are override bindings and work over any frame; a mouse button clicked on their frames goes to
+  the frame.
 
 ## Radial menu
 
@@ -42,7 +60,7 @@ down" either way.
 
 ## Not built
 
-- A keyboard map.
+- A drawn keyboard. The key map is a list.
 - The Design Studio has no multi-line text field or key capture control: macro text is one line.
 
 ## What only the game can show

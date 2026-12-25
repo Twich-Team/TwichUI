@@ -37,15 +37,18 @@ function K.Attributes(list, me, names)
     return out
 end
 
+-- Only what is still ours is put back: something written over it since is its writer's.
 local function Clear(frame)
-    for name, before in pairs(set[frame] or {}) do frame:SetAttribute(name, before or nil) end
+    for name, was in pairs(set[frame] or {}) do
+        if frame:GetAttribute(name) == was.mine then frame:SetAttribute(name, was.before or nil) end
+    end
     set[frame] = nil
 end
 local function Give(frame, attributes)
     Clear(frame)
     local done = {}
     for name, value in pairs(attributes) do
-        done[name] = frame:GetAttribute(name) or false
+        done[name] = { before = frame:GetAttribute(name) or false, mine = value }
         frame:SetAttribute(name, value)
     end
     if next(done) then set[frame] = done end
