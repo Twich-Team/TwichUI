@@ -7,6 +7,7 @@
 --                            loop = true (there and back until cancelled; a budgeted, decorative thing) })
 --   M.Cancel(owner [, channel])     stops where it is;  M.Finish(owner, channel) jumps to the end
 --   M.Sequence(owner, channel, { spec, spec, ... })
+--   M.Number(owner, channel, from, to, duration, show(wholeNumber))
 --
 -- Look.Motion (the settings window's linear faders) stays as it is; this adds easing, ranking, delay and budgets.
 
@@ -179,6 +180,15 @@ function M.Running(owner, channel)
     if not channels then return false end
     if channel then return channels[channel] ~= nil end
     return next(channels) ~= nil
+end
+
+-- A number that counts from one value to another: show(value) is called with whole numbers, and only when it changes.
+function M.Number(owner, channel, from, to, duration, show)
+    local last
+    return M.Play(owner, channel, { from = from, to = to, duration = duration, ease = "out", apply = function(_, v)
+        v = math.floor(v + 0.5)
+        if v ~= last then last = v show(v) end
+    end })
 end
 
 function M.Sequence(owner, channel, steps, at)

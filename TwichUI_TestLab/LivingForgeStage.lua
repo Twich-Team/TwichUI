@@ -74,6 +74,7 @@ local function Build(p)
     local money = UI.Text(purse, C.CoinText(12340000), "controlLabel")
     money:SetPoint("CENTER")
     Anchor("stage.gold", purse)
+    local held = 12340000
     Caption(coins, "Source", 36, 304)
     Caption(coins, "Gold display", 340, 72)
 
@@ -127,9 +128,8 @@ local function Build(p)
             M.Play(part.frame, "presence", { from = part.frame:GetAlpha(), to = alpha, duration = seconds, ease = "inout",
                 apply = function(f, v) f:SetAlpha(v) end })
         end
-        local material = R.ActionBarLight.MATERIAL[name] or 1
         for _, cell in ipairs(cells) do
-            cell.twichSocket:SetVertexColor(material, material, material)
+            R.ActionBarLight.Paint(cell.twichSocket, name, 0)
             cell.light:SetState(name == "battle" and "engaged" or "dormant", seconds)
         end
     end
@@ -180,7 +180,11 @@ local function Build(p)
             if state.loop then ticker = C_Timer.NewTicker(1.6, function() if p:IsVisible() then Play() end end) end
         elseif effect == "coins" then
             Track("coins", { from = "stage.loot", to = "stage.gold", unit = 40, key = "stage",
-                onArrive = function() X.Audio.Play("confirm") end, onDone = function(done) if done then Again() end end })
+                onArrive = function()
+                    local before = held
+                    held = held + 250000
+                    M.Number(money, "count", before, held, 0.5, function(v) money:SetText(C.CoinText(v)) end)
+                end, onDone = function(done) if done then Again() end end })
         elseif effect == "orb" then
             Track("orb", { from = "stage.unit1", to = "stage.unit2", chain = { "stage.unit3", "stage.unit1" }, unit = 40,
                 onDone = function(done) if done then said = "Arrived, and chained on to the next." end end })

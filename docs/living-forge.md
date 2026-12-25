@@ -1,5 +1,7 @@
 # The Living Forge (2.8)
 
+Artwork and measurements: [handoff](living-forge-handoff.md).
+
 One shared layer for motion, light, context, sound, anchors and effects. The 2.7 action bars are its first consumer.
 Built and checked offline and in the simulator. **Nothing has been played in the game, and no look or sound is
 approved yet.**
@@ -15,7 +17,9 @@ approved yet.**
 | Presence (opacity) | `experience/Presence.lua` | `Alpha(policy, live)` |
 | Audio | `experience/Audio.lua` | `Play(category, sound, module)` |
 | Visual anchors | `experience/Anchors.lua` | `Register`, `Resolve(id)`, `First({ids})`, `Release(owner)` |
-| Effects | `experience/Effects.lua` | `Travel(spec)`, `Highlight(place, color)`, `CancelAll`, `Stats` |
+| Effects (pool) | `experience/Effects.lua` | `Cancel`, `CancelAll`, `Stats` |
+| Recipes | `experience/Recipes.lua` | `Define`, `Play`, `Sequence`, `Highlight`, `CancelOwner`, `Export` ([list](living-forge-effects.md)) |
+| Art | `experience/Assets.lua` | `Define`, `Get` ([list](living-forge-assets.md)) |
 | Glowing border (design element) | `design/Illumination.lua` | `C.Illumination(frame, face, options)` |
 | Action bar adapter | `actionbars/Light.lua` | hover, press, checked, ready, anchors |
 | Observatory gauges | `experience/Observe.lua` | `experience.*` gauges |
@@ -121,6 +125,10 @@ Measured offline (plain Lua on the cloud machine, twenty recipes asked for at on
 0.025 ms mean and 0.11 ms worst frame of engine work), Cinematic 5 (71 sprites, 0.058 and 0.12 ms), Competitive none;
 nothing was left in use. These are not game frame times. For real ones, record with `/tui dev obs start diagnostic`
 while the Stage's stress button runs: the `experience.*` gauges and `experience.motion` cost are in the report.
+
+Fading: a bar set to dim "out of combat" now waits after a fight as long as it waits after the pointer leaves
+("Waits before dimming"), and a new fight cancels the wait. A living bar stays whole while it shows a vehicle's or an
+override's actions.
 
 In game, please judge: how warm the trim gets on hover, press and checked; whether Forged Blue reads as selected rather than
 available; ready and proc feedback in a busy fight; Sanctuary dimming in a city; Living fade leaving and re-entering

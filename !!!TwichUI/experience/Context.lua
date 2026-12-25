@@ -4,7 +4,7 @@
 --
 --   K.Listen(owner, fn) / K.Forget(owner)    fn(state, facts) now and after a change
 --   K.State()      { environment = "sanctuary"|"adventure"|"delve", combat = bool, presentation = "battle"|environment }
---   K.Facts()      { combat, life, mounted, resting, place, moving, taxi, target, group }  nil = the game has not said
+--   K.Facts()      { combat, life, mounted, resting, place, target, group, vehicle }  nil = the game has not said
 --   K.Resolve(facts) -> state      pure, for previews and tests
 --
 -- Entering combat counts at once. Leaving it, and moving between places, waits a moment, so nothing flickers.
@@ -50,6 +50,9 @@ local function Read(facts, combat)
     end
     if UnitExists then facts.target = Plain(UnitExists("target")) and true or false end
     if IsInGroup then facts.group = Plain(IsInGroup()) == true end
+    -- the bar is showing a vehicle's or a fight's own actions: the same questions the paging asks
+    facts.vehicle = (HasVehicleActionBar and Plain(HasVehicleActionBar()) == true)
+        or (HasOverrideActionBar and Plain(HasOverrideActionBar()) == true) or false
     return facts
 end
 
@@ -67,8 +70,8 @@ end
 local function Apply(force)
     local next_ = K.Resolve(facts)
     if not force and state and next_.presentation == state.presentation and next_.environment == state.environment
-        and next_.combat == state.combat and facts.target == state.target then return end
-    next_.target = facts.target
+        and next_.combat == state.combat and facts.target == state.target and facts.vehicle == state.vehicle then return end
+    next_.target, next_.vehicle = facts.target, facts.vehicle
     state = next_
     K.stats.changes = K.stats.changes + 1
     X.Events.Emit("context.changed", { presentation = state.presentation, environment = state.environment, combat = state.combat })
@@ -112,13 +115,14 @@ local EVENTS = {
     PLAYER_REGEN_DISABLED = OnCombat, PLAYER_REGEN_ENABLED = OnCombat, PLAYER_TARGET_CHANGED = OnTarget,
     PLAYER_UPDATE_RESTING = OnPlace, PLAYER_ENTERING_WORLD = OnPlace, ZONE_CHANGED_NEW_AREA = OnPlace,
     PLAYER_MOUNT_DISPLAY_CHANGED = OnPlace, GROUP_ROSTER_UPDATE = OnPlace, PLAYER_DEAD = OnPlace, PLAYER_ALIVE = OnPlace,
-    PLAYER_UNGHOST = OnPlace,
+    PLAYER_UNGHOST = OnPlace, UPDATE_VEHICLE_ACTIONBAR = OnPlace, UPDATE_OVERRIDE_ACTIONBAR = OnPlace,
 }
 
 local function Watch(on)
     if listening == on then return end
     listening = on
-    for event, fn in pairs(EVENTS) do if on then R:On(event, fn) else R:Off(event, fn) end end
+    -- (a client without one of these says so when it is asked for; the others are still heard)
+    for event, fn in pairs(EVENTS) do pcall(on and R.On or R.Off, R, event, fn) end
     if not on then pending, state = (pending or 0) + 1, nil end
 end
 

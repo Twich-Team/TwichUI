@@ -66,9 +66,10 @@ TwichUIDB = { ui = {} }
 local function Load(file) assert(loadfile(ROOT .. file))() end
 Load("design/Tokens.lua")
 R.DesignTheme.Tokens = R.DesignTokens
-for _, file in ipairs({ "Config", "Events", "Motion", "Context", "Presence", "Audio", "Anchors", "Effects", "Observe" }) do
+for _, file in ipairs({ "Config", "Events", "Motion", "Context", "Presence", "Audio", "Anchors", "Assets", "Effects", "Observe" }) do
   Load("experience/" .. file .. ".lua")
 end
+Load("experience/Recipes.lua")
 Load("design/Illumination.lua")
 R.Reminders = {}
 Load("reminders/Conditions.lua")
@@ -175,6 +176,7 @@ Check(P.Alpha({ mode = "combat", full = 1, rest = 0.2 }, { combat = false }) == 
 
 -- sound
 A.Reset() played = {}
+TwichUITestSounds = played
 Check(A.Play("proc", "x") and not A.Play("proc", "x") and #played == 1, "a category keeps its gap")
 Check(not A.Play("ready", "none") and A.Play("click") and played[2] == "ui:select", "silence is silence, and clicks stay the interface's")
 now = now + 10
@@ -211,28 +213,32 @@ Check(not N.Resolve("datatext.gold"), "registering again replaces")
 -- effects
 N.Register("a", { owner = "t", frame = Region() })
 local arrived
-Check(F.Travel({ from = "a", to = "datatext.bags" }) == nil and F.Stats().inUse == 0, "nowhere to go draws nothing")
-local handle = F.Travel({ from = "a", to = "datatext.bags", fallback = { "a" }, onArrive = function(to) arrived = to end })
-Check(handle and F.Stats().inUse == 5, "a sprite and its trail")
+local function Spark(extra)
+  local o = { from = "a", to = "a", unit = 40 }
+  for k, v in pairs(extra or {}) do o[k] = v end
+  return F.Play("spark", o)
+end
+Check(Spark({ to = "datatext.bags" }) == nil and F.Stats().inUse == 0, "nowhere to go draws nothing")
+local handle = Spark({ to = "datatext.bags", fallback = { "a" }, onArrive = function(to) arrived = to end })
+Check(handle and F.Stats().inUse == 6, "a sprite, its trail and the light where it lands")
 M.Advance(3)
-Check(arrived == "a" and F.Stats().inUse == 0 and F.Stats().made <= 6, "it arrives, lights the place and returns to the pool")
+Check(arrived == "a" and F.Stats().inUse == 0 and F.Stats().made <= 6, "it arrives and returns to the pool")
 local count = 0
-for _ = 1, 20 do if F.Travel({ from = "a", to = "a" }) then count = count + 1 end end
+for _ = 1, 20 do if Spark() then count = count + 1 end end
 Check(count == X.Resolve().travel and F.Stats().budget > 0, "the budget holds")
 F.CancelAll()
 Check(F.Stats().inUse == 0 and M.Count() == 0, "cancelling leaves nothing")
 local madeBefore = F.Stats().made
-F.Travel({ from = "a", to = "a" })
+Spark()
 Check(F.Stats().made == madeBefore, "the pool is reused")
 X.Set("preset", "competitive")
 Check(F.Stats().inUse == 0, "a changed setting clears what was in flight")
 arrived = nil
-Check(F.Travel({ from = "a", to = "a", onArrive = function() arrived = true end }) == nil and arrived, "with no travel the destination still answers")
+Check(Spark({ onArrive = function() arrived = true end }) == nil and arrived, "with no travel the destination still answers")
 M.StopAll() F.CancelAll()
 X.Set("preset", "refined")
 
 -- recipes: layers on one tween, from the same pool, within the budget, cancellable, chainable
-Load("experience/Recipes.lua")
 N.Register("r.one", { owner = "t", frame = Region() })
 N.Register("r.two", { owner = "t", frame = Region() })
 N.Register("r.three", { owner = "t", frame = Region() })
@@ -257,6 +263,71 @@ local played = 0
 for _ = 1, 20 do if F.Play("ready.sparks", { at = "r.one" }) then played = played + 1 end end
 Check(played > 0 and played < 20 and F.Particles() <= X.Resolve().particles, "many at once stay within the preset's particles")
 F.CancelAll()
+-- moving destinations, sequences, owners, sprite sheets, layer choice, sound cues
+local S = X.Assets
+local target = Region()
+N.Register("r.move", { owner = "t", frame = target })
+h = F.Play("orb", { from = "r.one", to = "r.move", unit = 40 })
+M.Advance(0.2)
+target.x = 700
+M.Advance(0.2)
+Check(h.to.x == 700, "a destination that moves takes the effect with it")
+F.Cancel(h)
+h = F.Play("orb", { from = "r.one", to = "r.move", unit = 40, follow = false })
+target.x = 300
+M.Advance(0.2)
+Check(h.to.x == 700, "unless following is turned off")
+F.CancelAll()
+local order = {}
+local seq = F.Sequence({ { "ready.flare", { at = "r.one", onDone = function() order[#order + 1] = 1 end } },
+  { "ready.sparks", { at = "r.one", onDone = function() order[#order + 1] = 2 end } } })
+M.Advance(0.6) M.Advance(1)
+Check(order[1] == 1 and order[2] == 2 and F.Stats().inUse == 0, "a sequence plays one after the other")
+seq = F.Sequence({ { "ready.flare", { at = "r.one" } }, { "ready.sparks", { at = "r.one" } } })
+F.Cancel(seq) M.Advance(3)
+Check(F.Stats().inUse == 0 and M.Count() == 0, "a cancelled sequence goes no further")
+F.Play("ability", { at = "r.one", owner = "mine" })
+F.Play("ready.flare", { at = "r.two", owner = "theirs" })
+F.CancelOwner("mine")
+Check(F.Stats().inUse == 3, "an owner takes away only its own")
+F.CancelAll()
+h = F.Play("ability", { at = "r.one", without = { [3] = true, [4] = true } })
+Check(#h.textures == 2, "layers can be left out")
+F.CancelAll()
+Check(S.Get("orb") == S.LIST.glow, "a missing picture draws its fallback")
+Check(S.Define("flip", { file = "Interface\\x", width = 512, height = 64, status = "provisional",
+  sheet = { columns = 8, rows = 1, fps = 16 } }) and not S.Define("bad", { status = "nope" }), "assets are checked")
+local l, r = S.Coords(S.LIST.flip.sheet, 9)
+Check(l == 0.125 and r == 0.25, "frames wrap round the sheet")
+Check(S.Frame(S.LIST.flip.sheet, 0.5, 1) == 0 and S.Frame(S.LIST.flip.sheet, 0.25, 1) == 4
+  and S.Frame(S.LIST.flip.sheet, 0.5, 1, 1.25) == 5, "paced by its own speed, or by turns in the sprite's life")
+h = F.Play("coins", { from = "r.one", to = "r.two", unit = 40, art = { coin = "flip" } })
+Check(h.sprites[1].sheet == S.LIST.flip.sheet, "swapped art brings its sheet")
+M.Advance(0.3)
+Check(h.sprites[1].frame ~= nil, "and it animates")
+F.CancelAll()
+A.Reset()
+local function Heard() return TwichUITestSounds end
+local heardBefore = #Heard()
+F.Play("coins", { from = "r.one", to = "r.two", unit = 40 })
+M.Advance(0.3)
+Check(#Heard() == heardBefore, "no sound before the coins land")
+M.Advance(3)
+Check(Heard()[#Heard()] == "ui:confirm", "one cue as they land")
+heardBefore = #Heard()
+F.Play("coins", { from = "r.one", to = "r.two", unit = 40, silent = true })
+M.Advance(3)
+Check(#Heard() == heardBefore, "silent when asked")
+for _, rid in ipairs(F.ORDER) do
+  for _, layer in ipairs(F.RECIPES[rid].layers) do Check(S.Get(layer.art), rid .. " has art for " .. layer.art) end
+  local sprites = F.Cost(rid)
+  Check(sprites > 0 and F.RECIPES[rid].description and F.RECIPES[rid].status ~= "approved", rid .. " is described, and unapproved")
+end
+local last
+M.Number(Region(), "count", 0, 40, 0.2, function(v) last = v end)
+M.Advance(1)
+Check(last == 40, "a number counts to its end")
+
 X.Set("reducedMotion", true)
 Check(F.Play("ready.sparks", { at = "r.one" }) == nil and F.Stats().inUse == 0, "reduced motion throws nothing")
 X.Set("reducedMotion", false)
@@ -354,6 +425,13 @@ G.Cooling(record, true, true)
 Check(button.metal > 0.7, "switched off, a cooldown changes nothing")
 G.Stop()
 
+-- the effect catalog and the art list are the code's own
+LIVING_FORGE_ROOT, LIVING_FORGE_CHECK = ROOT, true
+for path, text in pairs(assert(loadfile(ROOT .. "../tools/living_forge_catalog.lua"))()) do
+  local file = io.open(ROOT .. "../" .. path, "rb")
+  Check(file and file:read("*a"):gsub("\r\n", "\n") == text, path .. " is current (lua5.1 tools/living_forge_catalog.lua)")
+  if file then file:close() end
+end
 Check(#faults == 0, faults[1] or "no faults")
 print(("test_living_forge: %d checks"):format(checks))
 print("PASSED")

@@ -88,15 +88,18 @@ local function OnChecked(button)
 end
 
 -- The metal's brightness: the trim over the button, never the icon, so usability and range read as before.
+-- the trim's picture for a place and for how cold it is (0..1); the Design Studio's samples are painted by this too
+function G.Paint(socket, place, k)
+    local value, c = place and G.MATERIAL[place] or 1, G.COLD
+    socket:SetVertexColor(value * (1 - k * (1 - c[1])), value * (1 - k * (1 - c[2])), value * (1 - k * (1 - c[3])))
+end
+
 local function Material(button)
     local socket = button.twichSocket
     if not socket then return end
     local record = B.Of(button)
-    local value = 1
-    if running and record and X.Resolve(OWNER).context then value = G.MATERIAL[presentation] or 1 end
-    local k = chill[button] or 0
-    local c = G.COLD
-    socket:SetVertexColor(value * (1 - k * (1 - c[1])), value * (1 - k * (1 - c[2])), value * (1 - k * (1 - c[3])))
+    local place = running and record and X.Resolve(OWNER).context and presentation or nil
+    G.Paint(socket, place, chill[button] or 0)
 end
 
 local function Chilled(record)

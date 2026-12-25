@@ -56,6 +56,7 @@ function P.Alpha(policy, live)
     local facts = live.facts or {}
     if live.combat then return full, "combat" end
     if facts.target then return full, "target" end
+    if facts.vehicle then return full, "vehicle" end   -- its actions are the only way to play it
     for _, rule in ipairs(policy.rules or P.LIVING) do
         if P.Matches(rule, facts) then return Level(rule.level, policy), rule.name end
     end

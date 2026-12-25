@@ -65,10 +65,24 @@ local function OnLeave(self)
     C_Timer.After(state.linger, state.look)
 end
 
+-- A fight shows the bars at once. One that ends waits as long as leaving the bar does, so that the next pull does not
+-- find them half faded.
+local fights = 0
 local function OnCombat(event)
+    local fighting = event == "PLAYER_REGEN_DISABLED"
+    fights = fights + 1
+    local turn = fights
     for _, state in pairs(bars) do
-        state.combat = event == "PLAYER_REGEN_DISABLED"
-        if state.mode == "combat" then Settle(state) end
+        if fighting then
+            state.combat = true
+            if state.mode == "combat" then Settle(state) end
+        else
+            C_Timer.After(state.linger, function()
+                if fights ~= turn then return end
+                state.combat = false
+                if state.mode == "combat" then Settle(state) end
+            end)
+        end
     end
 end
 local function Listen(on)
