@@ -25,6 +25,7 @@ What the Developer Lab's Performance Observatory saves, and what `tools/diagnost
 | `timelineDropped` | number | events that did not fit |
 | `bookmarks` | list | see below, at most 30 |
 | `pauses` | list | `{ from, to }` in seconds from the start |
+| `eventCounts` | table | client event name to times seen, including the too-frequent ones the timeline leaves out |
 
 ## Bookmark
 
@@ -37,3 +38,9 @@ dtMax = {...}, core = {...}, work = {...}, heap = {...}, fps = {...}, combat = {
 
 Units: milliseconds for frame and work times, seconds for session times, kilobytes for memory. No character, player or
 realm names and no GUIDs are stored.
+
+## Probes
+
+`TwichUIDeveloperLabDB.probes` (at most 8), from `/tui dev probe`: `client`, `at`, `combat`, `checked`, `missing`,
+`badEvents`, `missingTemplates` (lists of names), `restrictions` (type name to boolean), `instance`
+(`kind`, `difficulty`, `follower`).

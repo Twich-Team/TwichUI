@@ -275,7 +275,7 @@ class Client:
 
 def addon_files(repo):
     folders = [p for p in repo.iterdir() if p.is_dir() and (p.name == "!!!TwichUI" or p.name.startswith("TwichUI_"))]
-    return sorted(f for folder in folders for f in folder.rglob("*.lua") if "tests" not in f.parts)
+    return sorted(f for folder in folders for f in folder.rglob("*.lua") if "tests" not in f.parts and f.name != "ProbeList.lua")
 
 
 def global_access(path):
@@ -543,7 +543,11 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     (out / "report.json").write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     (args.repo / "tools" / "compat").mkdir(parents=True, exist_ok=True)
-    (args.repo / "tools" / "compat" / "probe.lua").write_text(probe(report), encoding="utf-8")
+    names = probe(report)
+    (args.repo / "tools" / "compat" / "probe.lua").write_text(names, encoding="utf-8")
+    lab = args.repo / "TwichUI_DeveloperLab" / "observatory"
+    if lab.is_dir():   # the same names, for the in-game probe (/tui dev probe)
+        (lab / "ProbeList.lua").write_text(names.replace("return {", "TwichUI.DevLab.Observatory.ProbeList = {", 1), encoding="utf-8")
     for kind, by in sorted(report["counts"].items()):
         print(kind, " ".join("%s=%d" % (c, n) for c, n in by.items() if n))
 

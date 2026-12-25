@@ -142,6 +142,11 @@ function Refresh()
     if R.BindingClicks then R.BindingClicks.Apply((other or off) and {} or list) end
     Status(off and "off" or aside and "other" or keys[1] and "active" or "idle", other)
 end
+local Apply = Refresh
+function Refresh()
+    if R.Perf then return R.Perf.Call("bindings.apply", Apply) end
+    return Apply()
+end
 E.Refresh = Refresh
 
 -- The game's own click casting is asked first on its unit buttons (SecureUnitButton_OnClick), so it wins there.

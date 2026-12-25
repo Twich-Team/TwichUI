@@ -158,6 +158,8 @@ local function Nothing() end
 Perf.Start, Perf.Stop, Perf.Count, Perf.Fault, Perf.Received, Perf.Callback = Nothing, Nothing, Nothing, Nothing, Nothing, Nothing
 -- Elapsed waits/milestones are distributions, never synchronous CPU scopes.
 Perf.Observe = Nothing
+-- A point on the Developer Lab's session timeline: Perf.Event(category, kind, detail). Nothing unless it records.
+Perf.Event = Nothing
 function Perf.Finish(_, ...) return ... end
 function Perf.Call(id, fn, ...)
     if not Perf.on then return fn(...) end

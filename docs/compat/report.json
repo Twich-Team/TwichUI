@@ -10,8 +10,8 @@
   },
   "function": {
    "client-specific": 0,
-   "compatible": 545,
-   "compatible-with-adapter": 22,
+   "compatible": 547,
+   "compatible-with-adapter": 23,
    "needs-runtime-check": 34,
    "restricted-or-different": 51,
    "unsupported": 1
@@ -5513,6 +5513,12 @@
   {
    "class": "compatible",
    "kind": "function",
+   "name": "C_LFGInfo.IsInLFGFollowerDungeon",
+   "reason": "documented identically"
+  },
+  {
+   "class": "compatible",
+   "kind": "function",
    "name": "C_LFGList.ClearCreationTextFields",
    "reason": "documented identically"
   },
@@ -7575,6 +7581,20 @@
   },
   {
    "class": "compatible",
+   "forever_flags": {
+    "MayReturnNothing": true,
+    "SecretArguments": "AllowedWhenUntainted"
+   },
+   "kind": "function",
+   "name": "C_XMLUtil.GetTemplateInfo",
+   "reason": "documented identically",
+   "retail_flags": {
+    "MayReturnNothing": true,
+    "SecretArguments": "AllowedWhenUntainted"
+   }
+  },
+  {
+   "class": "compatible",
    "kind": "function",
    "name": "CanDualWield",
    "reason": "documented identically"
@@ -7769,6 +7789,16 @@
    "kind": "function",
    "name": "GameTooltip_SetDefaultAnchor",
    "reason": "Forever: defined; Retail: defined"
+  },
+  {
+   "class": "compatible-with-adapter",
+   "files": {
+    "TwichUI_DeveloperLab/observatory/Recorder.lua": 159
+   },
+   "kind": "function",
+   "lib_files": {},
+   "name": "GetActionBarPage",
+   "reason": "Forever: deprecated; Retail: deprecated (deprecation fallback, loaded only with loadDeprecationFallbacks)"
   },
   {
    "class": "compatible",
@@ -8114,7 +8144,9 @@
     "!!!TwichUI/adventure/Runs.lua": 42,
     "!!!TwichUI/map/Controls.lua": 121,
     "!!!TwichUI/modules/Arrival.lua": 117,
-    "!!!TwichUI/reminders/Context.lua": 156
+    "!!!TwichUI/reminders/Context.lua": 156,
+    "TwichUI_DeveloperLab/observatory/Probe.lua": 43,
+    "TwichUI_DeveloperLab/observatory/Recorder.lua": 95
    },
    "kind": "function",
    "lib_files": {},
@@ -9585,6 +9617,7 @@
     "!!!TwichUI/healer/Communication.lua": 23,
     "!!!TwichUI/healer/Watch.lua": 113,
     "!!!TwichUI/modules/PartyDeath.lua": 314,
+    "TwichUI_DeveloperLab/observatory/Recorder.lua": 103,
     "TwichUI_DeveloperLab/record/Recorder.lua": 39
    },
    "forever_flags": {

@@ -195,6 +195,8 @@ function Context:Bind(owner, paint)
 end
 
 function Context:Refresh(scope)
+    local perf = R and R.Perf
+    local pt = perf and perf.on and perf.Start("style.refresh")
     for _, b in ipairs(self.bindings) do
         if b.owner:IsVisible() then
             local owner = b.owner
@@ -202,6 +204,7 @@ function Context:Refresh(scope)
             if not scope or owner == scope then b.paint() end
         end
     end
+    if pt then perf.Stop(pt) end
 end
 
 -- SetFont can succeed without a Boolean return. Read the actual region back: a cached probe or

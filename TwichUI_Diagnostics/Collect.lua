@@ -437,7 +437,8 @@ function C.End()
         frame:UnregisterAllEvents()
     end
     local now = Now()
-    if b and b.frames > 0 then CloseBucket() end
+    local paused = S.pausedAt
+    if b and b.frames > 0 and not paused then CloseBucket() end
     if not S.full then
         ReadGauges(nil)
         ReadMemory()
@@ -445,12 +446,42 @@ function C.End()
     recording = false
     Perf.Fault = function() end
     for k = #pending, 1, -1 do pending[k] = nil end
-    S.duration = now
+    S.duration = now - (S.pausedTotal or 0) - (paused and now - paused or 0)
     S.profilerEnd = ProfilerCounts()
     S.legacyEnd = LegacyCpu()
     S = nil
     prof = nil
 end
+
+-- A pause: nothing is sampled or timed, the context events and errors are still noted. The capture's clock keeps
+-- running (times stay true); the paused time is left out of its duration and pushes back its length limit.
+function C.Pause()
+    if not (recording and S) or S.pausedAt then return false end
+    if b and b.frames > 0 then CloseBucket() end
+    S.pausedAt = Now()
+    frame:SetScript("OnUpdate", nil)
+    Perf.on = false
+    Marker("paused")
+    return true
+end
+
+function C.Resume()
+    if not (recording and S and S.pausedAt) then return false end
+    local now = Now()
+    local away = now - S.pausedAt
+    S.pausedTotal = (S.pausedTotal or 0) + away
+    S.stopAt = S.stopAt and S.stopAt + away
+    S.pausedAt = nil
+    OpenBucket(now)
+    nextMemory, nextGauges = now, now
+    lastOwn, lastRead = 0, 0
+    frame:SetScript("OnUpdate", OnUpdate)
+    Perf.on = true
+    Marker("resumed")
+    return true
+end
+
+function C.Paused() return recording and S ~= nil and S.pausedAt ~= nil end
 
 function C.Recording() return recording end
 function C.Frame() return frame end

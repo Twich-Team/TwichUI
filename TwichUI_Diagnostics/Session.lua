@@ -115,7 +115,7 @@ end
 local function NewSession(preset, opts)
     local P = DX.prefs
     local sub = preset.mode == "focused" and DX.Subsystem(opts.subsystem or "") or nil
-    local minutes = math.max(0.25, math.min(DX.MAX_MINUTES, tonumber(opts.minutes) or preset.minutes))
+    local minutes = math.max(0.25, math.min(preset.maxMinutes or DX.MAX_MINUTES, tonumber(opts.minutes) or preset.minutes))
     serial = serial + 1
     local s = {
         id = serial, uid = ("%d-%d"):format(time and time() or 0, serial),
@@ -299,6 +299,10 @@ function DX.Mark(label)
     DX.Changed("marker")
     return true
 end
+
+function DX.Pause() return state == "recording" and C.Pause() end
+function DX.Resume() return state == "recording" and C.Resume() end
+function DX.Paused() return state == "recording" and C.Paused() end
 
 function DX.SetNote(text)
     if live then live.note = DX.UserText(text, 200) end
