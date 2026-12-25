@@ -3,6 +3,7 @@
 # Run with bash. Not the real client or input, and no proof that a press casts.
 #
 #   bash tools/simlab/bindings.sh [page|conditions|quick|radial|ring ...]     (default: all of them)
+#   SIMLAB_WIDTH=3440 SIMLAB_HEIGHT=1440 for ultrawide.
 #
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -15,7 +16,7 @@ simlab_stage
 for view in "$@"; do
     { printf 'SIMLAB_PARAMS = { view = "%s" }\n' "$view"; cat "$SIMLAB_DIR/scenarios/lib.lua" "$SIMLAB_DIR/scenarios/bindings.lua"; } > "$LAB/fixtures/bindings-$view.lua"
     timeout 280 "$SIMLAB_DIR/sim.sh" --no-saved-vars --addons-path "$ROOT" --exec-lua "@$LAB/fixtures/bindings-$view.lua" \
-        screenshot --png -o "$RUN/$view.png" --width 1920 --height 1080 \
+        screenshot --png -o "$RUN/$view.png" --width "${SIMLAB_WIDTH:-1920}" --height "${SIMLAB_HEIGHT:-1080}" \
         > "$RUN/$view.stdout" 2> "$RUN/$view.stderr" || true &
 done
 wait

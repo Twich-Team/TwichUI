@@ -117,25 +117,34 @@ end
 
 function Q.Dirty() return next(draft) ~= nil end
 
--- Writes the draft to the game's bindings. Out of combat only.
+-- Writes the draft to the game's bindings, all of it or none. Out of combat only.
 function Q.Save()
     if InCombatLockdown() then return false, "combat" end
-    local failed = false
+    local before, keep = {}, {}   -- every key this step touches -> what had it; command -> its keys
+    for command, keys in pairs(draft) do
+        keep[command] = { GetBindingKey(command) }
+        for _, key in ipairs(keep[command]) do before[key] = command end
+        for _, key in ipairs(keys) do before[key] = before[key] or GetBindingAction(key) end
+    end
     for command in pairs(draft) do
-        for _, key in ipairs({ GetBindingKey(command) }) do SetBinding(key) end
+        for _, key in ipairs(keep[command]) do SetBinding(key) end
     end
     for command, keys in pairs(draft) do
         for _, key in ipairs(keys) do
-            if not SetBinding(key, command) then failed = true end
+            if not SetBinding(key, command) then
+                for touched, action in pairs(before) do SetBinding(touched, action ~= "" and action or nil) end
+                Say(("The game wouldn't bind %s, so nothing was changed."):format(key))
+                Paint()
+                return false, "refused"
+            end
         end
     end
     local set = GetCurrentBindingSet()
     if Q.Dirty() then SaveBindings(set) end
     Q.saved = set
-    R.Print(failed and "some keys couldn't be bound. The rest are saved." or "key bindings saved for %s.",
-        set == 2 and "this character" or "your account")
+    R.Print("key bindings saved for %s.", set == 2 and "this character" or "your account")
     Q.Close()
-    return not failed
+    return true
 end
 
 ---------------------------------------------------------------------------

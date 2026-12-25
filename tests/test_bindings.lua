@@ -225,4 +225,44 @@ combat = false
 Q.Close = function() Q.open = false end
 Check(Q.Save() and game.Q == "ACTIONBUTTON2" and game["1"] == "ACTIONBUTTON1" and saves == 1, "saved to the game's bindings")
 
+-- the game refuses one key: nothing of the draft stays, and nothing is saved
+Q.open = true
+local three = { command = "ACTIONBUTTON3" }
+SetBinding = function(key, command) if key == "F9" and command then return false end game[key] = command return true end
+Q.Press(three, "Q") Q.Replace(true)
+Q.Press(one, "F9")
+local ok, why = Q.Save()
+Check(not ok and why == "refused" and game.Q == "ACTIONBUTTON2" and game["1"] == "ACTIONBUTTON1" and game.F9 == nil
+    and saves == 1 and Q.open and Q.Dirty(), "a refused key puts everything back")
+
+-- a field filled for one list never writes into another profile's
+TwichUIDB.ui.bindings = { list = {} }
+local mine = R.Bindings.Put({ kind = "text", key = "F1", value = "/dance" })
+local stamp = R.Bindings.Stamp()
+TwichUIDB.ui.bindings = { list = { { id = mine, kind = "text", key = "F2", value = "/wave" } } }
+Check(R.Bindings.Edit(mine, { value = "/cheer" }, stamp) == nil and R.Bindings.List()[1].value == "/wave",
+    "a profile switch drops the typed field")
+Check(R.Bindings.Edit(mine + 1, { group = "x" }) == nil and #R.Bindings.List() == 1, "a deleted binding is not remade")
+Check(R.Bindings.Edit(mine, { group = "x" }, R.Bindings.Stamp()) == mine and R.Bindings.List()[1].group == "x", "edit")
+
+-- an import past the limit says so instead of losing rows quietly
+TwichUIDB.ui.bindings = { list = {} }
+for i = 1, R.Bindings.MAX - 1 do TwichUIDB.ui.bindings.list[i] = { id = i, kind = "text", key = "F1", value = "/sit" } end
+local incoming = R.BindingShare.clean({ list = { { kind = "spell", value = 5, key = "F5", name = "A" },
+    { kind = "spell", value = 6, key = "F6", name = "B" } } })
+local rows = R.BindingShare.review(incoming)
+Check(#rows == 2 and not rows[1].new:find("full") and rows[2].new:find("full") ~= nil, "no room is reported")
+
+-- a modifier the first bar pages on
+local action = GetBindingAction
+GetBindingAction = function(key) return key == "1" and "ACTIONBUTTON1" or "" end
+R.ActionBars = { Get = function(_, key) return key == "turnShift" and "bar2" or "none" end }
+R.ActionButtons = { live = true }
+local paged = R.BindingEngine.PagedBar
+Check(paged("SHIFT-1") == "Shift" and not paged("CTRL-1") and not paged("SHIFT-2") and not paged("1")
+    and not paged("CTRL-SHIFT-1"), "a binding over a paged bar key is noticed")
+R.ActionButtons = { live = false }
+Check(not paged("SHIFT-1"), "not while the bars are off")
+GetBindingAction = action
+
 print("test_bindings: " .. checks .. " checks PASSED")

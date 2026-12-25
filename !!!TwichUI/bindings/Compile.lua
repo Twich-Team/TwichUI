@@ -82,16 +82,16 @@ function C.Keys(list, me, names)
         if first.kind == "macro" or first.kind == "text" then
             entry[first.kind == "macro" and "macro" or "macrotext"] = first.value
             for i = 2, #shared do
-                Problem(problems, shared[i].id, "Never happens: a macro above it already takes this key.")
+                Problem(problems, shared[i].id, "Never happens: a macro above takes this key.")
             end
         else
             local clauses, seen, closed, verb = {}, {}, nil, nil
             local used = {}
             for _, one in ipairs(shared) do
                 if one.kind == "macro" or one.kind == "text" then
-                    Problem(problems, one.id, "Never happens: macros can't share a key with other bindings.")
+                    Problem(problems, one.id, "Never happens: macros can't share a key.")
                 elseif closed then
-                    Problem(problems, one.id, "Never happens: the binding above it on this key always applies.")
+                    Problem(problems, one.id, "Never happens: the one above always applies.")
                 else
                     local name, added = Name(one, names), {}
                     for _, clause in ipairs(C.Clauses(one)) do
@@ -103,7 +103,7 @@ function C.Keys(list, me, names)
                         end
                     end
                     if not added[1] then
-                        Problem(problems, one.id, "Never happens: a binding above it has the same conditions.")
+                        Problem(problems, one.id, "Never happens: same conditions as one above.")
                     else
                         local kind = one.kind == "item" and "/use " or "/cast "
                         verb = (verb == nil or verb == kind) and kind or "/cast "
