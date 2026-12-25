@@ -281,7 +281,7 @@ function Lab.Finish()
 end
 
 -- The simulator gives every frame SetText; the game does not, and a page that calls it on a plain frame dies there.
-do
+if CreateFrame then   -- the offline tests load this file without a client
     local methods = getmetatable(CreateFrame("Frame")).__index
     local real = methods.SetText
     methods.SetText = function(self, ...)
