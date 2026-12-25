@@ -182,8 +182,10 @@ local function OnCooldowns()
     seen = now
     local pt = R.Perf.on and R.Perf.Start("actionbars.cooldowns")
     B.Each(function(record)
-        if not record.held or record.reads or not record.button:IsVisible() then return end
         local button = record.button
+        if not record.held or record.reads then return end
+        -- out of sight nothing is followed, so nothing that ended meanwhile is announced when the bar returns
+        if not button:IsVisible() then cooling[button] = nil return end
         local on, shared = Cooling(record)
         local was = cooling[button]
         cooling[button] = on
@@ -234,7 +236,8 @@ end
 local function OnSwept(cooldown)
     local record = running and B.Of(cooldown:GetParent())
     if not record or not cooling[record.button] then return end
-    local info = C_ActionBar.GetActionCooldown(B.Slot(record))
+    local slot = B.Slot(record)
+    local info = slot and C_ActionBar.GetActionCooldown(slot)
     if type(info) == "table" and Plain(info.isActive) == true then return end
     cooling[record.button] = false
     Ended(record)

@@ -80,7 +80,7 @@ for key in pairs(tokens.assets) do
     local f = assert(io.open(path, "rb"), path); local h = f:read(18); f:close()
     Same(h:byte(3), 2, "TGA uncompressed truecolor"); Same(h:byte(17), 32, "TGA 32 bit")
 end
-Same(count, 164, "original approved assets plus 24 registered V2.5 glyphs and 5 transfer status marks")
+Same(count, 172, "original approved assets plus 8 action bar sockets, 24 registered V2.5 glyphs and 5 transfer status marks")
 for key in pairs(tokens.fontFiles) do
     local path = D.Font(key):gsub("^.*media\\", ROOT .. "media/"):gsub("\\", "/")
     local f = assert(io.open(path, "rb"), path); Same(f:read(4), string.char(0, 1, 0, 0), "TrueType header"); f:close()
