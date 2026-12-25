@@ -22,6 +22,7 @@ end
 c.C_Timer = { NewTicker = function() return { Cancel = function() end } end, After = function() end }
 c.UIParent = Stub(); c.PlayerFrame = Stub()
 c.CreateFrame = function(kind, name, parent, tpl)
+  if name == "TwichUIEchoesSlots" then w.holder = Stub({ SetScale = function(s, v) s.scale = v end }); return w.holder end
   if kind == "Frame" and not name then w.frame = Stub({ SetScript = function(s, _, fn) s.fn = fn end }); return w.frame end
   if kind == "AuraContainer" then
     if not w.supported then w.tries = (w.tries or 0) + 1; error("unknown frame type") end
@@ -60,6 +61,12 @@ Check(X.Slots().party1.container.on == false and X.Slots().raid17.container.on =
 w.combat = true; X.Refresh(); Check(X.status == "ready", "a roster change in combat keeps the built display ready")
 w.combat, raid = false, false
 R.EchoesConfig.Set("slotDisplay", false); Check(X.status == "off", "opt-out")
+-- the crystals sit in the ornament's own units: the display's Scale must not move them off their sockets
+R.EchoesConfig.Set("scale", 125); R.EchoesConfig.Set("slotDisplay", true)
+Check(w.holder.scale == 1.25, "the plain slots follow the Scale setting")
+R.EchoesDawn = { Wanted = function() return true end, Apply = function() end }
+X.Refresh(); Check(w.holder.scale == 1, "under Dawnweaver the crystals keep the ornament's scale")
+R.EchoesDawn = nil; R.EchoesConfig.Set("slotDisplay", false); R.EchoesConfig.Set("scale", 100)
 -- unsupported client: reported, no error
 w.supported = false; w.containers = {}; R.EchoesSlots.Refresh()
 Load("echoes/Slots.lua"); X = R.EchoesSlots

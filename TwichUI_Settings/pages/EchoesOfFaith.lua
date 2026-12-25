@@ -63,7 +63,7 @@ K.Page({
         K.Under(K.Dropdown(Setting("theme", "Slot theme"), function() return C.CHOICES.theme end,
             "Plain boxes, or the Dawnweaver ornament: a border around a Priest's portrait with five crystals the game lights to match your charges. Needs the game's aura slots. Dawnweaver replaces the Class Portrait Priest art while on; switch back to Plain to get it back."), main, On)
 
-        K.Under(K.Slider(Setting("scale", "Scale (%)"), 50, 200, "Size of the portrait display."), main, On)
+        K.Under(K.Slider(Setting("scale", "Scale (%)"), 50, 200, "Size of the portrait display. The Dawnweaver ornament follows your portrait's size instead."), main, On)
         K.Under(K.Slider(Setting("opacity", "Opacity (%)"), 20, 100, "How solid the portrait display is."), main, On)
 
         K.Header("Holy Light effects (Dawnweaver)", "Soft light on the Dawnweaver art. Crystal glow and the cast illumination are drawn by the game, so they work in combat. The burst when a charge is spent, the last-charge pulse, the cooldown shimmer and the embers only play when the game has confirmed the change, never from a guess, so they stay off in fights where auras are hidden. Intensity 0 turns every effect off; the lit crystals stay.")

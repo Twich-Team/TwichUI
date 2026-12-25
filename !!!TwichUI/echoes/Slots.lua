@@ -55,7 +55,10 @@ local function Anchor()
     local CP = R.ClassPortraitDisplay
     if CP and CP.Find then local _, p = CP.Find(); portrait = p end
     portrait = portrait or _G.PlayerFrame or UIParent
-    holder:SetScale(C.Get("scale") / 100)
+    -- The crystals are placed in the Dawnweaver ornament's own units, and the ornament follows the portrait, not the
+    -- display's Scale. A scaled holder would push every crystal off its socket.
+    local ornament = R.EchoesDawn and R.EchoesDawn.Wanted()
+    holder:SetScale(ornament and 1 or C.Get("scale") / 100)
     holder:SetAlpha(C.Get("opacity") / 100)
     holder:ClearAllPoints()
     holder:SetPoint("LEFT", portrait, "RIGHT", 6, 0)   -- beside the portrait, not on it (unit frames draw over their own corners)
