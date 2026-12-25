@@ -290,6 +290,7 @@ function X.PrintDiagnostics(withLog)
     R.Print("Echoes slots: %s%s, running %s. Refresh calls ok %d, refused %d%s.", tostring(d.status), d.why and (" (" .. d.why .. ")") or "", tostring(d.running),
         X.refresh.ok, X.refresh.refused, X.refresh.last and (" (" .. X.refresh.last .. ")") or "")
     for _, unit in ipairs(Units()) do if d.units[unit] then R.Print("  %s: slot %s", unit, d.units[unit]) end end
+    if R.EchoesDawn and R.EchoesDawn.Report then R.EchoesDawn.Report() end
     if withLog then
         for _, row in ipairs(d.log) do
             local parts = {}

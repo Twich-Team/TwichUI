@@ -129,7 +129,8 @@ function D.Place()
             mg:SetTexture(D.Path("gem", gemPx * ppu))
         end
     end
-    for _, e in pairs(entries) do D.PlaceEntry(e, s, ppu, canvas) end
+    D.placed.tried, D.placed.refused, D.placed.last = 0, 0, nil
+    for _, e in pairs(entries) do D.PlaceEntry(e, canvas) end
     if p and not sizeHooked and p.HookScript then
         sizeHooked = true
         p:HookScript("OnSizeChanged", function() if art and art:IsShown() then D.Place() end end)
@@ -150,28 +151,39 @@ local function UnitRatio(btn, container)
     return 1
 end
 
-function D.PlaceEntry(e, s, ppu, canvas)
+-- What the last placements asked of the game's aura buttons; a refusal leaves a crystal where it was.
+D.placed = { tried = 0, refused = 0, last = nil }
+local function Ask(btn, method, ...)
+    local ok, err = pcall(btn[method], btn, ...)
+    D.placed.tried = D.placed.tried + 1
+    if not ok then D.placed.refused, D.placed.last = D.placed.refused + 1, method .. ": " .. tostring(err) end
+    return ok
+end
+
+local function Put(btn, container, i, size, key, bar)
+    if not (btn and art) then return end
+    local s, ppu = D.s, D.ppu
+    local px, k = Snap(size * s, ppu), UnitRatio(btn, container)
+    Ask(btn, "SetSize", px * k, px * k)
+    Ask(btn, "ClearAllPoints")
+    Ask(btn, "SetPoint", "CENTER", art, "TOPLEFT", G.pips[i][1] * s * k, -G.pips[i][2] * s * k)
+    if bar then pcall(bar.SetStatusBarTexture, bar, D.Path(key, px * ppu)) end
+end
+
+function D.PlaceEntry(e, canvas)
     local d = e.dawn
     if not d then return end
-    local function Put(btn, i, size, key, tex)
-        if not btn then return end
-        local px, k = Snap(size * s, ppu), UnitRatio(btn, e.container)
-        pcall(btn.SetSize, btn, px * k, px * k)
-        pcall(btn.ClearAllPoints, btn)
-        pcall(btn.SetPoint, btn, "CENTER", art, "TOPLEFT", G.pips[i][1] * s * k, -G.pips[i][2] * s * k)
-        if tex then pcall(tex.SetStatusBarTexture, tex, D.Path(key, px * ppu)) end
-    end
     for i = 1, PIPS do
-        Put(d.gemBtn[i], i, G.gem, "gem", d.gemBar[i])
-        Put(d.glowBtn[i], i, G.radiance, "radiance", d.glowBar[i])
-        Put(d.haloBtn[i], i, G.halo, "halo", d.haloBar[i])
+        Put(d.gemBtn[i], e.container, i, G.gem, "gem", d.gemBar[i])
+        Put(d.glowBtn[i], e.container, i, G.radiance, "radiance", d.glowBar[i])
+        Put(d.haloBtn[i], e.container, i, G.halo, "halo", d.haloBar[i])
     end
     if d.crestBtn then
         local k = UnitRatio(d.crestBtn, e.container)
-        pcall(d.crestBtn.SetSize, d.crestBtn, canvas * k, canvas * k)
-        pcall(d.crestBtn.ClearAllPoints, d.crestBtn)
-        pcall(d.crestBtn.SetPoint, d.crestBtn, "TOPLEFT", art, "TOPLEFT", 0, 0)
-        if d.crestTex then pcall(d.crestTex.SetTexture, d.crestTex, D.Path("crest", canvas * ppu)) end
+        Ask(d.crestBtn, "SetSize", canvas * k, canvas * k)
+        Ask(d.crestBtn, "ClearAllPoints")
+        Ask(d.crestBtn, "SetPoint", "TOPLEFT", art, "TOPLEFT", 0, 0)
+        if d.crestTex then pcall(d.crestTex.SetTexture, d.crestTex, D.Path("crest", canvas * D.ppu)) end
     end
 end
 
@@ -222,6 +234,7 @@ local function BuildEntry(entry)
             bar:SetAllPoints(btn); bar:SetStatusBarTexture(D.Path("gem", 64)); bar:SetStatusBarColor(1, 1, 1)
             Window(btn, bar, i)
             d.gemBar[i] = bar
+            Put(btn, c, i, G.gem, "gem", bar)
             Guard("gem swell", Swell, btn, 1.12)
         end })
         d.glowBtn[i] = c:AddAuraSlot("glow" .. i, "HELPFUL|PLAYER", { candidateFilters = Filter(), initializeFrame = function(btn)
@@ -231,6 +244,7 @@ local function BuildEntry(entry)
             bar:GetStatusBarTexture():SetBlendMode("ADD")
             Window(btn, bar, i)
             d.glowBar[i] = bar
+            Put(btn, c, i, G.radiance, "radiance", bar)
             Guard("radiance loop", Loop, bar, 0.12, 0.32, BREATH[i])
             Guard("radiance swell", Swell, btn, 1.30)
         end })
@@ -241,6 +255,7 @@ local function BuildEntry(entry)
             bar:GetStatusBarTexture():SetBlendMode("ADD")
             Window(btn, bar, i)
             d.haloBar[i] = bar
+            Put(btn, c, i, G.halo, "halo", bar)
             Guard("halo loop", Loop, bar, 0.07, 0.18, HALO_BREATH[i])
             Guard("halo swell", Swell, btn, 1.20)
         end })
@@ -294,6 +309,7 @@ function D.Apply()
     local cast = I > 0 and C.Get("vfxCast") == true
     local unknown = D.Wanted() and C.Get("slotDisplay") == true and not wanted
     if wanted or preview or unknown then BuildArt() end
+    if wanted then D.Place() end   -- sizes are known before any new crystal is built
     for unit, entry in pairs(X and X.Slots() or {}) do
         local c = entry.container
         pcall(c.SetAuraSlotEnabled, c, "prayer", not wanted)   -- the icon, count and name chip: only the crystals under Dawnweaver
@@ -354,7 +370,13 @@ local function Events()
     if ev then return end
     ev = CreateFrame("Frame")
     ev:RegisterEvent("PLAYER_REGEN_ENABLED")
-    ev:SetScript("OnEvent", function() local ok, err = pcall(D.Wake); if not ok then R.Fault("echoes dawnweaver", err) end end)
+    pcall(ev.RegisterEvent, ev, "ADDON_RESTRICTION_STATE_CHANGED")
+    ev:SetScript("OnEvent", function(_, event)
+        -- a placement refused while auras were hidden is asked again when the restrictions change
+        if event == "ADDON_RESTRICTION_STATE_CHANGED" and D.placed.refused > 0 then D.pending = true end
+        local ok, err = pcall(D.Wake)
+        if not ok then R.Fault("echoes dawnweaver", err) end
+    end)
 end
 Events()
 
@@ -363,6 +385,39 @@ function D.Errors()
     local out = {}
     for unit, e in pairs(entries) do for _, m in ipairs(e.dawn and e.dawn.errors or {}) do out[#out + 1] = unit .. " " .. m end end
     return out
+end
+
+-- One report from the game (/tui eof slots): the scales, and where each crystal should be and is, in the ornament's
+-- units from its top left corner. "?" is a value the game would not give. Reading only.
+function D.Report()
+    local function Num(obj, method)
+        if not obj then return nil end
+        local ok, v = pcall(function() return obj[method](obj) end)
+        if ok and Plain(v) and type(v) == "number" then return v end
+    end
+    local function Show(v) return v and string.format("%.3f", v) or "?" end
+    local p, holder = Portrait(), _G.TwichUIEchoesSlots
+    R.Print("Dawnweaver placement 3: theme %s, Scale %s, combat %s; calls %d, refused %d%s", tostring(C.Get("theme")), tostring(C.Get("scale")),
+        tostring(InCombatLockdown and InCombatLockdown() or false), D.placed.tried, D.placed.refused, D.placed.last and (" (" .. D.placed.last .. ")") or "")
+    R.Print("  scales: screen %s, ornament %s, holder %s, portrait %s; portrait width %s, ornament width %s, unit %s",
+        Show(Num(UIParent, "GetEffectiveScale")), Show(Num(art, "GetEffectiveScale")), Show(Num(holder, "GetEffectiveScale")),
+        Show(Num(p, "GetEffectiveScale")), Show(Num(p, "GetWidth")), Show(Num(art, "GetWidth")), Show(D.s))
+    local own, left, top = Num(art, "GetEffectiveScale"), Num(art, "GetLeft"), Num(art, "GetTop")
+    for unit, e in pairs(entries) do
+        local d = e.dawn
+        if d and (unit == "player" or unit == "raid1") then
+            R.Print("  %s container scale %s", unit, Show(Num(e.container, "GetEffectiveScale")))
+            for i = 1, PIPS do
+                local b = d.gemBtn[i]
+                local es, l, bottom, w, h = Num(b, "GetEffectiveScale"), Num(b, "GetLeft"), Num(b, "GetBottom"), Num(b, "GetWidth"), Num(b, "GetHeight")
+                local got = "?"
+                if own and left and top and es and l and bottom and w and h then
+                    got = string.format("%.1f,%.1f size %.1f", (l + w / 2) * es / own - left, top - (bottom + h / 2) * es / own, w * es / own)
+                end
+                R.Print("  pip%d want %.1f,%.1f size %.1f got %s (button scale %s)", i, G.pips[i][1] * D.s, G.pips[i][2] * D.s, G.gem * D.s, got, Show(es))
+            end
+        end
+    end
 end
 
 -- Layout preview: show the ornament with N lit crystals (made-up; proves placement). n = nil hides it.
