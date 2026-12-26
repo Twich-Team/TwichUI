@@ -88,6 +88,7 @@ local function Stop()
     B.SetLive(false)
     F.Stop()
     if R.ActionBarEffects then R.ActionBarEffects.Stop() end
+    R.ActionBarLight.Stop()
     T.Restore()
 end
 
@@ -106,6 +107,7 @@ local function Start()
     T.Hide()
     Listen(true)
     if R.ActionBarEffects then R.ActionBarEffects.Start() end
+    R.ActionBarLight.Start()
     return true
 end
 

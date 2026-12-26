@@ -73,12 +73,14 @@ local S = {
     spacing = Range(4, 0, 16, true),
     empties = Flag(false, true),                      -- show the empty slots; the first bar does unless told otherwise
     opacity = Range(100, 10, 100, true),
-    fade = One("never", { "never", "mouse", "combat" }, true),   -- when it dims to restOpacity
+    fade = One("never", { "never", "mouse", "combat", "living" }, true),   -- when it dims to restOpacity
     restOpacity = Range(0, 0, 90, true),
+    quietOpacity = Range(35, 0, 90, true),            -- "living": how faint a bar gets while resting
     fadeWait = One("short", { "short", "medium", "long" }, true),   -- how long it stays after the pointer left
     fadeSpeed = One("soft", { "quick", "soft", "slow" }, true),
     tooltip = One("always", { "always", "peace", "never" }, true),
     frame = One("iron", { "iron", "brass", "minimal", "none" }, true),   -- the Design Studio's action button trims
+    trimWeight = One("medium", { "slim", "medium", "broad" }, true),   -- how broad the trim's metal is
     zoom = Range(8, 0, 20, true),                     -- how much of the icon's own edge is cut off, in percent
     plate = One("none", { "none", "panel" }, true),   -- something behind the whole bar
     platePadding = Range(6, 0, 16, true),
@@ -103,6 +105,10 @@ local S = {
     procSound = { default = "none", text = true, shared = true },
     ready = One("shimmer", { "none", "shimmer", "pulse" }, true),                 -- when a cooldown ends
     readyCharge = Flag(true, true),                   -- also when a charge comes back
+    readySound = { default = "none", text = true, shared = true },
+    light = Flag(true, true),                         -- the rim lights under the pointer, on a press, when ready
+    cooldownLight = Flag(true, true),                 -- the border goes cold on cooldown and warms before ready
+    readyAccent = One("none", { "none", "flare", "sparks", "mist" }, true),   -- thrown off the border when ready
     press = One("soft", { "none", "soft", "strong" }, true),
     hover = One("soft", { "none", "soft", "bright" }, true),
     font = { default = "default", text = true, shared = true },

@@ -543,6 +543,10 @@ COMMANDS = {
         elseif (arg or ""):lower() == "status" then for _, line in ipairs(R.Support.Status()) do R.Print(line) end
         else R.Support.Open() end
     end },
+    { name = "areas", usage = "areas", desc = "record the room names the game gives as you walk a dungeon; type again for the list", hidden = true, fn = function()
+        local position = R.Adventure and R.Adventure.DungeonPosition
+        if position then position.ToggleAreaLog() else Unavailable("Area names") end
+    end },
     { name = "diagnostics", usage = "diagnostics [start|stop|clear|status]", desc = "troubleshooting report to copy; start or stop tracing", fn = function(arg)
         if R.DiagWindow then R.DiagWindow.Command(arg) else Unavailable("Troubleshooting") end
     end },

@@ -1,4 +1,5 @@
--- TwichUI action bars: a bar's opacity, and dimming it while it isn't needed. Opacity is not protected, so this works in a
+-- TwichUI action bars: a bar's opacity, and dimming it while it isn't needed. How present it should be is
+-- R.Experience.Presence's answer; this only plays it. Opacity is not protected, so this works in a
 -- fight; whether a bar is there at all is the game's own secure visibility (Bars.lua). The client runs the fade: there
 -- is no OnUpdate. A dimmed bar still takes the pointer, which is what brings it back; its keys always work.
 --
@@ -13,12 +14,16 @@ R.ActionBarFade = F
 local IN = 0.12   -- seconds
 local OUT, LINGER = { quick = 0.15, soft = 0.35, slow = 1 }, { short = 0.25, medium = 1, long = 3 }
 local bars, held, listening = {}, false, false
+local X = R.Experience
+local OWNER = "actionbars.fade"
 
-local function Reduced() return not R.Look.Motion.Enabled() end
+local function Reduced() return X.Reduced() end
 
+local live = {}
 local function Target(state)
-    if state.mode == "never" or held or state.over or (state.mode == "combat" and state.combat) then return state.full end
-    return state.rest
+    live.combat, live.over, live.held = state.combat, state.over, held
+    live.facts = state.mode == "living" and X.Context.Facts() or nil
+    return (X.Presence.Alpha(state, live))
 end
 local function Settle(state, now)
     local target = Target(state)
@@ -60,10 +65,24 @@ local function OnLeave(self)
     C_Timer.After(state.linger, state.look)
 end
 
+-- A fight shows the bars at once. One that ends waits as long as leaving the bar does, so that the next pull does not
+-- find them half faded.
+local fights = 0
 local function OnCombat(event)
+    local fighting = event == "PLAYER_REGEN_DISABLED"
+    fights = fights + 1
+    local turn = fights
     for _, state in pairs(bars) do
-        state.combat = event == "PLAYER_REGEN_DISABLED"
-        if state.mode == "combat" then Settle(state) end
+        if fighting then
+            state.combat = true
+            if state.mode == "combat" then Settle(state) end
+        else
+            C_Timer.After(state.linger, function()
+                if fights ~= turn then return end
+                state.combat = false
+                if state.mode == "combat" then Settle(state) end
+            end)
+        end
     end
 end
 local function Listen(on)
@@ -72,6 +91,22 @@ local function Listen(on)
     for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
         if on then R:On(event, OnCombat) else R:Off(event, OnCombat) end
     end
+end
+
+-- A living bar follows where the player is; combat shows it at once, and it settles again a moment after.
+local following = false
+local function OnContext(context)
+    for _, state in pairs(bars) do
+        if state.mode == "living" then
+            state.combat = context.combat
+            Settle(state)
+        end
+    end
+end
+local function Follow(on)
+    if following == on then return end
+    following = on
+    if on then X.Context.Listen(OWNER, OnContext) else X.Context.Forget(OWNER) end
 end
 
 function F.Apply(id)
@@ -91,11 +126,16 @@ function F.Apply(id)
     end
     state.mode, state.full = A.Get(id, "fade"), A.Get(id, "opacity") / 100
     state.rest = math.min(state.full, A.Get(id, "restOpacity") / 100)
+    state.quiet, state.primary = A.Get(id, "quietOpacity") / 100, id == "bar1"
     state.out, state.linger = OUT[A.Get(id, "fadeSpeed")], LINGER[A.Get(id, "fadeWait")]
     Settle(state, true)
-    local any = false
-    for _, one in pairs(bars) do any = any or one.mode == "combat" end
+    local any, living = false, false
+    for _, one in pairs(bars) do
+        any = any or one.mode == "combat"
+        living = living or one.mode == "living"
+    end
     Listen(any and B.live)
+    Follow(living and B.live)
 end
 
 function F.Hold(on)
@@ -104,5 +144,6 @@ function F.Hold(on)
 end
 function F.Stop()
     Listen(false)
+    Follow(false)
     held = false
 end

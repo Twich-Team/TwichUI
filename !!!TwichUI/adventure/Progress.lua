@@ -509,7 +509,7 @@ local function BuildReputation(host)
             row.icon = row:CreateTexture(nil, "ARTWORK"); row.icon:SetSize(34, 34); row.icon:SetPoint("LEFT", 7, 0)
             row.name = UI.Text(row, 15, true); row.name:SetPoint("TOPLEFT", 48, -7); row.name:SetPoint("RIGHT", -9, 0)
             row.standing = UI.Text(row, 12, false, UI.GOLD); row.standing:SetPoint("TOPLEFT", 48, -29); row.standing:SetSize(92, 16)
-            row.bar = UI.Progress(row, left - 171, 5); row.bar:SetPoint("TOPLEFT", 144, -35)
+            row.bar = UI.Progress(row, left - 187, 5); row.bar:SetPoint("TOPLEFT", 144, -35)
             UI.Tip(row, function(self) return self.data and self.data.rep.name end, function(self)
                 return self.data and self.data.where.location
             end)

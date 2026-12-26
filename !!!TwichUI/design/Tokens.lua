@@ -174,6 +174,27 @@ TwichUI.DesignTokens = {
         ["iconLarge"] = 32,
         ["cornerRadiusStyle"] = "square, slight softening; supplied raster shape is authoritative",
     },
+    -- Light on forged metal (design/Illumination.lua), candidates until the owner approves them.
+    ["light"] = {
+        ["dormant"] = "#776348",
+        ["neutral"] = "#8E7450",
+        ["engaged"] = "#BB945E",
+        ["champagne"] = "#E5C57E",
+        ["forged"] = "#83AFC5",
+        ["ember"] = "#C26D59",
+        ["jade"] = "#87A58B",
+        ["violet"] = "#A18BBF",
+    },
+    ["livingMs"] = {
+        ["hover"] = 110,
+        ["press"] = 60,
+        ["release"] = 110,
+        ["selection"] = 160,
+        ["ready"] = 350,
+        ["illumination"] = 240,
+        ["environment"] = 600,
+        ["reward"] = 700,
+    },
     ["motionMs"] = {
         ["hover"] = 120,
         ["press"] = 80,

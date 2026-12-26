@@ -59,7 +59,7 @@ class Built(unittest.TestCase):
         self.assertEqual(source, staged)
 
     def test_forever_is_the_repository_folders(self):
-        self.assertEqual(set(self.forever_addons), set(release.ADDONS) | {client_build.LAB})
+        self.assertEqual(set(self.forever_addons), set(release.ADDONS) | {client_build.LAB, client_build.STUDIO})
         for addon in self.forever_addons:
             source = {f for f in files(ROOT / addon)
                       if not f.endswith((":Zone.Identifier", ".code-workspace", ".pyc"))

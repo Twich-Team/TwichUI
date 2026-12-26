@@ -146,9 +146,15 @@
     "simulators": [{"script": "smoke"}]
   },
   "action-bars": {
-    "tests": ["test_action_bars.lua", "test_action_bar_effects.lua", "test_bar_glows.lua", "test_backup_own.lua"],
+    "tests": ["test_action_bars.lua", "test_action_bar_effects.lua", "test_action_bar_fade.lua", "test_bar_glows.lua", "test_backup_own.lua"],
     "syntax": ["!!!TwichUI/actionbars/*.lua", "tools/simlab/scenarios/actionbars.lua"],
     "dependencies": ["layouts", "settings"],
+    "simulators": [{"script": "smoke"}]
+  },
+  "living-forge": {
+    "tests": ["test_living_forge.lua", "test_action_bars.lua", "test_action_bar_effects.lua", "test_action_bar_fade.lua"],
+    "syntax": ["!!!TwichUI/experience/*.lua", "!!!TwichUI/design/Illumination.lua", "!!!TwichUI/actionbars/*.lua", "TwichUI_Settings/pages/LivingForge.lua"],
+    "dependencies": [],
     "simulators": [{"script": "smoke"}]
   },
   "bindings": {

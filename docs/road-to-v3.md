@@ -13,20 +13,31 @@ The owner must be able to build a layout on an ultrawide, share it with a friend
 
 ## 2. Release train
 
-Version numbers are proposed milestones, not deadlines or mandatory version ceilings. Minor releases are durable, independently usable improvements; use patch releases for stabilization. Additional v2.x milestones are preferable to rushing or reducing quality to reach v3.0. Existing concurrent feature work can continue on separate branches, but integrate through shared foundations and release gates.
+Owner's roadmap of 2026-12-25. Versions are semantic components, not dates. One release is approved at a time.
 
-| Version | Release focus | Player-visible outcome |
-|---|---|---|
-| 2.3.x | Finish Quiet Forged approval | Reliable Design Studio review; current addon remains stable |
-| 2.4.0 | Quiet Forged visual transition | Existing TwichUI surfaces adopt the approved identity, shared controls and sound design |
-| 2.5.0 | Configuration and layout platform | Redesigned Settings Center, responsive profiles, Unlock Mode, diagnostics/support center |
-| 2.6.0 | Combat intelligence | Echoes of Faith completion, Auraweave and Timeflow integration, shared spell/aura/cooldown services |
-| 2.7.0 | Action and resource HUD | Action bars, stance/pet/utility bars, resources and player cast display |
-| 2.8.0 | Unit and group frames | Player/target/focus, party and raid layouts, healer-first controls and previews |
-| 2.9.0 | Nameplates and combat visibility | Friendly/enemy plates, cast/aura/threat indicators, coherent HUD behavior |
-| 2.10.0 | Everyday interface | Minimap, chat, quest tracker, bags/bank, data bars, friends and Blizzard skinning |
-| 2.11.x, if needed | Integration and release candidate | Cross-module polish, performance and compatibility qualification; no filler release if unnecessary |
-| 3.0.0 | Full interface overhaul | Complete, coherent recommended setup; independently optional modules and successful replacement acceptance |
+| Version | Release | Version | Release |
+|---|---|---|---|
+| 2.6 | Foundations and intelligent gameplay (released) | 2.19 | Atmosphere: rewards and progression |
+| 2.7 | Action bars, bindings and Developer's Forge | 2.20 | Magic Inventory |
+| **2.8** | **The Living Forge** (motion, effects, context, light, audio, anchors) | 2.21 | Banking and commerce |
+| 2.9 | Spellcraft (premium action bars) | 2.22 | Navigation and exploration |
+| 2.10 | Adventure Center: Reforged | 2.23 | Quest tracker and quest log |
+| 2.11 | Personal unit frames | 2.24 | Adventure Center: The Adventurer's Journey |
+| 2.12 | Group and raid frames | 2.25 | Social interface |
+| 2.13 | Nameplates and class HUD | 2.26 | Character and equipment |
+| 2.14 | Combat Intelligence (meters) | 2.27 | Knowledge and progression |
+| 2.15 | Timeflow: encounters | 2.28 | Interface completeness |
+| 2.16 | Timeflow: dungeon and raid mastery | 2.29 | Interface Composer |
+| 2.17 | Adventure Center: dungeon and raid companion | 2.30 | Living Interface: atmosphere and resonance |
+| 2.18 | Databars and interface intelligence | 2.31 | The Masterwork (role layouts) |
+| | | 2.32 | The Final Tempering (feature freeze) |
+| | | 3.0 | The Quiet Forged Experience |
+
+2.8 builds the shared presentation services and uses them on the 2.7 action bars ([Living Forge](living-forge.md)).
+2.9 and later reuse those services; they do not add their own motion, sound or context engines.
+
+**The sections below were written under the earlier numbering** (their "v2.7" action bars match, but their "v2.8" unit
+frames and later now follow the table above).
 
 ### v2.3.x → v2.4.0 — Quiet Forged
 

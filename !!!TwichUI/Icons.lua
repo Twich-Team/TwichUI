@@ -109,6 +109,12 @@ local list = {
     reminders = Sheet("reminders"),               -- a rolled parchment scroll with a bronze ribbon (the sixth sheet)
     -- Foresight's own mark: the owner's eye talisman (assets/foresight/). `reminders` above stays the generic reminder.
     foresight = { file = ICONS .. "foresight", small = ICONS .. "foresight-small", size = 128, pad = 3, source = "foresight" },
+    -- the seventh sheet (assets/settings-icons-7-source.png, 3 x 2), with Timeflow's hourglass
+    actionBars = Sheet("actionBars"),             -- a forged bar with three empty sockets
+    radial = Sheet("radial"),                     -- a six-part dial around a brass hub
+    livingForge = Sheet("livingForge"),           -- an anvil with a lit ember
+    interfaceOwnership = Sheet("interfaceOwnership"), -- two interlocking metal plates
+    support = Sheet("support"),                   -- a lantern beside a sealed letter
     reminderShow = Sheet("reminderShow"),         -- a parchment shield in a bronze frame (Show)
     reminderWhen = Sheet("reminderWhen"),         -- three connected nodes (When)
     reminderPlacement = Sheet("reminderPlacement"), -- a panel within four corner marks (Placement)

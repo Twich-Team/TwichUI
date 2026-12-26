@@ -5,7 +5,7 @@ local D, C = R.DesignTheme, R.DesignComponents
 local function NewStudio(NAME)
 local Studio = {}
 local review = {}
-local pages = { "Foundations", "Containers", "Controls", "Data Display", "Gameplay Samples", "Motion", "Interaction", "Media & Color", "Editor Patterns", "Layout Lab", "Diagnostics" }
+local pages = { "Foundations", "Containers", "Controls", "Data Display", "Gameplay Samples", "Motion", "Living Forge", "Interaction", "Media & Color", "Editor Patterns", "Layout Lab", "Diagnostics" }
 local builders, built, nav, resetPaths = {}, {}, {}, {}
 local ctx, root, scroll, content, compare, navPicker, feedback, exportPanel, exportText
 local footer, lower, title, subtitle
@@ -739,6 +739,8 @@ end
 for _,page in ipairs({"Interaction","Media & Color","Editor Patterns"}) do
     builders[page]=function(p) return TL.DesignExpansion.Build(page,ctx,p,review) end
 end
+
+builders["Living Forge"] = function(p) return TL.LivingForge.Build(ctx, p) end
 
 local function Layout()
     local result = D.Layout(UIParent:GetWidth(), UIParent:GetHeight(), UIParent:GetEffectiveScale())

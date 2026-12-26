@@ -241,6 +241,40 @@ elseif view == "perf" then
         Lab.Say("cost", "buttons on screen", shown)
         Check("construct", "every bar is there", true, shown >= 120)
         Cost("cooldown event", 200, function() onEvent(R.frame, "SPELL_UPDATE_COOLDOWN") end)
+        local first = B.Bar("bar1")[1].button
+        local press, enter, leave = first:GetScript("PostClick"), first:GetScript("OnEnter"), first:GetScript("OnLeave")
+        Cost("press", 200, function() if press then press(first, "LeftButton", true) end end)
+        Cost("pointer in and out", 100, function() if enter then enter(first) leave(first) end end)
+        if R.Experience then   -- 2.8: the same work, plus what only the Living Forge does
+            local M, K = R.Experience.Motion, R.Experience.Context
+            M.StopAll()
+            Cost("context change, every bar", 20, function(i) onEvent(R.frame, i % 2 == 1 and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED") end)
+            Lab.Settle(3)
+            M.StopAll()
+            -- what normal play does: one button under the pointer
+            Cost("one motion step, one button lighting", 20, function()
+                if enter then enter(first) end
+                M.Advance(0.02)
+                if leave then leave(first) end
+                M.Advance(0.02)
+            end)
+            -- stress: every button at once, first with no textures made yet, then with them made
+            local function All(over)
+                B.Each(function(r) r.button.twichOver = over end)
+                R.ActionBarLight.Refresh()
+            end
+            All(true)
+            Lab.Say("cost", "tweens in the step below", M.Count())
+            Cost("first step ever of those (makes textures)", 1, function() M.Advance(0.02) end)
+            M.StopAll()
+            All(nil)
+            M.StopAll()
+            All(true)
+            Cost("one motion step with those", 4, function() M.Advance(0.02) end)
+            All(nil)
+            M.StopAll()
+            Lab.Say("cost", "tweens left running", M.Count())
+        end
         Cost("proc on and off", 100, function(i) onEvent(R.frame, i % 2 == 1 and "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW" or "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", 133) end)
         Cost("page change", 40, function(i) S.headers.bar1:SetAttribute("state-page", tostring(i % 2 + 1)) end)
         do   -- what of that is TwichUI's: the same change with nobody told

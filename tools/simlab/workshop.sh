@@ -38,6 +38,8 @@ set -euo pipefail
 
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+simlab_views "overview craft opps shop design small advisor ledger wrong"
+SIMLAB_STAGE_ONCE=1
 selection=()
 read -r -a selection <<< "${SIMLAB_ONLY:-}"
 for pose in "${selection[@]}"; do
@@ -55,10 +57,13 @@ WRONG_AT="Peacebloom shared by two recipes: need/in bags/still needed"
 export SIMLAB_EXTRA="TwichUI_Workshop"
 export SIMLAB_FORWARD="WOW_SIM_SOFTWARE_RENDER=1 WOW_SIM_NO_PARTY=1"
 
+# the one launch that also runs the two window audits: craft, or else the first named
+audit=craft
+[[ -z "${SIMLAB_ONLY:-}" || " $SIMLAB_ONLY " == *" craft "* ]] || audit="${selection[0]:-craft}"
 fixture() {  # name params
   # TwichUI_TestLab/Reach.lua is the reachability analysis the scenario's hit test and negative control use. It is wrapped in do..end so its
   # locals stay its own, and is read from the repository (the Lab addon is never loaded into the simulator).
-  { printf 'SIMLAB_PARAMS = %s\n' "$2"; cat "$SIMLAB_DIR/scenarios/lib.lua"; printf 'do\n'; cat "$REPO/TwichUI_TestLab/Reach.lua"; printf '\nend\n'
+  { printf 'SIMLAB_PARAMS = %s\n' "$2"; [ "$1" != "$audit" ] || printf 'SIMLAB_PARAMS.audit = true\n'; cat "$SIMLAB_DIR/scenarios/lib.lua"; printf 'do\n'; cat "$REPO/TwichUI_TestLab/Reach.lua"; printf '\nend\n'
     cat "$SIMLAB_DIR/scenarios/workshop.lua"; } > "$LAB/fixtures/workshop-$1.lua"
 }
 fixture overview '{ view = "overview" }'
@@ -111,18 +116,20 @@ fixture wrong "{ view = \"craft\", wrongAt = \"$WRONG_AT\" }"
 
 repo_before="$(git -C "$REPO" status --porcelain --ignored)"
 status=0
-launch() {  # name command...
+one() {  # name command...
   local name="$1"; shift
-  case " ${SIMLAB_ONLY:-$name} " in *" $name "*) ;; *) return 0 ;; esac
-  simlab_stage
-  [ -d "$ROOT/TwichUI_Workshop" ] || { echo "simlab: TwichUI_Workshop is not in the root" >&2; exit 2; }
   set +e
   timeout 280 "$SIMLAB_DIR/sim.sh" --no-saved-vars --addons-path "$ROOT" --exec-lua "@$LAB/fixtures/workshop-$name.lua" "$@" \
     > "$RUN/$name.stdout" 2> "$RUN/$name.stderr"
-  local code=$?
-  set -e
-  echo "simulator exit status: $name $code"
-  [ "$code" -eq 0 ] || status="$code"
+  echo $? > "$RUN/$name.code"
+}
+launched=()
+launch() {  # name command...
+  case " ${SIMLAB_ONLY:-$1} " in *" $1 "*) ;; *) return 0 ;; esac
+  [ "${#launched[@]}" -gt 0 ] || simlab_stage
+  [ -d "$ROOT/TwichUI_Workshop" ] || { echo "simlab: TwichUI_Workshop is not in the root" >&2; exit 2; }
+  launched+=("$1")
+  simlab_pool one "$@"
 }
 
 launch overview screenshot --png -o "$RUN/overview.png" --width 1600 --height 1200
@@ -171,6 +178,12 @@ launch ledgerauctionsmall screenshot --png -o "$RUN/ledgerauctionsmall.png" --wi
 for pose in ledgerhover ledgersparse ledger90 ledgerexpand ledgerbig; do launch "$pose" screenshot --png -o "$RUN/$pose.png" --width 1600 --height 1200; done
 launch wrong dump-tree --visible-only
 
+simlab_drain
+for name in "${launched[@]}"; do
+  code="$(cat "$RUN/$name.code" 2>/dev/null || echo 1)"
+  echo "simulator exit status: $name $code"
+  [ "$code" -eq 0 ] || status="$code"
+done
 echo "artifacts: $RUN"
 repo_after="$(git -C "$REPO" status --porcelain --ignored)"
 leak=0

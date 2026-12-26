@@ -150,6 +150,20 @@ local glyphs = { boss = R.PATH .. [[media\reminders\gallery\reminder-curse-skull
     entrance = [[Interface\Icons\INV_Misc_Key_04]], transition = [[Interface\Icons\INV_Misc_Map_01]],
     landmark = [[Interface\Icons\INV_Misc_Map_01]] }
 
+-- The game's own round mask: 128 px with mipmaps, so a marker's backing stays smooth at every zoom. (TwichUI's 16 px
+-- route dot turned into blurred rings once the icons grew.)
+Atlas.CIRCLE = [[Interface\CharacterFrame\TempPortraitAlphaMask]]
+-- A disc with a dark edge, centred on `owner`. Returns the coloured face and a function that sizes both to a marker
+-- of that width (the proportions the route dot had).
+function Atlas.MarkerDisc(owner, level)
+    local edge = owner:CreateTexture(nil, "BACKGROUND", nil, level)
+    edge:SetTexture(Atlas.CIRCLE); edge:SetVertexColor(.06, .05, .04, .85); edge:SetPoint("CENTER")
+    local face = owner:CreateTexture(nil, "BACKGROUND", nil, level + 1)
+    face:SetTexture(Atlas.CIRCLE); face:SetPoint("CENTER")
+    return face, function(width)
+        edge:SetSize(width * .7, width * .7); face:SetSize(width * .55, width * .55)
+    end
+end
 function Atlas.HasRoutePins(panel, floor)
     for _, stop in ipairs(panel and floor and panel.points or {}) do
         if stop.x and stop.floor == floor[1] and not stop.hideMarker then return true end
@@ -174,8 +188,8 @@ function Atlas.PaintLandmarks(owner, canvas, inst, floor, art, visible, openBoss
                 local marker = owner.atlasMarkers[count]
                 if not marker then
                     marker = CreateFrame("Button", nil, canvas)
-                    marker.rim = marker:CreateTexture(nil, "BACKGROUND")
-                    marker.rim:SetAllPoints(); marker.rim:SetTexture(R.PATH .. [[media\textures\nav-dot]])
+                    marker.rim, marker.sizeRim = Atlas.MarkerDisc(marker, 0)
+                    marker:HookScript("OnSizeChanged", function(self, width) self.sizeRim(width) end)
                     marker.rim:SetVertexColor(.31, .08, .045, .96)
                     marker.icon = marker:CreateTexture(nil, "OVERLAY")
                     marker.icon:SetPoint("TOPLEFT", marker, "TOPLEFT", 3, -3)
@@ -183,17 +197,24 @@ function Atlas.PaintLandmarks(owner, canvas, inst, floor, art, visible, openBoss
                     local ui = A.UI
                     ui.Tip(marker, function(self) return self.pointName end,
                         function(self) return self.point.note end)
-                    marker:SetScript("OnClick", function(self)
-                        if self.boss and self.openBoss then self.openBoss(self.boss) end
+                    marker:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+                    marker:SetScript("OnClick", function(self, button)
+                        if button == "RightButton" and self.owner.openMarkerMenu then
+                            if self.boss then self.owner.openMarkerMenu(self, { boss = self.boss }) end
+                        elseif self.boss and self.openBoss then
+                            self.openBoss(self.boss)
+                        end
                     end)
                     owner.atlasMarkers[count] = marker
                 end
                 local boss = point.encounter and A.Content.BossByEncounter(inst, point.encounter)
                     or kind == "boss" and A.Content.Boss(inst, point.name)
                 marker.point, marker.boss, marker.openBoss = point, point.boss or boss and boss.key, openBoss
+                marker.owner = owner
                 marker.pointName = boss and boss.name or point.name
                 Atlas.PlaceMarker(marker, canvas, pin[1], pin[2])
-                marker:SetSize(24 / canvas:GetScale(), 24 / canvas:GetScale())
+                local size = 24 * (owner.symbolGrow or 1) / canvas:GetScale()
+                marker:SetSize(size, size); marker.sizeRim(size)
                 marker.icon:SetTexture(glyphs[kind])
                 marker:Show()
             end

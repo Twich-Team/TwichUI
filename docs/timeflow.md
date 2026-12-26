@@ -54,7 +54,7 @@ References read: CDTL3 `CombatTimers.lua` and `docs/secret-timers-scope.md` for 
 | `Unlock.lua` | EllesmereUI Unlock Mode mover (public API only) |
 | `Main.lua` | Switch, events, one update loop that runs only while something moves, `/tui timeflow` |
 
-Settings Center: Combat > Timeflow (`pages/Timeflow.lua`, `center/Timeflow.lua`). Art: `tools/make_timeflow_art.py`. Tests: `tests/test_timeflow_engine.lua`.
+Settings Center: Combat > Timeflow (`pages/Timeflow.lua`, `center/Timeflow.lua`). Art: the owner's, cut by `tools/make_drop_art.py`; `tools/make_timeflow_art.py` draws only the leaf, panel and diamond. Tests: `tests/test_timeflow_engine.lua`.
 
 ## 4. Known limits
 
@@ -62,7 +62,7 @@ Settings Center: Combat > Timeflow (`pages/Timeflow.lua`, `center/Timeflow.lua`)
 - At most 24 abilities are shown at once.
 - Items, trinkets and charges are written from the API documentation only and are not to be advertised yet.
 - A whole shared setup carries Timeflow's settings (`timeflow`) and ability choices (`timeflowSpells`, merged by spell name). Where it sits and its scale stay local. TwichUI 2.5 skips both groups.
-- No "what's new" entry yet; add one when the 2.6 release entries are written. Art is code-drawn placeholder.
+- No "what's new" entry yet; add one when the 2.6 release entries are written. Its art is now the owner's (not yet approved in game).
 
 ### Cost
 
@@ -110,7 +110,7 @@ Finish with `/tui timeflow report` and `/tuidiag` (operation `timeflow.update`),
 - A side dock that would leave the screen moves above the rail (below it at the top edge). Check this in game by dragging the rail to each side edge.
 - A recharge counts as a real completion at once, because the global cooldown never applies to it.
 - Equipped trinkets are only shown when they are on an action bar; the client offers addons no other duration object for items.
-- Still missing: final art (rail, NOW, glow, particles and class touches are placeholders made by tools/make_timeflow_art.py). The "what's new" page is headed 2.6 and still lists the 2.5 entries; trim them at release time if wanted.
+- The owner's rail, NOW, glow, particle and lane art is in, not yet approved in game. The "what's new" page is headed 2.6 and still lists the 2.5 entries; trim them at release time if wanted.
 
 ## Confirmed in game (December 24, client 1.60.1.71619, Priest)
 
