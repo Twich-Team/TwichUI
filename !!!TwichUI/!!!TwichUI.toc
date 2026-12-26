@@ -164,6 +164,16 @@ adventure\TrackerLayoutView.lua
 adventure\Tracker.lua
 adventure\Broker.lua
 adventure\Main.lua
+
+# Databars: the shared read-only provider catalog, demand-driven snapshots and portable layout model.
+databars\Registry.lua
+databars\Snapshots.lua
+databars\Native.lua
+databars\Progress.lua
+databars\Config.lua
+databars\Layout.lua
+databars\Presets.lua
+
 # Feature icons beside names in TwichUI's own windows (media\icons, cut from assets\settings-icons-source.png)
 Icons.lua
 chronicle\Appearance.lua
@@ -248,6 +258,7 @@ design\Sound.lua
 design\Production.lua
 design\Gameplay.lua
 design\Illumination.lua
+design\Instruments.lua
 design\LegacyMigration.lua
 modules\SpellMenu.lua
 modules\MageTravel.lua
@@ -693,6 +704,8 @@ unlock\Presets.lua
 unlock\Shipped.lua
 unlock\Release.lua
 unlock\Ownership.lua
+databars\Renderer.lua
+databars\HUD.lua
 actionbars\Unlock.lua
 unlock\Editor.lua
 unlock\EllesmereMove.lua

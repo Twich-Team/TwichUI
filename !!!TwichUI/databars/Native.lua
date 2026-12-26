@@ -1,0 +1,308 @@
+-- First-party sources. Every result is projected into plain snapshot data before it leaves this file.
+local D = TwichUI.Databars
+local Number, Whole, Readable = D.Number, D.Whole, D.Readable
+local Source, Provider = D.RegisterSource, D.RegisterProvider
+local MAX_INTEGER = 9007199254740991
+local function Count(value) return Whole(value, 0, MAX_INTEGER) end
+local function Text(value)
+    if Readable(value) and type(value) == "string" and value ~= "" then return value end
+end
+local function Invalid(value)
+    return Readable(value) and "unavailable" or "restricted", nil, "invalid-value"
+end
+local function SelectEvent(id, _, changed)
+    return not Readable(changed) or changed == nil or changed == id
+end
+local function Method(api, name) return api and type(api[name]) == "function" end
+
+Source("money", {
+    world = true, provenance = "GetMoney", events = { PLAYER_MONEY = true },
+    available = function() return type(GetMoney) == "function" end,
+    read = function()
+        local copper = GetMoney()
+        if not Count(copper) then return Invalid(copper) end
+        return "ready", { copper = copper }
+    end,
+})
+
+Provider("money", {
+    source = "money", label = "Gold", category = "Resources",
+    format = function(instance, data)
+        local copper = data.copper % 100
+        local silver = math.floor(data.copper / 100) % 100
+        local gold = math.floor(data.copper / 10000)
+        if instance.format == "compact" and gold > 0 then return ("%dg %02ds"):format(gold, silver) end
+        return ("%dg %02ds %02dc"):format(gold, silver, copper)
+    end,
+})
+
+Source("currency", {
+    world = true, provenance = "C_CurrencyInfo.GetCurrencyInfo",
+    events = { CURRENCY_DISPLAY_UPDATE = SelectEvent },
+    available = function() return Method(C_CurrencyInfo, "GetCurrencyInfo") end,
+    read = function(id)
+        local info = C_CurrencyInfo.GetCurrencyInfo(id)
+        if not D.PlainTable(info) then return Invalid(info) end
+        if not Readable(info.isTypeUnused) or not Readable(info.isHeader) or not Readable(info.name) then
+            return "restricted", nil, "currency-kind"
+        end
+        local name = Text(info.name)
+        if not name or info.isTypeUnused or info.isHeader then return "unavailable", nil, "unknown-currency" end
+        local quantity = Count(info.quantity)
+        if not quantity then return Invalid(info.quantity) end
+        local cap = Count(info.maxQuantity)
+        local capAmount
+        if Readable(info.useTotalEarnedForMaxQty) then
+            if info.useTotalEarnedForMaxQty == true then capAmount = Count(info.totalEarned)
+            elseif info.useTotalEarnedForMaxQty == false then capAmount = quantity end
+        end
+        return "ready", { amount = quantity, name = name, icon = Whole(info.iconFileID, 1, MAX_INTEGER), capKnown = cap ~= nil,
+            cap = cap and cap > 0 and cap or nil, capAmount = cap and cap > 0 and capAmount or nil }
+    end,
+})
+
+Provider("currency", {
+    source = "currency", selector = "currencyID", label = "Currency", category = "Resources",
+    format = function(instance, data)
+        if instance.format == "compact" then return tostring(data.amount) end
+        return ("%s: %d"):format(data.name, data.amount)
+    end,
+})
+
+local function ItemLoaded(id, state, loaded, success)
+    if not Readable(loaded) or loaded ~= id then return false end
+    if Readable(success) and type(success) == "boolean" then state.loaded = success end
+    return true
+end
+
+Source("item_quantity", {
+    world = true, provenance = "C_Item.GetItemCount",
+    events = { BAG_UPDATE_DELAYED = true, PLAYER_EQUIPMENT_CHANGED = true, ITEM_DATA_LOAD_RESULT = ItemLoaded },
+    available = function()
+        return Method(C_Item, "GetItemCount") and Method(C_Item, "DoesItemExistByID")
+            and Method(C_Item, "GetItemNameByID")
+    end,
+    read = function(id, state)
+        local exists = C_Item.DoesItemExistByID(id)
+        if not Readable(exists) then return Invalid(exists) end
+        if not exists then return "unavailable", nil, "unknown-item" end
+        local itemName = C_Item.GetItemNameByID(id)
+        if not Readable(itemName) then return Invalid(itemName) end
+        local name = Text(itemName)
+        if not name then
+            if state.loaded ~= nil or not Method(C_Item, "RequestLoadItemDataByID") then
+                return "unavailable", nil, "missing-item-data"
+            end
+            if not state.requested then
+                state.requested = true
+                C_Item.RequestLoadItemDataByID(id)
+            end
+            return "loading", nil, "item-data"
+        end
+        local count = C_Item.GetItemCount(id, false, false, false, false)
+        if not Count(count) then return Invalid(count) end
+        local icon = Method(C_Item, "GetItemIconByID") and C_Item.GetItemIconByID(id)
+        return "ready", { amount = count, name = name, icon = Whole(icon, 1, MAX_INTEGER), scope = "carried" }
+    end,
+})
+
+Provider("item_quantity", {
+    source = "item_quantity", selector = "itemID", label = "Item", category = "Resources",
+    format = D.providers.currency.format,
+})
+
+Source("bags", {
+    world = true, provenance = "C_Container", events = { BAG_UPDATE_DELAYED = true },
+    available = function()
+        return Method(C_Container, "GetContainerNumSlots") and Method(C_Container, "GetContainerNumFreeSlots")
+    end,
+    read = function()
+        local bagIndex = Enum and Enum.BagIndex
+        local first = bagIndex and bagIndex.Backpack or 0
+        local last = bagIndex and (bagIndex.ReagentBag or bagIndex.Bag_4) or 4
+        local total, free, details = 0, 0, {}
+        for bag = first, last do
+            local slots = C_Container.GetContainerNumSlots(bag)
+            if not Count(slots) then return Invalid(slots) end
+            if slots > 0 then
+                local open, family = C_Container.GetContainerNumFreeSlots(bag)
+                if not Whole(open, 0, slots) then return Invalid(open) end
+                total, free = total + slots, free + open
+                details[#details + 1] = { bag = bag, total = slots, free = open, family = Count(family) }
+            end
+        end
+        if total == 0 then return "unavailable", nil, "no-bag-data" end
+        return "ready", { amount = total - free, total = total, free = free, bags = details }
+    end,
+})
+
+Provider("bags", {
+    source = "bags", label = "Bags", category = "Resources",
+    format = function(instance, data)
+        if instance.format == "free" then return ("%d free / %d"):format(data.free, data.total) end
+        return ("%d / %d"):format(data.amount, data.total)
+    end,
+})
+
+Source("durability", {
+    world = true, provenance = "GetInventoryItemDurability",
+    events = { UPDATE_INVENTORY_DURABILITY = true, PLAYER_EQUIPMENT_CHANGED = true },
+    available = function() return type(GetInventoryItemDurability) == "function" end,
+    read = function()
+        local details, low, current, maximum = {}, 100, 0, 0
+        for slot = 1, 19 do
+            local amount, total = GetInventoryItemDurability(slot)
+            if not Readable(amount) or not Readable(total) then return "restricted", nil, "equipment-data" end
+            if amount ~= nil or total ~= nil then
+                if not Count(total) or not Whole(amount, 0, total) then return "unavailable", nil, "equipment-data" end
+                if total > 0 then
+                    local percent = 100 * amount / total
+                    low = math.min(low, percent)
+                    current, maximum = current + amount, maximum + total
+                    details[#details + 1] = { slot = slot, amount = amount, total = total, percent = percent }
+                end
+            end
+        end
+        if maximum == 0 then return "empty", nil, "no-durable-equipment" end
+        return "ready", { lowest = low, amount = current, total = maximum, slots = details }
+    end,
+})
+
+Provider("durability", {
+    source = "durability", label = "Durability", category = "Resources",
+    format = function(instance, data)
+        local percent = instance.format == "weighted" and (100 * data.amount / data.total) or data.lowest
+        return ("%d%%"):format(math.floor(percent))
+    end,
+})
+
+Source("fps", {
+    interval = 1, provenance = "GetFramerate",
+    available = function() return type(GetFramerate) == "function" end,
+    read = function()
+        local fps = GetFramerate()
+        if not Number(fps) or fps < 0 then return Invalid(fps) end
+        return "ready", { amount = fps }
+    end,
+})
+
+Provider("fps", {
+    source = "fps", label = "FPS", category = "Information",
+    format = function(_, data) return ("%.0f fps"):format(data.amount) end,
+})
+
+Source("latency", {
+    world = true, interval = 10, provenance = "GetNetStats",
+    available = function() return type(GetNetStats) == "function" end,
+    read = function()
+        local _, _, home, world = GetNetStats()
+        local homeMS, worldMS = Count(home), Count(world)
+        if not homeMS and not worldMS then
+            if not Readable(home) or not Readable(world) then return "restricted", nil, "latency-data" end
+            return "unavailable", nil, "latency-data"
+        end
+        return "ready", { home = homeMS, world = worldMS,
+            homeRestricted = not Readable(home), worldRestricted = not Readable(world) }
+    end,
+})
+
+local function Latency(field)
+    return function(_, data)
+        if data[field] then return ("%d ms"):format(data[field]), "ready" end
+        if data[field .. "Restricted"] then return "Restricted", "restricted" end
+        return "Unavailable", "unavailable"
+    end
+end
+Provider("home_latency", { source = "latency", label = "Home latency", category = "Information", format = Latency("home") })
+Provider("world_latency", { source = "latency", label = "World latency", category = "Information", format = Latency("world") })
+
+local function ClockReading(hour, minute, delay)
+    if not Whole(hour, 0, 23) then return Invalid(hour) end
+    if not Whole(minute, 0, 59) then return Invalid(minute) end
+    return "ready", { hour = hour, minute = minute }, nil, delay
+end
+
+Source("local_clock", {
+    interval = 5, provenance = "date",
+    available = function() return type(date) == "function" end,
+    read = function()
+        local localTime = date("*t")
+        if not D.PlainTable(localTime) then return Invalid(localTime) end
+        local second = Whole(localTime.sec, 0, 60)
+        return ClockReading(localTime.hour, localTime.min, second and math.max(1, 60 - second))
+    end,
+})
+Source("server_clock", {
+    world = true, interval = 5, provenance = "GetGameTime",
+    available = function() return type(GetGameTime) == "function" end,
+    read = function() return ClockReading(GetGameTime()) end,
+})
+
+local function Clock(instance, data)
+    if instance.format == "24h" then return ("%02d:%02d"):format(data.hour, data.minute) end
+    local hour = (data.hour + 11) % 12 + 1
+    return ("%d:%02d %s"):format(hour, data.minute, data.hour < 12 and "AM" or "PM")
+end
+Provider("local_clock", { source = "local_clock", label = "Local clock", category = "Information", format = Clock })
+Provider("server_clock", { source = "server_clock", label = "Server clock", category = "Information", format = Clock })
+
+local zoneEvents = { ZONE_CHANGED = true, ZONE_CHANGED_NEW_AREA = true, ZONE_CHANGED_INDOORS = true }
+Source("location", {
+    world = true, events = zoneEvents, provenance = "GetZoneText / GetSubZoneText",
+    available = function() return type(GetZoneText) == "function" end,
+    read = function()
+        local zone = GetZoneText()
+        if not Text(zone) then return Invalid(zone) end
+        local subzone = GetSubZoneText and GetSubZoneText()
+        return "ready", { zone = zone, subzone = Text(subzone), subzoneRestricted = not Readable(subzone) }
+    end,
+})
+Provider("zone", { source = "location", label = "Zone", category = "Information",
+    format = function(_, data) return data.zone end })
+Provider("subzone", { source = "location", label = "Subzone", category = "Information",
+    format = function(_, data)
+        if data.subzone then return data.subzone, "ready" end
+        if data.subzoneRestricted then return "Restricted", "restricted" end
+        return "None", "empty"
+    end })
+
+local function MapRestriction(_, _, kind, state)
+    local kinds = Enum and Enum.AddOnRestrictionType
+    local states = Enum and Enum.AddOnRestrictionState
+    if not kinds or not states then return false end
+    if Readable(kind) then
+        if kind ~= kinds.Map then return false end
+        if Readable(state) and state == states.Inactive then return true end
+    end
+    return true, "restricted", "map-restricted"
+end
+
+Source("coordinates", {
+    world = true, interval = 1, provenance = "C_Map.GetPlayerMapPosition",
+    events = { ZONE_CHANGED = true, ZONE_CHANGED_NEW_AREA = true, ZONE_CHANGED_INDOORS = true,
+        ADDON_RESTRICTION_STATE_CHANGED = MapRestriction },
+    available = function()
+        return Method(C_Map, "GetBestMapForUnit") and Method(C_Map, "GetPlayerMapPosition")
+            and Method(C_RestrictedActions, "IsAddOnRestrictionActive") and Enum and Enum.AddOnRestrictionType
+            and Enum.AddOnRestrictionType.Map ~= nil
+    end,
+    read = function()
+        local restricted = C_RestrictedActions.IsAddOnRestrictionActive(Enum.AddOnRestrictionType.Map)
+        if not Readable(restricted) or restricted ~= false then return "restricted", nil, "map-restricted" end
+        local map = C_Map.GetBestMapForUnit("player")
+        if not Whole(map, 1, MAX_INTEGER) then return Invalid(map) end
+        local position = C_Map.GetPlayerMapPosition(map, "player")
+        if not D.PlainTable(position) then return Invalid(position) end
+        local x, y = position:GetXY()
+        if not Number(x) or x < 0 or x > 1 then return Invalid(x) end
+        if not Number(y) or y < 0 or y > 1 then return Invalid(y) end
+        return "ready", { mapID = map, x = x, y = y }
+    end,
+})
+Provider("coordinates", { source = "coordinates", label = "Coordinates", category = "Information",
+    format = function(_, data) return ("%.1f, %.1f"):format(100 * data.x, 100 * data.y) end })
+
+Provider("custom_text", { label = "Custom text", category = "Utilities",
+    format = function(instance) return instance.text end })
+Provider("separator", { label = "Separator", category = "Utilities" })
+Provider("spacer", { label = "Spacer", category = "Utilities" })

@@ -175,6 +175,9 @@ function Live.Capture(t, number, label, truncated, visible, measure, beforeCaptu
     local caption = ("TWICHUI %s %02d · %s"):format(active.prefix, number, label)
     if truncated ~= nil then caption = caption .. (" · clip candidates %d"):format(truncated) end
     badge.text:SetText(caption)
+    local point = options.badgeAtBottom and "BOTTOM" or "TOP"
+    badge:ClearAllPoints()
+    badge:SetPoint(point, UIParent, point, 0, options.badgeAtBottom and 40 or -6)
     badge:Show()
     -- Forever names screenshots by whole seconds. Keep a unique request epoch
     -- while sampling settled state, rather than sleeping before diagnostics.
@@ -627,6 +630,9 @@ Live.captures = {
         start = function() Call("BindingSettingsReview", "Start") end },
     { id = "design-spellcraft", label = "Spellcraft socket comparison", command = "design capture spellcraft",
         about = "Socket relief and Awakening comparisons, with live gameplay bars when available.", start = function() Call("DesignStudio", "Capture", "spellcraft") end },
+    { id = "design-databars", label = "Forged Instruments", command = "design capture databars",
+        about = "Photographs the production renderer in Design Studio and on the current gameplay scene.",
+        start = function() Call("DesignStudio", "Capture", "databars") end },
     { id = "hover", label = "Pointer observation", command = "modern hover",
         about = "Waits for you: move the pointer as the prompt asks.", start = function() Call("NativeHover", "Start") end },
     { id = "auction-inputs", label = "Auction House input states", command = "modern inputs",
@@ -671,6 +677,10 @@ SlashCmdList["TWICHUILAB"] = function(arg)
     elseif arg == "design capture spellcraft settings stop" then TL.Runner.Stop("user")
     elseif arg == "design stop" and TL.DesignStudio then TL.DesignStudio.StopCapture()
     elseif arg == "design capture spellcraft settings" and TL.BindingSettingsReview then Live.Request(TL.BindingSettingsReview.Start)
+    elseif arg == "design capture databars" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "databars")
+    elseif arg == "design databars" and TL.DesignStudio then
+        TL.DesignStudio.Show()
+        TL.DesignStudio.Page("Instruments")
     elseif arg == "design capture spellcraft" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "spellcraft")
     elseif arg == "design capture spellcraft acceptance" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "spellcraft", "acceptance")
     elseif arg == "design capture spellcraft elemental" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "spellcraft", "elemental")

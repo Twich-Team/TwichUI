@@ -1,0 +1,69 @@
+-- Declarations are internal. A source reads game data, and one or more providers present that data.
+-- The selector argument is the only setting that participates in the snapshot key.
+local R = TwichUI
+local D = { providers = {}, sources = {}, catalog = {} }
+R.Databars = D
+D.statusLabels = {
+    empty = "None", loading = "Loading", stale = "Out of date",
+    unavailable = "Unavailable", restricted = "Restricted",
+}
+
+function D.Readable(value)
+    return not ((issecretvalue and issecretvalue(value)) or (canaccessvalue and not canaccessvalue(value)))
+end
+
+function D.PlainTable(value)
+    return D.Readable(value) and type(value) == "table" and not (issecrettable and issecrettable(value))
+        and not (canaccesstable and not canaccesstable(value))
+end
+
+function D.Number(value)
+    if D.Readable(value) and type(value) == "number" and value == value
+        and value > -math.huge and value < math.huge then return value end
+end
+
+function D.Whole(value, minimum, maximum)
+    local n = D.Number(value)
+    if n and n >= minimum and n <= maximum and n % 1 == 0 then return n end
+end
+
+function D.RegisterSource(id, spec)
+    assert(not D.sources[id], "Duplicate databar source " .. id)
+    spec.id = id
+    D.sources[id] = spec
+end
+
+function D.RegisterProvider(id, spec)
+    assert(not D.providers[id], "Duplicate databar provider " .. id)
+    assert(not spec.source or D.sources[spec.source], "Unknown databar source")
+    spec.id = id
+    D.providers[id] = spec
+    D.catalog[#D.catalog + 1] = spec
+end
+
+function D.Selection(provider, settings)
+    if provider.selector then return D.Whole(settings[provider.selector], 1, 2147483647) end
+end
+
+function D.SourceKey(provider, instance)
+    local selection = D.Selection(provider, instance)
+    if not provider.source or (provider.selector and not selection) then return end
+    if selection then return provider.source .. ":" .. selection, selection end
+    return provider.source
+end
+
+-- A formatter receives a read-only snapshot and returns plain text. The renderer owns escaping and icon layout.
+function D.Present(instance, snapshot)
+    local provider = D.providers[instance.provider]
+    if not provider then return "Unavailable", "unavailable" end
+    if not provider.source then return provider.format and provider.format(instance), "ready" end
+    if not snapshot then
+        if provider.selector and not D.Selection(provider, instance) then return "Choose " .. provider.label, "empty" end
+        return "Loading", "loading"
+    end
+    if snapshot.status == "ready" then
+        local text, status = provider.format(instance, snapshot.data)
+        return text, status or "ready", snapshot.data.icon
+    end
+    return D.statusLabels[snapshot.status] or D.statusLabels.unavailable, snapshot.status
+end

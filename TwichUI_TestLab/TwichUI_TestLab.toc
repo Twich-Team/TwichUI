@@ -65,6 +65,7 @@ SpellcraftEffectsReview.lua
 SpellcraftLayouts.lua
 SpellcraftReview.lua
 SpellcraftProbe.lua
+DatabarReview.lua
 DesignStudio.lua
 BindingSettingsReview.lua
 Modernization.lua

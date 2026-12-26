@@ -1,4 +1,10 @@
 {
+  "databars": {
+    "tests": ["test_databars*.lua", "test_databars_assets.py"],
+    "syntax": ["!!!TwichUI/databars/*.lua", "!!!TwichUI/design/Instruments.lua", "TwichUI_TestLab/DatabarReview.lua"],
+    "dependencies": [],
+    "simulators": []
+  },
   "devlab": {
     "tests": ["test_devlab*.lua"],
     "syntax": ["TwichUI_DeveloperLab/**/*.lua", "tools/devlab/*.lua"],

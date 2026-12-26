@@ -378,16 +378,35 @@ function C.Divider(ctx, parent)
 end
 
 -- Three native textures, height-derived caps. Never stretch caps to fit the available horizontal space.
-function C.Slice(ctx, parent, key, height, layer)
-    local left = C.Art(ctx, parent, key .. "_left", layer or "BACKGROUND")
-    local center = C.Art(ctx, parent, key .. "_center", layer or "BACKGROUND")
-    local right = C.Art(ctx, parent, key .. "_right", layer or "BACKGROUND")
-    left:SetSize(height / 2, height); right:SetSize(height / 2, height)
-    left:SetPoint("LEFT", parent, "LEFT"); right:SetPoint("RIGHT", parent, "RIGHT")
-    center:SetPoint("TOPLEFT", left, "TOPRIGHT"); center:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
+function C.Slice(ctx, parent, key, height, layer, options)
+    local left = C.Art(ctx, parent, key .. "_left", layer or "BACKGROUND", options and options.sub)
+    local center = C.Art(ctx, parent, key .. "_center", layer or "BACKGROUND", options and options.sub)
+    local right = C.Art(ctx, parent, key .. "_right", layer or "BACKGROUND", options and options.sub)
     local s = { left, center, right }
+    local vertical
+    function s:SetAxis(rotate)
+        if vertical == rotate then return end
+        vertical = rotate
+        for _, part in ipairs(self) do
+            part:ClearAllPoints()
+            if vertical then part:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0)
+            else part:SetTexCoord(0, 1, 0, 1) end
+        end
+        if vertical then
+            left:SetPoint("TOP", parent, "TOP"); right:SetPoint("BOTTOM", parent, "BOTTOM")
+            center:SetPoint("TOPLEFT", left, "BOTTOMLEFT"); center:SetPoint("BOTTOMRIGHT", right, "TOPRIGHT")
+        else
+            left:SetPoint("LEFT", parent, "LEFT"); right:SetPoint("RIGHT", parent, "RIGHT")
+            center:SetPoint("TOPLEFT", left, "TOPRIGHT"); center:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
+        end
+        self:SetHeight(height)
+    end
     function s:SetHeight(h)
-        left:SetSize(h / 2, h); right:SetSize(h / 2, h)
+        height = h
+        local cap = h / 2
+        if options and options.snap then cap = D.SnapLength(cap, D.PixelsPerUnit(parent)) end
+        if vertical then left:SetSize(h, cap); right:SetSize(h, cap)
+        else left:SetSize(cap, h); right:SetSize(cap, h) end
     end
     function s:SetArt(nextKey)
         for i, suffix in ipairs({ "left", "center", "right" }) do SetArt(ctx, self[i], nextKey .. "_" .. suffix) end
@@ -398,6 +417,13 @@ function C.Slice(ctx, parent, key, height, layer)
         if tint then r,g,b=r*tint[1],g*tint[2],b*tint[3] end
         for _, t in ipairs(self) do t:SetVertexColor(r, g, b, alpha or 1) end
     end
+    if options and options.snap then
+        for _, part in ipairs(s) do
+            if part.SetTexelSnappingBias then part:SetTexelSnappingBias(0) end
+            if part.SetSnapToPixelGrid then part:SetSnapToPixelGrid(true) end
+        end
+    end
+    s:SetAxis(false)
     return s
 end
 

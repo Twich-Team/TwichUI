@@ -3,11 +3,13 @@ local R = TwichUI
 local TL = R.TestLab
 local D, C = R.DesignTheme, R.DesignComponents
 local Spellcraft = TL.SpellcraftReview
+local Databars = TL.DatabarReview
 local function NewStudio(NAME)
 local Studio = {}
 local review = {}
 local pages = { "Foundations", "Containers", "Controls", "Data Display", "Gameplay Samples", "Motion", "Living Forge", "Living Interface", "Aura Comparison", "Timeflow", "Living Pilot", "Interaction", "Media & Color", "Editor Patterns", "Layout Lab", "Diagnostics" }
 if Spellcraft then table.insert(pages, 6, "Spellcraft") end
+if Databars and Databars.Available() then table.insert(pages, 6, "Instruments") end
 local builders, built, nav, resetPaths = {}, {}, {}, {}
 local ctx, root, scroll, content, compare, navScroll, navBody, feedback, exportPanel, exportText
 local footer, lower, title, subtitle
@@ -579,6 +581,14 @@ if Spellcraft then
     end
 end
 
+if Databars and Databars.Available() then
+    function builders.Instruments(p)
+        local height
+        review.databars, height = Databars.Build(ctx, p)
+        return height
+    end
+end
+
 function builders.Motion(p)
     Heading(p, "Immediate response and brief settling", 0)
     Info(p, "Press and hover quickly. The sample value changes as soon as an action is accepted.", 41)
@@ -955,6 +965,10 @@ function Studio.ReviewPose(pose)
     Studio.Page(pose.page)
     local grid = review.grid
     local details, animated
+    if pose.databar then
+        local fixture = review.databars(pose.databar, pose.overlay)
+        return root, built[pose.page], fixture, scroll
+    end
     if pose.spellcraft then
         local fixture = review.spellcraft(pose.spellcraft, pose.ground, pose)
         return root, built[pose.page], fixture, scroll
@@ -1224,6 +1238,7 @@ local focusedPoses = {
     FocusedPose("range-upper-hover"), FocusedPose("color-picker-open"), FocusedPose("color-picker-expanded"), FocusedPose("color-picker-repositioned"),
 }
 local function CapturePlan(mode, selection)
+    if mode == "databars" and Databars and Databars.Available() then return Databars.poses, mode end
     if mode == "spellcraft" and Spellcraft then
         if selection == "elemental" then return Spellcraft.elementalPoses, mode end
         if selection == "acceptance" then return Spellcraft.acceptancePoses, mode end
@@ -1233,6 +1248,7 @@ local function CapturePlan(mode, selection)
     return poses, "full"
 end
 local function GameplayCount(mode, selection)
+    if mode == "databars" then return 1 end
     local probe = TL.SpellcraftProbe
     if mode ~= "spellcraft" or not probe then return 0 end
     if selection == "acceptance" then return probe.CurrentButton() and 1 or 0 end
@@ -1249,6 +1265,7 @@ local function CaptureWorkshop(mode, load)
         and (not R.SettingsUI or not R.SettingsUI.IsShown())
 end
 function Studio.CapturePoseCount(mode, selection)
+    if mode == "databars" and (not Databars or not Databars.Available()) then return 0 end
     if mode == "spellcraft" and (not Spellcraft or not Spellcraft.Available()) then return 0 end
     local plan, selected = CapturePlan(mode, selection)
     local gameplay = GameplayCount(selected, selection)
@@ -1395,7 +1412,7 @@ local function PoseProbe(pose,frame,host,component,viewport,samples)
     local function Ready(overlay)
         if not Visible() or CaptureStudio.Stats().active~=0 then return false end
         if pose.page=="Data Display" then return TableReady(component,pose) end
-        if pose.spellcraft then return C.InScrollViewport(component, true) == true end
+        if pose.spellcraft or pose.databar then return C.InScrollViewport(component, true) == true end
         if not overlay then return true end
         local d=Details(component)
         if pose.tooltip then return d.tooltipShown==true and d.tooltipAnchorVisible==true and d.tooltipEntry==d.chosen end
@@ -1452,10 +1469,17 @@ local function RunPoses(t, first, last)
         t:Fact("evidence.kind","native-client-screenshot")
         local metadata=C_AddOns and C_AddOns.GetAddOnMetadata
         t:Fact("source.base", (metadata and metadata("TwichUI_TestLab","X-TwichUI-Source-Base")) or "unavailable")
-        t:Fact("source.revision", (metadata and metadata("TwichUI_TestLab","X-TwichUI-Revision")) or "unavailable")
+        t:Fact("source.revision", (metadata and (metadata("TwichUI_TestLab","X-TwichUI-Revision")
+            or metadata(R.ADDON,"X-Build"))) or "unavailable")
         t:Fact("logical.width",UIParent:GetWidth()); t:Fact("logical.height",UIParent:GetHeight()); t:Fact("effective.scale",UIParent:GetEffectiveScale())
         if GetPhysicalScreenSize then local w,h=GetPhysicalScreenSize(); t:Fact("physical.width",w); t:Fact("physical.height",h) end
         t:Fact("capture.mode",session.mode); t:Fact("capture.expected",session.expected); Memory(t,"before")
+        if session.mode == "databars" then
+            local version, build = GetBuildInfo()
+            t:Fact("client.version", version); t:Fact("client.build", build)
+            t:Fact("capture.fixture", "Combat Lens with isolated sample data")
+            t:Fact("capture.gameplay", "production renderer on the current gameplay scene")
+        end
         if session.mode == "spellcraft" then
             local version, build = GetBuildInfo()
             t:Fact("client.version", version); t:Fact("client.build", build)
@@ -1521,7 +1545,9 @@ local function RunPoses(t, first, last)
         end
         if not visible() then TL.Runner.Stop("review window closed"); return end
         t:Check(prepared,pose.id.." layout settled before overlays")
-        if pose.tooltip and component and component.CompleteReviewTooltip then
+        if pose.databar and pose.overlay then
+            t:Check(component:ShowOverlay(), "instrument overlay opened")
+        elseif pose.tooltip and component and component.CompleteReviewTooltip then
             t:Check(component:CompleteReviewTooltip(), "visible artwork tooltip anchor")
         elseif pose.mode=="tooltip" or pose.expansion=="tooltip" then
             t:Check(component:Open(), "visible tooltip anchor")
@@ -1643,6 +1669,7 @@ local function RunPoses(t, first, last)
             if pose.id=="editor-rule-undo" or pose.id=="editor-rule-match" then selectedFields=ruleUndoField end
             if pose.id:match("^editor%-progress%-") then selectedFields=progressField end
             if pose.spellcraft then component:CheckFixture(t, factPrefix) end
+            if pose.databar then component:CheckFixture(t, factPrefix) end
             SpecimenDetails(t,i,samples,viewport,selectedFields)
             return true, stableBefore
         end
@@ -1652,9 +1679,13 @@ local function RunPoses(t, first, last)
     if last == #session.poses then
         if session.gameplay > 0 then
             CaptureStudio.Close()
-            local probe = TL.SpellcraftProbe
-            local capture = session.gameplay == 2 and probe.CaptureGameplay or probe.CaptureCurrent
-            if capture(t, last + 1) == false then return end
+            if session.mode == "databars" then
+                if Databars.Gameplay(t, last + 1, function(close) session.closeDatabars = close end) == false then return end
+            else
+                local probe = TL.SpellcraftProbe
+                local capture = session.gameplay == 2 and probe.CaptureGameplay or probe.CaptureCurrent
+                if capture(t, last + 1) == false then return end
+            end
         end
         if session.captureWorkshop then
             CaptureStudio.Close()
@@ -1742,8 +1773,15 @@ if D and C and TL.Category and TL.Live then
         TL.Case{ id="design-studio.spellcraft",cat="design-studio",class="owned",budget=65,
             run=function(t) RunPoses(t,1,session and #session.poses or #Spellcraft.poses) end }
     end
+    if Databars and Databars.Available() then
+        TL.Case{ id="design-studio.databars", cat="design-studio", class="owned", budget=65,
+            run=function(t) RunPoses(t,1,#Databars.poses) end }
+    end
 end
 function Studio.Capture(mode, selection)
+    if mode == "databars" and (not Databars or not Databars.Available()) then
+        R.Print("The Forged Instruments renderer is unavailable in this build."); return false
+    end
     if mode == "spellcraft" and (not Spellcraft or not Spellcraft.Available()) then
         R.Print(Spellcraft and Spellcraft.Unavailable or "Spellcraft review is unavailable in this build.")
         return false
@@ -1785,6 +1823,7 @@ function Studio.Capture(mode, selection)
         end
         if session.gameplay == 2 then Restore(TL.SpellcraftProbe.RestoreGameplay) end
         if session.closeWorkshop then Restore(session.closeWorkshop) end
+        if session.closeDatabars then Restore(session.closeDatabars) end
         Restore(CaptureStudio.ResetReview)
         Restore(CaptureStudio.Close)
         local saved=session; session=nil
@@ -1797,6 +1836,7 @@ function Studio.Capture(mode, selection)
     for _,case in ipairs(TL.Select({["design-studio"]=true})) do
         local caseMode = "full"
         if case.id == "design-studio.spellcraft" then caseMode = "spellcraft"
+        elseif case.id == "design-studio.databars" then caseMode = "databars"
         elseif case.id:find("design-studio.focused-", 1, true) == 1 then caseMode = "focused" end
         if caseMode == mode then cases[#cases + 1] = case end
     end

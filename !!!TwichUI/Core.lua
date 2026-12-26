@@ -51,6 +51,7 @@ local DEFAULT_MODULES = {
     partyDeath = true,       -- a card when another player in your party dies
     partyDeathSound = true,  -- ... with a lament (LAMENT.mp3), once
     actionBars = false,      -- Action bars: TwichUI's own, in place of the game's or EllesmereUI's (opt-in through Interface ownership; same slots and keys; actionbars/)
+    databars = false,        -- Optional Forged Instruments HUD, alongside native panels.
     foodDrink = false,       -- Food and Drink buttons: you click, they eat or drink the best food or drink in your bags (opt-in)
     foodDrinkFood = true,    -- ... the Food button
     foodDrinkDrink = true,   -- ... the Drink button
@@ -564,6 +565,9 @@ COMMANDS = {
     end },
     { name = "bind", usage = "bind", desc = "quick bind: point at a TwichUI bar button and press a key", fn = function()
         if R.QuickBind then R.QuickBind.Command() else Unavailable("Key bindings") end
+    end },
+    { name = "databars", usage = "databars [on|off|status]", desc = "show or hide the Combat Lens databar", fn = function(arg)
+        if R.Databars and R.Databars.Command then R.Databars.Command(arg) else Unavailable("Databars") end
     end },
     { name = "layout", usage = "layout", desc = "Layout Studio: saved and included layouts, presets and guided setup", fn = function(arg)
         local word, rest = (arg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")

@@ -80,7 +80,7 @@ for key in pairs(tokens.assets) do
     local f = assert(io.open(path, "rb"), path); local h = f:read(18); f:close()
     Same(h:byte(3), 2, "TGA uncompressed truecolor"); Same(h:byte(17), 32, "TGA 32 bit")
 end
-Same(count, 324, "approved assets, Spellcraft socket sets and Settings Kit")
+Same(count, 361, "approved assets, Spellcraft sockets, Settings Kit and Forged Instruments")
 do
     local ctx = D.New()
     local keycap = C.Keycap(ctx, c.UIParent, 96, 30)
@@ -713,6 +713,57 @@ do
     charges:Hide()
 end
 
+do
+    Load(c, core .. "Illumination.lua")
+    Load(c, core .. "Instruments.lua")
+    for _, file in ipairs({ "Registry", "Native", "Progress", "Config", "Layout", "Presets", "Renderer" }) do
+        Load(c, ROOT .. "databars/" .. file .. ".lua")
+    end
+    Load(c, ROOT .. "experience/Presence.lua")
+    Load(c, base .. "DatabarReview.lua")
+    local databars = c.TwichUI.Databars
+    local parent = Frame("Frame", nil, c.UIParent); parent:SetSize(1000, 400)
+    local review = c.TwichUI.TestLab.DatabarReview.Build(D.New(), parent)
+    local checks = { Check = function(_, value, label)
+        -- The fake client reports no stretched texture widths or screen rectangles.
+        if label ~= "raised center has equal non-stretched caps and a positive center" then assert(value, label) end
+    end, Fact = function() end }
+    for _, pose in ipairs(c.TwichUI.TestLab.DatabarReview.poses) do
+        local fixture = review(pose.databar, pose.overlay)
+        if pose.overlay then assert(fixture:ShowOverlay()) end
+        fixture:CheckFixture(checks, pose.id)
+    end
+    local view = databars.CreateView(parent, D.New(), { review = true })
+    view.frame:SetSize(960, 36)
+    view:SetBar(databars.CombatLens().bars[1])
+    view:SetSamples({ money = { status = "ready", data = { copper = 750 } } })
+    view.frame:Show()
+    local gold = assert(view:Find("instrument-8"))
+    local dimensions = gold.frame:GetWidth()
+    Same(gold:ReviewDetails().value, "0g 07s 50c")
+    view:SetSamples({ money = { status = "ready", data = { copper = 1234567890 } } })
+    Same(gold.frame:GetWidth(), dimensions, "larger money values retain the authored width")
+    Same(gold:ReviewDetails().value, "123456g 78s")
+    view:Presence({ mode = "mouse", full = 1, rest = .4 }, {}, true)
+    Same(view.frame:GetAlpha(), .4)
+    view.frame:Hide()
+
+    local subscriptions, removals = 0, 0
+    databars.Subscribe = function()
+        subscriptions = subscriptions + 1
+        return function() removals = removals + 1 end
+    end
+    local live = databars.CreateView(parent, D.New())
+    live.frame:SetSize(960, 36)
+    live:SetBar(databars.CombatLens().bars[1])
+    Same(subscriptions, 0)
+    live.frame:Show()
+    Same(subscriptions, 8, "seven instruments and one shared coordinate readout")
+    live.frame:SetWidth(1200)
+    Same(subscriptions, 8, "resizing retains the live subscriptions")
+    live.frame:Hide()
+    Same(removals, 8, "hiding releases the live subscriptions")
+end
 print("PASSED: Design Studio theme, assets, layouts, control states, expansion pages and reuse")
 
 -- The core slash forwarder must exist before the load-on-demand Lab is opened.
