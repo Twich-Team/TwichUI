@@ -1042,6 +1042,7 @@ function C.KeyCapture(ctx, parent, width, options)
     local function Stop()
         listening = false
         b:UnregisterEvent("PLAYER_REGEN_DISABLED")
+        b:UnregisterEvent("GLOBAL_MOUSE_DOWN")
         b:EnableKeyboard(false); b:EnableMouseWheel(false); b:SetSelected(false); Label()
     end
     local function Take(input)
@@ -1060,14 +1061,21 @@ function C.KeyCapture(ctx, parent, width, options)
         elseif button == "LeftButton" and not (options.blocked and options.blocked()) then
             listening = true
             b:RegisterEvent("PLAYER_REGEN_DISABLED")
+            b:RegisterEvent("GLOBAL_MOUSE_DOWN")
             b:SetPropagateKeyboardInput(false)
             b:EnableKeyboard(true); b:EnableMouseWheel(true); b:SetSelected(true); Label()
         end
     end)
-    b:SetScript("OnEvent", function() Cancel() end)
+    b:SetScript("OnEvent", function(self, event)
+        if event == "PLAYER_REGEN_DISABLED" or not self:IsMouseOver() then Cancel() end
+    end)
     b:SetScript("OnKeyDown", function(_, key)
         if not listening then return end
-        if key == "ESCAPE" then Cancel() else Take(key) end
+        if GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus() then
+            if not (InCombatLockdown and InCombatLockdown()) then b:SetPropagateKeyboardInput(true) end
+            Cancel()
+        elseif key == "ESCAPE" then Cancel()
+        else Take(key) end
     end)
     b:SetScript("OnMouseWheel", function(_, delta) if listening then Take(delta > 0 and "up" or "down") end end)
     b:EnableKeyboard(false); b:EnableMouseWheel(false)
