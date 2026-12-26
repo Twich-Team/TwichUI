@@ -201,12 +201,12 @@ assert(loadfile(REPO .. "TwichUI_Settings/center/SpellcraftWorkshop.lua"))()
 local workshop, page, width = {}, Frame(), 1139
 assert(R.SettingsCenter.SpellcraftWorkshop(page, width, workshop) == 690)
 page:OnShow()
-assert(#controls.catalog.items == 1)
+assert(#controls.catalog.items == 1 and controls.catalog.items[1].status == "Inherited")
 controls.catalog:SetSelection(123)
 controls.tile()
 assert(not P.Get(123), "library audition must never assign a spell")
 controls["Assign preview"].click()
-assert(P.Get(123).recipe == "fire")
+assert(P.Get(123).recipe == "fire" and controls.catalog.items[1].status == recipe.name)
 controls.inherit("fire")
 local actual, enlarged = "spellcraft.workshop.actual", "spellcraft.workshop.enlarged"
 assert(P.Get(123).recipe == "fire" and effects[actual].frame.size == 28 and effects[enlarged].frame.size == 76)
@@ -228,7 +228,13 @@ assert(embers[28].from == 2 and embers[28].current == 3 and not restore.enabled)
 R.SettingsCenter.reviewPrivacy = true
 assert(workshop:ReviewSpellcraft("charges", nil, { count = 2, from = 1, phase = .24 }))
 assert(embers[28].current == 2 and embers[28].from == 1 and embers[76].phase == .24 and P.Get(123).recipe == "fire")
-assert(controls.catalog.items[1].id < 0 and #controls.catalog.items == 4)
+local status = {}
+for _, row in ipairs(controls.catalog.items) do
+    assert(row.id < 0)
+    status[row.id] = row.status
+end
+assert(#controls.catalog.items == 5 and status[-1] == "Inherited" and status[-2] == recipe.name
+    and status[-3] == "Disabled" and status[-5] == "Unavailable")
 assert(workshop:ReviewSpellcraft("idle", "fire", nil, { intensity = .8, time = .28, reduced = true }))
 assert(effects[actual].strength == .8 and effects[enlarged].options.time == .28 and effects[actual].options.reduced and P.Intensity() == 0)
 page:OnHide()

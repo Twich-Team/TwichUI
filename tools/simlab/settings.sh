@@ -7,14 +7,20 @@ mkdir -p "$RUN"
 export SIMLAB_FORWARD="WOW_SIM_SOFTWARE_RENDER=1 WOW_SIM_NO_PARTY=1"
 simlab_stage
 pose="${SIMLAB_SETTINGS_POSE:-wide}"
+width="${SIMLAB_SETTINGS_WIDTH:-1600}"
+height="${SIMLAB_SETTINGS_HEIGHT:-1200}"
+[[ "$width" =~ ^[1-9][0-9]*$ && "$height" =~ ^[1-9][0-9]*$ ]] || {
+    echo 'Settings screenshot dimensions must be positive integers.' >&2
+    exit 2
+}
 capture() {
     local key="$1" narrow=false
     [ "$pose" != narrow ] || narrow=true
     { printf 'SIMLAB_PARAMS = { page = "%s", narrow = %s, search = %s, filled = %s, task = %s, editor = %s, categories = %s, integration = %s, data = %s, count = %s, bankReview = %s }\n' "$key" "$narrow" "${SIMLAB_SETTINGS_SEARCH:-false}" "${SIMLAB_SETTINGS_FILLED:-false}" "${SIMLAB_SETTINGS_TASK:-nil}" "${SIMLAB_SETTINGS_EDITOR:-false}" "${SIMLAB_SETTINGS_CATEGORIES:-false}" "${SIMLAB_SETTINGS_INTEGRATION:-nil}" "${SIMLAB_SETTINGS_DATA:-nil}" "${SIMLAB_SETTINGS_COUNT:-nil}" "${SIMLAB_SETTINGS_BANK_REVIEW:-nil}"; cat "$SIMLAB_DIR/scenarios/lib.lua" "$SIMLAB_DIR/scenarios/bank_review.lua" "$SIMLAB_DIR/scenarios/settings.lua"; } > "$LAB/fixtures/settings-$key.lua"
     timeout 280 "$SIMLAB_DIR/sim.sh" --no-saved-vars --addons-path "$ROOT" --exec-lua "@$LAB/fixtures/settings-$key.lua" \
-        screenshot --png -o "$RUN/$key.png" --width 1600 --height 1200 \
+        screenshot --png -o "$RUN/$key.png" --width "$width" --height "$height" \
         > "$RUN/$key.stdout" 2> "$RUN/$key.stderr"
-    python3 -B - "$RUN" "$key" "$SIMLAB_DIR" <<'PY'
+    python3 -B - "$RUN" "$key" "$SIMLAB_DIR" "$width" "$height" <<'PY'
 import sys,re
 from pathlib import Path
 sys.path.insert(0,sys.argv[3])
@@ -26,7 +32,7 @@ errors=kf.classify(text,allow=('voice-settings-unsupplied',))
 good=bool(re.search(r'SIMLAB done .*failed=0 aborted=false stopped=false',text)) and not errors['unknown'] and not errors['unexpected']
 checks=len(re.findall(r'^SIMLAB check PASS ',text,re.M))
 w,h,_=read_rgba(run/(key+'.png'))
-good=good and checks>=8 and (w,h)==(1600,1200)
+good=good and checks>=8 and (w,h)==tuple(map(int,sys.argv[4:6]))
 print(key, 'PASS' if good else 'FAIL', checks, 'handler/state checks',flush=True)
 if not good:
     print('\n'.join(line for line in text.splitlines() if 'FAIL' in line or 'Lua error:' in line))

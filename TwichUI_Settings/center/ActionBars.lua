@@ -14,11 +14,11 @@ end
 local function Mini(parent, id, overrides, isolated)
     local holder = CreateFrame("Frame", nil, parent)
     local sample = R.ActionBarLook.Sample(holder, id, true)
-    function holder.Draw(width, height, scene, proposed)
+    function holder.Draw(width, height, scene, proposed, anonymize)
         local A = R.ActionBars
         local v = proposed or A.Trim(id, A.Values(id))
         for key, value in pairs(overrides or {}) do v[key] = value end
-        local w, h = sample:Update(v, scene, isolated and { isolated = true, variant = R.ActionBarLook.DefaultSocketVariant } or { realKeys = true })
+        local w, h = sample:Update(v, scene, (isolated or anonymize) and { isolated = true, variant = R.ActionBarLook.DefaultSocketVariant } or { realKeys = true })
         holder:SetSize(w, h)
         holder:SetScale(math.min(1, width / w, height / h))
     end
@@ -30,35 +30,33 @@ end
 ---------------------------------------------------------------------------
 -- Fit the actual planned button groups into one miniature, retaining their
 -- relative positions and widths. All cells use the production socket renderer.
-local function Map(parent, width, height, plan)
-    local A = R.ActionBars
+local function Map(parent, width, height, miniature)
     local screen = U.Panel(parent, 0, 0, width, height, "worked_iron")
     local samples = {}
-    return screen, function()
-        local bars = A.ArrangementPreview(plan)
+    return screen, function(bars, scene)
         local left, right, bottom, top = math.huge, -math.huge, math.huge, -math.huge
         for _, bar in ipairs(bars) do
             left, right = math.min(left, bar.x - bar.width / 2), math.max(right, bar.x + bar.width / 2)
             bottom, top = math.min(bottom, bar.y - bar.height / 2), math.max(top, bar.y + bar.height / 2)
         end
-        local scale = math.min((width - 18) / math.max(1, right - left), (height - 16) / math.max(1, top - bottom))
+        local scale = math.min(1, (width - 18) / math.max(1, right - left), (height - 16) / math.max(1, top - bottom))
+        local shown = {}
         for _, bar in ipairs(bars) do
+            shown[bar.id] = true
             local mini = samples[bar.id]
-            if not mini then mini = Mini(screen, bar.id, nil, true); samples[bar.id] = mini end
+            if not mini then mini = Mini(screen, bar.id, nil, miniature); samples[bar.id] = mini end
             local values = bar.values
-            values.plate = "none"
-            values.keyShow, values.countShow, values.nameShow = false, false, false
-            mini.Draw(bar.width * scale, bar.height * scale, "idle", values)
+            if miniature then
+                values.plate = "none"
+                values.keyShow, values.countShow, values.nameShow = false, false, false
+            end
+            mini.Draw(bar.width * scale, bar.height * scale, scene, values, S.reviewPrivacy)
             mini:ClearAllPoints()
             mini:SetPoint("CENTER", screen, "CENTER",
                 (bar.x - (left + right) / 2) * scale / mini:GetScale(), (bar.y - (top + bottom) / 2) * scale / mini:GetScale())
             mini:Show()
         end
-        for id, mini in pairs(samples) do
-            local found
-            for _, bar in ipairs(bars) do if bar.id == id then found = true; break end end
-            if not found then mini:Hide() end
-        end
+        for id, mini in pairs(samples) do if not shown[id] then mini:Hide() end end
     end
 end
 
@@ -66,8 +64,13 @@ local function Tiles(parent, y, width, tall, across, list, inUse, choose, draw)
     local each, cards = math.floor((width - 12 * (across - 1)) / across), {}
     for i, entry in ipairs(list) do
         local column, row = (i - 1) % across, math.floor((i - 1) / across)
-        local tile = U.Tile(parent, column * (each + 12), y + row * (tall + 10), each, tall, entry.name, entry.note, nil,
+        local tile = U.Card(parent, column * (each + 12), y + row * (tall + 10), each, tall,
             function() choose(entry.id, entry) end, function() return inUse() == entry.id end)
+        local title = U.Text(tile, entry.name, "sectionTitle", 14, 12, each - 48)
+        title:SetMaxLines(1)
+        local description = U.Text(tile, entry.note, "supporting", 14, 40, each - 28)
+        description:SetMaxLines(3)
+        R.Interact.Tip(tile, entry.name, entry.note)
         draw(tile, entry, each)
         cards[entry.id] = tile
     end
@@ -80,14 +83,20 @@ local function Overview(parent, width, w)
     U.Text(parent, "The trim around every button. A bar with a trim of its own in the Bar Designer keeps it.", "supporting", 0, 28, width)
     local function ApplyStyle(id) Write(function() A.ApplyStyle(id) end) end
     local applied = U.Text(parent, "", "supporting", 0, 215, width)
-    U.OnRefresh(w, function()
-        local style = A.StyleInUse()
-        local name = "Custom"
-        for _, entry in ipairs(A.STYLES) do if entry.id == style then name = entry.name; break end end
-        applied:SetText("Applied shared material · " .. name)
-    end)
     local chosenStyle, chosenPlan, pending
-    local function PlanLabel(id) for _, plan in ipairs(A.ARRANGEMENTS) do if id == plan.id then return plan.name end end end
+    local function Find(list, id)
+        for _, entry in ipairs(list) do if id == entry.id then return entry end end
+    end
+    w.arrangementReview = function()
+        return Find(A.ARRANGEMENTS, chosenPlan or pending), Find(A.STYLES, chosenStyle)
+    end
+    U.OnRefresh(w, function()
+        local style = Find(A.STYLES, A.StyleInUse())
+        local name = style and style.name or "Custom"
+        local _, reviewStyle = w.arrangementReview()
+        applied:SetText(reviewStyle and reviewStyle ~= style and ("Reviewing " .. reviewStyle.name .. " · Applied " .. name)
+            or "Applied shared material · " .. name)
+    end)
     local y = Tiles(parent, 52, width, 152, 3, A.STYLES, function() return chosenStyle or A.StyleInUse() end, ApplyStyle, function(tile, style, each)
         local values = { buttons = 3, perLine = 3, spacing = 8, size = 60, opacity = 100, plate = "none" }
         for key, value in pairs(style.values) do values[key] = value end
@@ -97,7 +106,7 @@ local function Overview(parent, width, w)
     end)
     y = y + 34
     U.Section(parent, "Arrangement", 0, y, width)
-    local undo = U.Button(parent, "Undo arrangement", width - 140, y - 1, 140, function()
+    local undo = U.Button(parent, "Undo arrangement", width - 168, y - 1, 168, function()
         if A.CanUndoArrangement() then
             Write(function()
                 local ok, why = R.LayoutStudio.Undo()
@@ -120,19 +129,21 @@ local function Overview(parent, width, w)
                 local ok, why = A.Arrange(id)
                 if not ok then R.Print(why == "combat" and "Apply the arrangement outside combat." or "Finish editing the layout before applying an arrangement.") end
             end)
-        end, { title = plan.name, accept = "Apply", onCancel = function() pending = nil; S.Refresh() end })
+        end, { title = plan.name, accept = "Apply", cancelOnDismiss = true, onCancel = function() pending = nil; S.Refresh() end })
     end
     U.OnRefresh(w, function()
         local id = chosenPlan or pending
-        local appliedPlan = PlanLabel(A.ArrangementInUse()) or "Custom"
-        arrangementStatus:SetText(id and ("Reviewing " .. (PlanLabel(id) or "arrangement") .. " · Applied " .. appliedPlan)
+        local current = Find(A.ARRANGEMENTS, A.ArrangementInUse())
+        local appliedPlan = current and current.name or "Custom"
+        local plan = Find(A.ARRANGEMENTS, id)
+        arrangementStatus:SetText(plan and ("Reviewing " .. plan.name .. " · Applied " .. appliedPlan)
             or "Applied arrangement · " .. appliedPlan)
     end)
     local cards
-    y, cards = Tiles(parent, y + 76, width, 152, 3, A.ARRANGEMENTS, function() return chosenPlan or pending or A.ArrangementInUse() end, Arrange, function(tile, plan)
-        local screen, draw = Map(tile, math.min(224, tile:GetWidth() - 24), 86, plan)
+    y, cards = Tiles(parent, y + 76, width, 164, 3, A.ARRANGEMENTS, function() return chosenPlan or pending or A.ArrangementInUse() end, Arrange, function(tile, plan)
+        local screen, draw = Map(tile, math.min(224, tile:GetWidth() - 24), 66, true)
         screen:ClearAllPoints(); screen:SetPoint("BOTTOM", 0, 12)
-        U.OnRefresh(w, draw)
+        U.OnRefresh(w, function() draw(A.ArrangementPreview(plan), "idle") end)
     end)
     w.review.barOverview = function(style, plan)
         if not S.reviewPrivacy or not R.TestLab then return false end
@@ -147,19 +158,45 @@ end
 
 local function Beside(parent, width, height, w)
     local A = R.ActionBars
-    U.Text(parent, "The main bar with these settings.", "supporting", 0, 0, width)
-    local surface = U.Panel(parent, 0, 44, width, 274, "worked_iron")
+    U.Section(parent, "Arrangement preview", 0, 0, width)
+    local status = U.Text(parent, "", "supporting", 0, 31, width)
+    local surface, draw = Map(parent, width, 250, false)
     local scene = "idle"
-    local main = Mini(surface, "bar1", { buttons = 12, perLine = 6 })
-    main:SetPoint("CENTER")
+    U.Place(surface, parent, 0, 75)
+    local function Draw()
+        local plan, style = w.arrangementReview()
+        local bars = plan and A.ArrangementPreview(plan) or {}
+        if not plan then
+            for i = 1, 10 do
+                local id = "bar" .. i
+                if A.Shown(id) then
+                    local x, y = A.Position(id)
+                    local values = A.Values(id)
+                    local wide, high = A.Footprint(values)
+                    bars[#bars + 1] = { id = id, x = x, y = y, width = wide, height = high, values = values }
+                end
+            end
+        end
+        if style then
+            for _, bar in ipairs(bars) do
+                for key, value in pairs(style.values) do
+                    if A.Own(bar.id, key) == nil then bar.values[key] = value end
+                end
+            end
+        end
+        status:SetText((plan and ("Reviewing " .. plan.name) or "Applied arrangement")
+            .. (style and style.id ~= A.StyleInUse() and (" · " .. style.name .. " material preview") or ""))
+        draw(bars, scene)
+        if S.reviewPrivacy then
+            w.arrangementEvidence = { bars = #bars, arrangement = plan and plan.id or "applied", material = style and style.id }
+        end
+    end
     local choices = {}
     for i, entry in ipairs(R.ActionBarLook.SCENES) do choices[i] = { value = entry[1], label = entry[2] } end
-    local pick = C.Dropdown(w.ctx, parent, width, choices, scene, function(value) scene = value; main.Draw(width - 24, 228, scene) end)
-    U.Place(pick, parent, 0, 330)
-    w.review.barScene = function(value) scene = value; pick:SetValue(value); main.Draw(width - 24, 228, scene); return true end
-    U.OnRefresh(w, function()
-        main.Draw(width - 24, 228, scene)
-    end)
+    local pick = C.Dropdown(w.ctx, parent, width, choices, scene, function(value) scene = value; Draw() end)
+    U.Place(pick, parent, 0, 339)
+    w.review.barScene = function(value) scene = value; pick:SetValue(value); Draw(); return true end
+    U.OnRefresh(w, Draw)
 end
 
 ---------------------------------------------------------------------------
@@ -194,8 +231,14 @@ function S.CombatBuilders.actionBars(pane, height)
         origin = function(row)
             local key = Page.keys[row.id]
             if key and A.SETTINGS[key] and A.SETTINGS[key].shared and not Shared() then
-                return A.Own(Page.bar, key) ~= nil and "Overrides the shared look on this bar." or "Inherited from the shared look."
+                return A.Own(Page.bar, key) ~= nil and "Bar override · replaces the shared value." or "Inherited · uses the shared value."
             end
+        end,
+        inspectorNote = function()
+            if Shared() then return "Shared style · applies to bars that inherit it." end
+            local own = A.Overrides(Page.bar)
+            if own == 0 then return "Inherited shared style" end
+            return (own == 1 and "1 bar override" or own .. " bar overrides") .. " · other style values are inherited."
         end,
         tool = function(row) return TOOL[Page.keys[row.id]] or false end,
         objectName = function(key)
@@ -260,6 +303,18 @@ function S.CombatBuilders.actionBars(pane, height)
             end }
         end,
     })
+    local priorBar
+    pane:HookScript("OnHide", function()
+        if priorBar then Page.bar, priorBar = priorBar, nil end
+    end)
+    pane.review.barDesigner = function(id, part)
+        if not S.reviewPrivacy or not R.TestLab then return false end
+        if id ~= A.SHARED and not A.byId[id] then return false end
+        priorBar = priorBar or Page.bar
+        if not pane.review.selectElement(id) then return false end
+        if part then return pane.review.selectPart(part) end
+        return true
+    end
     -- going back to the shared look is one click, offered only for a bar that has left it
     local back = U.Button(pane, "Use the shared look", 208, height + 32, 190, function()
         Write(function() A.UseShared(Page.bar) end)
@@ -271,11 +326,7 @@ function S.CombatBuilders.actionBars(pane, height)
             or ("Put the look and shape of %s back to how they shipped? Its place, your spells and keys stay."):format(A.byId[id].name)
         R.Interact.Confirm("TWICHUI_ACTION_BAR_RESET", text, function() Write(function() A.Reset(id) end) end, { accept = "Reset" })
     end, "secondary", 28)
-    local ownership = U.Text(pane, "", "supporting", 16, height + 8, pane.width - 32)
     U.OnRefresh(pane, function()
-        local own = not Shared() and A.Overrides(Page.bar) or 0
-        ownership:SetText(Shared() and "Shared look · changes apply to bars that inherit these settings"
-            or own == 0 and "Inherited shared look" or ("%d overrides · other look settings follow the shared style"):format(own))
         back:SetShown(not Shared() and A.Overrides(Page.bar) > 0)
         reset:SetLabel(Shared() and "Reset the shared look" or "Reset this bar")
     end)

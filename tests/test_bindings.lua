@@ -440,6 +440,21 @@ do
     Check(state(entry) == "twichui", "an active TwichUI command is shown as such")
     GetBindingAction = function() return "ACTIONBUTTON1" end
     Check(state(entry) == "override", "a native action retained underneath is an intentional override")
+    local second = { id = 301, key = "F", kind = "macro", value = "Travel" }
+    engine.problems[301] = { "Never happens: same conditions as one above." }
+    local inspect = R.SettingsCenter.BindingKeyStates({ entry, second })
+    Check(state(entry, inspect) == "conflict" and state(second, inspect) == "conflict" and inspect("F").state == "conflict",
+        "a competing key has the same verdict in both active rows and the map")
+    engine.problems[301] = nil
+    GetBindingAction = function(_, effective)
+        return effective and "CLICK AnotherProvider:LeftButton" or "ACTIONBUTTON1"
+    end
+    inspect = R.SettingsCenter.BindingKeyStates({ entry })
+    Check(state(entry, inspect) == "conflict" and inspect("F").state == "conflict",
+        "an effective third-party override competes for the engine's active key")
+    local format = R.SettingsCenter.BindingKeyText
+    Check(format("CTRL-SHIFT-F") == "Ctrl+Shift+F" and format("ALT-CTRL--") == "Ctrl+Alt+-",
+        "settings display readable modifiers without changing the native punctuation identifier")
     engine.keys, engine.problems, engine.theirs, GetBindingAction = keys, problems, theirs, native
 end
 

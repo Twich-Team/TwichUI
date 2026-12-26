@@ -1043,14 +1043,29 @@ if (key == "actionBars" or key == "bindings") and params.task == "spellcraft-set
         Lab.Check("construct", "mounted custom Settings Center workspace", true, workspace and workspace.hasWorkspace == true)
         if key == "actionBars" then
             Lab.Check("review", "preview Expanded arrangement", true, center.ReviewState("barOverview", "iron", "expanded"))
-            Lab.Check("review", "bar inspector opens", true, center.ReviewState("design", "whole"))
+            Lab.Check("review", "Expanded preview includes both center rows and wings", 4,
+                workspace.arrangementEvidence and workspace.arrangementEvidence.bars)
+            Lab.Check("review", "shared bar inspector opens", true, center.ReviewState("barDesigner", R.ActionBars.SHARED))
+            Lab.Check("review", "bar key inspector opens", true, center.ReviewState("barDesigner", "bar1", "key:1"))
             Lab.Check("review", "Spellcraft tab opens", true, center.ReviewState("combatTab", "spellcraft"))
             Lab.Settle(.3)
             local sample = workspace:ReviewSpellcraft("idle", "fire", nil, { time=.23, intensity=1, reduced=true })
             Lab.Check("review", "effect preview is visible", true, sample and sample:IsVisible())
+            if params.narrow then
+                Lab.Check("review", "Expanded layout at the smaller viewport", true, center.ReviewState("combatTab", "overview")
+                    and center.ReviewState("barOverview", "brass", "expanded"))
+            end
         else
             for _, pose in ipairs({ "editor", "conditions", "organization", "details", "override", "map", "mouse", "modifiers" }) do
                 Lab.Check("review", "binding state " .. pose, true, center.ReviewState("bindingSettings", pose))
+                local detail = workspace:BindingMapReviewDetails()
+                if pose == "modifiers" then
+                    Lab.Check("review", "combined key shows the override and editor link", true,
+                        detail.layer == "CTRL-SHIFT-" and detail.state == "override" and detail.action == "Flash Heal" and detail.edit)
+                elseif pose == "mouse" then
+                    Lab.Check("review", "mouse key shows the linked macro", true,
+                        detail.layer == "" and detail.action == "Travel sample" and detail.edit)
+                end
             end
         end
         Lab.Settle(.3)

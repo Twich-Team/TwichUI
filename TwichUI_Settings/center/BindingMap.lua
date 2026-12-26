@@ -4,223 +4,341 @@ local S, C = R.SettingsCenter, R.DesignComponents
 local U, Bind, E = S.Components, R.Bindings, R.BindingEngine
 if not (Bind and E) then return end
 
+-- Physical widths in key units. A false key is a landmark; a blank label is a gap.
 local ROWS = {
-    { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "BACKSPACE" },
-    { "TAB", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]" },
-    { "CAPSLOCK", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "ENTER" },
-    { "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "SPACE" },
-    { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12" },
+    { { false, 1, "Esc" }, { false, .5 }, "F1", "F2", "F3", "F4", { false, .5 },
+        "F5", "F6", "F7", "F8", { false, .5 }, "F9", "F10", "F11", "F12" },
+    { "`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", { "BACKSPACE", 2, "Backspace" } },
+    { { "TAB", 1.5, "Tab" }, "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", { "\\", 1.5 } },
+    { { "CAPSLOCK", 1.75, "Caps Lock" }, "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", { "ENTER", 2.25, "Enter" } },
+    { { false, 2.25, "Shift" }, "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", { false, 2.75, "Shift" } },
+    { { false, 1.5, "Ctrl" }, { false, 1.25, "Meta" }, { false, 1.25, "Alt" }, { "SPACE", 6, "Space" },
+        { false, 1.25, "Alt" }, { false, 1.25, "Meta" }, { false, 1.25, "Menu" }, { false, 1.25, "Ctrl" } },
 }
-local MOUSE = { "BUTTON1", "BUTTON2", "BUTTON3", "BUTTON4", "BUTTON5", "MOUSEWHEELUP", "MOUSEWHEELDOWN" }
-local LABEL = { BACKSPACE = "Back", CAPSLOCK = "Caps", ENTER = "Enter", TAB = "Tab", SPACE = "Space",
-    BUTTON1 = "M1", BUTTON2 = "M2", BUTTON3 = "M3", BUTTON4 = "M4", BUTTON5 = "M5",
-    MOUSEWHEELUP = "Wheel up", MOUSEWHEELDOWN = "Wheel dn" }
+local MOUSE = {
+    { "BUTTON1", "M1", "Left mouse button" }, { "BUTTON2", "M2", "Right mouse button" },
+    { "BUTTON3", "M3", "Middle mouse button" }, { "BUTTON4", "M4", "Mouse button 4" },
+    { "BUTTON5", "M5", "Mouse button 5" }, { "MOUSEWHEELUP", "Wheel up", "Scroll wheel up" },
+    { "MOUSEWHEELDOWN", "Wheel down", "Scroll wheel down" },
+}
 local MODIFIERS = {
-    { value = "", label = "Base" }, { value = "CTRL-", label = "Ctrl" }, { value = "ALT-", label = "Alt" },
+    { value = "", label = "No modifiers" }, { value = "CTRL-", label = "Ctrl" }, { value = "ALT-", label = "Alt" },
     { value = "SHIFT-", label = "Shift" }, { value = "ALT-CTRL-", label = "Ctrl + Alt" },
     { value = "ALT-SHIFT-", label = "Alt + Shift" }, { value = "CTRL-SHIFT-", label = "Ctrl + Shift" },
     { value = "ALT-CTRL-SHIFT-", label = "Ctrl + Alt + Shift" },
 }
-local function Text(v) return (tostring(v):gsub("|", "||")) end
+local MOD_LABEL = { CTRL = "Ctrl", ALT = "Alt", SHIFT = "Shift", META = "Meta" }
+local KEY_LABEL = {}
+for _, row in ipairs(ROWS) do
+    for _, item in ipairs(row) do
+        if type(item) == "table" and item[1] then KEY_LABEL[item[1]] = item[3] end
+    end
+end
+for _, item in ipairs(MOUSE) do KEY_LABEL[item[1]] = item[2] end
+
+local STATES = {
+    { "neutral", "Available", "No assignment in the current binding registry." },
+    { "game", "Game binding", "An action from the game or another active binding provider." },
+    { "twichui", "TwichUI binding", "An active TwichUI action." },
+    { "override", "Intentional override", "TwichUI takes priority over an underlying command." },
+    { "conflict", "Conflict", "The compiler found competing conditions, or another command currently takes priority." },
+    { "disabled", "Inactive / unavailable", "A disabled or out-of-scope assignment, a reserved key, or unavailable native status." },
+}
+local STATE_LABEL = {}
+for _, state in ipairs(STATES) do STATE_LABEL[state[1]] = state[2] end
+S.BindingStateLabel = STATE_LABEL
+
+local function Text(value) return (tostring(value):gsub("|", "||")) end
+local function Split(key)
+    local mods = {}
+    while true do
+        local mod, rest = key:match("^(%u+)%-(.+)$")
+        if not MOD_LABEL[mod] then return mods, key end
+        mods[mod], key = true, rest
+    end
+end
+
+function S.BindingKeyText(key)
+    if not key then return "No key" end
+    local mods, base = Split(key)
+    local words = {}
+    for _, mod in ipairs({ "CTRL", "ALT", "SHIFT", "META" }) do
+        if mods[mod] then words[#words + 1] = MOD_LABEL[mod] end
+    end
+    words[#words + 1] = KEY_LABEL[base] or base
+    return table.concat(words, "+")
+end
 
 local function Native(key, effective)
     if not GetBindingAction then return nil end
     local ok, value
     if effective then ok, value = pcall(GetBindingAction, key, true)
     else ok, value = pcall(GetBindingAction, key) end
-    if ok and type(value) == "string" and not (issecretvalue and issecretvalue(value)) then return value end
+    if ok and not (issecretvalue and issecretvalue(value)) and type(value) == "string" then return value end
 end
 S.ReadBindingCommand = Native
+
+local function ActionLabel(one)
+    if one.kind == "macro" then return one.value or "Macro" end
+    if one.kind == "text" then return one.name or "Macro text" end
+    return R.BindingCompiler.Name(one, E.Names) or one.name or one.kind
+end
 
 local function IsCompeting(reason)
     return reason:find("^Never happens") or reason:find("^Too much")
 end
 
-function S.BindingRowState(one)
-    if one.off then return "disabled" end
-    if not one.key then return "neutral" end
-    for _, reason in ipairs(E.problems[one.id] or {}) do
-        if IsCompeting(reason) then return "conflict" end
-    end
-    local entry = E.keys[one.key]
-    if entry then
-        for _, id in ipairs(entry.ids) do
-            if id == one.id then
-                local native = Native(one.key)
-                return (native and native ~= "" or E.theirs[one.key]) and "override" or "twichui"
-            end
+-- Resolve ownership once per key. The editor, list and map use the same live verdict.
+function S.BindingKeyStates(list)
+    local rows, cache = {}, {}
+    for _, one in ipairs(list) do
+        if one.key then
+            if not rows[one.key] then rows[one.key] = {} end
+            table.insert(rows[one.key], one)
         end
     end
-    return "disabled"
-end
+    return function(key)
+        if not key then return { state = "disabled", note = "Reserved key. Use a modifier layer to inspect combinations." } end
+        if cache[key] then return cache[key] end
 
--- Separate an existing native override from competing active claims. Only
--- compiler-proven problems are called conflicts among TwichUI's own rows.
-local function Snapshot(key, list, info)
-    if not key then return "disabled", "This key is reserved or unsupported." end
-    if S.reviewPrivacy then
-        local fixture = info[key]
-        return fixture and fixture.state or "neutral", fixture and fixture.note or "Review fixture · no binding", fixture and fixture.id
-    end
-    local native, effective = Native(key, false), Native(key, true)
-    local entry, first, competing, notes = E.keys[key], nil, false, {}
-    local active = {}
-    if entry then for _, id in ipairs(entry.ids) do active[id] = true end end
-    for _, one in ipairs(list) do
-        if one.key == key then
-            if not first or not active[first] and active[one.id] then first = one.id end
+        local native, effective = Native(key), Native(key, true)
+        local entry, theirs = E.keys[key], E.theirs[key]
+        local game = native and native ~= "" and not native:find("^CLICK TwichUIBindKey")
+        local mirror = effective and effective:find("^CLICK TwichUIActionBar")
+        local radial = effective and effective:find("^CLICK TwichUIRadial")
+        local other = effective and effective ~= "" and effective ~= native and not mirror and not radial
+            and not effective:find("^CLICK TwichUIBindKey")
+        local bindings, active, claims, problems, competing = rows[key] or {}, {}, {}, {}, {}
+        if entry then
+            for order, id in ipairs(entry.ids) do active[id] = order end
+        end
+        for _, one in ipairs(bindings) do
             if active[one.id] then
-                notes[#notes + 1] = (E.Names(one) or one.name or one.kind) .. " · " .. R.BindingCompiler.Summary(one)
+                claims[active[one.id]] = ActionLabel(one)
             end
             for _, reason in ipairs(E.problems[one.id] or {}) do
-                if IsCompeting(reason) then competing = true end
+                problems[#problems + 1] = reason
+                if IsCompeting(reason) then competing[one.id] = true end
             end
         end
+
+        local state, owner
+        if next(competing) or (entry and other) then state, owner = "conflict", other and E.ActionWords(effective) or "TwichUI"
+        elseif entry then state, owner = (game or theirs) and "override" or "twichui", "TwichUI"
+        elseif bindings[1] then state, owner = "disabled", other and E.ActionWords(effective) or game and "Game"
+        elseif radial then state, owner = "twichui", "TwichUI radial menu"
+        elseif game or other or mirror then state, owner = "game", other and E.ActionWords(effective) or "Game"
+        else state = native == "" and effective == "" and Bind.Key(key) and "neutral" or "disabled" end
+
+        if game then problems[#problems + 1] = "Native command · " .. E.ActionWords(native) end
+        if other then problems[#problems + 1] = "Effective command · " .. E.ActionWords(effective) end
+        if theirs then problems[#problems + 1] = "Also used by " .. theirs end
+        if mirror then problems[#problems + 1] = "The TwichUI action bar follows the native binding." end
+        if bindings[1] and not entry and not next(competing) then
+            problems[#problems + 1] = "TwichUI assignment inactive in the current scope."
+        end
+        local binding = entry and entry.ids[1] or bindings[1] and bindings[1].id
+        local claimed = #claims > 0 and table.concat(claims, ", then ")
+        if other and claimed then
+            table.insert(problems, 1, "TwichUI assignment · " .. claimed)
+        end
+        local action = other and E.ActionWords(effective) or claimed or radial and "Radial menu" or game and E.ActionWords(native)
+            or bindings[1] and ActionLabel(bindings[1])
+        local note = #problems > 0 and table.concat(problems, "\n")
+            or state == "neutral" and "No binding in the current registry."
+            or state == "disabled" and (not Bind.Key(key) and "Reserved for the game. Inspect modified mouse clicks on another layer."
+                or "Native binding status unavailable.")
+        local verdict = { state = state, action = action, owner = owner, note = note, binding = binding, active = active, competing = competing }
+        cache[key] = verdict
+        return verdict
     end
-    local game = native and native ~= "" and not native:find("^CLICK TwichUIBindKey")
-    local mirror = effective and effective:find("^CLICK TwichUIActionBar")
-    local other = not mirror and effective and effective ~= "" and effective ~= native
-        and not effective:find("^CLICK TwichUIBindKey") and not effective:find("^CLICK TwichUIRadial")
-    if info[key] then
-        local row = info[key]
-        if row.uses[1] then notes[#notes + 1] = "Configured · " .. table.concat(row.uses, ", then ") end
-        for _, note in ipairs(row.notes) do notes[#notes + 1] = note end
-    end
-    if game then notes[#notes + 1] = "Native · " .. E.ActionWords(native) .. " (" .. native .. ")" end
-    if other then notes[#notes + 1] = "Effective · " .. E.ActionWords(effective) .. " (" .. effective .. ")" end
-    if entry then notes[#notes + 1] = "Active TwichUI command" end
-    if mirror then notes[#notes + 1] = "Active action bar slot · follows the native binding" end
-    if first and not entry then notes[#notes + 1] = "TwichUI binding inactive in the current scope" end
-    local state = competing or (entry and other)
-    if state then state = "conflict"
-    elseif entry then state = (game or E.theirs[key]) and "override" or "twichui"
-    elseif first then state = "disabled"
-    elseif effective and effective:find("^CLICK TwichUIRadial") then state = "twichui"; notes[#notes + 1] = "Radial menu"
-    elseif game or other or mirror then state = "game"
-    else state = native == "" and effective == "" and "neutral" or "disabled" end
-    if #notes == 0 then notes[1] = state == "neutral" and "No binding in the current registry." or "Native binding status unavailable." end
-    return state, table.concat(notes, "\n"), first
+end
+
+function S.BindingRowState(one, inspect)
+    if one.off then return "disabled" end
+    if not one.key then return "neutral" end
+    local key = (inspect or S.BindingKeyStates({ one }))(one.key)
+    if key.competing[one.id] or key.active[one.id] then return key.state end
+    return "disabled"
 end
 
 function S.BindingMap(parent, ctx, width, selectBinding)
     local map = C.Frame(ctx, "Frame", parent)
-    local inner, x, y = width - 32, 16, 72
-    local modifier, chosen, raw, caps, lookup = "", nil, {}, {}, {}
-    local list, indexed = {}, {}
-    local review
+    local inner, x, y = width - 32, 16, 76
+    local modifier, chosen, caps, shownKeys, lookup = "", nil, {}, {}, {}
+    local inspectKey, extra, review, stamp
     local Paint
-    U.Text(map, "Keyboard and mouse", "sectionTitle", x, 12, inner)
-    local modifiers = C.Dropdown(ctx, map, math.min(186, inner / 2), MODIFIERS, "", function(value)
+    U.Section(map, "Keyboard and mouse", x, 12, inner - 232)
+    local modifiers = C.Dropdown(ctx, map, 186, MODIFIERS, "", function(value)
         modifier, chosen = value, nil
         Paint()
     end)
     U.Place(modifiers, map, x, 39)
-    local stamp
-    local inspect = C.KeyCapture(ctx, map, 226, {
+    U.Text(map, "Modifier layer", "supporting", x + 196, 46, inner - 196)
+    local inspect = C.KeyCapture(ctx, map, 224, {
         read = Bind.Pressed,
         blocked = function() return S.reviewPrivacy or InCombatLockdown() end,
         set = function(key)
-            for i = #MODIFIERS, 2, -1 do
-                local prefix = MODIFIERS[i].value
-                if key:sub(1, #prefix) == prefix then modifier = prefix; break end
-            end
-            if not key:match("^ALT%-") and not key:match("^CTRL%-") and not key:match("^SHIFT%-") then modifier = "" end
+            local mods = Split(key)
+            local prefix = Bind.Key((mods.ALT and "ALT-" or "") .. (mods.CTRL and "CTRL-" or "")
+                .. (mods.SHIFT and "SHIFT-" or "") .. "F")
+            modifier = prefix:sub(1, -2)
             modifiers:SetValue(modifier)
-            chosen = { raw = key }
+            chosen = key
             Paint()
         end,
     })
     inspect:SetKey("Find a key by pressing it")
-    U.Place(inspect, map, x + inner - 226, 2)
-    U.Text(map, "Keyboard identifiers · select a modifier layer", "supporting", x + math.min(200, inner / 2 + 10), 46, inner - math.min(200, inner / 2 + 10))
-    local function Add(base, left, top, wide)
-        local cap = C.Keycap(ctx, map, wide, 28, function(self) chosen = self; Paint() end)
-        cap.base = base
-        caps[#caps + 1], raw[base] = cap, true
+    U.Place(inspect, map, x + inner - 224, 7)
+
+    local function CurrentKey(base) return Bind.Key(modifier .. base) or base end
+    local function Add(base, label, left, top, wide, tall, description)
+        local click
+        if base then click = function() chosen = CurrentKey(base); Paint() end end
+        local cap = C.Keycap(ctx, map, wide, tall, click)
         U.Place(cap, map, left, top)
-    end
-    for _, row in ipairs(ROWS) do
-        local units = #row
-        local last = row[#row]
-        if LABEL[last] then units = units + 1 end
-        local unit = math.min(47, math.floor((inner - (#row - 1) * 4) / units))
-        local at = x
-        for _, key in ipairs(row) do
-            local wide = key == last and LABEL[last] and unit * 2 or unit
-            Add(key, at, y, wide)
-            at = at + wide + 4
+        if base then
+            caps[#caps + 1] = { control = cap, base = base, label = label, description = description }
+            shownKeys[base] = true
+        else
+            cap:SetKeycap(label, "disabled", "Orientation key. Select a layer to inspect key combinations.")
+            cap:EnableMouse(true)
+            R.Interact.Tip(cap, label, function() return cap.description end)
         end
-        y = y + 32
     end
+    local gap, unit = 4, inner / 15
+    local tall = math.min(31, math.max(21, math.floor(unit * .76)))
+    for index, row in ipairs(ROWS) do
+        local left = x
+        for _, item in ipairs(row) do
+            local base, units, label = item, 1, item
+            if type(item) == "table" then base, units, label = item[1], item[2], item[3] or item[1] end
+            if label then Add(base, label, left, y, units * unit - gap, tall) end
+            left = left + units * unit
+        end
+        y = y + tall + (index == 1 and 9 or gap)
+    end
+
     local mouse = C.Art(ctx, map, "Settings/input/mouse_silhouette")
-    U.Place(mouse, map, x + 6, y + 3, 20, 38)
-    local unit = math.floor((inner - 38 - 24) / #MOUSE)
-    for i, key in ipairs(MOUSE) do Add(key, x + 38 + (i - 1) * (unit + 4), y + 4, unit) end
-    y = y + 48
-    local title = U.Text(map, "", "controlLabel", x, y, inner - 116)
-    local details = U.Text(map, "", "supporting", x, y + 29, inner)
-    details:SetMaxLines(5)
-    local edit = U.Button(map, "Edit binding", x + inner - 112, y - 3, 112, function()
-        if chosen and chosen.binding then selectBinding(chosen.binding) end
+    U.Place(mouse, map, x + 5, y + 6, 37, 74)
+    U.Text(map, "Mouse and wheel", "controlLabel", x + 55, y + 11, inner - 55)
+    local mouseUnit = (inner - 55) / 9
+    local left = x + 55
+    for i, key in ipairs(MOUSE) do
+        local wide = mouseUnit * (i <= 5 and 1 or 2)
+        Add(key[1], key[2], left, y + 36, wide - gap, tall, key[3])
+        left = left + wide
+    end
+    y = y + 85
+
+    local legendWidth = inner / 3
+    for i, state in ipairs(STATES) do
+        local left, top = x + ((i - 1) % 3) * legendWidth, y + math.floor((i - 1) / 3) * 24
+        local swatch = C.Keycap(ctx, map, 23, 18)
+        U.Place(swatch, map, left, top)
+        swatch:SetKeycap("", state[1], state[3])
+        local hover = C.Frame(ctx, "Frame", map)
+        U.Place(hover, map, left, top, legendWidth - 4, 21)
+        U.Text(hover, state[2], "supporting", 30, 0, legendWidth - 34):SetMaxLines(1)
+        hover:EnableMouse(true)
+        R.Interact.Tip(hover, state[2], state[3])
+    end
+    y = y + 57
+
+    local selection = U.Panel(map, x, y, inner, 126)
+    local title = U.Text(selection, "", "sectionTitle", 12, 8, inner - 145)
+    title:SetMaxLines(1)
+    local warning = C.StatusIcon(ctx, selection, "warning", 15)
+    U.Place(warning, selection, 12, 39)
+    local owner = U.Text(selection, "", "controlLabel", 12, 37, inner - 24)
+    owner:SetMaxLines(1)
+    local action = U.Text(selection, "", "body", 12, 61, inner - 24)
+    action:SetMaxLines(1)
+    local details = U.Text(selection, "", "supporting", 12, 84, inner - 24)
+    details:SetMaxLines(2)
+    local picked
+    selection:EnableMouse(true)
+    R.Interact.Tip(selection, nil, function()
+        if picked then
+            return Text(table.concat({ title:GetText(), owner:GetText(), picked.action or "", picked.note or "" }, "\n"))
+        end
     end)
-    local fallbackY = y + 132
+    local edit = U.Button(selection, "Edit binding", inner - 124, 8, 112, function()
+        if picked and picked.binding then selectBinding(picked.binding) end
+    end)
     local other = C.Dropdown(ctx, map, inner, function() return lookup end, nil, function(key)
-        chosen = { raw = key, full = true }
+        chosen = key
         Paint()
-    end, { searchable = true, placeholder = "Other assigned keys, combinations and numpad", maxRows = 8 })
-    U.Place(other, map, x, fallbackY)
-    U.Text(map, "Mouse keys over third-party unit frames may be handled by that frame owner.", "supporting", x, fallbackY + 40, inner)
-    local stateTitle = { neutral = "Available", game = "Game binding", twichui = "TwichUI binding",
-        override = "Intentional override", conflict = "Competing binding", disabled = "Inactive or unavailable" }
+    end, { searchable = true, emptyLabel = "Inspect other assigned keys", placeholder = "Search keys", maxRows = 8 })
+    U.Place(other, map, x, y + 138)
+    U.Text(map, "Mouse keys over third-party unit frames may be handled by that frame owner.", "supporting", x, y + 176, inner)
+
+    local function Inspect(key)
+        if S.reviewPrivacy then
+            return review and review[key] or { state = Bind.Key(key) and "neutral" or "disabled", note = "Review fixture · no assignment." }
+        end
+        return inspectKey(key)
+    end
     Paint = function()
         for _, cap in ipairs(caps) do
-            local key = Bind.Key(modifier .. cap.base)
-            local state, note, binding = Snapshot(key, list, indexed)
-            cap.binding, cap.summary = binding, note
-            cap:SetKeycap(LABEL[cap.base] or cap.base, state, Text(note))
-            cap:SetSelected(cap == chosen)
+            local key = CurrentKey(cap.base)
+            local view = Inspect(key)
+            local description = { S.BindingKeyText(key), cap.description, view.action, view.note }
+            local words = { description[1] }
+            for i = 2, 4 do if description[i] then words[#words + 1] = description[i] end end
+            cap.control:SetKeycap(cap.label, view.state, Text(table.concat(words, "\n")))
+            cap.control:SetSelected(key == chosen)
         end
-        if chosen then
-            local key = chosen.raw or Bind.Key(modifier .. chosen.base)
-            local state, note, binding = Snapshot(key, list, indexed)
-            chosen.binding = binding
-            title:SetText(Text((key or chosen.base) .. " · " .. stateTitle[state]))
-            details:SetText(Text(note))
-        else
-            title:SetText("Choose a key to see its owner")
-            details:SetText("Available · Game · TwichUI · Override · Conflict · Inactive")
+        picked = chosen and Inspect(chosen)
+        local warn = picked and (picked.state == "conflict" or picked.state == "override")
+        warning:SetShown(warn == true)
+        U.Place(owner, selection, warn and 34 or 12, 37, inner - (warn and 46 or 24))
+        owner:SetTextColor(ctx:Color(warn and "warning" or "bodyText"))
+        title:SetText(chosen and Text(S.BindingKeyText(chosen)) or "Inspect a key")
+        owner:SetText(picked and Text(STATE_LABEL[picked.state] .. (picked.owner and (" · Owner: " .. picked.owner) or "")) or "")
+        action:SetText(picked and Text(picked.action and ("Action: " .. picked.action) or "No assigned action") or "")
+        local notes = picked and picked.note
+        if picked and extra[chosen] and extra[chosen].notes[1] then
+            notes = (notes and notes .. "\n" or "") .. table.concat(extra[chosen].notes, "\n")
         end
-        edit:SetEnabled(chosen ~= nil and chosen.binding ~= nil)
+        details:SetText(Text(notes or (chosen and "" or "Select a keycap or find a key by pressing it.")))
+        edit:SetEnabled(picked ~= nil and picked.binding ~= nil)
+        R.Interact.RefreshTip(selection)
     end
-    function map:Refresh(bindings)
+    function map:Refresh(bindings, states)
         local current = Bind.Stamp()
         if stamp ~= current then stamp = current; inspect.Cancel() end
         inspect:SetEnabled(not S.reviewPrivacy)
-        list, indexed = bindings, {}
-        for _, row in ipairs(S.reviewPrivacy and {} or E.Map()) do indexed[row.key] = row end
-        if review and S.reviewPrivacy then indexed = review end
+        inspectKey, extra = states, {}
+        if not S.reviewPrivacy then for _, row in ipairs(E.Map()) do extra[row.key] = row end end
         local found = {}
         local function AddOther(key)
-            if type(key) ~= "string" or #key > 40 or (issecretvalue and issecretvalue(key)) then return end
-            local base = key:gsub("^ALT%-", ""):gsub("^CTRL%-", ""):gsub("^SHIFT%-", "")
-            if not raw[base] or key:find("META%-") then found[key] = true end
+            if (issecretvalue and issecretvalue(key)) or type(key) ~= "string" or #key > 40 then return end
+            local mods, base = Split(key)
+            if not shownKeys[base] or mods.META then found[key] = true end
         end
-        for _, one in ipairs(list) do AddOther(one.key) end
+        for _, one in ipairs(bindings) do AddOther(one.key) end
         if not S.reviewPrivacy and GetNumBindings and GetBinding then
             for i = 1, GetNumBindings() do
                 local _, _, key1, key2 = GetBinding(i)
                 AddOther(key1); AddOther(key2)
             end
+            for key in pairs(extra) do AddOther(key) end
         end
         lookup = {}
-        for key in pairs(found) do lookup[#lookup + 1] = { value = key, label = Text(key) } end
-        table.sort(lookup, function(a, b) return a.value < b.value end)
+        for key in pairs(found) do lookup[#lookup + 1] = { value = key, label = Text(S.BindingKeyText(key)) } end
+        table.sort(lookup, function(a, b) return a.label < b.label end)
         other:Refresh()
         Paint()
     end
+    function map:ReviewDetails()
+        if not S.reviewPrivacy then return end
+        return { layer = modifier, selected = chosen, state = picked and picked.state, action = picked and picked.action,
+            edit = edit:IsEnabled(), legend = #STATES }
+    end
     function map:Review(mods, fixture, key)
         if not S.reviewPrivacy or not R.TestLab then return false end
-        review, modifier, chosen = fixture, mods or "", key and { raw = key }
+        review, modifier, chosen = fixture, mods or "", key
         modifiers:SetValue(modifier)
         return true
     end

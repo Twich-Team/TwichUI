@@ -8,8 +8,8 @@ TL.BindingSettingsReview = Review
 local poses = {
     { "overview-materials", "actionBars", "overview", "iron" },
     { "overview-expanded", "actionBars", "overview", "brass", "expanded" },
-    { "designer-shared", "actionBars", "designer", "whole" },
-    { "designer-selection", "actionBars", "designer", "key:1" },
+    { "designer-shared", "actionBars", "designer", "shared" },
+    { "designer-selection", "actionBars", "designer", "bar1", "key:1" },
     { "workshop-library", "actionBars", "workshop", "fire" },
     { "workshop-inherited", "actionBars", "workshop", nil, -1 },
     { "workshop-disabled", "actionBars", "workshop", nil, -3 },
@@ -36,7 +36,7 @@ local function Show(center, pose)
         ok = center.ReviewState("barOverview", pose[4], pose[5])
         center.ReviewState("barScene", pose[5] and "cooldown" or "idle")
     elseif pose[3] == "designer" then
-        ok = center.ReviewState("design", pose[4])
+        ok = center.ReviewState("barDesigner", pose[4] == "shared" and R.ActionBars.SHARED or pose[4], pose[5])
     elseif pose[3] == "workshop" then
         center.ReviewState("combatTab", "spellcraft")
         local w = center.Workspace()
@@ -86,6 +86,27 @@ TL.Case { id = "spellcraft-settings.capture", cat = "spellcraft-settings", class
         t:Check(ok, "the requested Settings Center review state opened")
         if not ok then return end
         local workspace = center.Workspace()
+        if pose[3] == "overview" then
+            local detail = workspace.arrangementEvidence
+            t:Check(detail and detail.bars >= 1 and (not pose[5] or detail.arrangement == pose[5] and detail.bars == 4),
+                "the large preview includes the complete arrangement")
+            if detail then
+                t:Fact(("p%02d.arrangement.preview"):format(index), detail.arrangement)
+                t:Fact(("p%02d.arrangement.bars"):format(index), detail.bars)
+            end
+        end
+        if pose[1]:match("^keyboard") then
+            local detail = workspace:BindingMapReviewDetails()
+            t:Check(detail and detail.legend == 6, "keyboard legend includes all binding states")
+            if pose[4] ~= "map" then
+                local expected = pose[4] == "mouse" and "BUTTON3" or "CTRL-SHIFT-F"
+                t:Check(detail and detail.selected == expected and detail.edit, "selected key exposes its binding editor")
+            end
+            if detail then
+                t:Fact(("p%02d.keyboard.layer"):format(index), detail.layer == "" and "base" or detail.layer)
+                t:Fact(("p%02d.keyboard.state"):format(index), detail.state or "no key selected")
+            end
+        end
         local function Visible()
             return center.IsShown() and center.Workspace() == workspace and workspace:IsVisible()
                 and (not surface or surface:IsVisible()) and not InCombatLockdown()

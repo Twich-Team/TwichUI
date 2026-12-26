@@ -617,21 +617,19 @@ function S.VisualEditor(w, spec)
             if entry then slot:SetLabel(entry.title or ObjectName(entry.key)) end
         end
     end
-    local lastHeading, collapsed = nil, {}
+    local lastHeading, collapsed, headings = nil, {}, {}
     for _, row in ipairs(rows) do
         -- a long list for the whole design is split under the design's own headings
         local heading = spec.headings and objects[row.id] == "whole" and not quickIds[row.id] and not held[row.id] and spec.headings(row)
         if heading and heading ~= lastHeading then
             lastHeading = heading
             if spec.collapseHeadings then
-                local control
-                control = U.Button(stack.body, heading .. " · Collapse", 0, 0, stack.width, function()
-                    collapsed[heading] = not collapsed[heading]
-                    control:SetLabel(heading .. (collapsed[heading] and " · Expand" or " · Collapse"))
+                local control = C.Disclosure(ctx, stack.body, stack.width, heading, true, function(open)
+                    collapsed[heading] = not open
                     refresh()
                 end)
                 stack:Add(control, 32, function() return Inspected() == "whole" end)
-                collapsed[heading .. "Control"] = control
+                headings[heading] = control
             else stack:Heading(heading, function() return Inspected() == "whole" end) end
         end
         local function Current() return ObjectOf(selected) == objects[row.id] and row:Shown() == true end
@@ -763,6 +761,10 @@ function S.VisualEditor(w, spec)
             words = note or ""
         end
         if words == "" and any and not here then words = "Format it with the tools above." end
+        if spec.inspectorNote then
+            local note = spec.inspectorNote()
+            if note then words = note end
+        end
         detail:SetText(words)
         U.Place(title, inspector, 12, top, right - 24)
         local y = top + math.max(20, math.ceil(title:GetStringHeight() or 16)) + 8
@@ -786,7 +788,7 @@ function S.VisualEditor(w, spec)
             local heading = row and spec.headings(row)
             if heading and collapsed[heading] then
                 collapsed[heading] = nil
-                collapsed[heading .. "Control"]:SetLabel(heading .. " · Collapse")
+                headings[heading]:SetExpanded(true)
             end
         end
         if object == "behaviour" and tabbed then mode = "behaviour"; refresh(); return true end
@@ -812,6 +814,7 @@ function S.VisualEditor(w, spec)
     w.review.selectBackground = function() return surfaces.background and Design("background") or false end
     w.review.selectBorder = function() return surfaces.border and Design("border") or false end
     w.review.selectWhole = function() return Design("whole") end
+    if E then w.review.selectElement = function(id) mode = "design"; return SelectElement(id) end end
     w.review.selectPart = function(key) return Design(type(key) == "string" and partByKey[key] and key or parts[1] and parts[1].key or nil) end
     w.review.canvas = function() return Design(nil) end
     w.review.maximized = function() Design(nil); return bar:SetMaximized(true) end

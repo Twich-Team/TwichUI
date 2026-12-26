@@ -12,8 +12,8 @@ local HEIGHT, LIST_W, ROW_H = 720, 400, 50
 local CHOICES = {}
 CHOICES.kinds = { { value = "spell", label = "Spell" }, { value = "item", label = "Item" },
     { value = "macro", label = "My macro" }, { value = "text", label = "Macro text" } }
-CHOICES.units = { mouseover = "Under pointer", target = "Target", focus = "Focus", targettarget = "Target's target",
-    player = "Myself", cursor = "Ground at pointer" }
+CHOICES.units = { mouseover = "Mouseover", target = "Current target", focus = "Focus", targettarget = "Target's target",
+    player = "Self", cursor = "Ground at pointer" }
 CHOICES.react = { { value = "any", label = "Anyone" }, { value = "help", label = "Friendly" }, { value = "harm", label = "Hostile" } }
 CHOICES.life = { { value = "any", label = "Either" }, { value = "alive", label = "Alive" }, { value = "dead", label = "Dead" } }
 CHOICES.combat = { { value = "any", label = "Always" }, { value = "in", label = "In combat" }, { value = "out", label = "Out of combat" } }
@@ -31,13 +31,16 @@ local REVIEW_ROWS = {
     { id=1, kind="spell", value=2061, name="Flash Heal", icon=135907, key="CTRL-SHIFT-F", targets={"mouseover","target","player"}, react="help", group="Healing" },
     { id=2, kind="macro", value="Travel sample", key="BUTTON3", group="Utility" },
     { id=3, kind="spell", value=17, name="Power Word: Shield", icon=135940, key="F", off=true },
+    { id=4, kind="spell", value=139, name="Renew", icon=135953, key="SHIFT-R", targets={"mouseover","target","player"}, react="help", group="Healing" },
 }
 local REVIEW_KEYS = {
-    ["CTRL-SHIFT-F"] = {state="override", note="Review fixture · Flash Heal. Replaces a native command while active.", id=1},
-    BUTTON3 = {state="twichui", note="Review fixture · Travel sample", id=2},
-    F = {state="disabled", note="Review fixture · Turned off", id=3},
-    R = {state="game", note="Review fixture · Reply"},
-    T = {state="conflict", note="Review fixture · competing active command"},
+    ["CTRL-SHIFT-F"] = { state = "override", action = "Flash Heal", owner = "TwichUI",
+        note = "Review fixture · native Reply is underneath this assignment.", binding = 1 },
+    ["SHIFT-R"] = { state = "twichui", action = "Renew", owner = "TwichUI", note = "Review fixture", binding = 4 },
+    BUTTON3 = { state = "twichui", action = "Travel sample", owner = "TwichUI", note = "Review fixture", binding = 2 },
+    F = { state = "disabled", action = "Power Word: Shield", note = "Review fixture · turned off", binding = 3 },
+    R = { state = "game", action = "Reply", owner = "Game", note = "Review fixture" },
+    T = { state = "conflict", action = "Competing actions", note = "Review fixture · competing conditions." },
 }
 local STATUS = { off = "TwichUI's bindings are turned off.", waiting = "Saved. It applies when combat ends.",
     idle = "No keys are in use yet." }
@@ -133,7 +136,7 @@ S.Register("bindings", function(w)
     local selected, search, rows, tab = nil, "", {}, "action"
     local view = { map = false, rows = {} }   -- the key map takes the editor's place
     local Refresh, Select, Settle
-    local reviewOverride, captureStamp
+    local captureStamp
     local function List() return S.reviewPrivacy and REVIEW_ROWS or Bind.List() end
 
     local function Text(parent, text, role, x, y, wide, lines)
@@ -204,7 +207,7 @@ S.Register("bindings", function(w)
         row.icon:SetPoint("LEFT", 8, 0)
         row.name = C.Text(ctx, row, "body", "")
         row.name:SetPoint("TOPLEFT", 50, -7)
-        row.name:SetPoint("RIGHT", -112, 0)
+        row.name:SetPoint("RIGHT", -148, 0)
         row.name:SetJustifyH("LEFT")
         row.name:SetWordWrap(false)
         row.note = C.Text(ctx, row, "supporting", "", "supportText")
@@ -212,7 +215,7 @@ S.Register("bindings", function(w)
         row.note:SetPoint("RIGHT", -8, 0)
         row.note:SetJustifyH("LEFT")
         row.note:SetWordWrap(false)
-        row.key = C.Keycap(ctx, row, 98, 25)
+        row.key = C.Keycap(ctx, row, 134, 25)
         row.key:SetPoint("TOPRIGHT", -8, -5)
         row.menu = C.ContextMenu(ctx, row, 180, function()
             local id = row.menuId
@@ -227,6 +230,7 @@ S.Register("bindings", function(w)
                 self.menu:OpenMenu()
             end
         end)
+        R.Interact.Tip(row, nil, function(self) return self.summary end)
         rows[i] = row
         return row
     end
@@ -310,19 +314,21 @@ S.Register("bindings", function(w)
             end
         end
         if competing[1] then
-            U.Confirm(w, Plain(table.concat(competing, "\n")) .. "\nApply " .. key .. " with TwichUI’s existing priority?",
+            U.Confirm(w, Plain(table.concat(competing, "\n")) .. "\nApply " .. Plain(S.BindingKeyText(key)) .. " with TwichUI’s existing priority?",
                 Apply, { title = "Review key override", accept = "Apply key" })
         else Apply() end
     end
-    local capture = U.KeyCapture(act, X, 132, math.min(220, CW - 172), SetKey, function() Refresh() end)
-    local keycap = C.Keycap(ctx, act, 70, 30)
-    U.Place(keycap, act, X + math.min(230, CW - 162), 133)
-    local clear = U.Button(act, "Clear", X + math.min(308, CW - 84), 132, 78, function() Change({ key = false }) end)
+    local capture = U.KeyCapture(act, X, 132, math.min(200, CW - 218), SetKey, function() Refresh() end)
+    local keycap = C.Keycap(ctx, act, 116, 30)
+    U.Place(keycap, act, X + math.min(210, CW - 208), 133)
+    local clear = U.Button(act, "Clear", X + math.min(334, CW - 84), 132, 78, function() Change({ key = false }) end)
     local frames = C.Check(ctx, act, "Click-cast on party and raid frames", false,
         function(on) Change({ frames = on }) end, false, { plain = true })
     U.Place(frames, act, X, 170, math.min(CW, 380))
     local framesNote = Text(act, "Over party frames, keys and the wheel already work.", "note", X, 176, CW, 1)
     local keyNote = Text(act, "", "supporting", 20, 205, rw - 40, 2)
+    local keyWarning = C.StatusIcon(ctx, act, "warning", 16)
+    U.Place(keyWarning, act, 20, 205)
 
     local targeted = {}   -- controls a macro has no use for
     local function Targeted(control) targeted[#targeted + 1] = control return control end
@@ -388,7 +394,7 @@ S.Register("bindings", function(w)
             if not used[unit] then choices[#choices + 1] = { value = unit, label = CHOICES.units[unit] } end
         end
         return choices
-    end, nil, function(unit) AddTarget(unit) end, { placeholder = "Add a target" })
+    end, nil, function(unit) AddTarget(unit) end, { emptyLabel = "Add fallback target" })
     local function PaintTargets(one, direct)
         picks:SetShown(direct)
         macroAim:SetShown(not direct)
@@ -512,8 +518,15 @@ S.Register("bindings", function(w)
 
     -----------------------------------------------------------------------
     -- The key map
-    view.host = S.BindingMap(right, ctx, rw, Select)
+    view.host = S.BindingMap(right, ctx, rw, function(id) tab = "action"; Select(id) end)
+    function w:BindingMapReviewDetails() return view.host:ReviewDetails() end
     U.Place(view.host, right, 0, 0, rw, HEIGHT - 72)
+
+    local function State(one, inspect)
+        return S.reviewPrivacy and (REVIEW_KEYS[one.key] and REVIEW_KEYS[one.key].state or "neutral")
+            or S.BindingRowState(one, inspect)
+    end
+    local function Warn(state) return state == "conflict" or state == "override" end
 
     local function Note(one, me)
         if S.reviewPrivacy then return one.off and "Turned off" or one.group or "Review fixture" end
@@ -532,7 +545,8 @@ S.Register("bindings", function(w)
         stealth = stealth, private = private, loads = loads, spec = spec, specNote = specNote, group = group, groupOn = groupOn,
         who = who }
 
-    local function PaintDiagnostics(one)
+    local function PaintDiagnostics(one, inspect)
+        local state = State(one, inspect)
         says:SetText(Plain(Compile.Describe(one, E.Names)))
         local entry = not S.reviewPrivacy and one.key and E.keys[one.key]
         local macroText = entry and (entry.macrotext or entry.macro)
@@ -541,22 +555,25 @@ S.Register("bindings", function(w)
         local issues = {}
         local missing = not S.reviewPrivacy and E.Missing(one)
         if missing then issues[#issues + 1] = missing end
-        for _, problem in ipairs(E.problems[one.id] or {}) do issues[#issues + 1] = problem end
-        local native = not S.reviewPrivacy and one.key and Native(one.key)
-        if native and native ~= "" and not native:find("^CLICK TwichUIBindKey") and not one.off then
-            issues[#issues + 1] = ("Takes this key from %s while it applies."):format(E.ActionWords(native))
-        end
+        for _, problem in ipairs(not S.reviewPrivacy and E.problems[one.id] or {}) do issues[#issues + 1] = problem end
+        local key = S.reviewPrivacy and REVIEW_KEYS[one.key] or not S.reviewPrivacy and one.key and inspect(one.key)
+        if Warn(state) and key and key.note then table.insert(issues, 1, key.note) end
         local paged = not S.reviewPrivacy and not one.off and E.PagedBar(one.key)
         if paged then
             issues[#issues + 1] = ("Your first bar turns pages while %s is held; this binding wins on this key."):format(paged)
         end
-        if S.reviewPrivacy and reviewOverride then issues[1] = "Review fixture · Overrides the native command while active." end
         local summary = #issues > 0 and table.concat(issues, "\n")
-            or one.off and "Inactive · turned off" or Plain(Compile.Summary(one))
-        keyNote:SetText(summary)
-        wrong:SetText(summary)
-        local state = S.reviewPrivacy and (one.off and "disabled" or reviewOverride and "override" or "twichui") or S.BindingRowState(one)
-        keycap:SetKeycap(one.key and R.ActionBarLibrary.ShortKey(one.key) or "No key", state, summary)
+            or one.off and "Turned off" or Compile.Summary(one)
+        local label = Warn(state) and (S.BindingStateLabel[state] .. " · ") or ""
+        local short = (state == "override" and "TwichUI takes priority while this binding applies.") or summary
+        if state == "override" and S.reviewPrivacy then short = REVIEW_KEYS[one.key].note end
+        local warn = Warn(state)
+        keyWarning:SetShown(warn)
+        U.Place(keyNote, act, warn and 44 or 20, 205, rw - (warn and 64 or 40))
+        keyNote:SetTextColor(ctx:Color(warn and "warning" or "supportText"))
+        keyNote:SetText(Plain(label .. short))
+        wrong:SetText(Plain(label .. summary))
+        keycap:SetKeycap(Plain(S.BindingKeyText(one.key)), state, Plain(summary))
     end
 
     Refresh = function()
@@ -564,10 +581,11 @@ S.Register("bindings", function(w)
         local stamp = Bind.Stamp()
         if captureStamp ~= stamp then captureStamp = stamp; capture.Cancel() end
         local list = List()
+        local inspect = S.BindingKeyStates(list)
         local shown, me = 0, Bind.Me()
         if not Current() then selected = list[1] and list[1].id or nil end
         for _, one in ipairs(list) do
-            local hay = (Title(one) .. " " .. (one.key or "") .. " " .. (one.group or "")):lower()
+            local hay = (Title(one) .. " " .. (one.key or "") .. " " .. S.BindingKeyText(one.key) .. " " .. (one.group or "")):lower()
             if search == "" or hay:find(search, 1, true) then
                 shown = shown + 1
                 local row = Row(shown)
@@ -577,10 +595,14 @@ S.Register("bindings", function(w)
                 row:SetSize(LIST_W - 44, ROW_H)
                 row.icon:SetTexture(Icon(one))
                 row.name:SetText(Plain(Title(one)))
-                local capState = S.reviewPrivacy and (one.off and "disabled" or "twichui") or S.BindingRowState(one)
-                row.key:SetKeycap(one.key and R.ActionBarLibrary.ShortKey(one.key) or "No key", capState)
-                row.note:SetText(Plain(Note(one, me)))
-                row.note:SetTextColor(ctx:Color(not S.reviewPrivacy and (E.problems[one.id] or E.Missing(one)) and "warning" or "supportText"))
+                local capState = State(one, inspect)
+                local note = Note(one, me)
+                if Warn(capState) then note = S.BindingStateLabel[capState] .. " · " .. note end
+                row.key:SetKeycap(Plain(S.BindingKeyText(one.key)), capState)
+                row.note:SetText(Plain(note))
+                row.summary = Plain(Title(one) .. " · " .. S.BindingKeyText(one.key) .. "\n" .. note)
+                row.note:SetTextColor(ctx:Color((Warn(capState) or not S.reviewPrivacy
+                    and (E.problems[one.id] or E.Missing(one))) and "warning" or "supportText"))
                 row.skin:SetSelected(one.id == selected)
                 row:Show()
             end
@@ -592,14 +614,14 @@ S.Register("bindings", function(w)
 
         use:SetValue(not Bind.Get("off"))
         undo:SetEnabled(Bind.CanUndo())
-        status:SetText(E.status == "other" and (E.other .. " is running, so TwichUI's bindings and radial menu stand aside.")
+        status:SetText(S.reviewPrivacy and "Settings review fixture" or E.status == "other" and (E.other .. " is running, so TwichUI's bindings and radial menu stand aside.")
             or E.other and (E.other .. " is running too and keeps the unit frames. Which answers a shared key isn't promised.")
             or STATUS[E.status] or "Your keys are in use.")
         view.beside:SetShown(E.other ~= nil)
         view.beside:SetValue(Bind.Get("beside"))
         view.toggle:SetSelected(view.map)
         view.host:SetShown(view.map)
-        if view.map then view.host:Refresh(list) end
+        if view.map then view.host:Refresh(list, inspect) end
 
         local one = Current()
         nothing:SetShown(not one and not view.map)
@@ -622,7 +644,7 @@ S.Register("bindings", function(w)
         if issecretvalue and issecretvalue(rank) then rank = nil end
         highest:SetShown(one.kind == "spell" and rank ~= nil and rank ~= false and rank ~= "")
         highest:SetValue(one.rank == nil)
-        capture:SetKey(one.key)
+        capture:SetKey(one.key and S.BindingKeyText(one.key))
         local click = direct and Bind.IsClick(one.key)
         frames:SetShown(click == true)
         frames:SetValue(one.frames == true)
@@ -655,7 +677,7 @@ S.Register("bindings", function(w)
         who:SetShown(tab == "who")
         tech:SetShown(tab == "tech")
 
-        PaintDiagnostics(one)
+        PaintDiagnostics(one, inspect)
     end
 
     U.OnRefresh(w, function() Refresh() end)
@@ -668,13 +690,13 @@ S.Register("bindings", function(w)
     w:HookScript("OnHide", function()
         R:Off("UPDATE_BINDINGS", NativeChanged)
         Settle()
-        if S.reviewPrivacy then selected, reviewOverride, view.map, tab = nil, false, false, "action" end
+        if S.reviewPrivacy then selected, view.map, tab = nil, false, "action" end
     end)
     w.review = w.review or {}
     w.review.bindingSettings = function(pose)
         if not S.reviewPrivacy or not R.TestLab then return false end
-        selected, tab, reviewOverride = 1, pose == "conditions" and "when" or pose == "organization" and "who"
-            or pose == "details" and "tech" or "action", pose == "override"
+        selected, tab = pose == "editor" and 4 or 1, pose == "conditions" and "when" or pose == "organization" and "who"
+            or pose == "details" and "tech" or "action"
         view.map = pose == "map" or pose == "modifiers" or pose == "mouse"
         view.host:Review(pose == "modifiers" and "CTRL-SHIFT-" or "", REVIEW_KEYS,
             pose == "mouse" and "BUTTON3" or pose == "modifiers" and "CTRL-SHIFT-F" or nil)

@@ -13,6 +13,14 @@ end
 
 -- Browse the configured action slots, including the visible pages on our live bars.
 -- Assigned spells remain editable if the player moves them off a bar.
+local function EffectLabel(choice, recipes)
+    if not choice then return "Inherited", "Uses the bar's feedback settings." end
+    if choice.recipe == "none" then return "Disabled", "Spell imbuement is off for this action." end
+    local recipe = recipes[choice.recipe]
+    if not recipe then return "Unavailable", "The saved effect is unavailable on this client." end
+    return recipe.name, "Explicitly assigned effect."
+end
+
 local function Catalog()
     local A, B, P = R.ActionBars, R.ActionButtons, R.SpellcraftConfig
     if S.reviewPrivacy then
@@ -22,6 +30,8 @@ local function Catalog()
                 choice = { recipe = "fire", trigger = "ready" } },
             [-3] = { id = -3, name = "Frost sample", icon = 135846, onBar = true, choice = { recipe = "none" } },
             [-4] = { id = -4, name = "Nature sample", icon = 136097, onBar = true },
+            [-5] = { id = -5, name = "Missing effect", icon = FALLBACK_ICON, onBar = true,
+                choice = { recipe = "review-unavailable", trigger = "ready" } },
         }
     end
     local byID, slots = {}, {}
@@ -108,9 +118,12 @@ function S.SpellcraftWorkshop(parent, width, w)
     local search = C.Input(ctx, parent, leftWidth, "", function(value) if tableView then tableView:SetQuery(value) end end)
     U.Place(search, parent, 0, 74); U.Hint(search, "Search spells")
     tableView = C.Table(ctx, parent, {
-        { key = "name", label = "Spell", icon = true, min = 120, fraction = 3 },
-        { key = "status", label = "Imbuement", min = 98, fraction = 1 },
-    }, 9, function(row) Select(row and row.id) end)
+        { key = "name", label = "Spell", icon = true, min = 148, fraction = 1 },
+        { key = "status", label = "Imbuement", min = 112, fraction = 1 },
+    }, 9, function(row) Select(row and row.id) end, { rowTooltip = function(row)
+        return (row.name .. "\n" .. row.status .. "\n" .. row.assignmentNote
+            .. (row.onBar and "" or " The spell is off the bars.")):gsub("|", "||")
+    end })
     U.Place(tableView, parent, 0, 115, leftWidth)
 
     U.Section(parent, "Spellcraft preview", middle, 0, middleWidth)
@@ -300,7 +313,8 @@ function S.SpellcraftWorkshop(parent, width, w)
         effectChoice:SetEnabled(not item or (Editable() and P.CanEdit()))
         triggerChoice:SetEnabled(choice ~= nil and choice.recipe ~= "none" and Editable() and P.CanEdit())
         play:SetEnabled(recipe and Imbuement.ByID[recipe] ~= nil and view.decorative and view.illumination > 0 and strength > 0 or false)
-        effectNote:SetText(item and not item.onBar and "Off bars · the saved assignment is kept." or item and (not choice and "Uses the bar's existing feedback." or choice.recipe == "none" and "Spell imbuement is off for this action." or "Plays on the chosen verified cue.")
+        local _, assignmentNote = EffectLabel(choice, Imbuement.ByID)
+        effectNote:SetText(item and not item.onBar and ("Off bars. " .. assignmentNote) or item and assignmentNote
             or "Select a spell to assign a recipe. The sample can play any family here.")
         policyNote:SetText(not view.decorative and "Decorative effects are off in Experience settings."
             or view.illumination <= 0 and "Action bar illumination is off."
@@ -315,7 +329,7 @@ function S.SpellcraftWorkshop(parent, width, w)
         for id, item in pairs(byID) do
             local choice = Assignment(id)
             if (assigned and choice) or (not assigned and item.onBar) then
-                item.status = not choice and "Inherited" or choice.recipe == "none" and "Disabled" or not item.onBar and "Off bars" or "Assigned"
+                item.status, item.assignmentNote = EffectLabel(choice, Imbuement.ByID)
                 rows[#rows + 1] = item
             end
         end

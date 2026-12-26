@@ -2172,7 +2172,9 @@ function C.Table(ctx, parent, columns, capacity, choose, options)
             end
         end
         row:SetScript("OnClick", function(self) if self.item then frame:SetSelection(self.item.id) end end)
-        if R.Interact and R.Interact.TipTruncated then
+        if R.Interact and options.rowTooltip then
+            R.Interact.Tip(row, nil, function(self) return self.item and options.rowTooltip(self.item) end)
+        elseif R.Interact and R.Interact.TipTruncated then
             R.Interact.TipTruncated(row, row.cells[1], function(self) return self.item and self.item[columns[1].key] end)
         end
         row:HookScript("OnEnter", function() row.visualState:SetHot(true) end); row:HookScript("OnLeave", function() row.visualState:SetHot(false) end)
