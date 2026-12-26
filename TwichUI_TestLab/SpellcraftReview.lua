@@ -10,16 +10,17 @@ Review.Unavailable = "Spellcraft needs matching TwichUI and Test Lab builds. Dep
 function Review.Available()
     local look, light, spellcraft = R.ActionBarLook, R.ActionBarLight, R.Spellcraft
     local holy = spellcraft and spellcraft.ByID and spellcraft.ByID.holy
-    return not not (Effects and Layouts and look and look.DefaultSocketVariant and light and light.Pose
+    return not not (Effects and Layouts and look and look.DefaultSocketVariant and light and light.Pose and light.IsNeutral
         and R.ActionBars and R.ActionBars.ArrangementPreview and R.ActionBarCharges and holy and holy.peak)
 end
 
 local WEIGHTS = { "Slim", "Medium", "Broad" }
 local GROUNDS = { "Dark", "Bright", "Busy" }
-local VIEWS = { "Materials", "States", "Craftsmanship", "Awakening", "Dense rows", "Dark Iron", "Imbuement", "Embers", "Layouts" }
+local VIEWS = { "Materials", "States", "Craftsmanship", "Awakening", "Dense rows", "Dark Iron", "Dark Iron enlarged",
+    "Imbuement", "Embers", "Layouts" }
 local VARIANTS = { "spellcraft-refined", "spellcraft-r3" }
 local POSE_GROUNDS = { Craftsmanship = { "Dark", "Bright" }, Awakening = { "Dark", "Busy" }, ["Dense rows"] = { "Busy" },
-    ["Dark Iron"] = { "Dark", "Bright" } }
+    ["Dark Iron"] = { "Dark", "Bright" }, ["Dark Iron enlarged"] = { "Dark", "Bright" } }
 local STATES = {
     { "Neutral", "idle" }, { "Hover", "hover" }, { "Pressed", "pressed" },
     { "Cooling", "cooldown" }, { "Ready", "ready" }, { "Selected", "selected" },
@@ -30,11 +31,18 @@ local DENSE = { STATES[8], STATES[10] }
 local ROW_HEIGHT, LABEL_WIDTH, GRID_TOP = 44, 150, 108
 
 Review.poses = {}
+Review.ironPoses = {}
+local function IsIron(view) return view == "Dark Iron" or view == "Dark Iron enlarged" end
+function Review.PreviousIron(weight)
+    return [[Interface\AddOns\TwichUI_TestLab\media\Spellcraft\Before\iron_]] .. weight .. "_neutral.tga"
+end
 for _, view in ipairs(VIEWS) do
     if view == "Imbuement" then break end
     for _, ground in ipairs(POSE_GROUNDS[view] or GROUNDS) do
         local id = ("spellcraft-" .. view .. "-" .. ground):lower():gsub(" ", "-")
-        Review.poses[#Review.poses + 1] = { page = "Spellcraft", id = id, spellcraft = view, ground = ground }
+        local pose = { page = "Spellcraft", id = id, spellcraft = view, ground = ground }
+        Review.poses[#Review.poses + 1] = pose
+        if IsIron(view) then Review.ironPoses[#Review.ironPoses + 1] = pose end
     end
 end
 
@@ -129,13 +137,14 @@ local function GridSpecs(view)
     if view == "Dense rows" then
         return DENSE, { { size = 32 } }, 92, "32 logical px · 2 × 6 · Dark Iron · Medium"
     end
-    for _, size in ipairs({ 28, 32, 40 }) do
+    local enlarged = view == "Dark Iron enlarged"
+    for _, size in ipairs(enlarged and { 72, 104 } or { 28, 32, 40 }) do
         columns[#columns + 1] = { label = size .. " logical px", size = size }
     end
-    if view == "Dark Iron" then
+    if IsIron(view) then
         local rows = {}
         for _, weight in ipairs(WEIGHTS) do rows[#rows + 1] = { "Dark Iron", "idle", weight, "iron" } end
-        return rows, columns, ROW_HEIGHT
+        return rows, columns, enlarged and 112 or ROW_HEIGHT
     end
     return MaterialRows(true), columns, ROW_HEIGHT
 end
@@ -151,8 +160,8 @@ local function SamplePair(ctx, parent, config, scene, iconIndex)
 end
 
 local function BuildGrid(ctx, parent, view)
-    local dense, detail = view == "Dense rows", view == "Craftsmanship"
-    local iron = view == "Dark Iron"
+    local dense, detail = view == "Dense rows", view == "Craftsmanship" or view == "Dark Iron enlarged"
+    local iron = IsIron(view)
     local specs, sets, rowHeight, caption = GridSpecs(view)
     local probe = R.TestLab.SpellcraftProbe
     local grid = C.Frame(ctx, "Frame", parent)
@@ -229,8 +238,7 @@ local function BuildGrid(ctx, parent, view)
                     specimen.sample:Update(pair.config, pair.scene,
                         { isolated = true, variant = Variant(i), iconIndex = pair.iconIndex })
                     if iron and i == 1 then
-                        specimen.before = [[Interface\AddOns\TwichUI_TestLab\media\Spellcraft\Before\iron_]]
-                            .. pair.config.trimWeight .. "_neutral.tga"
+                        specimen.before = Review.PreviousIron(pair.config.trimWeight)
                         specimen.sample.cells[1].twichSocket:SetTexture(specimen.before)
                     end
                     if pair.percent then
@@ -274,7 +282,7 @@ local function BuildGrid(ctx, parent, view)
         local sizeDelta, pairDelta, outside = 0, 0, 0
         local pixels = D.PixelsPerUnit(self)
         for _, row in ipairs(rows) do
-            for _, pair in ipairs(row.pairs) do
+            for j, pair in ipairs(row.pairs) do
                 for i = 1, pair.config.buttons do
                     local before, after = pair[1].sample.cells[i], pair[2].sample.cells[i]
                     local icon = before.icon:GetTexture()
@@ -288,6 +296,11 @@ local function BuildGrid(ctx, parent, view)
                     pairDelta = math.max(pairDelta, math.abs(aw - bw), math.abs(ah - bh))
                     if not C.InScrollViewport(before, true) then outside = outside + 1 end
                     if not C.InScrollViewport(after, true) then outside = outside + 1 end
+                    if iron and j == #sets then
+                        local key = prefix .. "." .. pair.config.trimWeight
+                        probe.NoteSocket(t, key .. ".before", before)
+                        probe.NoteSocket(t, key .. ".after", after)
+                    end
                 end
                 if pair.percent then sweep = sweep and pair[1].sweep and pair[2].sweep end
             end
@@ -307,6 +320,7 @@ local function BuildGrid(ctx, parent, view)
         t:Fact(prefix .. ".size.delta.max.px", ("%.4f"):format(sizeDelta * pixels))
         t:Fact(prefix .. ".pair.delta.max.px", ("%.4f"):format(pairDelta * pixels))
         t:Fact(prefix .. ".viewport.outside", outside)
+        if iron then t:Fact(prefix .. ".palette", "484B4E,2C2F32,222527,151719") end
         t:Check(matched and nativeIcons, "matched pairs use identical native spell icon file IDs")
         t:Check(variants, "each pair used its requested socket variants")
         -- The native frame can report a size rounded to the nearest physical pixel.
@@ -330,7 +344,8 @@ function Review.Build(ctx, parent)
     rule:SetPoint("TOPRIGHT", 0, -31)
     local caption = Text(ctx, parent, "", "supporting", 0, 85, 670)
     local captions = {
-        ["Dark Iron"] = "Previous Dark Iron on the left · blackened steel on the right",
+        ["Dark Iron"] = "Previous Dark Iron on the left · recalibrated steel on the right",
+        ["Dark Iron enlarged"] = "Previous Dark Iron on the left · recalibrated steel on the right",
         Imbuement = "Eight spell schools · shared gameplay effects",
         Embers = "Same spell at three sizes · Spend and Restore animate the final column",
         Layouts = "Context preview · primary rows stay in place",

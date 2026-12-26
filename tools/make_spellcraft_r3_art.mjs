@@ -14,7 +14,7 @@ const originals = path.join(repository, 'assets/originals', mediaPath);
 
 const colors = {
     iron: {
-        neutral: ['151719', '525052', 'b6a993'], warm: ['241e18', '827052', 'c7aa7c'],
+        neutral: ['151719', '222527', '2c2f32', '484b4e'], warm: ['241e18', '827052', 'c7aa7c'],
         bright: ['35291d', 'a28a60', 'e1c695'],
     },
     brass: {
@@ -27,6 +27,8 @@ const colors = {
     },
 };
 const shared = { cold: ['12181d', '37434a', '78848a'], forged: ['19282e', '45616e', '97b2ba'] };
+// Absolute neutral Dark Iron colors, ordered by the existing relief's light value.
+const ironStops = [.055, .25, .56, .96];
 const weights = { slim: 1, medium: 1.35 * .90, broad: 1.7 * .85 };
 const pngHeader = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const crcTable = Array.from({ length: 256 }, (_, value) => {
@@ -40,6 +42,16 @@ function clamp(value, low = 0, high = 1) {
 
 function lerp(a, b, progress) {
     return a + (b - a) * progress;
+}
+
+function ironNeutral(palette, light) {
+    for (let i = 1; i < ironStops.length; i++) {
+        if (light <= ironStops[i]) {
+            const part = clamp((light - ironStops[i - 1]) / (ironStops[i] - ironStops[i - 1]));
+            return palette[i - 1].map((channel, c) => lerp(channel, palette[i][c], part));
+        }
+    }
+    return palette[palette.length - 1];
 }
 
 function hash(x, y) {
@@ -128,6 +140,7 @@ function geometry(x, y) {
 
 function rim(kind, weight, tone) {
     const palette = (colors[kind][tone] || shared[tone]).map(hex => hex.match(/../g).map(channel => parseInt(channel, 16)));
+    const neutralIron = kind === 'iron' && tone === 'neutral';
     const width = (kind === 'minimal' ? 2.55 : 4) * weights[weight];
     return (x, y) => {
         const { d, nx, ny, face, X, Y } = geometry(x, y);
@@ -155,17 +168,9 @@ function rim(kind, weight, tone) {
         const corner = face === 2 ? .17 * directional : 0;
         t = clamp(t + materialMask * (wear + corner));
         if (kind === 'minimal') t = clamp(t * .84);
+        if (neutralIron) return [...ironNeutral(palette, t), 1];
         const rgb = t < .5 ? palette[0].map((v, i) => lerp(v, palette[1][i], t * 2))
             : palette[1].map((v, i) => lerp(v, palette[2][i], (t - .5) * 2));
-        // Slightly temper the resting iron face, leaving the outer shoulder,
-        // brightest reflection, chamfer facets and recessed lip as approved.
-        if (kind === 'iron' && tone === 'neutral' && face !== 2) {
-            const metalFace = clamp((at - .25) / .05) * clamp((.76 - at) / .08);
-            const belowHighlight = clamp((.90 - t) / .13);
-            const restingFace = metalFace * belowHighlight;
-            const shade = (1 - .15 * restingFace) * (1 - .23 * restingFace);
-            return [...rgb.map(value => value * shade), 1];
-        }
         return [...rgb, 1];
     };
 }

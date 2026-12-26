@@ -389,6 +389,15 @@ function G.Stop()
 end
 function G.IsSweeping(button) return sweeping[button] ~= nil end
 
+-- Read-only review evidence for the resting trim. The renderer owns these layers.
+function G.IsNeutral(button)
+    if sweeping[button] or cold[button] or (chill[button] or 0) > 0 then return false end
+    local light = lights[button]
+    if not light then return true end
+    return not ((light.over and light.over:IsShown()) or (light.under and light.under:IsShown())
+        or (light.kindled and light.kindled:IsShown()))
+end
+
 function G.Snapshot()
     local out = { lights = 0, nativeSweeps = 0, warming = 0, running = running, presentation = presentation }
     for _ in pairs(lights) do out.lights = out.lights + 1 end

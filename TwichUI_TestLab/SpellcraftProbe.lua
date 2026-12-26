@@ -202,22 +202,53 @@ local function Stop()
     R.Print("Spellcraft probe stopped. /reload saves its observations.")
 end
 
-local function VisibleRecords()
-    local visible = {}
+local function TextureIdentity(socket)
+    local file = socket.GetTextureFilePath and Plain(socket:GetTextureFilePath(), "string")
+    if file and file ~= "" then return file end
+    local texture = socket:GetTexture()
+    return Plain(texture, "string") or Plain(texture, "number")
+end
+
+local function UsesTexture(identity, file)
+    if type(identity) == "string" then
+        local actual = identity:lower():gsub("/", [[\]]):gsub("%.tga$", "")
+        local expected = file:lower():gsub("/", [[\]]):gsub("%.tga$", "")
+        return actual == expected
+    end
+    return type(identity) == "number" and identity > 0
+end
+
+local function NeutralIron(record)
+    local button = record.button
+    local socket = button.twichSocket
+    if record.reads or not socket or button.twichSocketVariant ~= R3 or not button:IsVisible() then return end
+    if R.ActionBars.Get(record.bar, "frame") ~= "iron" or button.twichOver or not Light.IsNeutral(button) then return end
+    local alpha = Plain(button:GetEffectiveAlpha(), "number")
+    if not alpha or alpha <= .2 or (button.GetChecked and Plain(button:GetChecked(), "boolean") ~= false) then return end
+    if (button.twichQuality and button.twichQuality:IsShown()) or (R.BarGlowDraw and R.BarGlowDraw.IsShown(button)) then return end
+    local weight = R.ActionBars.Get(record.bar, "trimWeight")
+    local art = C.TrimArt("iron", weight, R3)
+    if socket.designArtKey == art and (not socket.GetBlendMode or socket:GetBlendMode() == "BLEND") then
+        return socket, art, weight
+    end
+end
+
+local function NeutralRecords()
+    local records = {}
     if B.live then
         B.Each(function(record)
-            local button = record.button
-            if not record.reads and button.twichSocket and button:IsVisible() and button:GetEffectiveAlpha() > 0
-                and R.ActionBars.Get(record.bar, "frame") ~= "none" then
-                visible[#visible + 1] = record
+            local socket, art, weight = NeutralIron(record)
+            local identity = socket and TextureIdentity(socket)
+            if socket and UsesTexture(identity, art) then
+                records[#records + 1] = { record = record, socket = socket, art = art, weight = weight, identity = identity }
             end
         end)
     end
-    return visible
+    return records
 end
 
 function Probe.CanCaptureGameplay()
-    return not session and not InCombatLockdown() and #VisibleRecords() > 0
+    return not session and not InCombatLockdown() and #NeutralRecords() > 0
 end
 
 local function DressGameplay(variant)
@@ -240,64 +271,112 @@ function Probe.RestoreGameplay()
         return
     end
     R:Off("PLAYER_REGEN_ENABLED", Probe.RestoreGameplay)
-    local original = gameplayReview.original
+    local records = gameplayReview
     gameplayReview = nil
-    DressGameplay(original)
+    for _, entry in ipairs(records) do
+        -- If gameplay refreshed this socket during the sweep, its new art takes precedence.
+        if entry.applied and entry.socket.designArtKey == entry.art and TextureIdentity(entry.socket) == entry.before then
+            entry.socket:SetTexture(entry.art)
+        end
+    end
 end
 
-local function Geometry(records)
-    local rects = {}
-    for _, record in ipairs(records) do
-        local x, y, width, height = record.button:GetRect()
-        if not (Plain(x, "number") and Plain(y, "number") and Plain(width, "number") and Plain(height, "number")) then return nil end
-        rects[#rects + 1] = ("%s:%.2f,%.2f,%.2f,%.2f"):format(record.id, x, y, width, height)
+local function Rect(object, scale)
+    if not object.GetRect then return nil end
+    local x, y, width, height = object:GetRect()
+    if Plain(x, "number") and Plain(y, "number") and Plain(width, "number") and Plain(height, "number") then
+        return ("%.2f,%.2f,%.2f,%.2f"):format(x * scale, y * scale, width * scale, height * scale)
     end
-    return table.concat(rects, ";")
+end
+
+local function SocketTint(socket)
+    local r, g, b = socket:GetVertexColor()
+    if Plain(r, "number") and Plain(g, "number") and Plain(b, "number") then
+        return ("%.3f,%.3f,%.3f"):format(r, g, b)
+    end
+end
+
+function Probe.NoteSocket(t, key, button)
+    local socket = button.twichSocket
+    local scale = R.DesignTheme.PixelsPerUnit(button)
+    t:Fact(key .. ".rect.px", Rect(socket, scale) or "unavailable")
+    t:Fact(key .. ".rgb.multiplier", SocketTint(socket) or "unavailable")
+    t:Fact(key .. ".opacity", Plain(button:GetEffectiveAlpha(), "number") or "unavailable")
+    t:Fact(key .. ".blend", socket.GetBlendMode and socket:GetBlendMode() or "unavailable")
 end
 
 function Probe.CaptureGameplay(t, first)
-    if gameplayReview or not Probe.CanCaptureGameplay() then
-        t:Check(false, "visible TwichUI-owned action bars are required for the live capture")
+    if gameplayReview or session or InCombatLockdown() then return false end
+    local records = NeutralRecords()
+    if #records == 0 then
+        t:Check(false, "a visible, resting Dark Iron action button is required")
         return false
     end
-    gameplayReview = { original = K.LiveSocketVariant }
-    local records = VisibleRecords()
-    local original = Geometry(records)
+    gameplayReview = records
+    for _, entry in ipairs(records) do
+        local button = entry.record.button
+        entry.rect = Rect(button, R.DesignTheme.PixelsPerUnit(button))
+        local previous = TL.SpellcraftReview.PreviousIron(entry.weight)
+        entry.applied = true
+        entry.socket:SetTexture(previous)
+        entry.before = TextureIdentity(entry.socket)
+        local loaded = UsesTexture(entry.before, previous) and entry.before ~= entry.identity
+        t:Check(loaded, "the matching previous Dark Iron texture loaded")
+        if not loaded then Probe.RestoreGameplay(); return false end
+    end
     local function Visible()
-        return gameplayReview ~= nil and B.live and not InCombatLockdown() and records[1].button:IsVisible()
+        return B.live and not InCombatLockdown() and records[1].record.button:IsVisible()
     end
     for i, style in ipairs({ "previous", "r3" }) do
-        if not Visible() then Probe.RestoreGameplay(); return false end
-        local variant, number = STYLES[style], first + i - 1
+        local previous, number = i == 1, first + i - 1
         local fact = ("p%02d"):format(number)
-        DressGameplay(variant)
+        if not previous then Probe.RestoreGameplay() end
         local function BeforeCapture()
-            local matching, measured = 0, {}
-            for _, record in ipairs(records) do
-                if record.button.twichSocketVariant == variant then matching = matching + 1 end
-                local width = Plain(record.button:GetWidth(), "number")
-                if width then
-                    local pixels = width * R.DesignTheme.PixelsPerUnit(record.button)
-                    measured[("%.2f→%.2f"):format(width, pixels)] = true
+            local matching, fixed, sameLighting, bars, sizes = 0, true, true, {}, {}
+            local sampled = {}
+            for _, entry in ipairs(records) do
+                local record, socket = entry.record, entry.socket
+                local button = record.button
+                local scale = R.DesignTheme.PixelsPerUnit(button)
+                local identity = TextureIdentity(socket)
+                local width = Plain(button:GetWidth(), "number")
+                local tint = SocketTint(socket)
+                local alpha = Plain(button:GetEffectiveAlpha(), "number")
+                if previous then entry.tint, entry.alpha = tint, alpha end
+                sameLighting = sameLighting and tint and alpha and tint == entry.tint and math.abs(alpha - entry.alpha) <= .01
+                local neutral, art, weight = NeutralIron(record)
+                if neutral == socket and art == entry.art and identity == (previous and entry.before or entry.identity) then
+                    matching = matching + 1
+                    bars[record.bar] = (bars[record.bar] or 0) + 1
+                    if width then sizes[("%.2f→%.2f"):format(width, width * scale)] = true end
+                    if not sampled[weight] then
+                        Probe.NoteSocket(t, fact .. "." .. weight, button)
+                        sampled[weight] = true
+                    end
                 end
+                fixed = fixed and entry.rect and entry.rect == Rect(button, scale)
             end
-            local sizes = {}
-            for size in pairs(measured) do sizes[#sizes + 1] = size end
-            table.sort(sizes)
-            t:Fact(fact .. ".evidence", "live TwichUI action bars with current slots and settings")
-            t:Fact(fact .. ".variant", variant)
+            local sizesSeen = {}
+            for size in pairs(sizes) do sizesSeen[#sizesSeen + 1] = size end
+            table.sort(sizesSeen)
+            for bar, count in pairs(bars) do t:Fact(fact .. ".dark.iron." .. bar, count) end
+            t:Fact(fact .. ".evidence", "resting Dark Iron on live TwichUI action bars")
+            t:Fact(fact .. ".material", "iron")
+            t:Fact(fact .. ".variant", R3)
+            t:Fact(fact .. ".neutral.art", previous and "previous" or "recalibrated")
+            t:Fact(fact .. ".overlays", "rim, proc and quality overlays absent")
             t:Fact(fact .. ".visible.buttons", matching)
-            t:Fact(fact .. ".socket.widths.logical.to.physical", table.concat(sizes, ","))
-            t:Check(matching == #records, "visible live buttons use the expected shared renderer variant")
-            t:Check(original and Geometry(VisibleRecords()) == original, "live action button rectangles held fixed")
-            return true
+            t:Fact(fact .. ".socket.widths.logical.to.physical", table.concat(sizesSeen, ","))
+            t:Check(matching == #records, "all sampled live buttons use the expected resting Dark Iron texture")
+            t:Check(fixed, "all sampled live action button rectangles held fixed")
+            t:Check(sameLighting, "native trim tint and effective opacity match in both shots")
+            return matching == #records and fixed and sameLighting
         end
         if TL.Live.Capture(t, number, "spellcraft-gameplay-" .. style, nil, Visible, true, BeforeCapture, fact) == false then
             Probe.RestoreGameplay()
             return false
         end
     end
-    Probe.RestoreGameplay()
     return true
 end
 

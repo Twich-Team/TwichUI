@@ -1223,8 +1223,10 @@ local focusedPoses = {
     FocusedPose("media-artwork-tooltip",{id="media-artwork-tooltip-edge",edge=true,query="shield"}),
     FocusedPose("range-upper-hover"), FocusedPose("color-picker-open"), FocusedPose("color-picker-expanded"), FocusedPose("color-picker-repositioned"),
 }
-local function CapturePlan(mode)
-    if mode == "spellcraft" and Spellcraft then return Spellcraft.poses, mode end
+local function CapturePlan(mode, selection)
+    if mode == "spellcraft" and Spellcraft then
+        return selection == "iron" and Spellcraft.ironPoses or Spellcraft.poses, mode
+    end
     if mode == "focused" then return focusedPoses, mode end
     return poses, "full"
 end
@@ -1240,10 +1242,12 @@ local function CaptureWorkshop(mode, load)
     return center and center.SpellcraftWorkshop and not center.IsShown()
         and (not R.SettingsUI or not R.SettingsUI.IsShown())
 end
-function Studio.CapturePoseCount(mode)
+function Studio.CapturePoseCount(mode, selection)
     if mode == "spellcraft" and (not Spellcraft or not Spellcraft.Available()) then return 0 end
-    local plan, selected = CapturePlan(mode)
-    return #plan + (CaptureGameplay(selected) and 2 or 0) + (CaptureWorkshop(selected) and 2 or 0)
+    local plan, selected = CapturePlan(mode, selection)
+    local gameplay = CaptureGameplay(selected)
+    if selection == "iron" and not gameplay then return 0 end
+    return #plan + (gameplay and 2 or 0) + (selection ~= "iron" and CaptureWorkshop(selected) and 2 or 0)
 end
 
 local function Rect(frame)
@@ -1452,8 +1456,11 @@ local function RunPoses(t, first, last)
             t:Fact("capture.fixture", "stock bar settings; staged states and native icon IDs")
             t:Fact("capture.spellcraft.previous", "spellcraft-refined")
             t:Fact("capture.spellcraft.candidate", "spellcraft-r3")
-            t:Fact("capture.gameplay", session.captureGameplay and "live TwichUI bars" or "unavailable; TwichUI action bars must be visible")
-            t:Fact("capture.workshop", session.captureWorkshop and "native Settings Center with isolated preview" or "unavailable; close Settings before capture")
+            t:Fact("capture.spellcraft.selection", session.selection or "full")
+            t:Fact("capture.gameplay", session.captureGameplay and "live resting Dark Iron bars" or "unavailable; show resting Dark Iron bars")
+            if session.selection ~= "iron" then
+                t:Fact("capture.workshop", session.captureWorkshop and "native Settings Center with isolated preview" or "unavailable; close Settings before capture")
+            end
         end
         if session.mode=="focused" then
             t:Fact("prepare.fields","status,elapsed.ms,frames,changes,stable.frames")
@@ -1697,25 +1704,33 @@ if D and C and TL.Category and TL.Live then
     TL.Case{ id="design-studio.focused-table",cat="design-studio",class="owned",budget=60,run=function(t) RunPoses(t,1,8) end }
     TL.Case{ id="design-studio.focused-overlays",cat="design-studio",class="owned",budget=60,run=function(t) RunPoses(t,9,#focusedPoses) end }
     if Spellcraft then
-        TL.Case{ id="design-studio.spellcraft",cat="design-studio",class="owned",budget=65,run=function(t) RunPoses(t,1,#Spellcraft.poses) end }
+        TL.Case{ id="design-studio.spellcraft",cat="design-studio",class="owned",budget=65,
+            run=function(t) RunPoses(t,1,session and #session.poses or #Spellcraft.poses) end }
     end
 end
-function Studio.Capture(mode)
+function Studio.Capture(mode, selection)
     if mode == "spellcraft" and (not Spellcraft or not Spellcraft.Available()) then
         R.Print(Spellcraft and Spellcraft.Unavailable or "Spellcraft review is unavailable in this build.")
         return false
     end
-    if not D or not C or session or TL.Runner.Active() or not TL.Live.Begin("DESIGN") then
+    if not D or not C or session or TL.Runner.Active() or InCombatLockdown() then
+        R.Print("Start Design Studio capture outside combat with no active Lab run."); return false
+    end
+    local plan
+    plan, mode = CapturePlan(mode, selection)
+    local gameplay = CaptureGameplay(mode)
+    if selection == "iron" and not gameplay then
+        R.Print("Show a TwichUI action bar with Dark Iron selected and let one button rest before starting the comparison.")
+        return false
+    end
+    if not TL.Live.Begin("DESIGN") then
         R.Print("Start Design Studio capture outside combat with no active Lab run."); return false
     end
     local normal = Studio.Frame()
-    local plan
-    plan, mode = CapturePlan(mode)
-    local gameplay = CaptureGameplay(mode)
-    local workshop = CaptureWorkshop(mode, true)
+    local workshop = selection ~= "iron" and CaptureWorkshop(mode, true)
     local expected = #plan + (gameplay and 2 or 0) + (workshop and 2 or 0)
     R.Print("Design Studio "..mode.." capture starting ("..expected.." screenshots). After the completion message, use /reload or log out to save matching diagnostics. Keep the mouse outside the gallery.")
-    session={ normal=normal, alpha=normal and normal:GetAlpha(), mode=mode, poses=plan, expected=expected,
+    session={ normal=normal, alpha=normal and normal:GetAlpha(), mode=mode, selection=selection, poses=plan, expected=expected,
         captureGameplay=gameplay, captureWorkshop=workshop }
     if normal and normal:IsShown() then normal:SetAlpha(0) end
     -- The ordinary studio remains in place. The review is a separate top-level overlay.

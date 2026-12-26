@@ -92,6 +92,20 @@ for _, material in ipairs({ "iron", "brass", "minimal" }) do
             Same(bytes:sub(13, 18), string.char(64, 0, 64, 0, 32, 40), "R3 format and orientation")
             Same(#bytes, 18 + 64 * 64 * 4, "R3 byte count")
             local alpha = bytes:sub(19):gsub("...(.)", "%1")
+            if material == "iron" and tone == "neutral" then
+                local shadow, face, highlight = false, false, false
+                for i = 19, #bytes, 4 do
+                    local b, g, r, a = bytes:byte(i, i + 3)
+                    if a > 0 then
+                        assert(r >= 0x15 and g >= 0x17 and b >= 0x19, "neutral Iron preserves its inner lip floor")
+                        assert(r <= 0x48 and g <= 0x4B and b <= 0x4E, "neutral Iron includes no silver highlights")
+                        shadow = shadow or r <= 0x22
+                        face = face or r == 0x2C
+                        highlight = highlight or r >= 0x44
+                    end
+                end
+                assert(shadow and face and highlight, "neutral Iron retains contrast across the bevel and metal face")
+            end
             Same(alpha:byte(32 * 64 + 33), 0, "R3 keeps the icon aperture transparent")
             mask = mask or alpha
             Same(alpha, mask, "Awakening tones have identical coverage")

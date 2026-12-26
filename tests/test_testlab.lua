@@ -1175,4 +1175,56 @@ do
   Same(fr:GetScript("OnEvent"), nil, "normal completion releases listener")
 end
 
+-- Live Dark Iron evidence includes resting iron only and restores the exact production socket.
+do
+  local h = Setup({ noWorkshop = true })
+  local R = h.R
+  local function Button(material, lit)
+    local art = material .. "_medium_neutral.tga"
+    local socket = { designArtKey = art, texture = art, writes = 0 }
+    function socket:SetTexture(value) self.texture, self.writes = value, self.writes + 1 end
+    function socket:GetTexture() return self.texture end
+    function socket:GetBlendMode() return "BLEND" end
+    function socket:GetVertexColor() return 1, 1, 1 end
+    function socket:GetRect() return 8, 10, 32, 32 end
+    local button = { twichSocket = socket, twichSocketVariant = "spellcraft-r3", lit = lit }
+    button.IsVisible, button.GetChecked = function() return true end, function() return false end
+    button.GetEffectiveAlpha, button.GetWidth, button.GetRect = function() return 1 end, function() return 32 end, socket.GetRect
+    return { id = material .. ".1", bar = material, button = button }
+  end
+  local iron, brass, glow = Button("iron"), Button("brass"), Button("iron", true)
+  local records = { brass, glow }
+  R.ActionButtons = { live = true, Each = function(f) for _, record in ipairs(records) do f(record) end end }
+  R.ActionBars = { Get = function(bar, key) return key == "frame" and bar or "medium" end }
+  R.ActionBarLook = { DefaultSocketVariant = "spellcraft-r3" }
+  R.ActionBarLight = { IsNeutral = function(button) return not button.lit end }
+  R.DesignTheme = { PixelsPerUnit = function() return 1 end }
+  R.DesignComponents = { TrimArt = function(kind, weight) return kind .. "_" .. weight .. "_neutral.tga" end }
+  h.Load({ "Lab.lua", "SpellcraftProbe.lua" })
+  local probe = h.TL.SpellcraftProbe
+  local shots, facts = {}, {}
+  local reference = "previous_iron_medium_neutral.tga"
+  h.TL.SpellcraftReview = { PreviousIron = function() return reference end }
+  h.TL.Live = { Capture = function(_, number, label, _, visible, _, before)
+    Check(visible() and before(), "each screenshot uses correctly identified resting Dark Iron")
+    shots[number] = { label, iron.button.twichSocket.texture }
+    return true
+  end }
+  local t = { Check = function(_, value, message) Check(value, message) end,
+    Fact = function(_, key, value) facts[key] = value end }
+  Check(not probe.CanCaptureGameplay(), "glowing iron and resting brass cannot certify Dark Iron")
+  records[#records + 1] = iron
+  Check(probe.CanCaptureGameplay() and probe.CaptureGameplay(t, 1), "the resting live Iron pair is captured")
+  Same(shots[1][2], reference)
+  Same(shots[2][2], iron.button.twichSocket.designArtKey)
+  Same(facts["p01.dark.iron.iron"], 1)
+  Same(facts["p02.medium.rgb.multiplier"], "1.000,1.000,1.000")
+  Same(brass.button.twichSocket.writes, 0, "brass is untouched")
+  Same(glow.button.twichSocket.writes, 0, "interaction lighting stays in place")
+  Same(iron.button.twichSocket.writes, 2, "only the selected socket gets the reference and its original art")
+  h.TL.Live.Capture = function() return false end
+  Check(not probe.CaptureGameplay(t, 1), "a failed screenshot ends the comparison")
+  Same(iron.button.twichSocket.texture, iron.button.twichSocket.designArtKey, "early exit restores the socket")
+end
+
 print("PASSED test_testlab")

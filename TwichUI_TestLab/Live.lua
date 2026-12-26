@@ -420,6 +420,7 @@ SlashCmdList["TWICHUILAB"] = function(arg)
     elseif arg == "modern stop" then TL.Runner.Stop("user")
     elseif arg == "design stop" and TL.DesignStudio then TL.DesignStudio.StopCapture()
     elseif arg == "design capture spellcraft" and TL.DesignStudio then TL.DesignStudio.Capture("spellcraft")
+    elseif arg == "design capture spellcraft iron" and TL.DesignStudio then TL.DesignStudio.Capture("spellcraft", "iron")
     elseif arg == "design spellcraft" and TL.DesignStudio then
         TL.DesignStudio.Show()
         TL.DesignStudio.Page("Spellcraft")
