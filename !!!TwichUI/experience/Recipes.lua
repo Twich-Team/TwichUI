@@ -88,7 +88,7 @@ F.Define("ability", { name = "Ability: forge burst", description = "light, ring,
 F.Define("coins", { name = "Flying coins", travel = true, description = "coins flip from a source to the gold display",
     cues = { { at = "arrive", category = "confirm" } }, layers = {
     { art = "coin", path = "travel", count = 7, stagger = 0.07, life = 0.75, size = { 0.5, 0.42 }, alpha = 1, fade = "hold",
-        lift = 0.28, spread = 0.18, flip = 2.5, cycles = 2.5, spin = 0.5, particle = true, moves = true, arrives = true },
+        lift = 0.28, spread = 0.18, cycles = 2.5, particle = true, moves = true, arrives = true },
     { use = "trail.follow", count = 7, stagger = 0.07, delay = 0.05, life = 0.75, size = { 0.48, 0.26 }, alpha = 0.65, lift = 0.28 },
     { art = "glow", path = "stay", at = "to", delay = 0.7, life = 0.75, size = { 1.6, 2.4 }, alpha = 0.7, fade = "there" },
 } })
@@ -259,7 +259,7 @@ local function Draw(handle, time)
                 w = w * max(0.12, abs(cos(t * pi * 2 * l.flip + p.u * pi)))   -- a flip the picture cannot draw itself
             end
             texture:SetSize(w, h)
-            if l.spin or l.rotate then
+            if (l.spin or l.rotate) and not sheet then   -- turning a sheet's frame would pull in its neighbours
                 local angle = 0
                 if l.rotate then angle = l.rotate[1] + (l.rotate[2] - l.rotate[1]) * t end
                 if l.spin then angle = angle + (p.b - 0.5) * l.spin + sin(t * pi * 2 + p.u * 6) * l.spin * 0.3 end
