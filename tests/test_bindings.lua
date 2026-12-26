@@ -420,4 +420,27 @@ Check(portrait:GetAttribute("shift-type3") == "macro" and grouped:GetAttribute("
     "portrait party frames and a grouped raid are click-cast on")
 PartyFrame, _G.CompactRaidGroup2Member3 = nil, nil
 
+-- Presentation consumes the same engine verdict as the keyboard map.
+do
+    local engine, native = R.BindingEngine, GetBindingAction
+    local keys, problems, theirs = engine.keys, engine.problems, engine.theirs
+    R.SettingsCenter = { Components = {} }
+    assert(loadfile(ROOT .. "../TwichUI_Settings/center/BindingMap.lua"))()
+    local state = R.SettingsCenter.BindingRowState
+    local entry = { id = 300, key = "F" }
+    engine.keys, engine.problems, engine.theirs = {}, {}, {}
+    Check(state(entry) == "disabled", "an inactive assignment is not marked as competing")
+    engine.problems[300] = { "The game hasn't named it yet." }
+    Check(state(entry) == "disabled", "an unavailable action remains inactive")
+    engine.problems[300] = { "Never happens: same conditions as one above." }
+    Check(state(entry) == "conflict", "the compiler can prove competing conditions")
+    engine.problems[300] = nil
+    engine.keys.F = { ids = { 300 } }
+    GetBindingAction = function() return "" end
+    Check(state(entry) == "twichui", "an active TwichUI command is shown as such")
+    GetBindingAction = function() return "ACTIONBUTTON1" end
+    Check(state(entry) == "override", "a native action retained underneath is an intentional override")
+    engine.keys, engine.problems, engine.theirs, GetBindingAction = keys, problems, theirs, native
+end
+
 print("test_bindings: " .. checks .. " checks PASSED")

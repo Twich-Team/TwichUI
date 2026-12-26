@@ -25,10 +25,34 @@ local function Text(v) return (tostring(v):gsub("|", "||")) end
 
 local function Native(key, effective)
     if not GetBindingAction then return nil end
-    local ok, value = pcall(GetBindingAction, key, effective)
+    local ok, value
+    if effective then ok, value = pcall(GetBindingAction, key, true)
+    else ok, value = pcall(GetBindingAction, key) end
     if ok and type(value) == "string" and not (issecretvalue and issecretvalue(value)) then return value end
 end
 S.ReadBindingCommand = Native
+
+local function IsCompeting(reason)
+    return reason:find("^Never happens") or reason:find("^Too much")
+end
+
+function S.BindingRowState(one)
+    if one.off then return "disabled" end
+    if not one.key then return "neutral" end
+    for _, reason in ipairs(E.problems[one.id] or {}) do
+        if IsCompeting(reason) then return "conflict" end
+    end
+    local entry = E.keys[one.key]
+    if entry then
+        for _, id in ipairs(entry.ids) do
+            if id == one.id then
+                local native = Native(one.key)
+                return (native and native ~= "" or E.theirs[one.key]) and "override" or "twichui"
+            end
+        end
+    end
+    return "disabled"
+end
 
 -- Separate an existing native override from competing active claims. Only
 -- compiler-proven problems are called conflicts among TwichUI's own rows.
@@ -49,7 +73,7 @@ local function Snapshot(key, list, info)
                 notes[#notes + 1] = (E.Names(one) or one.name or one.kind) .. " · " .. R.BindingCompiler.Summary(one)
             end
             for _, reason in ipairs(E.problems[one.id] or {}) do
-                if reason:find("^Never happens") or reason:find("^Too much") then competing = true end
+                if IsCompeting(reason) then competing = true end
             end
         end
     end

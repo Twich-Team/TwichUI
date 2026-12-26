@@ -555,9 +555,7 @@ S.Register("bindings", function(w)
             or one.off and "Inactive · turned off" or Plain(Compile.Summary(one))
         keyNote:SetText(summary)
         wrong:SetText(summary)
-        local state = one.off and "disabled" or E.problems[one.id] and #issues > 0 and "conflict"
-            or (native and native ~= "" or S.reviewPrivacy and reviewOverride) and "override"
-            or one.key and "twichui" or "neutral"
+        local state = S.reviewPrivacy and (one.off and "disabled" or reviewOverride and "override" or "twichui") or S.BindingRowState(one)
         keycap:SetKeycap(one.key and R.ActionBarLibrary.ShortKey(one.key) or "No key", state, summary)
     end
 
@@ -579,7 +577,7 @@ S.Register("bindings", function(w)
                 row:SetSize(LIST_W - 44, ROW_H)
                 row.icon:SetTexture(Icon(one))
                 row.name:SetText(Plain(Title(one)))
-                local capState = one.off and "disabled" or one.key and E.problems[one.id] and "conflict" or one.key and "twichui" or "neutral"
+                local capState = S.reviewPrivacy and (one.off and "disabled" or "twichui") or S.BindingRowState(one)
                 row.key:SetKeycap(one.key and R.ActionBarLibrary.ShortKey(one.key) or "No key", capState)
                 row.note:SetText(Plain(Note(one, me)))
                 row.note:SetTextColor(ctx:Color(not S.reviewPrivacy and (E.problems[one.id] or E.Missing(one)) and "warning" or "supportText"))
