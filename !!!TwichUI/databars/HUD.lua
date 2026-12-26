@@ -72,19 +72,44 @@ local function Default(bar, index)
     return 0, margin + (index - 1) * R.DesignTheme.Tokens.spacing.xxl, bar.fullWidth and "wide" or nil
 end
 
-local function Dimensions(bar)
+local function InsetFor(frame, top, bottom, width, margin)
+    if not (frame and frame:IsVisible()) then return margin end
+    local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local left, right = D.Number(frame:GetLeft()), D.Number(frame:GetRight())
+    local frameTop, frameBottom = D.Number(frame:GetTop()), D.Number(frame:GetBottom())
+    if not (left and right and frameTop and frameBottom) then return margin end
+    if frameTop * scale <= bottom or frameBottom * scale >= top then return margin end
+    left, right = left * scale, right * scale
+    if left >= width / 2 then return math.max(margin, width - left + margin) end
+    if right <= width / 2 then return math.max(margin, right + margin) end
+    return margin
+end
+
+-- Use symmetric insets when the native top edge is occupied. The midpoint
+-- stays exact, and the shell is still continuous across the available width.
+function D.HUDSize(bar, topInset)
     local margin = R.DesignTheme.Tokens.spacing.sm
-    local maxWidth, maxHeight = UIParent:GetWidth() - 2 * margin, UIParent:GetHeight() - 2 * margin
+    local screenWidth, screenHeight = UIParent:GetWidth(), UIParent:GetHeight()
+    local height = math.max(1, math.min(D.Layout.Height(bar), screenHeight - 2 * margin))
+    local inset = margin
+    if bar.fullWidth then
+        local top = (D.Number(UIParent:GetTop()) or screenHeight) - (topInset or margin)
+        local bottom = top - height
+        inset = math.max(InsetFor(MinimapCluster, top, bottom, screenWidth, margin),
+            InsetFor(BuffFrame, top, bottom, screenWidth, margin), InsetFor(DebuffFrame, top, bottom, screenWidth, margin))
+        inset = math.min(inset, math.max(margin, screenWidth * .29))
+    end
+    local maxWidth = screenWidth - 2 * inset
     local width = bar.fullWidth and maxWidth or (bar.width or (bar.orientation == "vertical" and 180 or 620))
-    return math.max(1, math.min(width, maxWidth)), math.max(1, math.min(D.Layout.Height(bar), maxHeight))
+    return math.max(1, math.min(width, maxWidth)), height
 end
 
 local function Position(bar, index)
-    local width, height = Dimensions(bar)
     local x, top, wide = Default(bar, index)
     local positions = UI() and UI().databarPositions
     local saved = type(positions) == "table" and positions[bar.id]
     if type(saved) == "table" then x, top = D.Number(saved.x) or x, D.Number(saved.top) or top end
+    local width, height = D.HUDSize(bar, top)
     local free = math.max(0, (UIParent:GetWidth() - width) / 2)
     return wide and 0 or math.max(-free, math.min(free, x)),
         math.max(0, math.min(UIParent:GetHeight() - height, top)), width, height
@@ -121,10 +146,10 @@ local function Unlock(bar)
             return x, UIParent:GetHeight() / 2 - top - h / 2
         end,
         setPosition = function(x, y)
-            local layout = LayoutFor(id)
+            local layout, index = LayoutFor(id)
             local ui = UI()
             if not layout or not ui then return end
-            local _, h = Dimensions(layout)
+            local _, _, _, h = Position(layout, index)
             if type(ui.databarPositions) ~= "table" then ui.databarPositions = {} end
             ui.databarPositions[id] = { x = x, top = UIParent:GetHeight() / 2 - y - h / 2 }
             Resize()
@@ -136,8 +161,8 @@ local function Unlock(bar)
             return x, UIParent:GetHeight() / 2 - top - D.Layout.Height(layout) / 2
         end,
         size = function()
-            local layout = LayoutFor(id)
-            if layout then return Dimensions(layout) end
+            local layout, index = LayoutFor(id)
+            if layout then local _, _, width, height = Position(layout, index); return width, height end
             return 1, 1
         end,
         frames = function() return byID[id] and { byID[id].frame } or {} end,
@@ -156,13 +181,14 @@ local function ApplyPresence(state, facts)
     end
 end
 
-local function Hide()
+local function StopHost()
     Context.Forget(D)
     Anchors.Release(D)
-    if host then host:Hide() end
+    R:Off("PLAYER_ENTERING_WORLD", Resize)
 end
 local function Show()
     if not authored then return end
+    R:On("PLAYER_ENTERING_WORLD", Resize)
     RegisterAnchors()
     for _, bar in ipairs(authored.bars) do
         if bar.presence.mode ~= "never" then Context.Listen(D, ApplyPresence); return end
@@ -173,7 +199,7 @@ function D.Refresh()
     if Locked() then Defer(D.Refresh); return end
     if pending then pending = nil; R:Off("PLAYER_REGEN_ENABLED", CombatEnded) end
     for key in pairs(byID) do byID[key] = nil end
-    Hide()
+    if host then host:Hide() end
     local ui = UI()
     if not (ui and R:Enabled(KEY)) then authored = nil; return end
     authored = ui.databars == nil and D.CombatLens() or D.Config.Normalize(ui.databars)
@@ -183,7 +209,7 @@ function D.Refresh()
         host:Hide()
         host:SetAllPoints(UIParent)
         host:HookScript("OnShow", Show)
-        host:HookScript("OnHide", function() Context.Forget(D); Anchors.Release(D) end)
+        host:HookScript("OnHide", StopHost)
         host:HookScript("OnSizeChanged", Resize)
     end
     local ctx = R.QuietForged.Context(host)

@@ -195,7 +195,7 @@ function Review.Gameplay(t, index, keep)
     local margin = Theme.Tokens.spacing.sm
     view.frame:ClearAllPoints()
     view.frame:SetPoint("TOP", UIParent, "TOP", 0, -margin)
-    view.frame:SetSize(UIParent:GetWidth() - 2 * margin, D.Layout.Height(bar))
+    view.frame:SetSize(D.HUDSize(bar, margin))
     view.frame:SetFrameStrata("DIALOG")
     view:SetBar(bar)
     view:SetSamples(resting)
