@@ -534,6 +534,114 @@ end
 compare.Close()
 Same(studio.Frame(),original);Same(original:IsShown(),true);Same(originalCtx:Hex("bodyText"),"#FFFFFF")
 assert(Equal(c.TwichUIDB, profile),"capture leaves synthetic profile unchanged")
+
+do
+    Load(c, ROOT .. "actionbars/Config.lua")
+    c.TwichUI.Experience = { Reduced = function() return false end }
+    Load(c, ROOT .. "experience/Presence.lua")
+    local presence = c.TwichUI.Experience.Presence
+    local utility = { mode = "living", full = 1, quiet = .35, rules = presence.UTILITY }
+    Same(presence.Alpha(utility, { facts = { place = "other" } }), .675, "utility dims in other known instances")
+    Same(presence.Alpha(utility, { facts = { place = "other", vehicle = true } }), 1, "vehicle mode keeps the utility wing visible")
+    local samples = {}
+    c.TwichUI.ActionBarLook = { DefaultSocketVariant = "spellcraft-r3", Sample = function(host, id)
+        local sample = { cells = {}, host = host, updates = 0 }
+        assert(not samples[id], "one sample per action group")
+        samples[id] = sample
+        function sample:Update(values, scene, options)
+            assert(scene == "idle" and options.isolated and options.variant == "spellcraft-r3")
+            self.values, self.updates = values, self.updates + 1
+            for i = 1, values.buttons do self.cells[i] = self.cells[i] or Frame("Frame", nil, host) end
+        end
+        function sample:ClearPose() self.cleared = true end
+        return sample
+    end }
+    Load(c, base .. "SpellcraftLayouts.lua")
+    local layoutCtx = D.New()
+    local host = C.Frame(layoutCtx, "Frame", c.UIParent)
+    host:SetSize(816, 560)
+    local layout = lab.SpellcraftLayouts.Build(layoutCtx, host)
+    layout:Layout()
+    layout:Show()
+    Same(#samples.bar1.cells, 12)
+    Same(samples.bar1.values.size, 28)
+    Same(samples.bar3, nil, "compact contains only the two primary rows")
+    local primary, secondary = samples.bar1.host.points, samples.bar2.host.points
+    layout:ShowArrangement("expanded", "sanctuary")
+    Same(samples.bar4.values.perLine, 6)
+    Same(samples.bar5.values.perLine, 6)
+    Same(samples.bar4.host:GetAlpha(), 1)
+    Same(samples.bar5.host:GetAlpha(), .35)
+    layout.children[#layout.children]:ReviewChoose(3)
+    layoutCtx:Stop()
+    Same(samples.bar4.host:GetAlpha(), .675)
+    Same(samples.bar5.host:GetAlpha(), 1)
+    layout:ShowArrangement("stacked", "combat")
+    Same(samples.bar3.host:IsVisible(), true)
+    assert(samples.bar4.cleared and not samples.bar4.host:IsVisible(), "unused wings release their pose")
+    layout:ShowArrangement("hybrid", "combat")
+    Same(samples.bar5.values.perLine, 1)
+    Same(samples.bar1.host.points, primary)
+    Same(samples.bar2.host.points, secondary)
+    Same(samples.bar1.updates, 1, "layout and context switches reuse the core renderer")
+    Same(samples.bar1.host:GetAlpha(), 1)
+    host:SetWidth(710)
+    layout:Layout()
+    assert(samples.bar1.values.size < 28, "narrower previews fit the whole arrangement")
+    assert(Equal(c.TwichUIDB, profile), "layout inspection leaves the player profile unchanged")
+end
+
+do
+    local motion, played, poses, held = {}, {}, {}, {}
+    c.TwichUI.Experience.Motion = motion
+    c.TwichUI.Experience.Resolve = function() return { preset = "refined", illumination = 1, decorative = true } end
+    c.TwichUI.Experience.Effects = { Stats = function() return { inUse = 0 } end }
+    motion.Cancel = function() end
+    c.TwichUI.SpellcraftConfig = { Intensity = function() return 1 end }
+    local choices = {}
+    for i = 1, 8 do choices[i] = { id = "school" .. i, name = "School " .. i, peak = .12 + .01 * i } end
+    c.TwichUI.Spellcraft = { Recipes = choices,
+        Preview = function(cell, id, owner, intensity, opts)
+            held[owner] = true
+            played[#played + 1] = { id = id, size = cell:GetWidth(), time = opts.time, intensity = intensity }
+            return true
+        end,
+        StopPreview = function(owner) held[owner] = nil end }
+    c.TwichUI.ActionBarCharges = {
+        Pose = function(cell, current, _, width, from, phase)
+            poses[#poses + 1] = { icon = cell.fixture, current = current, width = width, from = from, phase = phase }
+            return true
+        end,
+        Clear = function() end }
+    c.TwichUI.ActionBarLook.Sample = function(parent)
+        local cell = Frame("Frame", nil, parent)
+        cell.Count = Frame("FontString", nil, cell)
+        return { cells = { cell }, Update = function(_, values, _, opts)
+            cell:SetSize(values.size, values.size)
+            cell.fixture = opts.iconIndex
+        end }
+    end
+    Load(c, base .. "SpellcraftEffectsReview.lua")
+    local host = Frame("Frame", nil, c.UIParent)
+    local gallery = lab.SpellcraftEffectsReview
+    local fx = gallery.Imbuement(D.New(), host)
+    fx:ShowGround("Bright"); fx:Show()
+    Same(fx:HoldImbuement("peak"), 8)
+    for i, event in ipairs(played) do Same(event.size, 40); Same(event.time, choices[i].peak) end
+    fx:SetSizePose(70)
+    Same(fx:HoldImbuement("decay"), 8)
+    Same(played[9].size, 70)
+    Same(played[9].time, choices[1].peak + .16)
+    fx:Hide(); Same(next(held), nil, "hiding the gallery releases every held stage")
+    local charges = gallery.Embers(D.New(), host)
+    charges:ShowGround("Busy"); charges:Show(); charges:StageEmbers("rekindle")
+    for _, pose in ipairs(poses) do Same(pose.icon, 6, "charge comparisons keep one spell icon") end
+    local peak = poses[#poses - 2]
+    Same(peak.current, 2); Same(peak.from, 1); Same(peak.phase, .24)
+    Same(peak.width, 28); Same(poses[#poses].width, 40)
+    charges:Hide()
+end
+
 print("PASSED: Design Studio theme, assets, layouts, control states, expansion pages and reuse")
 
 -- The core slash forwarder must exist before the load-on-demand Lab is opened.

@@ -484,6 +484,41 @@ Check(assigned == 1 and not wedge.shown, "a restricted action cannot bind a cust
 G.Stop()
 CreateFrame = create
 
+-- Imbuement previews freeze the production draw path and release the same bounded pool.
+do
+  local assignment, intensity = { recipe = "fire", trigger = "ready" }, 1
+  R.SpellcraftConfig = { Get = function(id) if id == 42 then return assignment end end,
+    Intensity = function() return intensity end, OnChange = function() end }
+  R.ActionButtons.live = true
+  R.ActionButtons.DirectSpell = function(slot) if slot == 1 then return 42 end end
+  function button:GetEffectiveAlpha() return 1 end
+  N.Register("actionbar.button." .. record.id, { frame = button })
+  Load("experience/Spellcraft.lua")
+  Load("actionbars/Imbuement.lua")
+  local W, held = R.Spellcraft, {}
+  for i, choice in ipairs(W.Recipes) do
+    held[i] = assert(W.Preview(Region(), choice.id, i, 1, { time = choice.peak }))
+    local stable = held[i].textures[1]
+    Check(stable.alpha > .5 and stable.texture:find(choice.id .. "_accent.tga", 1, true), "each primary peak draws its own mark")
+  end
+  local sprites, firstAlpha = F.Stats().inUse, held[1].textures[1].alpha
+  M.Advance(1)
+  Check(#held == 8 and sprites <= 32 and F.Particles() <= 24 and F.Stats().inUse == sprites
+    and M.Count() == 0 and held[1].textures[1].alpha == firstAlpha, "all eight fixed phases hold within one pool without a ticker")
+  for i = 1, #held do W.StopPreview(i) end
+  local reduced = assert(W.Preview(button, "arcane", button, 1, { time = .2, reduced = true }))
+  Check(#reduced.textures == 1 and reduced.particles == 0, "reduced motion keeps only the stationary geometric accent")
+  F.CancelAll()
+  Check(not N.Has("spellcraft.preview.9") and F.Stats().inUse == 0, "cancelling a still releases its texture and anchor")
+  Check(not W.Preview(button, "blood", button, 0) and not W.Cue(record, "charge"), "zero-preview intensity and mismatched triggers stay quiet")
+  for _ = 1, 50 do Check(W.Cue(record, "ready"), "a verified cue can replay") end
+  Check(F.Running() == 1 and M.Count() == 1, "rapid events replace the previous recipe on one button")
+  M.Advance(1)
+  intensity = 0
+  Check(not W.Cue(record, "ready") and F.Stats().inUse == 0 and M.Count() == 0, "finished and disabled effects leave the pool idle")
+  W.Clear(record)
+end
+
 -- the Studio's Layers tab asks its shared controls only for what they have (the client errors on anything else)
 do
   local function Only(...)

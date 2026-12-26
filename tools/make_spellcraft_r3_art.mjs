@@ -162,7 +162,8 @@ function rim(kind, weight, tone) {
         if (kind === 'iron' && tone === 'neutral' && face !== 2) {
             const metalFace = clamp((at - .25) / .05) * clamp((.76 - at) / .08);
             const belowHighlight = clamp((.90 - t) / .13);
-            const shade = 1 - .15 * metalFace * belowHighlight;
+            const restingFace = metalFace * belowHighlight;
+            const shade = (1 - .15 * restingFace) * (1 - .23 * restingFace);
             return [...rgb.map(value => value * shade), 1];
         }
         return [...rgb, 1];

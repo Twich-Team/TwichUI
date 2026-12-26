@@ -73,17 +73,21 @@ assert(loadfile(ROOT .. "glows/Draw.lua"))()
 assert(loadfile(ROOT .. "design/Pieces.lua"))()
 assert(loadfile(ROOT .. "experience/Config.lua"))()
 assert(loadfile(ROOT .. "experience/Audio.lua"))()
-local diamonds, rekindles = {}, 0
+local diamonds, rekindles, activeRekindles = {}, 0, {}
 R.GameplayLook = { Art = function(parent, key)
   local t = Region()
   t.parent = parent
   function t:SetTexture(path) self.path = path end
+  function t:SetSize(w, h) self.width, self.height = w, h end
+  function t:SetPoint(a, frame, b, x, y) self.anchor, self.x, self.y = frame, x, y end
+  function t:SetAlpha(alpha) self.alpha = alpha end
   t:SetTexture(key)
   diamonds[#diamonds + 1] = t
   return t
 end }
-R.Experience.Motion = { Cancel = function() end, Play = function()
+R.Experience.Motion = { Cancel = function(owner) activeRekindles[owner] = nil end, Play = function(owner, _, spec)
   rekindles = rekindles + 1
+  activeRekindles[owner] = spec
   return true
 end }
 assert(loadfile(ROOT .. "actionbars/ChargeEmbers.lua"))()
@@ -218,6 +222,34 @@ two.scripts.OnHide(two)
 Charges(2, 2)
 Check(Beams() == 0 and rekindles == 1, "the first observation after a hide is only a new baseline")
 A.Set("all", "chargeEmbers", false)
+
+-- Staged review uses the same sizes, dark settings and return pulse as gameplay.
+local H = R.ActionBarCharges
+local fixture, first = Region(), #diamonds + 1
+Check(H.Pose(fixture, 2, 3, 28), "three smaller pips remain readable on a 28-unit button")
+local firstPip, secondPip, lastPip = diamonds[first], diamonds[first + 1], diamonds[first + 2]
+Check(firstPip.anchor == fixture and firstPip.width >= 6.5 and lastPip.x + lastPip.width <= 20,
+    "the lower rim keeps room for the native numeral")
+Check(H.Pose(fixture, 2, 3, 32) and firstPip.width > 7, "32-unit charge settings use the expanded shape")
+Check(H.Pose(fixture, 1, 3, 40, 2) and firstPip.width >= 10 and secondPip.path:find("diamond_empty", 1, true),
+    "depletion reveals only the spent pip's recess and can be compared at 40 units")
+Check(H.Pose(fixture, 2, 3, 40, 1, .24), "the same return animation is sampled at peak without running a tween")
+local staged = diamonds[first + 3]
+Check(staged.x == secondPip.x and staged.alpha == 1 and staged:IsShown() and not activeRekindles[staged],
+    "only the returned charge is brightly rekindled in the frozen pose")
+Check(H.Pose(fixture, 2, 3, 40, 1) and activeRekindles[staged] and #diamonds == first + 3,
+    "replaying uses the same pip and restarts its shared motion")
+R.Experience.Set("reducedMotion", true)
+Check(not activeRekindles[staged] and not staged:IsShown() and H.Visible(fixture),
+    "a motion preference change stops the cue and keeps the readable state")
+H.Pose(fixture, 2, 3, 40, 1, .24)
+Check(not staged:IsShown(), "the staged return also honors reduced motion")
+R.Experience.Set("reducedMotion", false)
+Check(not H.Pose(fixture, 4, 5, 40) and not H.Visible(fixture), "high charge counts use native text without partial pips")
+Check(not H.Pose(fixture, 3, 4, 28) and not H.Visible(fixture), "a dense compact button yields to native text")
+Check(not H.Pose(fixture, 1, 2, 40, nil, nil, { keyCorner = "BOTTOMLEFT" }),
+    "custom lower keybinds have priority over decorative pips")
+H.Clear(fixture)
 
 -- presses
 one.scripts.PostClick(one, "LeftButton", true)

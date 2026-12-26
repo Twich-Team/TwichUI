@@ -956,7 +956,7 @@ function Studio.ReviewPose(pose)
     local grid = review.grid
     local details, animated
     if pose.spellcraft then
-        local fixture = review.spellcraft(pose.spellcraft, pose.ground)
+        local fixture = review.spellcraft(pose.spellcraft, pose.ground, pose)
         return root, built[pose.page], fixture, scroll
     end
     if pose.expansion then
@@ -1243,7 +1243,7 @@ end
 function Studio.CapturePoseCount(mode)
     if mode == "spellcraft" and (not Spellcraft or not Spellcraft.Available()) then return 0 end
     local plan, selected = CapturePlan(mode)
-    return #plan + (CaptureGameplay(selected) and 2 or 0) + (CaptureWorkshop(selected) and 1 or 0)
+    return #plan + (CaptureGameplay(selected) and 2 or 0) + (CaptureWorkshop(selected) and 2 or 0)
 end
 
 local function Rect(frame)
@@ -1406,7 +1406,7 @@ local function PoseProbe(pose,frame,host,component,viewport,samples)
     return Visible,Signature,Ready
 end
 
-local function WorkshopPose(t, index)
+local function WorkshopPose(t, index, charge)
     local center = R.SettingsCenter
     local original, privacy = center.Selected(), center.reviewPrivacy
     center.reviewPrivacy = true
@@ -1422,11 +1422,18 @@ local function WorkshopPose(t, index)
         return false
     end
     workspace:SelectCombatTab("spellcraft")
-    local face = workspace.ReviewSpellcraft and workspace:ReviewSpellcraft("charges")
+    local face
+    if workspace.ReviewSpellcraft then
+        if charge then
+            face = workspace:ReviewSpellcraft("charges", nil, { count = 2, from = 1, phase = .24 })
+        else
+            face = workspace:ReviewSpellcraft("idle", "fire", nil, { time = R.Spellcraft.ByID.fire.peak, intensity = 1 })
+        end
+    end
     local function Visible() return face and face:IsVisible() and not InCombatLockdown() end
     local key = ("p%02d"):format(index)
-    t:Fact(key .. ".evidence", "native Workshop with an isolated charge fixture")
-    return TL.Live.Capture(t, index, "spellcraft-workshop", nil, Visible, true, nil, key,
+    t:Fact(key .. ".evidence", charge and "Workshop held charge return" or "Workshop held Fire peak")
+    return TL.Live.Capture(t, index, charge and "spellcraft-workshop-rekindle" or "spellcraft-workshop-fire", nil, Visible, true, nil, key,
         { seconds = .45, frames = 3, signature = function() return Rect(face) end, ready = Visible, report = true }) ~= false
 end
 local function RunPoses(t, first, last)
@@ -1557,17 +1564,9 @@ local function RunPoses(t, first, last)
                     if right and headerRight then t:Fact(pose.id..".column."..j..".right.delta",string.format("%.1f",right-headerRight)) end
                 end
             end
-            if pose.imbuementElapsed then
-                local start = TL.Runner.Now()
-                local played = component:PlayImbuement()
-                local view = R.Experience.Resolve("actionbars")
-                t:Wait(pose.imbuementElapsed)
-                t:Fact(factPrefix .. ".imbuement.mode", "isolated native playback")
-                t:Fact(factPrefix .. ".imbuement.elapsed.ms", math.floor((TL.Runner.Now() - start) * 1000 + .5))
-                t:Fact(factPrefix .. ".imbuement.playing", played)
-                t:Fact(factPrefix .. ".imbuement.preset", view.preset)
-                t:Fact(factPrefix .. ".imbuement.reduced", view.reduced)
-                t:Fact(factPrefix .. ".imbuement.pool.in.use", R.Experience.Effects.Stats().inUse)
+            if pose.effectPhase then
+                component:HoldImbuement(pose.effectPhase)
+                t:Fact(factPrefix .. ".imbuement.mode", "held stage rendered by production recipes")
             elseif animated then
                 local active={}
                 for _,loader in ipairs(animated) do
@@ -1629,9 +1628,11 @@ local function RunPoses(t, first, last)
         end
         if session.captureWorkshop then
             CaptureStudio.Close()
-            if not WorkshopPose(t, session.expected) then return end
-            session.closeWorkshop()
-            session.closeWorkshop = nil
+            for offset = 1, 0, -1 do
+                if not WorkshopPose(t, session.expected - offset, offset == 1) then return end
+                session.closeWorkshop()
+                session.closeWorkshop = nil
+            end
         end
         local ctx=CaptureStudio.Context()
         t:Fact("pose.setup.max.ms",string.format("%.2f",session.maxSetupMs)); t:Fact("pose.setup.max.pose",session.maxSetupPose)
@@ -1696,7 +1697,7 @@ if D and C and TL.Category and TL.Live then
     TL.Case{ id="design-studio.focused-table",cat="design-studio",class="owned",budget=60,run=function(t) RunPoses(t,1,8) end }
     TL.Case{ id="design-studio.focused-overlays",cat="design-studio",class="owned",budget=60,run=function(t) RunPoses(t,9,#focusedPoses) end }
     if Spellcraft then
-        TL.Case{ id="design-studio.spellcraft",cat="design-studio",class="owned",budget=45,run=function(t) RunPoses(t,1,#Spellcraft.poses) end }
+        TL.Case{ id="design-studio.spellcraft",cat="design-studio",class="owned",budget=65,run=function(t) RunPoses(t,1,#Spellcraft.poses) end }
     end
 end
 function Studio.Capture(mode)
@@ -1712,7 +1713,7 @@ function Studio.Capture(mode)
     plan, mode = CapturePlan(mode)
     local gameplay = CaptureGameplay(mode)
     local workshop = CaptureWorkshop(mode, true)
-    local expected = #plan + (gameplay and 2 or 0) + (workshop and 1 or 0)
+    local expected = #plan + (gameplay and 2 or 0) + (workshop and 2 or 0)
     R.Print("Design Studio "..mode.." capture starting ("..expected.." screenshots). After the completion message, use /reload or log out to save matching diagnostics. Keep the mouse outside the gallery.")
     session={ normal=normal, alpha=normal and normal:GetAlpha(), mode=mode, poses=plan, expected=expected,
         captureGameplay=gameplay, captureWorkshop=workshop }

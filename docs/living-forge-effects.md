@@ -24,13 +24,13 @@ preset lights anything, and calls `onArrive`); the preset caps effects, particle
 | `coins` | Flying coins | experimental | coins flip from a source to the gold display | 15 (14) | 1.45 | coin, ember, glow | confirm at arrive |
 | `orb` | Holy orb | experimental | an orb crosses between anchors and bursts where it lands | 11 (9) | 1.34 | orb, ember, ring, glow | none |
 | `progress` | Progression energy | experimental | a stream of embers into a progress bar | 15 (14) | 1.50 | ember, glow | none |
-| `spellcraft.holy` | Holy Filament | candidate | One localized holy action socket cue | 3 (2) | 0.42 | spellcraft.accent.holy, ember | none |
-| `spellcraft.shadow` | Shadow Wisp | candidate | One localized shadow action socket cue | 2 (1) | 0.48 | spellcraft.accent.shadow, smoke | none |
-| `spellcraft.fire` | Ember Burst | candidate | One localized fire action socket cue | 3 (2) | 0.35 | spellcraft.accent.fire, ember | none |
-| `spellcraft.frost` | Frost Glint | candidate | One localized frost action socket cue | 2 (1) | 0.40 | spellcraft.accent.frost, ember | none |
-| `spellcraft.nature` | Verdant Curl | candidate | One localized nature action socket cue | 3 (2) | 0.50 | spellcraft.accent.nature, ember | none |
-| `spellcraft.arcane` | Arcane Trace | candidate | One localized arcane action socket cue | 2 (0) | 0.42 | spellcraft.accent.arcane, glow | none |
-| `spellcraft.blood` | Crimson Pulse | candidate | One localized blood action socket cue | 2 (0) | 0.38 | spellcraft.accent.blood, glow | none |
-| `spellcraft.poison` | Venom Dissolve | candidate | One localized poison action socket cue | 3 (2) | 0.45 | spellcraft.accent.poison, ember | none |
+| `spellcraft.holy` | Holy Filament | candidate | Golden threads gather and lift into radiant motes | 4 (2) | 0.52 | spellcraft.accent.holy, ember | none |
+| `spellcraft.shadow` | Shadow Wisp | candidate | A violet curl drifts into dissolving shadow | 3 (0) | 0.58 | spellcraft.accent.shadow, smoke | none |
+| `spellcraft.fire` | Ember Burst | candidate | Orange-gold rays break upward and outward from one corner | 3 (2) | 0.43 | spellcraft.accent.fire, ember | none |
+| `spellcraft.frost` | Frost Glint | candidate | A blue-white crystalline branch splits into angular ice glints | 3 (2) | 0.46 | spellcraft.accent.frost | none |
+| `spellcraft.nature` | Verdant Curl | candidate | A green tendril unfurls into softly curving leaves | 3 (1) | 0.60 | spellcraft.accent.nature, ember | none |
+| `spellcraft.arcane` | Arcane Trace | candidate | Violet-blue geometry turns around the socket in two deliberate traces | 3 (2) | 0.48 | spellcraft.accent.arcane | none |
+| `spellcraft.blood` | Crimson Pulse | candidate | A concentrated crimson slash releases one fast outward pressure wave | 2 (0) | 0.37 | spellcraft.accent.blood | none |
+| `spellcraft.poison` | Venom Dissolve | candidate | Emerald beads separate and dissolve into rising green vapor | 4 (2) | 0.59 | spellcraft.accent.poison, smoke, ember | none |
 
 Particle emitters a layer can take with `use`: `spark.burst`, `steam.rise`, `trail.follow`.

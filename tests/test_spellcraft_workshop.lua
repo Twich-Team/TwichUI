@@ -102,4 +102,126 @@ Light.ClearPose(cell)
 assert(socket.art == neutral and not cell.twichAwakeningRest and widget.ClearArgs)
 combat = true
 assert(not Light.Pose(cell, skin, "iron", "medium", 50) and socket.art == neutral)
+
+-- A mounted Workshop drives the same production previews at the two inspection sizes.
+combat, TwichUIDB.ui = false, {}
+local R, bars, controls = TwichUI, { { page = 1, count = 1 } }, {}
+local function NoOp() end
+local function Frame()
+    local frame = { shown = true }
+    function frame:SetSize(w, h) self.width, self.height = w, h end
+    function frame:SetValue(value) self.value = value end
+    function frame:SetShown(value) self.shown = value end
+    function frame:SetEnabled(value) self.enabled = value end
+    function frame:SetScript(event, callback) self[event] = callback end
+    function frame:IsVisible() return self.shown end
+    function frame:GetHeight() return self.height or 390 end
+    frame.SetText, frame.SetTexture, frame.HookScript = frame.SetValue, frame.SetValue, frame.SetScript
+    frame.SetPoint, frame.Hide, frame.RegisterEvent, frame.UnregisterAllEvents = NoOp, NoOp, NoOp, NoOp
+    return frame
+end
+local C, U, refresh = R.DesignComponents, {}
+for _, key in ipairs({ "Frame", "Fill", "Input", "Segmented" }) do C[key] = Frame end
+for _, key in ipairs({ "Section", "Text", "Panel" }) do U[key] = Frame end
+U.Hint = NoOp
+U.Place = function(frame, _, x, _, width) frame.x, frame.width = x, width or frame.width; return frame end
+U.OnRefresh = function(_, fn) refresh = fn end
+U.Button = function(_, label, x, _, width, click)
+    local frame = Frame()
+    frame.x, frame.width, frame.click = x, width, click
+    controls[label] = frame
+    return frame
+end
+C.Table = function(_, _, _, _, choose)
+    local frame = Frame()
+    function frame:SetItems(items) self.items = items end
+    function frame:SetSelection(id)
+        for _, item in ipairs(self.items) do if item.id == id then choose(item); return end end
+        choose(nil)
+    end
+    frame.SetQuery, frame.Scroll = NoOp, NoOp
+    controls.catalog = frame
+    return frame
+end
+C.Dropdown = function(_, _, _, options, _, choose)
+    local frame = Frame()
+    controls[options[1].value] = choose
+    return frame
+end
+C.Check = function(_, _, label, _, toggle)
+    controls[label] = toggle
+    return Frame()
+end
+C.NumericSlider = function(_, _, _, _, _, _, _, commit)
+    controls.intensity = commit
+    return Frame()
+end
+local values = { frame = "iron", trimWeight = "medium", size = 28, cooldownLight = true,
+    chargeEmbers = false, cooldownAwakening = false }
+R.ActionBars = { BARS = bars, PER_BAR = 12, SHARED = "all", Get = function(_, key) return values[key] end,
+    Values = function() local copy = {}; for key, value in pairs(values) do copy[key] = value end; return copy end }
+R.SettingsCenter = { Components = U, Refresh = function() refresh() end }
+R.Profiles.Generation = function() return 1 end
+local reduced, effects, embers = false, {}, {}
+R.Experience = { Get = function() return reduced end, Set = function(_, value) reduced = value end,
+    Resolve = function() return { decorative = true, illumination = 1, reduced = reduced } end }
+local recipe = { id = "fire", name = "Ember Burst" }
+R.Spellcraft = { Recipes = { recipe }, ByID = { fire = recipe }, StopPreview = function(owner) effects[owner] = nil end,
+    Preview = function(frame, id, owner, strength, options)
+        effects[owner] = { frame = frame, id = id, strength = strength, reduced = reduced, options = options }
+        return effects[owner]
+    end }
+R.ActionBarLook = { DefaultSocketVariant = skin, Sample = function()
+    local sample = { cells = {}, ClearPose = NoOp }
+    function sample:Update(v, _, options)
+        assert(options.variant == skin and options.isolated)
+        for i = 1, v.buttons do
+            local button = self.cells[i] or { icon = Frame(), Count = Frame() }
+            button.size = v.size
+            self.cells[i] = button
+        end
+        return v.size * v.buttons, v.size
+    end
+    return sample
+end }
+R.ActionBarCharges = { Clear = function(frame) embers[frame.size] = nil end,
+    Pose = function(frame, current, maximum, width, from, phase, options)
+        assert(frame.size == width and maximum == 3 and options.trimWeight == "medium")
+        embers[width] = { current = current, from = from, phase = phase, texture = frame.icon.value }
+        return true
+    end }
+R.TestLab = {}
+C_Spell = { GetSpellName = function() return "Workshop test spell" end, GetSpellTexture = function() return 135810 end }
+assert(loadfile(REPO .. "TwichUI_Settings/center/SpellcraftWorkshop.lua"))()
+local workshop, page, width = {}, Frame(), 1139
+assert(R.SettingsCenter.SpellcraftWorkshop(page, width, workshop) == 520)
+page:OnShow()
+assert(#controls.catalog.items == 1)
+controls.catalog:SetSelection(123)
+controls.inherit("fire")
+local actual, enlarged = "spellcraft.workshop.actual", "spellcraft.workshop.enlarged"
+assert(P.Get(123).recipe == "fire" and effects[actual].frame.size == 28 and effects[enlarged].frame.size == 76)
+assert(effects[actual].frame.icon.value == effects[enlarged].frame.icon.value)
+controls.intensity(40)
+assert(effects[actual].strength == .4 and P.Intensity() == .4)
+controls["Reduce motion globally"](true)
+assert(effects[actual].reduced and effects[enlarged].reduced)
+controls.intensity(0)
+assert(not next(effects) and not controls["Play effect"].enabled)
+controls.idle("charges")
+local spend, restore = controls["Spend charge"], controls["Restore charge"]
+assert(restore.x + restore.width <= width and spend.shown and not restore.enabled)
+assert(embers[28].current == 3 and embers[28].texture == embers[76].texture and not values.chargeEmbers)
+spend.click()
+assert(embers[28].from == 3 and embers[28].current == 2 and embers[76].current == 2)
+restore.click()
+assert(embers[28].from == 2 and embers[28].current == 3 and not restore.enabled)
+R.SettingsCenter.reviewPrivacy = true
+assert(workshop:ReviewSpellcraft("charges", nil, { count = 2, from = 1, phase = .24 }))
+assert(embers[28].current == 2 and embers[28].from == 1 and embers[76].phase == .24 and P.Get(123).recipe == "fire")
+assert(controls.catalog.items[1].id < 0 and #controls.catalog.items == 4)
+assert(workshop:ReviewSpellcraft("idle", "fire", nil, { intensity = .8, time = .28, reduced = true }))
+assert(effects[actual].strength == .8 and effects[enlarged].options.time == .28 and effects[actual].options.reduced and P.Intensity() == 0)
+page:OnHide()
+assert(not next(effects) and not next(embers))
 print("test_spellcraft_workshop: PASSED")

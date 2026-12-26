@@ -1,15 +1,17 @@
 -- Opt-in comparison using the action-bar renderer with fixed, noninteractive fixtures.
 local R = TwichUI
 local C, D = R.DesignComponents, R.DesignTheme
+local Effects, Layouts = R.TestLab.SpellcraftEffectsReview, R.TestLab.SpellcraftLayouts
 local Review = {}
 R.TestLab.SpellcraftReview = Review
 
 Review.Unavailable = "Spellcraft needs matching TwichUI and Test Lab builds. Deploy both from the Spellcraft branch, then reload."
 
 function Review.Available()
-    local look, light = R.ActionBarLook, R.ActionBarLight
-    return not not (look and look.DefaultSocketVariant and light and light.Pose
-        and R.ActionBars and R.ActionBars.ArrangementPreview and R.ActionBarCharges and R.Spellcraft)
+    local look, light, spellcraft = R.ActionBarLook, R.ActionBarLight, R.Spellcraft
+    local holy = spellcraft and spellcraft.ByID and spellcraft.ByID.holy
+    return not not (Effects and Layouts and look and look.DefaultSocketVariant and light and light.Pose
+        and R.ActionBars and R.ActionBars.ArrangementPreview and R.ActionBarCharges and holy and holy.peak)
 end
 
 local WEIGHTS = { "Slim", "Medium", "Broad" }
@@ -17,7 +19,7 @@ local GROUNDS = { "Dark", "Bright", "Busy" }
 local VIEWS = { "Materials", "States", "Craftsmanship", "Awakening", "Dense rows", "Dark Iron", "Imbuement", "Embers", "Layouts" }
 local VARIANTS = { "spellcraft-refined", "spellcraft-r3" }
 local POSE_GROUNDS = { Craftsmanship = { "Dark", "Bright" }, Awakening = { "Dark", "Busy" }, ["Dense rows"] = { "Busy" },
-    ["Dark Iron"] = { "Dark", "Bright" }, Imbuement = { "Dark", "Busy" }, Embers = { "Dark" }, Layouts = { "Dark" } }
+    ["Dark Iron"] = { "Dark", "Bright" } }
 local STATES = {
     { "Neutral", "idle" }, { "Hover", "hover" }, { "Pressed", "pressed" },
     { "Cooling", "cooldown" }, { "Ready", "ready" }, { "Selected", "selected" },
@@ -29,12 +31,30 @@ local ROW_HEIGHT, LABEL_WIDTH, GRID_TOP = 44, 150, 108
 
 Review.poses = {}
 for _, view in ipairs(VIEWS) do
+    if view == "Imbuement" then break end
     for _, ground in ipairs(POSE_GROUNDS[view] or GROUNDS) do
         local id = ("spellcraft-" .. view .. "-" .. ground):lower():gsub(" ", "-")
-        Review.poses[#Review.poses + 1] = { page = "Spellcraft", id = id, spellcraft = view, ground = ground,
-            imbuementElapsed = view == "Imbuement" and (ground == "Dark" and .12 or .25) or nil }
+        Review.poses[#Review.poses + 1] = { page = "Spellcraft", id = id, spellcraft = view, ground = ground }
     end
 end
+
+local function Pose(view, id, ground, options)
+    options.page, options.id, options.spellcraft, options.ground = "Spellcraft", "spellcraft-" .. id, view, ground
+    Review.poses[#Review.poses + 1] = options
+end
+Pose("Imbuement", "imbuement-opening-dark", "Dark", { effectSize = 40, effectPhase = "begin" })
+Pose("Imbuement", "imbuement-peak-dark", "Dark", { effectSize = 40, effectPhase = "peak" })
+Pose("Imbuement", "imbuement-peak-bright", "Bright", { effectSize = 40, effectPhase = "peak" })
+Pose("Imbuement", "imbuement-peak-enlarged", "Dark", { effectSize = 70, effectPhase = "peak" })
+Pose("Imbuement", "imbuement-decay-busy", "Busy", { effectSize = 40, effectPhase = "decay" })
+Pose("Embers", "embers-states-dark", "Dark", { emberPhase = "static" })
+Pose("Embers", "embers-depleted-bright", "Bright", { emberPhase = "depleted" })
+Pose("Embers", "embers-rekindle-busy", "Busy", { emberPhase = "rekindle" })
+Pose("Embers", "embers-decay-dark", "Dark", { emberPhase = "decay" })
+for _, layoutId in ipairs({ "compact", "expanded", "stacked", "hybrid" }) do
+    Pose("Layouts", "layouts-" .. layoutId, "Dark", { layoutId = layoutId, layoutContext = "exploration" })
+end
+Pose("Layouts", "layouts-hybrid-combat", "Dark", { layoutId = "hybrid", layoutContext = "combat" })
 
 local function Text(ctx, frame, label, role, x, y, width)
     local t = C.Text(ctx, frame, role, label)
@@ -301,90 +321,6 @@ local function BuildGrid(ctx, parent, view)
     return grid
 end
 
-local function Evidence(ctx, parent, view)
-    local grid = C.Frame(ctx, "Frame", parent)
-    grid:Hide()
-    grid:SetPoint("TOPLEFT", 0, -GRID_TOP)
-    grid:SetSize(670, view == "Layouts" and 328 or 206)
-    local samples = {}
-    local A, K, W = R.ActionBars, R.ActionBarLook, R.Spellcraft
-    local function Tile(index, width, height, perRow, label)
-        local tile = C.Panel(ctx, grid, true, "worked_iron")
-        tile:SetSize(width, height)
-        tile:SetPoint("TOPLEFT", (index - 1) % perRow * (width + 8), -math.floor((index - 1) / perRow) * (height + 8))
-        Text(ctx, tile, label, "controlLabel", 10, 8, width - 20)
-        return tile
-    end
-    local function Button(tile, index)
-        local host = C.Frame(ctx, "Frame", tile)
-        host:SetSize(40, 40); host:SetPoint("CENTER", 0, -10)
-        local values = {}
-        for key, setting in pairs(A.SETTINGS) do values[key] = setting.default end
-        values.size, values.buttons, values.perLine, values.trimWeight = 40, 1, 1, "medium"
-        values.numbers = "on"
-        local sample = K.Sample(host, "bar1", true)
-        sample:Update(values, "idle", { isolated = true, variant = K.DefaultSocketVariant, iconIndex = index })
-        return sample.cells[1]
-    end
-    if view == "Imbuement" then
-        for index, recipe in ipairs(W.Recipes) do
-            local tile = Tile(index, 158, 88, 4, recipe.name)
-            local cell = Button(tile, index)
-            samples[index] = { cell = cell, recipe = recipe.id, busy = BusyGround(ctx, cell:GetParent()) }
-            local play = C.Button(ctx, tile, "Play", 44, "secondary", function()
-                local sample = samples[index]
-                W.Preview(sample.cell, sample.recipe, sample)
-            end)
-            play:SetPoint("BOTTOMRIGHT", -8, 6)
-        end
-        function grid:PlayImbuement()
-            local count = 0
-            for _, sample in ipairs(samples) do
-                if W.Preview(sample.cell, sample.recipe, sample) then count = count + 1 end
-            end
-            return count
-        end
-        grid:HookScript("OnHide", function() for _, sample in ipairs(samples) do W.StopPreview(sample) end end)
-    elseif view == "Embers" then
-        for index, state in ipairs({ "Empty", "One charge", "Two charges", "Full" }) do
-            local tile = Tile(index, 158, 88, 4, state)
-            local cell = Button(tile, index)
-            cell.Count:SetText(tostring(index - 1))
-            R.ActionBarCharges.Pose(cell, index - 1, 3, 40)
-            samples[index] = cell
-        end
-    else
-        local screenWidth, screenHeight = UIParent:GetWidth(), UIParent:GetHeight()
-        local scale = math.min(210 / screenWidth, 112 / screenHeight)
-        for _, plan in ipairs(A.ARRANGEMENTS) do
-            if plan.rows then
-                local tile = Tile(#samples + 1, 320, 156, 2, plan.name)
-                local map = C.Frame(ctx, "Frame", tile)
-                map:SetSize(210, 112); map:SetPoint("BOTTOM", 0, 10)
-                local blocks = {}
-                for _, bar in ipairs(A.ArrangementPreview(plan, screenWidth, screenHeight)) do
-                    blocks[#blocks + 1] = { bar.x * scale, bar.y * scale, math.max(2, bar.width * scale), math.max(2, bar.height * scale) }
-                end
-                C.ScreenMap(ctx, map)(blocks)
-                samples[#samples + 1] = map
-            end
-        end
-    end
-    function grid:Layout() end
-    function grid:ShowGround(ground)
-        if view == "Imbuement" then
-            for _, sample in ipairs(samples) do sample.busy:SetShown(ground == "Busy") end
-        end
-        self.ground = ground
-    end
-    function grid:ReviewDetails() return { caption = view .. " · isolated fixture" } end
-    function grid:CheckFixture(t, key)
-        t:Fact(key .. ".fixture", self:ReviewDetails().caption)
-        t:Fact(key .. ".specimens", #samples)
-    end
-    return grid
-end
-
 function Review.Build(ctx, parent)
     local grids, view, ground = {}, VIEWS[1], GROUNDS[1]
     local viewChoice, groundChoice
@@ -392,19 +328,32 @@ function Review.Build(ctx, parent)
     local rule = C.Divider(ctx, parent)
     rule:SetPoint("TOPLEFT", 0, -31)
     rule:SetPoint("TOPRIGHT", 0, -31)
-    Text(ctx, parent, "Revision 2 on the left · Revision 3 on the right", "supporting", 0, 85, 410)
-    local function Set(nextView, nextGround)
+    local caption = Text(ctx, parent, "", "supporting", 0, 85, 670)
+    local captions = {
+        ["Dark Iron"] = "Previous Dark Iron on the left · blackened steel on the right",
+        Imbuement = "Eight spell schools · shared gameplay effects",
+        Embers = "Same spell at three sizes · Spend and Restore animate the final column",
+        Layouts = "Context preview · primary rows stay in place",
+    }
+    local function Set(nextView, nextGround, pose)
         if grids[view] and view ~= nextView then grids[view]:Hide() end
         view, ground = nextView, nextGround
         local grid = grids[view]
         if not grid then
-            if view == "Imbuement" or view == "Embers" or view == "Layouts" then grid = Evidence(ctx, parent, view)
+            if view == "Imbuement" then grid = Effects.Imbuement(ctx, parent)
+            elseif view == "Embers" then grid = Effects.Embers(ctx, parent)
+            elseif view == "Layouts" then grid = Layouts.Build(ctx, parent)
             else grid = BuildGrid(ctx, parent, view) end
+            grid:SetPoint("TOPLEFT", 0, -GRID_TOP)
             grids[view] = grid
         end
         grid:ShowGround(ground)
         grid:Layout()
         grid:Show()
+        if pose and pose.effectSize then grid:SetSizePose(pose.effectSize) end
+        if pose and pose.emberPhase then grid:StageEmbers(pose.emberPhase) end
+        if pose and pose.layoutId then grid:ShowArrangement(pose.layoutId, pose.layoutContext) end
+        caption:SetText(captions[view] or "Revision 2 on the left · Revision 3 on the right")
         viewChoice:SetValue(view)
         groundChoice:SetValue(ground)
         parent:SetHeight(GRID_TOP + grid:GetHeight() + 4)

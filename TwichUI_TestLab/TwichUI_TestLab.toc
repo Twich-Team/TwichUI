@@ -60,6 +60,8 @@ LivingSimulation.lua
 PaintedInterface.lua
 AuraComparison.lua
 TimeflowReview.lua
+SpellcraftEffectsReview.lua
+SpellcraftLayouts.lua
 SpellcraftReview.lua
 SpellcraftProbe.lua
 DesignStudio.lua

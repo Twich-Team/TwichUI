@@ -5,10 +5,11 @@
 """Export the most recent saved native Design Studio review without a pre-run marker."""
 
 import argparse
+from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
-from io import BytesIO
+from io import BytesIO, StringIO
 import json
 import os
 import re
@@ -18,6 +19,7 @@ import sys
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
 
+import diagnostics_export as observatory
 import live_review as review
 
 DEFAULT_WOW = Path("/mnt/c/Program Files (x86)/World of Warcraft/_forever_")
@@ -25,6 +27,8 @@ DEFAULT_OUTPUT = review.ROOT / "test-output/design-system"
 SUITES = ("design-studio", "visual-modernization", "migration-review")
 DEFAULT_SCALE = 85
 JPEG_QUALITY = 85
+SPELLCRAFT_REVIEW_SECONDS = 600
+SPELLCRAFT_PERFORMANCE_DIR = "Spellcraft performance"
 
 
 @dataclass(frozen=True)
@@ -331,6 +335,88 @@ def utc_stamp(epoch):
     return datetime.fromtimestamp(epoch, timezone.utc).isoformat(timespec="seconds")
 
 
+def spellcraft_recording_end(session, first):
+    started = observatory.num(session.get("startedUnix"))
+    active = observatory.num(session.get("duration"))
+    if not 0 < started <= first or not 0 < active <= first - started:
+        return None
+    elapsed = active
+    previous = 0
+    # Observatory duration measures active collection. Its pause offsets retain the wall-clock gaps.
+    for pause in observatory.L(session.get("pauses")):
+        window = observatory.D(pause)
+        start = observatory.num(window.get("from"), -1)
+        stop = observatory.num(window.get("to"), -1)
+        if not previous <= start <= stop <= first - started:
+            return None
+        elapsed += stop - start
+        previous = stop
+    ended = started + elapsed
+    return ended if first - SPELLCRAFT_REVIEW_SECONDS <= ended <= first else None
+
+
+def stage_spellcraft_performance(wow, first, revision, build, diagnostics_dir):
+    missing = "No unambiguous Spellcraft Observatory trace matches the revision, client build and ten-minute review window."
+    unreadable = "The matching Spellcraft Observatory trace could not be verified and exported."
+    args = argparse.Namespace(wow_root=str(wow), client="forever", account=None, file=None,
+                              baseline=None, budgets=None, no_screenshots=True)
+    try:
+        found, names, _ = observatory.collect_sessions(args)
+    except (observatory.ExportError, OSError):
+        return None, missing
+
+    matches = []
+    for item in found:
+        session = observatory.D(item["session"])
+        client = observatory.D(session.get("client"))
+        twichui = observatory.D(session.get("twichui"))
+        stop = session.get("stopReason")
+        if (item["client"] == client.get("flavor") == "forever" and session.get("name") == "Spellcraft"
+                and session.get("mode") == "diagnostic" and isinstance(stop, str) and stop
+                and twichui.get("build") == revision and build and str(client.get("build")) == build):
+            ended = spellcraft_recording_end(session, first)
+            if ended is not None:
+                matches.append((ended, session))
+    if not matches:
+        return None, missing
+    ended = max(end for end, _ in matches)
+    newest = [session for end, session in matches if end == ended]
+    if len(newest) != 1:
+        return None, missing
+    session = newest[0]
+    uid = session.get("uid")
+    if not isinstance(uid, str) or not uid:
+        return None, unreadable
+    if sum(observatory.D(item["session"]).get("uid") == uid for item in found) != 1:
+        return None, missing
+
+    try:
+        observatory.check_session(session)
+        with TemporaryDirectory(prefix=".performance-stage-", dir=diagnostics_dir.parent) as scratch:
+            args.out, args.session = scratch, uid
+            # The Observatory's own export redacts the saved data and writes its package without screenshots.
+            with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                folder = observatory.export(args)
+            summary = json.loads((folder / "session-summary.json").read_text(encoding="utf-8"))
+            env = json.loads((folder / "environment.json").read_text(encoding="utf-8"))
+            scrub = observatory.Scrubber(names)
+            if (summary["uid"] != scrub(uid) or summary["name"] != scrub("Spellcraft") or summary["mode"] != "diagnostic"
+                    or summary["startedUnix"] != session["startedUnix"] or summary["durationSeconds"] != session["duration"]
+                    or summary["pauses"] != [observatory.pick(pause, "from", "to") for pause in observatory.L(session.get("pauses"))]
+                    or env["twichui"]["build"] != scrub(revision) or env["client"]["flavor"] != "forever"
+                    or str(env["client"]["build"]) != scrub(build)):
+                return None, unreadable
+            index = folder / "manifest.json"
+            manifest = json.loads(index.read_text(encoding="utf-8"))
+            # Anchor the nested package timestamp to the evidence so a repeated review export stays identical.
+            manifest["created"] = utc_stamp(ended)
+            index.write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
+            folder.rename(diagnostics_dir / SPELLCRAFT_PERFORMANCE_DIR)
+    except (observatory.ExportError, OSError, ValueError, TypeError, KeyError, OverflowError, AttributeError):
+        return None, unreadable
+    return {"path": f"diagnostics/{SPELLCRAFT_PERFORMANCE_DIR}", "completed_at": utc_stamp(ended)}, None
+
+
 def capture_manifest(wow, evidence, staged, revision, run_id):
     facts = evidence.facts
 
@@ -342,6 +428,9 @@ def capture_manifest(wow, evidence, staged, revision, run_id):
     native_report = diagnostics_dir / review.NATIVE_REPORT
     diagnostics = json.loads((diagnostics_dir / "Diagnostics.json").read_text(encoding="utf-8"))
     expected = len(evidence.captures)
+    requested = fact("capture.requested")
+    if requested is not None and (not requested.isdecimal() or int(requested) != expected):
+        raise ValueError(f"The latest report pairs {expected} captures, but requested {requested}. Run the complete review before exporting.")
     poses = diagnostics["poses"]
     if (diagnostics["evidence"] != "native-paired" or diagnostics["expected"] != expected or len(poses) != expected
             or native_report.read_bytes() != evidence.report.encode("utf-8")):
@@ -365,12 +454,24 @@ def capture_manifest(wow, evidence, staged, revision, run_id):
     client = re.search(r"^client (\S+) build (\S+) interface (\S+)", evidence.report, re.MULTILINE)
     version = fact("client.version") or (client[1] if client else None)
     build = fact("client.build") or (client[2] if client else None)
-    diagnostics_omissions = ["No separate performance trace is linked to this capture. The native report includes runner timings."]
+    mode = fact("capture.mode")
+    diagnostics_omissions = []
     coverage_omissions = []
     probe_ended = None
-    if fact("capture.mode") == "spellcraft":
+    performance = None
+    if mode == "spellcraft":
+        performance, performance_omission = stage_spellcraft_performance(wow, evidence.first, revision, build, diagnostics_dir)
+        if performance_omission:
+            diagnostics_omissions.append(performance_omission + " The native report includes runner timings.")
+        else:
+            files.update({f"{performance['path']}/{path}": stats
+                          for path, stats in file_inventory(staged / performance["path"]).items()})
+            guide = staged / "START-HERE.md"
+            with guide.open("a", encoding="utf-8") as stream:
+                stream.write("\nRead the [recorded gameplay performance trace](diagnostics/Spellcraft%20performance/START-HERE.md).\n")
+            files["START-HERE.md"] = file_stats(guide)
         probes = {(end, text) for end, text in saved_reports(wow, ("spellcraft-probe",))
-                  if evidence.first - 600 <= end <= evidence.finished and f"\nrevision: {revision}\n" in text
+                  if evidence.first - SPELLCRAFT_REVIEW_SECONDS <= end <= evidence.finished and f"\nrevision: {revision}\n" in text
                   and build and re.search(rf"^client \S+ build {re.escape(build)} interface ", text, re.MULTILINE)}
         most_recent = max((end for end, _ in probes), default=None)
         latest = {text for end, text in probes if end == most_recent}
@@ -385,21 +486,23 @@ def capture_manifest(wow, evidence, staged, revision, run_id):
         after = {"spellcraft-gameplay-refined", "spellcraft-gameplay-r3"}
         if "spellcraft-gameplay-previous" not in names or names.isdisjoint(after):
             coverage_omissions.append("Live gameplay comparison was unavailable in this capture.")
+    else:
+        diagnostics_omissions.append("No separate performance trace is linked to this capture. The native report includes runner timings.")
 
-    requested = fact("capture.requested")
-    if requested is not None and (not requested.isdecimal() or int(requested) != expected):
-        raise ValueError(f"The latest report pairs {expected} captures, but requested {requested}. Run the complete review before exporting.")
+    report_details = {"runner_summary": next(line for line in evidence.report.splitlines() if line.startswith("run: ")),
+                      "spellcraft_probe_completed_at": probe_ended, "omissions": diagnostics_omissions}
+    if mode == "spellcraft":
+        report_details["spellcraft_performance"] = performance
     return {
         "schema": 1, "run_id": run_id, "revision": revision, "source_base": fact("source.base"),
-        "suite": evidence.suite, "mode": fact("capture.mode"),
+        "suite": evidence.suite, "mode": mode,
         "client": {"product": "WoW Forever", "version": version, "build": build, "interface": client[3] if client else None},
         "captured_at": utc_stamp(evidence.first), "completed_at": utc_stamp(evidence.finished),
         "display": {"ui_scale": fact("effective.scale"), "physical_width": fact("physical.width"),
                     "physical_height": fact("physical.height"), "logical_width": fact("logical.width") or fact("ui.width"),
                     "logical_height": fact("logical.height") or fact("ui.height")},
         "capture": {"complete": True, "expected": expected, "actual": len(screenshots), "omissions": coverage_omissions},
-        "diagnostics": {"runner_summary": next(line for line in evidence.report.splitlines() if line.startswith("run: ")),
-                        "spellcraft_probe_completed_at": probe_ended, "omissions": diagnostics_omissions},
+        "diagnostics": report_details,
         "screenshots": screenshots, "files": files,
     }
 
