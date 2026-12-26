@@ -305,6 +305,8 @@ function Probe.Command(input)
     local command, target, appearance = input:match("^%s*(%S+)%s*(%S*)%s*(%S*)%s*$")
     if command == "stop" then return Stop() end
     if command == "status" then return R.Print("%s", session and session.status or "Spellcraft probe is idle.") end
+    local review = TL.SpellcraftReview
+    if review and not review.Available() then return R.Print(review.Unavailable) end
     if command == "style" and (STYLES[target] or target == "off") then
         if InCombatLockdown() or TL.Runner.Active() then return R.Print("Change Spellcraft review art outside combat and capture.") end
         if not B.live then return R.Print("The live preview requires TwichUI-owned action bars.") end

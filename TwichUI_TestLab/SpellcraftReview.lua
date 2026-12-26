@@ -4,6 +4,14 @@ local C, D = R.DesignComponents, R.DesignTheme
 local Review = {}
 R.TestLab.SpellcraftReview = Review
 
+Review.Unavailable = "Spellcraft needs matching TwichUI and Test Lab builds. Deploy both from the Spellcraft branch, then reload."
+
+function Review.Available()
+    local look, light = R.ActionBarLook, R.ActionBarLight
+    return not not (look and look.DefaultSocketVariant and light and light.Pose
+        and R.ActionBars and R.ActionBars.ArrangementPreview and R.ActionBarCharges and R.Spellcraft)
+end
+
 local WEIGHTS = { "Slim", "Medium", "Broad" }
 local GROUNDS = { "Dark", "Bright", "Busy" }
 local VIEWS = { "Materials", "States", "Craftsmanship", "Awakening", "Dense rows", "Dark Iron", "Imbuement", "Embers", "Layouts" }

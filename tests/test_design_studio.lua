@@ -381,7 +381,7 @@ c.TwichUI.TestLab = {
 c.IsInInstance=function() return false end; c.IsMounted=function() return false end; c.IsResting=function() return false end
 Load(c,ROOT.."reminders/Conditions.lua"); Load(c,ROOT.."reminders/Evaluate.lua")
 before = MI_MADE
-for _,page in ipairs({"DesignExpansion","LivingForge","LivingInterface","LivingSimulation","PaintedInterface","AuraComparison","TimeflowReview","DesignStudio"}) do
+for _,page in ipairs({"SpellcraftReview","DesignExpansion","LivingForge","LivingInterface","LivingSimulation","PaintedInterface","AuraComparison","TimeflowReview","DesignStudio"}) do
     Load(c,base..page..".lua")
 end
 Same(MI_MADE, before, "studio addon lazy load")
@@ -417,8 +417,17 @@ Same(studio.Stats().visible,false,"capture loader does not open Design Studio")
 assert(D.RunLabCommand("modern capture auction candidate")); Same(loads,1,"loaded Lab reused")
 c.SlashCmdList.TWICHUILAB=dispatch
 assert(D.OpenStudio(), "explicit entry lazily loads the development companion"); Same(studio.Stats().visible,true)
+local printOriginal = c.TwichUI.Print
+local notice
+c.TwichUI.Print = function(text) notice = text end
+c.TwichUI.ActionBarLook = { Sample = function() error("the older core must not create Spellcraft samples") end }
+assert(studio.Page("Spellcraft") and studio.Page("Motion"), "the mixed-build Spellcraft page can be opened and left")
+Same(studio.CapturePoseCount("spellcraft"), 0, "the mixed build offers no Spellcraft captures")
+Same(studio.Capture("spellcraft"), false, "capture rejects the mixed build")
+Same(notice, lab.SpellcraftReview.Unavailable, "capture explains how to fix the mixed build")
+c.TwichUI.ActionBarLook, c.TwichUI.Print = nil, printOriginal
 for _, name in ipairs(studio.Pages()) do assert(studio.Page(name), name) end
-local seen = studio.Stats(); Same(seen.pages,#studio.Pages()); assert(seen.pages==16 and seen.frames > 100)
+local seen = studio.Stats(); Same(seen.pages,#studio.Pages()); assert(seen.pages==17 and seen.frames > 100)
 local _,inputMatrix=studio.InputMatrix()
 Same(#inputMatrix,3)
 for i,row in ipairs(inputMatrix) do

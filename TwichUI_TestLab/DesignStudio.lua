@@ -570,6 +570,10 @@ end
 
 if Spellcraft then
     function builders.Spellcraft(p)
+        if not Spellcraft.Available() then
+            Info(p, Spellcraft.Unavailable, 0)
+            return 48
+        end
         review.spellcraft = Spellcraft.Build(ctx, p)
         return p:GetHeight()
     end
@@ -1237,6 +1241,7 @@ local function CaptureWorkshop(mode, load)
         and (not R.SettingsUI or not R.SettingsUI.IsShown())
 end
 function Studio.CapturePoseCount(mode)
+    if mode == "spellcraft" and (not Spellcraft or not Spellcraft.Available()) then return 0 end
     local plan, selected = CapturePlan(mode)
     return #plan + (CaptureGameplay(selected) and 2 or 0) + (CaptureWorkshop(selected) and 1 or 0)
 end
@@ -1695,6 +1700,10 @@ if D and C and TL.Category and TL.Live then
     end
 end
 function Studio.Capture(mode)
+    if mode == "spellcraft" and (not Spellcraft or not Spellcraft.Available()) then
+        R.Print(Spellcraft and Spellcraft.Unavailable or "Spellcraft review is unavailable in this build.")
+        return false
+    end
     if not D or not C or session or TL.Runner.Active() or not TL.Live.Begin("DESIGN") then
         R.Print("Start Design Studio capture outside combat with no active Lab run."); return false
     end
