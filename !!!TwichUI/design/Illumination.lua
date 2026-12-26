@@ -24,14 +24,16 @@ local ART = [[media\design-v1\Light\]]
 C.TRIM_CLEAR = 2 / 64   -- the trims' own clear margin, cut off as on the button
 
 C.TRIM_KINDS = { iron = true, brass = true, minimal = true }
+C.TRIM_VARIANTS = { spellcraft = "Light/Spellcraft/", ["spellcraft-refined"] = "Light/Spellcraft/Refined/" }
 -- How broad the trim's metal is: the same art with its band stretched. grow is how much of a button it then takes.
 C.TRIM_WEIGHTS = { slim = { name = "Slim", grow = 1, suffix = "" }, medium = { name = "Medium", grow = 1.35, suffix = "_m" },
     broad = { name = "Broad", grow = 1.7, suffix = "_b" } }
 C.TRIM_WEIGHT_ORDER = { "slim", "medium", "broad" }
 function C.TrimArt(kind, weight, variant, tone)
     local w = C.TRIM_WEIGHTS[weight]
-    if variant == "spellcraft" and C.TRIM_KINDS[kind] then
-        return R.DesignTheme.Asset("Light/Spellcraft/" .. kind .. "_" .. (w and weight or "slim") .. "_" .. (tone or "neutral"))
+    local directory = C.TRIM_VARIANTS[variant]
+    if directory and C.TRIM_KINDS[kind] then
+        return R.DesignTheme.Asset(directory .. kind .. "_" .. (w and weight or "slim") .. "_" .. (tone or "neutral"))
     end
     if not w or w.suffix == "" then return nil end
     return R.PATH .. ART .. "trim_" .. kind .. w.suffix .. ".tga"
@@ -67,7 +69,7 @@ local function Strength(self)
 end
 
 local function Path(self, tone)
-    if self.variant == "spellcraft" then return C.TrimArt(self.kind, self.weight, self.variant, tone) end
+    if C.TRIM_VARIANTS[self.variant] then return C.TrimArt(self.kind, self.weight, self.variant, tone) end
     return R.PATH .. ART .. "glow_" .. self.kind .. "_" .. tone .. C.TRIM_WEIGHTS[self.weight].suffix .. ".tga"
 end
 
@@ -164,6 +166,9 @@ function Light:SetLook(kind, weight, variant)
     if kind == self.kind and weight == self.weight and variant == self.variant then return end
     self.kind, self.weight, self.variant = kind, weight, variant
     if self.over then Draw(self) end
+    if self.kindled and self.kindled:IsShown() then
+        if not C.TRIM_KINDS[kind] or not Texture(self.kindled, self, "warm") then self.kindled:Hide() end
+    end
 end
 
 -- Its own layer, below the states' two. Never read the value back or decide anything from it.

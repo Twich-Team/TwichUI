@@ -153,8 +153,9 @@ def package(wow, output, scale=100):
     epochs = [int(epoch) for _, epoch in review.DESIGN_EPOCH.findall(report)]
     facts = review.report_facts(report)
     focused = facts.get("capture.mode") == ["focused"]
+    spellcraft = facts.get("capture.mode") == ["spellcraft"]
     if scale is None:
-        scale = 100 if focused else DEFAULT_SCALE
+        scale = 100 if focused or spellcraft else DEFAULT_SCALE
     if focused and scale != 100:
         raise ValueError("Focused native reviews require full-resolution screenshots. Run without --scale or use --originals.")
     expected_value = facts.get("capture.expected", [])
@@ -191,6 +192,8 @@ def package(wow, output, scale=100):
     surface = facts.get("capture.surface", [""])[0]
     phase = facts.get("capture.phase", ["candidate"])[0]
     prefix = f"TwichUI-v2.4-{surface}-{phase}" if surface in ("auction", "reminders", "migration") and phase in ("baseline", "candidate", "live", "pointer-guided") else "Design-Studio"
+    if spellcraft:
+        prefix = "TwichUI-v2.9-Spellcraft"
     if facts.get("capture.selection") in (["settingscenter"], ["settingsall"], ["settingsreview"], ["settingspolish"], ["settingsexperience"], ["settingsclean"], ["settingseditors"], ["foresight"], ["combatsettings"], ["economysettings"], ["adventuresettings"], ["acceptance"], ["finishing"]):
         prefix = f"TwichUI-v2.5-{facts['capture.selection'][0]}"
     name = f"{prefix}-native-review-{datetime.fromtimestamp(first):%Y%m%d-%H%M%S}-{digest}{suffix}.zip"

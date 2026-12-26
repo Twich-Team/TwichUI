@@ -36,6 +36,7 @@ local function Region()
   function r:Hide() self.shown = false end
   function r:SetShown(on) self.shown = on end
   function r:IsVisible() return self.shown end
+  function r:IsShown() return self.shown end
   function r:SetAlpha(a) self.alpha = a end
   function r:GetCenter() return self.x, self.y end
   function r:GetWidth() return self.w end
@@ -371,8 +372,13 @@ Check(light.over.texture:find("glow_brass_warm_b", 1, true) and C.TrimArt("iron"
 light:SetLook("brass", "broad", "spellcraft")
 Check(light.over.texture == C.TrimArt("brass", "broad", "spellcraft", "warm")
     and light.over.texture == "Light/Spellcraft/brass_broad_warm", "candidate illumination follows the selected material and weight")
+light:Kindle("SECRET")
+light:SetLook("brass", "broad", "spellcraft-refined")
+Check(light.over.texture == "Light/Spellcraft/Refined/brass_broad_warm" and light.kindled.texture == light.over.texture
+    and light.kindled.alpha == "SECRET", "refinement switches an in-flight warm layer without reading or resetting its alpha")
 light:SetLook("brass", "broad")
 Check(light.over.texture:find("glow_brass_warm_b", 1, true), "restoring the approved variant also restores its illumination")
+light:Kindle(nil)
 for _, kind in ipairs({ "iron", "brass", "minimal", "active" }) do
     for _, weight in ipairs({ "medium", "broad" }) do
         local path = C.TrimArt(kind, weight):match("media\\.*"):gsub("\\", "/")

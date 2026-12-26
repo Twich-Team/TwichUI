@@ -378,7 +378,7 @@ Live.captures = {
     { id = "design-focused", label = "Design Studio focused capture", command = "design capture focused",
         about = "The focused Design Studio poses.", start = function() Call("DesignStudio", "Capture", "focused") end },
     { id = "design-spellcraft", label = "Spellcraft socket comparison", command = "design capture spellcraft",
-        about = "Seven native captures of approved and candidate trim using isolated fixtures.", start = function() Call("DesignStudio", "Capture", "spellcraft") end },
+        about = "Socket relief and Awakening comparisons, with live gameplay bars when available.", start = function() Call("DesignStudio", "Capture", "spellcraft") end },
     { id = "hover", label = "Pointer observation", command = "modern hover",
         about = "Waits for you: move the pointer as the prompt asks.", start = function() Call("NativeHover", "Start") end },
     { id = "auction-inputs", label = "Auction House input states", command = "modern inputs",

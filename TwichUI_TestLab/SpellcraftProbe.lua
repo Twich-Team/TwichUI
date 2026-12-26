@@ -5,13 +5,14 @@ local TL, C, K, B = R.TestLab, R.DesignComponents, R.ActionBarLook, R.ActionButt
 local Probe = {}
 TL.SpellcraftProbe = Probe
 
-local VARIANT, SIZE = "spellcraft", 40
+local PREVIOUS, REFINED, SIZE = "spellcraft", "spellcraft-refined", 40
+local STYLES = { previous = PREVIOUS, refined = REFINED }
 local FIXTURE_ICON = 135846
 local MAX_ROWS, SECONDS = 80, 180
 local EVENTS = { "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "ACTIONBAR_PAGE_CHANGED", "ACTIONBAR_SLOT_CHANGED",
     "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "ADDON_RESTRICTION_STATE_CHANGED",
     "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }
-local panel, session
+local panel, session, gameplayReview
 
 local function Plain(value, kind)
     if type(value) ~= kind or (issecretvalue and issecretvalue(value)) then return nil end
@@ -25,9 +26,11 @@ local function Read(fn, slot, kind)
     if ok then return Plain(value, kind) end
 end
 
-local function ConfigureSwipe(widget)
+local function ConfigureSwipe(widget, cell, variant, kind, weight)
     local clear = C.TRIM_CLEAR
-    local warm = C.TrimArt("iron", "slim", VARIANT, "warm")
+    local warm = C.TrimArt(kind, weight, variant, "warm")
+    widget:ClearAllPoints()
+    widget:SetAllPoints(cell.twichSocket)
     widget:SetSwipeTexture(warm, 1, 1, 1, 1)
     widget:SetTexCoordRange({ x = clear, y = clear }, { x = 1 - clear, y = 1 - clear })
     widget:SetReverse(true)
@@ -35,6 +38,33 @@ local function ConfigureSwipe(widget)
     widget:SetDrawEdge(false)
     widget:SetDrawBling(false)
     widget:SetHideCountdownNumbers(true)
+end
+
+function Probe.ClearPose(cell)
+    local widget = cell.twichAwakeningPose
+    if widget then widget:Clear(); widget:Hide() end
+    if cell.twichAwakeningRest then
+        cell.twichSocket:SetTexture(cell.twichAwakeningRest)
+        cell.twichAwakeningRest = nil
+    end
+end
+
+-- Only the supplied fixture has an explicit percentage. Live uses an opaque duration in AssignDuration.
+function Probe.Pose(cell, variant, kind, weight, percent)
+    Probe.ClearPose(cell)
+    cell.twichAwakeningRest = C.TrimArt(kind, weight, variant)
+    cell.twichSocket:SetTexture(C.TrimArt(kind, weight, variant, percent == 100 and "warm" or "cold"))
+    if percent <= 0 or percent >= 100 then return true end
+    local widget = cell.twichAwakeningPose
+    if not widget then
+        widget = CreateFrame("Cooldown", nil, cell, "CooldownFrameTemplate")
+        cell.twichAwakeningPose = widget
+    end
+    ConfigureSwipe(widget, cell, variant, kind, weight)
+    widget:Pause()
+    widget:SetCooldown(GetTime() - percent / 100 * 120, 120)
+    widget:Show()
+    return true
 end
 
 local function MakePanel()
@@ -54,39 +84,37 @@ local function MakePanel()
     for key, spec in pairs(R.ActionBars.SETTINGS) do values[key] = spec.default end
     values.size, values.frame, values.trimWeight = SIZE, "iron", "slim"
 
-    local function Specimen(label, x, y, sweep)
+    local function Specimen(label, x, y)
         local cell = K.Cell(view)
         cell:SetSize(SIZE, SIZE)
         cell:SetPoint("TOPLEFT", view, "TOPLEFT", x, -y)
-        K.Fit(cell, values, sweep and VARIANT or nil)
+        K.Fit(cell, values)
         cell.icon:SetTexture(FIXTURE_ICON)
-        if sweep then
-            cell.twichSocket:SetTexture(C.TrimArt("iron", "slim", VARIANT, "cold"))
-            cell.cooldown:ClearAllPoints()
-            cell.cooldown:SetAllPoints(cell.twichSocket)
-            ConfigureSwipe(cell.cooldown)
-        end
         local caption = C.Text(ctx, view, "supporting", label)
         caption:SetPoint("LEFT", cell, "RIGHT", 6, 0)
         return cell
     end
 
-    view.rim = Specimen("Native rim", 16, 78, true)
-    view.reference = Specimen("Native swipe", 176, 78, false)
+    view.rim = Specimen("Native rim", 16, 78)
+    view.reference = Specimen("Native swipe", 176, 78)
     view.reference.cooldown:SetDrawBling(false)
-    local start = GetTime()
-    for i, percent in ipairs({ 0, 25, 50, 75, 100 }) do
-        local cell = Specimen(percent .. "%", 16 + (i - 1) * 77, 144, true)
-        if percent == 100 then
-            cell.twichSocket:SetTexture(C.TrimArt("iron", "slim", VARIANT, "warm"))
-        elseif percent > 0 then
-            -- Same native reverse swipe as the live specimen, paused at a known fixture position.
-            cell.cooldown:Pause()
-            cell.cooldown:SetCooldown(start - percent / 100 * 120, 120)
-        end
-    end
+    local poses = {}
+    for i = 1, 5 do poses[i] = Specimen((i - 1) * 25 .. "%", 16 + (i - 1) * 77, 144) end
     local fixtureLabel = C.Text(ctx, view, "supporting", "Paused artwork references")
     fixtureLabel:SetPoint("TOPLEFT", 16, -123)
+    function view:Art(variant)
+        K.Fit(self.rim, values, variant)
+        self.rim.twichSocket:SetTexture(C.TrimArt("iron", "slim", variant, "cold"))
+        ConfigureSwipe(self.rim.cooldown, self.rim, variant, "iron", "slim")
+        for i, cell in ipairs(poses) do
+            Probe.ClearPose(cell)
+            K.Fit(cell, values, variant)
+            Probe.Pose(cell, variant, "iron", "slim", (i - 1) * 25)
+        end
+    end
+    function view:ClearPoses()
+        for _, cell in ipairs(poses) do Probe.ClearPose(cell) end
+    end
     return view
 end
 
@@ -176,6 +204,7 @@ local function Stop()
     if not session then return end
     panel:UnregisterAllEvents()
     ClearSwipe()
+    panel:ClearPoses()
     panel:Hide()
     session.timer:Cancel()
     local rows = { "TWICHUI-TESTLAB REPORT spellcraft-probe 1", "run: spellcraft-probe",
@@ -183,6 +212,7 @@ local function Stop()
     local version, build, _, interface = GetBuildInfo()
     rows[#rows + 1] = ("client %s build %s interface %s"):format(version, build, interface)
     rows[#rows + 1] = "target: " .. session.target
+    rows[#rows + 1] = "rim: " .. session.variant
     local metadata = C_AddOns and C_AddOns.GetAddOnMetadata
     rows[#rows + 1] = "revision: " .. (metadata and metadata("TwichUI_TestLab", "X-TwichUI-Revision") or "unavailable")
     for _, row in ipairs(session.rows) do rows[#rows + 1] = row[1] .. " " .. row[2] end
@@ -191,11 +221,109 @@ local function Stop()
     R.Print("Spellcraft probe stopped. /reload saves its observations.")
 end
 
+local function VisibleRecords()
+    local visible = {}
+    if B.live then
+        B.Each(function(record)
+            local button = record.button
+            if not record.reads and button.twichSocket and button:IsVisible() and button:GetEffectiveAlpha() > 0
+                and R.ActionBars.Get(record.bar, "frame") ~= "none" then
+                visible[#visible + 1] = record
+            end
+        end)
+    end
+    return visible
+end
+
+function Probe.CanCaptureGameplay()
+    return not session and not InCombatLockdown() and #VisibleRecords() > 0
+end
+
+local function DressGameplay(variant)
+    K.LiveSocketVariant = variant
+    local bars = {}
+    B.Each(function(record)
+        if record.reads or not record.button.twichSocket then return end
+        local v = bars[record.bar]
+        if not v then v = R.ActionBars.Values(record.bar); bars[record.bar] = v end
+        K.FitSocket(record.button, v, variant)
+        K.Letters(record.button, v)
+    end)
+    R.ActionBarLight.Refresh()
+end
+
+function Probe.RestoreGameplay()
+    if not gameplayReview then return end
+    if InCombatLockdown() then
+        R:On("PLAYER_REGEN_ENABLED", Probe.RestoreGameplay)
+        return
+    end
+    R:Off("PLAYER_REGEN_ENABLED", Probe.RestoreGameplay)
+    local original = gameplayReview.original
+    gameplayReview = nil
+    DressGameplay(original)
+end
+
+local function Geometry(records)
+    local rects = {}
+    for _, record in ipairs(records) do
+        local x, y, width, height = record.button:GetRect()
+        if not (Plain(x, "number") and Plain(y, "number") and Plain(width, "number") and Plain(height, "number")) then return nil end
+        rects[#rects + 1] = ("%s:%.2f,%.2f,%.2f,%.2f"):format(record.id, x, y, width, height)
+    end
+    return table.concat(rects, ";")
+end
+
+function Probe.CaptureGameplay(t, first)
+    if gameplayReview or not Probe.CanCaptureGameplay() then
+        t:Check(false, "visible TwichUI-owned action bars are required for the live capture")
+        return false
+    end
+    gameplayReview = { original = K.LiveSocketVariant }
+    local records = VisibleRecords()
+    local original = Geometry(records)
+    local function Visible()
+        return gameplayReview ~= nil and B.live and not InCombatLockdown() and records[1].button:IsVisible()
+    end
+    for i, style in ipairs({ "previous", "refined" }) do
+        if not Visible() then Probe.RestoreGameplay(); return false end
+        local variant, number = STYLES[style], first + i - 1
+        local fact = ("p%02d"):format(number)
+        DressGameplay(variant)
+        local function BeforeCapture()
+            local matching = 0
+            for _, record in ipairs(records) do
+                if record.button.twichSocketVariant == variant then matching = matching + 1 end
+            end
+            t:Fact(fact .. ".evidence", "live TwichUI action bars with current slots and settings")
+            t:Fact(fact .. ".variant", variant)
+            t:Fact(fact .. ".visible.buttons", matching)
+            t:Check(matching == #records, "visible live buttons use the expected shared renderer variant")
+            t:Check(original and Geometry(VisibleRecords()) == original, "live action button rectangles held fixed")
+            return true
+        end
+        if TL.Live.Capture(t, number, "spellcraft-gameplay-" .. style, nil, Visible, true, BeforeCapture, fact) == false then
+            Probe.RestoreGameplay()
+            return false
+        end
+    end
+    Probe.RestoreGameplay()
+    return true
+end
+
 function Probe.Command(input)
-    local command, target = input:match("^%s*(%S+)%s*(%S*)%s*$")
+    local command, target, appearance = input:match("^%s*(%S+)%s*(%S*)%s*(%S*)%s*$")
     if command == "stop" then return Stop() end
     if command == "status" then return R.Print("%s", session and session.status or "Spellcraft probe is idle.") end
-    if command ~= "watch" then return R.Print("/tuilab spellcraft watch <slot or bar1.1> · status · stop") end
+    if command == "style" and (STYLES[target] or target == "off") then
+        if InCombatLockdown() or TL.Runner.Active() then return R.Print("Change Spellcraft review art outside combat and capture.") end
+        if not B.live then return R.Print("The live preview requires TwichUI-owned action bars.") end
+        DressGameplay(STYLES[target])
+        return R.Print("Spellcraft live art: %s", target)
+    end
+    if command ~= "watch" or (appearance ~= "" and not STYLES[appearance]) then
+        return R.Print("/tuilab spellcraft watch <slot or bar1.1> [refined|previous] · style <refined|previous|off> · status · stop")
+    end
     local slot = target:match("^%d+$") and tonumber(target) or nil
     if slot and (slot < 1 or slot > 180) then slot = nil end
     local record = B.live and B.Get(target)
@@ -203,12 +331,14 @@ function Probe.Command(input)
         return R.Print("Choose a numeric action slot or a live TwichUI action button such as bar1.1.")
     end
     if InCombatLockdown() then return R.Print("Start the Spellcraft probe outside combat.") end
-    if not (C_ActionBar and C.TRIM_CLEAR and C.TrimArt("iron", "slim", VARIANT, "warm")) then
+    local variant = STYLES[appearance] or REFINED
+    if not (C_ActionBar and C.TRIM_CLEAR and C.TrimArt("iron", "slim", variant, "warm")) then
         return R.Print("The Spellcraft artwork or action API is unavailable on this build.")
     end
     Stop()
     panel = panel or MakePanel()
-    session = { target = target, slot = slot, rows = {}, cooldown = "awaiting event" }
+    panel:Art(variant)
+    session = { target = target, slot = slot, rows = {}, cooldown = "awaiting event", variant = variant }
     panel:SetScript("OnEvent", function(_, event, ...) Observe(event, ...) end)
     for _, event in ipairs(EVENTS) do panel:RegisterEvent(event) end
     panel:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")

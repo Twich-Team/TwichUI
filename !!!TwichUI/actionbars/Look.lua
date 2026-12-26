@@ -5,6 +5,7 @@
 -- Everything takes v, a bar's settings as A.Values(id) gives them.
 --   K.Attach(frame)          the art, once for each frame (a CheckButton of the game's, or K.Cell's)
 --   K.Fit(frame, v, variant) fits and styles it, with an optional explicit art variant
+--   K.FitSocket(frame, v, variant) reapplies the art and icon fit without resetting cooldown widgets
 --   K.Text(v)                the lettering as three descriptors { font, color, position, justifyH }: key, count, name
 --   K.Letters(frame, v)      puts that lettering on frame.HotKey, .Count and .Name
 --   K.Plate(host, v)         the panel behind a whole bar
@@ -31,7 +32,7 @@ local function Grow(v)
     return weight and weight.grow or 1
 end
 local function Inset(v, variant)
-    return variant == "spellcraft" and v.frame == "minimal" and MINIMAL_INSET or INSET
+    return C.TRIM_VARIANTS[variant] and v.frame == "minimal" and MINIMAL_INSET or INSET
 end
 local BASE = 40               -- the button size the lettering's design sizes are meant for
 K.OUT_OF_RANGE, K.NO_POWER, K.UNUSABLE = { 0.8, 0.1, 0.1 }, { 0.5, 0.5, 1.0 }, { 0.4, 0.4, 0.4 }   -- the library's own
@@ -193,11 +194,10 @@ local function Trim(texture, frame, key, ppu, art)
     texture:SetPoint("TOPRIGHT", frame, "TOPRIGHT", D.SnapLength(right, ppu) - right, D.SnapLength(top, ppu) - top)
 end
 
-local HOVER = { none = 0, soft = 0.55, bright = 1 }
-function K.Fit(frame, v, variant)
+function K.FitSocket(frame, v, variant)
     local ppu = D.PixelsPerUnit(frame)
     local plain = v.frame == "none"
-    variant = variant == "spellcraft" and C.TRIM_KINDS[v.frame] and variant or nil
+    variant = C.TRIM_VARIANTS[variant] and C.TRIM_KINDS[v.frame] and variant or nil
     frame.twichSocketVariant = variant
     -- a broader trim is metal all the way in and closes with its own hairline, so the icon starts under that line
     -- (nearest pixel); rounding up, as for the slim trim, would leave the dark bed showing between them
@@ -218,6 +218,32 @@ function K.Fit(frame, v, variant)
         frame.twichBed:SetPoint("TOPLEFT", face, "TOPLEFT", under, -under)
         frame.twichBed:SetPoint("BOTTOMRIGHT", face, "BOTTOMRIGHT", -under, under)
     end
+    -- A soft contact shadow on the icon surface, above the icon and below the rim and cooldowns.
+    if variant == "spellcraft-refined" then
+        if not frame.twichContactShadow then
+            local shadow = G.Art(frame, "Light/Spellcraft/Refined/contact_shadow", "ARTWORK", 1)
+            shadow:SetAllPoints(icon)
+            frame.twichContactShadow = shadow
+        end
+        frame.twichContactShadow:Show()
+    elseif frame.twichContactShadow then
+        frame.twichContactShadow:Hide()
+    end
+    local socket = frame.twichSocket
+    socket:SetShown(not plain)
+    if not plain then
+        Trim(socket, frame, SOCKETS[v.frame], ppu, C.TrimArt(v.frame, v.trimWeight, variant))
+    end
+    if frame.CheckedTexture then
+        local checked = variant and C.TrimArt(v.frame, v.trimWeight, variant, "forged") or C.TrimArt("active", v.trimWeight)
+        Trim(frame.CheckedTexture, frame, ACTIVE, ppu, checked)
+    end
+end
+
+local HOVER = { none = 0, soft = 0.55, bright = 1 }
+function K.Fit(frame, v, variant)
+    K.FitSocket(frame, v, variant)
+    local icon = frame.icon
     -- the library writes the lettering of a real button, but knows no shadow
     -- only the shadow distance is needed here: no table of lettering for each button
     local design = D.Tokens.typography.gameplayValue.size
@@ -225,20 +251,11 @@ function K.Fit(frame, v, variant)
     if hotKey then local _, _, far = Weight(v, "key", design) Shadow(hotKey, far) end
     if count then local _, _, far = Weight(v, "count", design) Shadow(count, far) end
     if name then local _, _, far = Weight(v, "name", design * 0.8) Shadow(name, far) end
-    local socket = frame.twichSocket
-    socket:SetShown(not plain)
-    if not plain then
-        Trim(socket, frame, SOCKETS[v.frame], ppu, C.TrimArt(v.frame, v.trimWeight, variant))
-    end
     for _, key in ipairs({ "HighlightTexture", "PushedTexture", "Border", "Flash" }) do
         if frame[key] then Over(frame[key], icon) end
     end
-    for _, key in ipairs({ "CheckedTexture", "NewActionTexture", "SpellHighlightTexture", "AutoCastOverlay" }) do
+    for _, key in ipairs({ "NewActionTexture", "SpellHighlightTexture", "AutoCastOverlay" }) do
         if frame[key] then Over(frame[key], frame) end
-    end
-    if frame.CheckedTexture then
-        local checked = variant and C.TrimArt(v.frame, v.trimWeight, variant, "forged") or C.TrimArt("active", v.trimWeight)
-        Trim(frame.CheckedTexture, frame, ACTIVE, ppu, checked)
     end
     if frame.HighlightTexture then frame.HighlightTexture:SetAlpha(HOVER[v.hover]) end
     for _, key in ipairs({ "cooldown", "chargeCooldown", "lossOfControlCooldown" }) do

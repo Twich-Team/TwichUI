@@ -1224,9 +1224,13 @@ local function CapturePlan(mode)
     if mode == "focused" then return focusedPoses, mode end
     return poses, "full"
 end
+local function CaptureGameplay(mode)
+    local probe = TL.SpellcraftProbe
+    return mode == "spellcraft" and probe and probe.CanCaptureGameplay and probe.CanCaptureGameplay()
+end
 function Studio.CapturePoseCount(mode)
-    local plan = CapturePlan(mode)
-    return #plan
+    local plan, selected = CapturePlan(mode)
+    return #plan + (CaptureGameplay(selected) and 2 or 0)
 end
 
 local function Rect(frame)
@@ -1397,11 +1401,12 @@ local function RunPoses(t, first, last)
         t:Fact("source.revision", (metadata and metadata("TwichUI_TestLab","X-TwichUI-Revision")) or "unavailable")
         t:Fact("logical.width",UIParent:GetWidth()); t:Fact("logical.height",UIParent:GetHeight()); t:Fact("effective.scale",UIParent:GetEffectiveScale())
         if GetPhysicalScreenSize then local w,h=GetPhysicalScreenSize(); t:Fact("physical.width",w); t:Fact("physical.height",h) end
-        t:Fact("capture.mode",session.mode); t:Fact("capture.expected",#session.poses); Memory(t,"before")
+        t:Fact("capture.mode",session.mode); t:Fact("capture.expected",session.expected); Memory(t,"before")
         if session.mode == "spellcraft" then
             local version, build = GetBuildInfo()
             t:Fact("client.version", version); t:Fact("client.build", build)
             t:Fact("capture.fixture", "stock bar settings; staged states and native icon IDs")
+            t:Fact("capture.gameplay", session.captureGameplay and "live TwichUI bars" or "unavailable; TwichUI action bars must be visible")
         end
         if session.mode=="focused" then
             t:Fact("prepare.fields","status,elapsed.ms,frames,changes,stable.frames")
@@ -1567,6 +1572,10 @@ local function RunPoses(t, first, last)
             {seconds=settleSeconds,frames=3,timeout=3,signature=signature,ready=function() return ready(true) end,report=session.mode~="full"})==false then return end
     end
     if last == #session.poses then
+        if session.captureGameplay then
+            CaptureStudio.Close()
+            if TL.SpellcraftProbe.CaptureGameplay(t, last + 1) == false then return end
+        end
         local ctx=CaptureStudio.Context()
         t:Fact("pose.setup.max.ms",string.format("%.2f",session.maxSetupMs)); t:Fact("pose.setup.max.pose",session.maxSetupPose)
         t:Fact("layout.scan.max.wall.ms",string.format("%.2f",session.maxLayoutMs)); t:Fact("layout.scan.max.pose",session.maxLayoutPose)
@@ -1576,13 +1585,18 @@ local function RunPoses(t, first, last)
         for role,spec in pairs(D.Tokens.typography) do if type(spec)=="table" then t:Fact("token.font."..role,spec.font); t:Fact("token.size."..role,ctx:Get("typography."..role..".size")) end end
         t:Fact("texture.status.legend","assigned=texture path set; visual check pending")
         local assignedInputs, assignedGlyphs=0,{}
+        local assignedSockets = { previous = 0, refined = 0 }
         for key,value in pairs(ctx.assets) do
             local glyph,nominal=key:match("^Editor/(.-)_(%d+)$")
+            local socket = key:match("^Light/Spellcraft/(.+)$")
             if key:match("^Controls/text_field") and value=="assigned; visual check pending" then
                 assignedInputs=assignedInputs+1
             elseif glyph and value=="assigned; visual check pending" then
                 assignedGlyphs[glyph]=assignedGlyphs[glyph] or {}
                 assignedGlyphs[glyph][#assignedGlyphs[glyph]+1]=tonumber(nominal)
+            elseif socket and socket ~= "Refined/contact_shadow" and value=="assigned; visual check pending" then
+                local version = socket:match("^Refined/") and "refined" or "previous"
+                assignedSockets[version] = assignedSockets[version] + 1
             else
                 t:Fact("texture."..key,value=="assigned; visual check pending" and "assigned" or ShortAsset(value))
             end
@@ -1591,6 +1605,9 @@ local function RunPoses(t, first, last)
         for glyph,sizes in pairs(assignedGlyphs) do
             table.sort(sizes)
             t:Fact("texture.Editor/"..glyph..".assigned",table.concat(sizes,","))
+        end
+        for version, count in pairs(assignedSockets) do
+            if count > 0 then t:Fact("texture.spellcraft." .. version .. ".assigned.count", count) end
         end
         for role,row in pairs(ctx:FontAudit()) do
             t:Fact("font."..role..".requested",row.requested:match("[^/\\]+$")); t:Fact("font."..role..".exact",row.assigned); t:Fact("font."..role..".fallback",row.locale); t:Fact("font."..role..".mismatch",row.failed)
@@ -1632,12 +1649,15 @@ function Studio.Capture(mode)
     local normal = Studio.Frame()
     local plan
     plan, mode = CapturePlan(mode)
-    R.Print("Design Studio "..mode.." capture starting ("..#plan.." screenshots). After the completion message, use /reload or log out to save matching diagnostics. Keep the mouse outside the gallery.")
-    session={ normal=normal, alpha=normal and normal:GetAlpha(), mode=mode, poses=plan }
+    local gameplay = CaptureGameplay(mode)
+    local expected = #plan + (gameplay and 2 or 0)
+    R.Print("Design Studio "..mode.." capture starting ("..expected.." screenshots). After the completion message, use /reload or log out to save matching diagnostics. Keep the mouse outside the gallery.")
+    session={ normal=normal, alpha=normal and normal:GetAlpha(), mode=mode, poses=plan, expected=expected, captureGameplay=gameplay }
     if normal and normal:IsShown() then normal:SetAlpha(0) end
     -- The ordinary studio remains in place. The review is a separate top-level overlay.
     -- Keep the pointer outside the review during the sweep; rendered hover/press poses exercise owned handlers only.
     local function Done(summary)
+        if session.captureGameplay then TL.SpellcraftProbe.RestoreGameplay() end
         CaptureStudio.ResetReview(); CaptureStudio.Close(); TL.Live.End()
         local saved=session; session=nil
         if summary then TL.Live.Finish(summary) end

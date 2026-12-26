@@ -192,6 +192,12 @@ local function Look(size, trim, edge, keyEdge)
   v.keyOutline = keyEdge or "bar"
   return v
 end
+R.GameplayLook = { Art = function(_, key, layer)
+  local t = Region()
+  t.key, t.layer = key, layer
+  function t:SetAllPoints(anchor) self.anchor = anchor end
+  return t
+end }
 assert(loadfile(ROOT .. "actionbars/Look.lua"))()
 local function Trimmed(left, size, trim, variant)
   local function Texture()
@@ -228,6 +234,18 @@ Check(left == originalLeft and right == originalRight and cut[1] == 2 / 64 and c
   "candidate art uses the same socket extent and crop")
 Check(candidate.icon.at.TOPLEFT < original.icon.at.TOPLEFT and candidate.twichBed.at.TOPLEFT >= 40 * 2.6 / 60,
   "the thinner candidate fits more icon art while the bed stays behind its chamfer")
+local refinedLeft, refinedRight, refinedCut, refined = Trimmed(100.37, 40, "minimal", "spellcraft-refined")
+Check(refined.twichSocket.path == "Light/Spellcraft/Refined/minimal_slim_neutral", "the refined rim is resolved through the shared registry")
+Check(refinedLeft == left and refinedRight == right and refinedCut[1] == cut[1] and refinedCut[2] == cut[2]
+    and refined.icon.at.TOPLEFT == candidate.icon.at.TOPLEFT, "refined art preserves the rim crop and icon inset")
+local contact = refined.twichContactShadow
+Check(contact and contact.shown and contact.anchor == refined.icon and contact.layer == "ARTWORK",
+  "the shadow follows the icon between its face and the upper layers")
+refined.cooldown = setmetatable({}, { __index = function() error("socket restyle touched the cooldown widget") end })
+R.ActionBarLook.FitSocket(refined, Look(40, "minimal", "OUTLINE"), "spellcraft")
+Check(not contact.shown and refined.twichSocket.path == candidate.twichSocket.path, "the previous art restores without resetting cooldown")
+R.ActionBarLook.FitSocket(refined, Look(40, "minimal", "OUTLINE"), "spellcraft-refined")
+Check(refined.twichContactShadow == contact and contact.shown, "reapplying the refined art reuses its single shadow")
 R.ActionBarLook.Fit(candidate, Look(40, "minimal", "OUTLINE"))
 Check(candidate.twichSocketVariant == nil and candidate.icon.at.TOPLEFT == original.icon.at.TOPLEFT,
   "omitting the variant restores the original geometry")
