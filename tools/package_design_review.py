@@ -2,15 +2,18 @@
 # /// script
 # dependencies = ["Pillow==13.0.0"]
 # ///
-"""Package the most recent saved Design Studio walkthrough, without a pre-run marker."""
+"""Export the most recent saved native Design Studio review without a pre-run marker."""
 
 import argparse
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import datetime, timezone
 import hashlib
 from io import BytesIO
 import json
+import os
 import re
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
@@ -22,6 +25,17 @@ DEFAULT_OUTPUT = review.ROOT / "test-output/design-system"
 SUITES = ("design-studio", "visual-modernization", "migration-review")
 DEFAULT_SCALE = 85
 JPEG_QUALITY = 85
+
+
+@dataclass(frozen=True)
+class CaptureRun:
+    suite: str
+    first: int
+    finished: int
+    report: str
+    facts: dict[str, list[str]]
+    captures: list[tuple[int, str, Path]]
+    marker: dict
 
 
 def review_dimensions(size, scale):
@@ -59,12 +73,17 @@ def render_review_image(source, directory, scale):
         }
 
 
-def latest_report(wow, selected_suites=SUITES):
+def saved_reports(wow, selected_suites):
     reports = set()
     for filename in ("TwichUI_TestLab.lua", "TwichUI_TestLab.lua.bak"):
         for path in (wow / "WTF/Account").glob(f"*/SavedVariables/{filename}"):
             for suite in selected_suites:
                 reports.update(review.decode_reports(path, 0, suite))
+    return reports
+
+
+def latest_report(wow, selected_suites=SUITES):
+    reports = saved_reports(wow, selected_suites)
     if not reports:
         raise ValueError("No saved Design Studio report found. Finish the capture, /reload in-game, then run this command again.")
     finished = max(at for at, _ in reports)
@@ -142,29 +161,32 @@ def verify_bundle(path, report, captures, scale=100):
         raise ValueError(f"Invalid review ZIP: {path}") from error
 
 
-def package(wow, output, scale=100):
-    if scale is not None and not 50 <= scale <= 100:
-        raise ValueError("Screenshot scale must be between 50 and 100 percent")
+def review_paths(wow, output):
     wow, output = wow.resolve(), output.resolve()
     if not (wow / "Wow.exe").is_file() or output.is_relative_to(wow):
         raise ValueError("--wow must contain Wow.exe and --out must be outside the game installation")
+    return wow, output
 
+
+def capture_run(wow, mode=None, revision=None):
     finished, report = latest_report(wow)
     epochs = [int(epoch) for _, epoch in review.DESIGN_EPOCH.findall(report)]
     facts = review.report_facts(report)
-    focused = facts.get("capture.mode") == ["focused"]
-    spellcraft = facts.get("capture.mode") == ["spellcraft"]
-    if scale is None:
-        scale = 100 if focused or spellcraft else DEFAULT_SCALE
-    if focused and scale != 100:
-        raise ValueError("Focused native reviews require full-resolution screenshots. Run without --scale or use --originals.")
+    if mode and facts.get("capture.mode") != [mode]:
+        raise ValueError(f"The latest saved report is not a {mode} capture. Finish that capture and /reload in Forever.")
+    if revision:
+        if not re.fullmatch(r"[a-fA-F0-9]{7,64}", revision):
+            raise ValueError("--revision must be a Git revision with at least seven hexadecimal digits.")
+        recorded = facts.get("source.revision", [])
+        if len(recorded) != 1 or not recorded[0].lower().startswith(revision.lower()):
+            raise ValueError(f"The latest saved report does not match revision {revision}. Capture the deployed build and /reload in Forever.")
     expected_value = facts.get("capture.expected", [])
     if expected_value and (len(expected_value) != 1 or not expected_value[0].isdecimal()):
         raise ValueError("The latest saved Design Studio report has an invalid expected capture count.")
     stopped = re.search(r"(\d+) stopped\b[^\n]*?\bended: ([^\n]+)", report)
     if not expected_value and stopped and int(stopped.group(1)):
         raise ValueError(f"The last capture run stopped early ({stopped.group(2).strip()}) after {len(epochs)} screenshots; "
-                         f"{stopped.group(1)} cases never ran. Run the capture again and /reload before packaging. No ZIP was created.")
+                         f"{stopped.group(1)} cases never ran. Run the capture again and /reload before exporting.")
     expected = int(expected_value[0]) if expected_value else 26
     if not epochs or not 1 <= expected <= 199:
         raise ValueError("The last saved walkthrough has no complete capture list. Finish the capture and /reload before packaging.")
@@ -185,7 +207,37 @@ def package(wow, output, scale=100):
                       if first * 1_000_000_000 <= signatures[image.name][0] < end_ns and signatures[image.name][1] > 0)
     if not review.design_report_matches(report, captures, expected):
         raise ValueError(f"The last saved report expects {expected} screenshots, but {len(captures)} files in its time window do not match its capture epochs. "
-                         "Keep the original screenshots in the game Screenshots folder and finish/reload the intended run. No ZIP was created.")
+                         "Keep the original screenshots in the game Screenshots folder and finish/reload the intended run.")
+
+    selected_names = {original for _, original, _ in captures}
+    marker = {"at_ns": first * 1_000_000_000, "expected": expected,
+              "before": {name: signature for name, signature in signatures.items() if name not in selected_names},
+              "recovered_after_run": True, "recovery_method": "Matched acknowledged native capture epochs."}
+    suite = next(suite for suite in SUITES if f"run: {suite}" in report)
+    return CaptureRun(suite, first, finished, report, facts, captures, marker)
+
+
+def collect_run(wow, evidence, run):
+    run.mkdir()
+    (run / "capture-start.json").write_text(json.dumps(evidence.marker), encoding="utf-8")
+    count, paired = review.collect(wow, run, evidence.suite, quiet=True)
+    if not paired or count != len(evidence.captures) or (run / review.NATIVE_REPORT).read_text(encoding="utf-8") != evidence.report:
+        raise ValueError("The native report or screenshots changed during collection. Run the command again after the game has finished and reloaded.")
+    (run / "Run Status.md").write_text(run_status(evidence.report, evidence.finished, count, evidence.first), encoding="utf-8")
+
+
+def package(wow, output, scale=100, *, mode=None, revision=None):
+    if scale is not None and not 50 <= scale <= 100:
+        raise ValueError("Screenshot scale must be between 50 and 100 percent")
+    wow, output = review_paths(wow, output)
+    evidence = capture_run(wow, mode, revision)
+    report, facts, captures = evidence.report, evidence.facts, evidence.captures
+    focused = facts.get("capture.mode") == ["focused"]
+    spellcraft = facts.get("capture.mode") == ["spellcraft"]
+    if scale is None:
+        scale = 100 if focused or spellcraft else DEFAULT_SCALE
+    if focused and scale != 100:
+        raise ValueError("Focused native reviews require full-resolution screenshots. Run without --scale or use --originals.")
 
     digest = hashlib.sha256(report.encode("utf-8")).hexdigest()[:12]
     suffix = "-focused" if focused else f"-review{scale}" if scale != 100 else ""
@@ -196,27 +248,17 @@ def package(wow, output, scale=100):
         prefix = "TwichUI-v2.9-Spellcraft"
     if facts.get("capture.selection") in (["settingscenter"], ["settingsall"], ["settingsreview"], ["settingspolish"], ["settingsexperience"], ["settingsclean"], ["settingseditors"], ["foresight"], ["combatsettings"], ["economysettings"], ["adventuresettings"], ["acceptance"], ["finishing"]):
         prefix = f"TwichUI-v2.5-{facts['capture.selection'][0]}"
-    name = f"{prefix}-native-review-{datetime.fromtimestamp(first):%Y%m%d-%H%M%S}-{digest}{suffix}.zip"
+    name = f"{prefix}-native-review-{datetime.fromtimestamp(evidence.first):%Y%m%d-%H%M%S}-{digest}{suffix}.zip"
     output.mkdir(parents=True, exist_ok=True)
     destination = output / name
     if destination.exists():
         verify_bundle(destination, report, captures, scale)
         return destination
 
-    selected_names = {original for _, original, _ in captures}
-    marker = {"at_ns": first * 1_000_000_000, "expected": expected,
-              "before": {name: signature for name, signature in signatures.items() if name not in selected_names},
-              "recovered_after_run": True, "recovery_method": "Matched acknowledged native capture epochs."}
     # Keep the output directory clean when collection, packaging or verification fails.
     with TemporaryDirectory(prefix=".design-review-", dir=output) as work:
         run = Path(work) / "run"
-        run.mkdir()
-        (run / "capture-start.json").write_text(json.dumps(marker), encoding="utf-8")
-        suite = next(suite for suite in SUITES if f"run: {suite}" in report)
-        count, paired = review.collect(wow, run, suite, quiet=True)
-        if not paired or count != expected or (run / review.NATIVE_REPORT).read_text(encoding="utf-8") != report:
-            raise ValueError("The native report or screenshots changed during collection. Run the command again after the game has finished and reloaded.")
-        (run / "Run Status.md").write_text(run_status(report, finished, expected, first), encoding="utf-8")
+        collect_run(wow, evidence, run)
         staged = Path(work) / name
         transform = None
         if scale != 100:
@@ -229,6 +271,192 @@ def package(wow, output, scale=100):
             verify_bundle(destination, report, captures, scale)
         else:
             staged.rename(destination)
+    return destination
+
+
+def windows_root(override=None):
+    configured = override or os.environ.get("TUI_REVIEW_DIR")
+    if not configured:
+        settings = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "twichui/review.json"
+        if settings.is_file():
+            try:
+                configured = json.loads(settings.read_text(encoding="utf-8"))["review_dir"]
+            except (ValueError, KeyError, TypeError) as error:
+                raise ValueError(f"Set a valid review_dir in {settings} or provide --output-dir.") from error
+    if not isinstance(configured, str) or not configured.strip():
+        raise ValueError("Set TUI_REVIEW_DIR, configure review_dir in twichui/review.json, or provide --output-dir on a Windows drive.")
+
+    def convert(flag, name):
+        try:
+            result = subprocess.run(["wslpath", flag, name], capture_output=True, text=True, check=True, timeout=10)
+        except (OSError, subprocess.SubprocessError) as error:
+            raise ValueError(f"Could not resolve the Windows review destination: {configured}") from error
+        return result.stdout.strip()
+
+    local_drive = r"[A-Za-z]:[\\/]"
+    if os.name != "nt" and re.match(local_drive, configured):
+        configured = convert("-u", configured)
+    root = Path(configured).expanduser().resolve()
+    windows = str(root) if os.name == "nt" else convert("-w", str(root))
+    if not re.match(local_drive, windows):
+        raise ValueError("The review destination must be on a Windows drive. WSL-only paths cannot be shared with the overseer.")
+    if os.name != "nt":
+        drive_mount = Path(convert("-u", windows[:2] + "\\")).resolve()
+        if not drive_mount.is_mount() or not root.is_relative_to(drive_mount):
+            raise ValueError(f"The Windows review drive is not mounted: {windows[:2]}")
+    return root, windows
+
+
+def file_stats(path):
+    if not path.is_file() or path.is_symlink():
+        raise ValueError(f"Expected an ordinary review file: {path.name}")
+    with path.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        size = os.fstat(stream.fileno()).st_size
+    return {"bytes": size, "sha256": digest}
+
+
+def file_inventory(root):
+    return {path.relative_to(root).as_posix(): file_stats(path) for path in sorted(root.rglob("*"))
+            if not path.is_dir() or path.is_symlink()}
+
+
+def utc_stamp(epoch):
+    return datetime.fromtimestamp(epoch, timezone.utc).isoformat(timespec="seconds")
+
+
+def capture_manifest(wow, evidence, staged, revision, run_id):
+    facts = evidence.facts
+
+    def fact(key):
+        values = facts.get(key, [])
+        return values[0] if len(values) == 1 else None
+
+    diagnostics_dir = staged / "diagnostics"
+    native_report = diagnostics_dir / review.NATIVE_REPORT
+    diagnostics = json.loads((diagnostics_dir / "Diagnostics.json").read_text(encoding="utf-8"))
+    expected = len(evidence.captures)
+    poses = diagnostics["poses"]
+    if (diagnostics["evidence"] != "native-paired" or diagnostics["expected"] != expected or len(poses) != expected
+            or native_report.read_bytes() != evidence.report.encode("utf-8")):
+        raise ValueError("Directory does not contain the selected native report and expected captures.")
+    labels = {int(i): title for i, title in review.CAPTURE_POSE.findall(evidence.report)}
+    epochs = {int(i): int(epoch) for i, epoch in review.DESIGN_EPOCH.findall(evidence.report)}
+    files = file_inventory(staged)
+    screenshots = []
+    for i, (pose, (_, original, source)) in enumerate(zip(poses, evidence.captures), 1):
+        if pose["number"] != i or pose["original"] != f"{i:02d}-{original}" or pose["pose"] != labels[i]:
+            raise ValueError(f"Directory screenshot {i} does not match the selected native pose.")
+        path = pose["file"]
+        original_stats = file_stats(source)
+        if not path.startswith("Native screenshots/") or files.get(path) != original_stats:
+            raise ValueError(f"Directory screenshot {i} does not match the native original.")
+        screenshots.append({"number": i, "pose": labels[i], "original": original, "path": path,
+                            "captured_at": utc_stamp(epochs[i]), **original_stats})
+    if sum(path.startswith("Native screenshots/") for path in files) != expected:
+        raise ValueError("Staged review contains the wrong number of screenshot files.")
+
+    client = re.search(r"^client (\S+) build (\S+) interface (\S+)", evidence.report, re.MULTILINE)
+    version = fact("client.version") or (client[1] if client else None)
+    build = fact("client.build") or (client[2] if client else None)
+    diagnostics_omissions = ["No separate performance trace is linked to this capture. The native report includes runner timings."]
+    coverage_omissions = []
+    if fact("capture.mode") == "spellcraft":
+        probes = {(end, text) for end, text in saved_reports(wow, ("spellcraft-probe",))
+                  if evidence.first <= end <= evidence.finished and f"\nrevision: {revision}\n" in text
+                  and build and re.search(rf"^client \S+ build {re.escape(build)} interface ", text, re.MULTILINE)}
+        if len(probes) == 1:
+            _, probe = probes.pop()
+            probe_path = diagnostics_dir / "Spellcraft probe.txt"
+            probe_path.write_bytes(probe.encode("utf-8"))
+            files["diagnostics/Spellcraft probe.txt"] = file_stats(probe_path)
+        else:
+            diagnostics_omissions.append("No unambiguous Spellcraft probe report matches this capture window, revision and client build.")
+        names = set(labels.values())
+        after = {"spellcraft-gameplay-refined", "spellcraft-gameplay-r3"}
+        if "spellcraft-gameplay-previous" not in names or names.isdisjoint(after):
+            coverage_omissions.append("Live gameplay comparison was unavailable in this capture.")
+
+    requested = fact("capture.requested")
+    if requested is not None and (not requested.isdecimal() or int(requested) != expected):
+        raise ValueError(f"The latest report pairs {expected} captures, but requested {requested}. Run the complete review before exporting.")
+    return {
+        "schema": 1, "run_id": run_id, "revision": revision, "source_base": fact("source.base"),
+        "suite": evidence.suite, "mode": fact("capture.mode"),
+        "client": {"product": "WoW Forever", "version": version, "build": build, "interface": client[3] if client else None},
+        "captured_at": utc_stamp(evidence.first), "completed_at": utc_stamp(evidence.finished),
+        "display": {"ui_scale": fact("effective.scale"), "physical_width": fact("physical.width"),
+                    "physical_height": fact("physical.height"), "logical_width": fact("logical.width") or fact("ui.width"),
+                    "logical_height": fact("logical.height") or fact("ui.height")},
+        "capture": {"complete": True, "expected": expected, "actual": len(screenshots), "omissions": coverage_omissions},
+        "diagnostics": {"runner_summary": next(line for line in evidence.report.splitlines() if line.startswith("run: ")),
+                        "omissions": diagnostics_omissions},
+        "screenshots": screenshots, "files": files,
+    }
+
+
+def publish_directory(staged, destination, manifest, work):
+    series = destination.parent
+    lock = series / ".publish-lock"
+    try:
+        lock.mkdir()
+    except FileExistsError as error:
+        raise ValueError("Another review export is publishing in this destination. Verify it has finished before retrying.") from error
+    try:
+        latest = series / "latest.json"
+        pointer = {"schema": 1, "path": destination.name, "run_id": manifest["run_id"], "revision": manifest["revision"],
+                   "captured_at": manifest["captured_at"], "completed_at": manifest["completed_at"],
+                   "capture_count": manifest["capture"]["actual"]}
+        previous = None
+        if latest.is_symlink() or latest.exists():
+            if latest.is_symlink() or not latest.is_file():
+                raise ValueError(f"Cannot update the review pointer: {latest}")
+            previous = json.loads(latest.read_text(encoding="utf-8"))
+            if (not isinstance(previous, dict) or previous.get("schema") != 1
+                    or not re.fullmatch(r"\d{8}-\d{6}-[a-fA-F0-9]+-[a-f0-9]{12}", str(previous.get("path")))
+                    or not isinstance(previous.get("completed_at"), str)):
+                raise ValueError(f"The existing review pointer is not recognized: {latest}")
+        if destination.is_symlink() or destination.exists():
+            if destination.is_symlink() or not destination.is_dir() or file_inventory(destination) != file_inventory(staged):
+                raise ValueError(f"A different review already exists at {destination}. Existing files were preserved.")
+        else:
+            staged.rename(destination)
+        if previous != pointer and (previous is None or previous["completed_at"] <= pointer["completed_at"]):
+            temp_pointer = work / "latest.json"
+            temp_pointer.write_text(json.dumps(pointer, indent=2) + "\n", encoding="utf-8")
+            temp_pointer.replace(latest)
+    finally:
+        lock.rmdir()
+
+
+def export_directory(wow, output, *, mode=None, revision=None):
+    wow, output = review_paths(wow, output)
+    if output.is_relative_to(review.ROOT):
+        raise ValueError("Keep native directory exports outside the repository.")
+    evidence = capture_run(wow, mode, revision)
+    recorded = evidence.facts.get("source.revision", [])
+    if len(recorded) != 1 or not re.fullmatch(r"[a-fA-F0-9]{7,64}", recorded[0]):
+        raise ValueError("The matching native report does not identify a deployed source revision.")
+    recorded_revision = recorded[0].lower()
+    run_id = hashlib.sha256(evidence.report.encode("utf-8")).hexdigest()[:12]
+    timestamp = datetime.fromtimestamp(evidence.first, timezone.utc).strftime("%Y%m%d-%H%M%S")
+    series = output / ("spellcraft" if evidence.facts.get("capture.mode") == ["spellcraft"] else evidence.suite)
+    if series.is_symlink():
+        raise ValueError(f"Review series directory is a link: {series}")
+    series.mkdir(parents=True, exist_ok=True)
+    destination = series / f"{timestamp}-{recorded_revision[:12]}-{run_id}"
+    # The collector checks source mtimes to pair native epochs. DrvFS can round
+    # the mtime when copying between Windows paths, so collect in local scratch
+    # and stage the verified original bytes on the publication volume.
+    with (TemporaryDirectory(prefix=".review-stage-", dir=series) as temporary,
+          TemporaryDirectory(prefix="twich-review-collector-") as scratch):
+        work = Path(temporary)
+        run, staged = Path(scratch) / "collector", work / "review"
+        collect_run(wow, evidence, run)
+        review.design_bundle(run, staged, quiet=True, directory=True)
+        manifest = capture_manifest(wow, evidence, staged, recorded_revision, run_id)
+        (staged / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        publish_directory(staged, destination, manifest, work)
     return destination
 
 
@@ -318,21 +546,36 @@ def package_migration(wow, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wow", type=Path, default=DEFAULT_WOW, help="local Forever installation")
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUTPUT, help="directory for the uniquely named review ZIP")
+    parser.add_argument("--output-dir", "--out", help="review root on a Windows drive (or TUI_REVIEW_DIR / twichui/review.json)")
+    parser.add_argument("--format", choices=("directory", "zip"), default="directory", help="review directory or explicit legacy ZIP")
+    parser.add_argument("--mode", help="require the latest saved capture to have this mode, for example spellcraft")
+    parser.add_argument("--revision", help="require the latest saved capture to match this deployed Git revision")
     sizing = parser.add_mutually_exclusive_group()
     sizing.add_argument("--scale", type=int, metavar="PERCENT",
-                        help="full-walkthrough review scale, 50–100 (default 85; full-HD floor; focused runs always original)")
+                        help="legacy ZIP scale, 50–100 (default 85 for full walkthroughs; focused runs retain originals)")
     sizing.add_argument("--originals", action="store_true", help="package exact full-resolution original screenshots")
     parser.add_argument("--consolidated-migration", action="store_true", help="combine current full migration and Auction House candidate suites at original resolution")
     args = parser.parse_args()
     try:
-        if args.consolidated_migration and args.scale not in (None, 100):
-            raise ValueError("Consolidated migration review retains full-resolution originals")
-        path = package_migration(args.wow, args.out) if args.consolidated_migration else package(args.wow, args.out, 100 if args.originals else args.scale)
+        if args.consolidated_migration or args.format == "zip":
+            output = Path(args.output_dir) if args.output_dir else DEFAULT_OUTPUT
+            if args.consolidated_migration:
+                if args.scale not in (None, 100) or args.revision or args.mode:
+                    raise ValueError("The legacy consolidated migration review retains originals and requires both recorded candidate suites.")
+                path = package_migration(args.wow, output)
+            else:
+                path = package(args.wow, output, 100 if args.originals else args.scale, mode=args.mode, revision=args.revision)
+            print(f"Verified native review ZIP ({path.stat().st_size / 1024 / 1024:.1f} MiB):\n{path}")
+        else:
+            if args.scale not in (None, 100):
+                raise ValueError("Directory reviews retain original screenshots. A different scale requires --format zip.")
+            output, windows = windows_root(args.output_dir)
+            path = export_directory(args.wow, output, mode=args.mode, revision=args.revision)
+            relative = path.relative_to(output).as_posix().replace("/", "\\")
+            print(f"Verified native review directory\n{path}\n{windows.rstrip(chr(92) + '/')}\\{relative}")
     except (ValueError, OSError, ImportError) as error:
         print(f"Design Studio review: {error}", file=sys.stderr)
         return 1
-    print(f"Verified native review ZIP ({path.stat().st_size / 1024 / 1024:.1f} MiB):\n{path}")
     return 0
 
 

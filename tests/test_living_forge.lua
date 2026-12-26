@@ -376,6 +376,9 @@ light:Kindle("SECRET")
 light:SetLook("brass", "broad", "spellcraft-refined")
 Check(light.over.texture == "Light/Spellcraft/Refined/brass_broad_warm" and light.kindled.texture == light.over.texture
     and light.kindled.alpha == "SECRET", "refinement switches an in-flight warm layer without reading or resetting its alpha")
+light:SetLook("brass", "broad", "spellcraft-r3")
+Check(light.over.texture == "Light/Spellcraft/R3/brass_broad_warm" and light.kindled.texture == light.over.texture
+    and light.kindled.alpha == "SECRET", "R3 recolors the same warm layer with the original native alpha")
 light:SetLook("brass", "broad")
 Check(light.over.texture:find("glow_brass_warm_b", 1, true), "restoring the approved variant also restores its illumination")
 light:Kindle(nil)

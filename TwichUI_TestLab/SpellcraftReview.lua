@@ -7,7 +7,7 @@ R.TestLab.SpellcraftReview = Review
 local WEIGHTS = { "Slim", "Medium", "Broad" }
 local GROUNDS = { "Dark", "Bright", "Busy" }
 local VIEWS = { "Materials", "States", "Craftsmanship", "Awakening", "Dense rows" }
-local VARIANTS = { "spellcraft", "spellcraft-refined" }
+local VARIANTS = { "spellcraft-refined", "spellcraft-r3" }
 local POSE_GROUNDS = { Craftsmanship = { "Dark", "Bright" }, Awakening = { "Dark", "Busy" }, ["Dense rows"] = { "Busy" } }
 local STATES = {
     { "Neutral", "idle" }, { "Hover", "hover" }, { "Pressed", "pressed" },
@@ -37,29 +37,29 @@ end
 local function Ground(ctx, parent)
     local dark = C.Fill(ctx, parent, "background")
     local bright = C.Fill(ctx, parent, "warmIvory")
-    local busy = C.Frame(ctx, "Frame", parent)
-    busy:SetAllPoints()
-    busy:SetFrameLevel(parent:GetFrameLevel())
-    local grain = C.Art(ctx, busy, "Materials/worked_iron", "BACKGROUND")
-    grain:SetAllPoints()
-    -- Repeat light and dark patches around all specimens, independently of the game scene.
-    local roles, patches = { "warmIvory", "moonlitSlate", "antiqueGold", "background", "mutedSilver" }, {}
-    for i = 1, 12 do patches[i] = C.Fill(ctx, busy, roles[(i - 1) % #roles + 1], 1, "ARTWORK") end
-    local function LayoutPatches()
-        local step = parent:GetWidth() / #patches
-        for i, patch in ipairs(patches) do
-            patch:ClearAllPoints()
-            patch:SetPoint("TOPLEFT", (i - 1) * step, -(i % 2) * 5)
-            patch:SetPoint("BOTTOMRIGHT", busy, "BOTTOMLEFT", i * step - 4, (i % 2) * 8)
-        end
-    end
-    parent:HookScript("OnSizeChanged", LayoutPatches)
-    LayoutPatches()
     return function(ground)
-        dark:SetShown(ground == "Dark")
+        dark:SetShown(ground ~= "Bright")
         bright:SetShown(ground == "Bright")
-        busy:SetShown(ground == "Busy")
     end
+end
+
+-- Each side repeats the same background at the same position relative to the icon or row.
+local function BusyGround(ctx, host)
+    local surface = C.Frame(ctx, "Frame", host)
+    surface:SetFrameLevel(host:GetFrameLevel())
+    surface:SetPoint("TOPLEFT", host, "TOPLEFT", -3, 2)
+    surface:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 3, -2)
+    local grain = C.Art(ctx, surface, "Materials/worked_iron", "BACKGROUND")
+    grain:SetAllPoints()
+    local roles = { "warmIvory", "moonlitSlate", "antiqueGold", "background", "mutedSilver" }
+    local step = (host:GetWidth() + 6) / #roles
+    for i, role in ipairs(roles) do
+        local patch = C.Fill(ctx, surface, role, 1, "ARTWORK")
+        patch:ClearAllPoints()
+        patch:SetPoint("TOPLEFT", (i - 1) * step, -(i % 2) * 5)
+        patch:SetPoint("BOTTOMRIGHT", surface, "BOTTOMLEFT", i * step - 2, (i % 2) * 7)
+    end
+    return surface
 end
 
 local function MaterialRows(byWeight)
@@ -94,7 +94,7 @@ local function GridSpecs(view)
         for _, percent in ipairs({ 0, 25, 50, 75, 100 }) do
             columns[#columns + 1] = { label = percent .. "%", size = 40, percent = percent }
         end
-        return MaterialRows(), columns, ROW_HEIGHT, "40 logical px · Medium"
+        return MaterialRows(), columns, ROW_HEIGHT, "Paused · 40 logical px"
     end
     if view == "Dense rows" then
         return DENSE, { { size = 32 } }, 92, "32 logical px · 2 × 6 · Dark Iron · Medium"
@@ -209,14 +209,24 @@ local function BuildGrid(ctx, parent, view)
         end
     end)
     function grid:ShowGround(ground)
-        for _, row in ipairs(rows) do row.ground(ground) end
+        for _, row in ipairs(rows) do
+            row.ground(ground)
+            for _, pair in ipairs(row.pairs) do
+                for _, specimen in ipairs(pair) do
+                    if ground == "Busy" and not specimen.busy then specimen.busy = BusyGround(ctx, specimen.host) end
+                    if specimen.busy then specimen.busy:SetShown(ground == "Busy") end
+                end
+            end
+        end
         self.ground = ground
     end
     function grid:ReviewDetails()
         return { caption = view .. " · " .. self.ground }
     end
     function grid:CheckFixture(t, prefix)
-        local count, matched, nativeIcons, variants, geometry, sweep = 0, true, true, true, true, true
+        local count, matched, nativeIcons, variants, sweep = 0, true, true, true, true
+        local sizeDelta, pairDelta, outside = 0, 0, 0
+        local pixels = D.PixelsPerUnit(self)
         for _, row in ipairs(rows) do
             for _, pair in ipairs(row.pairs) do
                 for i = 1, pair.config.buttons do
@@ -226,9 +236,12 @@ local function BuildGrid(ctx, parent, view)
                     nativeIcons = nativeIcons and type(icon) == "number" and icon > 0
                     matched = matched and icon == after.icon:GetTexture()
                     variants = variants and before.twichSocketVariant == VARIANTS[1] and after.twichSocketVariant == VARIANTS[2]
-                    geometry = geometry and before:GetWidth() == pair.config.size and before:GetHeight() == pair.config.size
-                        and after:GetWidth() == before:GetWidth() and after:GetHeight() == before:GetHeight()
-                        and C.InScrollViewport(before, true) and C.InScrollViewport(after, true)
+                    local size = pair.config.size
+                    local aw, ah, bw, bh = before:GetWidth(), before:GetHeight(), after:GetWidth(), after:GetHeight()
+                    sizeDelta = math.max(sizeDelta, math.abs(aw - size), math.abs(ah - size), math.abs(bw - size), math.abs(bh - size))
+                    pairDelta = math.max(pairDelta, math.abs(aw - bw), math.abs(ah - bh))
+                    if not C.InScrollViewport(before, true) then outside = outside + 1 end
+                    if not C.InScrollViewport(after, true) then outside = outside + 1 end
                 end
                 if pair.percent then sweep = sweep and pair[1].sweep and pair[2].sweep end
             end
@@ -236,7 +249,6 @@ local function BuildGrid(ctx, parent, view)
         t:Fact(prefix .. ".fixture", self:ReviewDetails().caption)
         t:Fact(prefix .. ".pairs", count)
         local logical, physical, seen = {}, {}, {}
-        local pixels = D.PixelsPerUnit(self)
         for _, column in ipairs(sets) do
             if not seen[column.size] then
                 seen[column.size] = true
@@ -246,9 +258,15 @@ local function BuildGrid(ctx, parent, view)
         end
         t:Fact(prefix .. ".logical.socket.sizes", table.concat(logical, ","))
         t:Fact(prefix .. ".physical.socket.widths", table.concat(physical, ","))
+        t:Fact(prefix .. ".size.delta.max.px", ("%.4f"):format(sizeDelta * pixels))
+        t:Fact(prefix .. ".pair.delta.max.px", ("%.4f"):format(pairDelta * pixels))
+        t:Fact(prefix .. ".viewport.outside", outside)
         t:Check(matched and nativeIcons, "matched pairs use identical native spell icon file IDs")
-        t:Check(variants, "each pair used the previous and refined Spellcraft renderer variants")
-        t:Check(geometry, "all socket pairs match their requested logical size and fit the viewport")
+        t:Check(variants, "each pair used the Revision 2 and Revision 3 socket variants")
+        -- The native frame can report a size rounded to the nearest physical pixel.
+        t:Check(sizeDelta * pixels <= .501, "socket size matches the request within half a physical pixel")
+        t:Check(pairDelta * pixels <= .01, "paired socket dimensions match at native scale")
+        t:Check(outside == 0, "all socket specimens fit the viewport")
         if view == "Awakening" then
             t:Fact(prefix .. ".awakening.phases", "0,25,50,75,100")
             t:Check(sweep, "all Awakening specimens assigned their native swipe fixture or endpoint")
@@ -264,7 +282,7 @@ function Review.Build(ctx, parent)
     local rule = C.Divider(ctx, parent)
     rule:SetPoint("TOPLEFT", 0, -31)
     rule:SetPoint("TOPRIGHT", 0, -31)
-    Text(ctx, parent, "Previous Spellcraft on the left · Refined on the right", "supporting", 0, 85, 410)
+    Text(ctx, parent, "Revision 2 on the left · Revision 3 on the right", "supporting", 0, 85, 410)
     local function Set(nextView, nextGround)
         if grids[view] and view ~= nextView then grids[view]:Hide() end
         view, ground = nextView, nextGround

@@ -465,8 +465,8 @@ def settings_contact_sheets(index, originals, facts):
     return sheets, None
 
 
-def design_bundle(run, output, pending=False, quiet=False, image_transform=None):
-    """Package the existing native collector's Design Studio run, including a machine-readable visual index."""
+def design_bundle(run, output, pending=False, quiet=False, image_transform=None, directory=False):
+    """Write the collector's Design Studio evidence and machine-readable visual index."""
     report_path = run / NATIVE_REPORT
     report = report_path.read_text(encoding="utf-8") if report_path.is_file() else ""
     marker = json.loads((run / "capture-start.json").read_text()) if (run / "capture-start.json").is_file() else {}
@@ -537,7 +537,7 @@ def design_bundle(run, output, pending=False, quiet=False, image_transform=None)
     requested = facts.get("capture.requested", [str(expected or 26)])[0]
     coverage = "\n".join(f"- {key.removeprefix('coverage.')} · {', '.join(values)}" for key, values in sorted(facts.items()) if key.startswith("coverage."))
     coverage_note = "\n\n## Pose coverage\n\n" + coverage if (focused_migration or settings_review) and coverage else ""
-    sheets, sheet_note = settings_contact_sheets(index, images, facts) if settings_review and paired else ([], None)
+    sheets, sheet_note = settings_contact_sheets(index, images, facts) if settings_review and paired and not directory else ([], None)
     visual_rows = []
     if sheets:
         visual_rows.append("## Contact sheets\n")
@@ -552,24 +552,52 @@ def design_bundle(run, output, pending=False, quiet=False, image_transform=None)
             visual_rows.append(f"\n## {category.replace('-', ' ').title()}\n")
             seen_category = category
         visual_rows.append(f"- {row['number']:02d} · {row['pose']} · [{row['original']}]({row['file'].replace(' ', '%20')})")
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with ZipFile(output, "x", ZIP_DEFLATED, strict_timestamps=False) as archive:
-        archive.writestr("Start Here.md", "# " + title + "\n\n" + status + "\n\nRead Visual index.md and Diagnostics.json. " + image_note + " " + input_note + "\n")
-        archive.writestr("Diagnostics.json", json.dumps({"schema": 1, "evidence": "native-paired" if paired else "pending-or-unpaired", "expected": expected, "facts": facts, "poses": index,
-            "contact_sheets": [path for path, _ in sheets]}, indent=2))
-        for path, data in sheets: archive.writestr(path, data)
-        archive.writestr("Visual index.md", "# Visual index\n\n" + status + "\n\n" + "\n".join(visual_rows) + "\n")
-        run_summary = next((line for line in report.splitlines() if line.startswith("run: ")), "Native runner result pending.")
-        archive.writestr("Verification report.md", "# Verification\n\n" + status + f"\n\nCaptures: {len(images)}/{requested}.\n\n{run_summary}\n\nThe native report records diagnostics and errors. No simulator screenshots are counted." + coverage_note + "\n")
-        for name in (OFFLINE_LOG, RUNNER_REPORT, "Run Status.md"):
-            path = run / name
-            if path.is_file() and not path.is_symlink(): archive.write(path, name)
-        if report:
-            archive.write(report_path, NATIVE_REPORT)
-        for row, img in zip(index, payloads):
-            archive.write(img, row["file"])
-        if (run / "Capture index.md").is_file():
-            archive.write(run / "Capture index.md", "Collector index.md")
+    diagnostics = "diagnostics/" if directory else ""
+    start_name = "START-HERE.md" if directory else "Start Here.md"
+    run_summary = next((line for line in report.splitlines() if line.startswith("run: ")), "Native runner result pending.")
+    guidance = ("Read the [visual index](Visual%20index.md), [verification report](diagnostics/Verification%20report.md), "
+                "and [manifest](manifest.json). " if directory else "Read Visual index.md and Diagnostics.json. ")
+    entries = {
+        start_name: "# " + title + "\n\n" + status + "\n\n" + guidance + image_note + " " + input_note + "\n",
+        diagnostics + "Diagnostics.json": json.dumps({"schema": 1, "evidence": "native-paired" if paired else "pending-or-unpaired",
+            "expected": expected, "facts": facts, "poses": index, "contact_sheets": [path for path, _ in sheets]}, indent=2),
+        "Visual index.md": "# Visual index\n\n" + status + "\n\n" + "\n".join(visual_rows) + "\n",
+        diagnostics + "Verification report.md": ("# Verification\n\n" + status + f"\n\nCaptures: {len(images)}/{requested}.\n\n{run_summary}\n\n"
+            "The native report records diagnostics and errors. No simulator screenshots are counted." + coverage_note + "\n"),
+    }
+    entries.update(sheets)
+    for name in (OFFLINE_LOG, RUNNER_REPORT, "Run Status.md"):
+        path = run / name
+        if path.is_file() and not path.is_symlink():
+            entries[diagnostics + name] = path
+    if report:
+        entries[diagnostics + NATIVE_REPORT] = report_path
+    entries.update((row["file"], img) for row, img in zip(index, payloads))
+    if (run / "Capture index.md").is_file():
+        if directory:
+            for row in index:
+                collector_index = collector_index.replace(f"(Native%20screenshots/{row['original']})",
+                                                          f"(../{row['file'].replace(' ', '%20')})")
+            entries[diagnostics + "Collector index.md"] = collector_index
+        else:
+            entries["Collector index.md"] = run / "Capture index.md"
+    if directory:
+        output.mkdir(parents=True)
+        for name, value in entries.items():
+            destination = output / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            if isinstance(value, Path):
+                copy2(value, destination)
+            else:
+                destination.write_bytes(value.encode("utf-8") if isinstance(value, str) else value)
+    else:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with ZipFile(output, "x", ZIP_DEFLATED, strict_timestamps=False) as archive:
+            for name, value in entries.items():
+                if isinstance(value, Path):
+                    archive.write(value, name)
+                else:
+                    archive.writestr(name, value)
     if not quiet:
         print(f"Wrote {output}")
 

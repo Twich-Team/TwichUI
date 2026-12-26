@@ -24,10 +24,12 @@ local ART = [[media\design-v1\Light\]]
 C.TRIM_CLEAR = 2 / 64   -- the trims' own clear margin, cut off as on the button
 
 C.TRIM_KINDS = { iron = true, brass = true, minimal = true }
-C.TRIM_VARIANTS = { spellcraft = "Light/Spellcraft/", ["spellcraft-refined"] = "Light/Spellcraft/Refined/" }
+C.TRIM_VARIANTS = { spellcraft = "Light/Spellcraft/", ["spellcraft-refined"] = "Light/Spellcraft/Refined/",
+    ["spellcraft-r3"] = "Light/Spellcraft/R3/" }
 -- How broad the trim's metal is: the same art with its band stretched. grow is how much of a button it then takes.
-C.TRIM_WEIGHTS = { slim = { name = "Slim", grow = 1, suffix = "" }, medium = { name = "Medium", grow = 1.35, suffix = "_m" },
-    broad = { name = "Broad", grow = 1.7, suffix = "_b" } }
+C.TRIM_WEIGHTS = { slim = { name = "Slim", grow = 1, suffix = "" },
+    medium = { name = "Medium", grow = 1.35, r3Grow = 1.215, suffix = "_m" },
+    broad = { name = "Broad", grow = 1.7, r3Grow = 1.445, suffix = "_b" } }
 C.TRIM_WEIGHT_ORDER = { "slim", "medium", "broad" }
 function C.TrimArt(kind, weight, variant, tone)
     local w = C.TRIM_WEIGHTS[weight]

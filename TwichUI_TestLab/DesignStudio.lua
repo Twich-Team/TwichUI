@@ -1406,6 +1406,8 @@ local function RunPoses(t, first, last)
             local version, build = GetBuildInfo()
             t:Fact("client.version", version); t:Fact("client.build", build)
             t:Fact("capture.fixture", "stock bar settings; staged states and native icon IDs")
+            t:Fact("capture.spellcraft.previous", "spellcraft-refined")
+            t:Fact("capture.spellcraft.candidate", "spellcraft-r3")
             t:Fact("capture.gameplay", session.captureGameplay and "live TwichUI bars" or "unavailable; TwichUI action bars must be visible")
         end
         if session.mode=="focused" then
@@ -1585,7 +1587,7 @@ local function RunPoses(t, first, last)
         for role,spec in pairs(D.Tokens.typography) do if type(spec)=="table" then t:Fact("token.font."..role,spec.font); t:Fact("token.size."..role,ctx:Get("typography."..role..".size")) end end
         t:Fact("texture.status.legend","assigned=texture path set; visual check pending")
         local assignedInputs, assignedGlyphs=0,{}
-        local assignedSockets = { previous = 0, refined = 0 }
+        local assignedSockets = { previous = 0, refined = 0, r3 = 0 }
         for key,value in pairs(ctx.assets) do
             local glyph,nominal=key:match("^Editor/(.-)_(%d+)$")
             local socket = key:match("^Light/Spellcraft/(.+)$")
@@ -1595,7 +1597,7 @@ local function RunPoses(t, first, last)
                 assignedGlyphs[glyph]=assignedGlyphs[glyph] or {}
                 assignedGlyphs[glyph][#assignedGlyphs[glyph]+1]=tonumber(nominal)
             elseif socket and socket ~= "Refined/contact_shadow" and value=="assigned; visual check pending" then
-                local version = socket:match("^Refined/") and "refined" or "previous"
+                local version = socket:match("^R3/") and "r3" or socket:match("^Refined/") and "refined" or "previous"
                 assignedSockets[version] = assignedSockets[version] + 1
             else
                 t:Fact("texture."..key,value=="assigned; visual check pending" and "assigned" or ShortAsset(value))

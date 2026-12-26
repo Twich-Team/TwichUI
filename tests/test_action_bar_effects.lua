@@ -199,7 +199,7 @@ R.GameplayLook = { Art = function(_, key, layer)
   return t
 end }
 assert(loadfile(ROOT .. "actionbars/Look.lua"))()
-local function Trimmed(left, size, trim, variant)
+local function Trimmed(left, size, trim, variant, weight)
   local function Texture()
     local t = { SetShown = function() end, SetAllPoints = function() end }
     function t:ClearAllPoints() self.at = {} end
@@ -211,7 +211,9 @@ local function Trimmed(left, size, trim, variant)
   local frame = { icon = Texture(), twichBed = Texture(), twichSocket = Texture() }
   function frame:GetLeft() return left end function frame:GetRight() return left + size end
   function frame:GetBottom() return 10.3 end function frame:GetTop() return 10.3 + size end
-  R.ActionBarLook.Fit(frame, Look(size, trim, "OUTLINE"), variant)
+  local v = Look(size, trim, "OUTLINE")
+  v.trimWeight = weight
+  R.ActionBarLook.Fit(frame, v, variant)
   return left + frame.twichSocket.at.BOTTOMLEFT, left + size + frame.twichSocket.at.TOPRIGHT, frame.twichSocket.cut, frame
 end
 for _, trim in ipairs({ "iron", "brass", "minimal" }) do
@@ -246,6 +248,17 @@ R.ActionBarLook.FitSocket(refined, Look(40, "minimal", "OUTLINE"), "spellcraft")
 Check(not contact.shown and refined.twichSocket.path == candidate.twichSocket.path, "the previous art restores without resetting cooldown")
 R.ActionBarLook.FitSocket(refined, Look(40, "minimal", "OUTLINE"), "spellcraft-refined")
 Check(refined.twichContactShadow == contact and contact.shown, "reapplying the refined art reuses its single shadow")
+R.ActionBarLook.FitSocket(refined, Look(40, "minimal", "OUTLINE"), "spellcraft-r3")
+Check(not contact.shown and refined.twichSocket.path == "Light/Spellcraft/R3/minimal_slim_neutral",
+  "R3 uses its own metal lip while retaining the existing cooldown widget")
+local wideLeft, wideRight, wideUV, wide = Trimmed(100.37, 40, "iron", "spellcraft-refined", "broad")
+local r3Left, r3Right, r3UV, r3 = Trimmed(100.37, 40, "iron", "spellcraft-r3", "broad")
+Check(r3Left == wideLeft and r3Right == wideRight and r3UV[1] == wideUV[1] and r3UV[2] == wideUV[2],
+  "R3 leaves the outside fit and native swipe crop where they were")
+Check(r3.icon.at.TOPLEFT == 4 / ppu and r3.icon.at.TOPLEFT < wide.icon.at.TOPLEFT,
+  "the icon begins just below the contracted R3 metal lip at the actual snapped size")
+Check(r3.twichBed.at.TOPLEFT >= math.ceil(48 * 2.6 / 60) / ppu and not r3.twichContactShadow,
+  "R3 keeps the icon bed inside the miter without a second shadow")
 R.ActionBarLook.Fit(candidate, Look(40, "minimal", "OUTLINE"))
 Check(candidate.twichSocketVariant == nil and candidate.icon.at.TOPLEFT == original.icon.at.TOPLEFT,
   "omitting the variant restores the original geometry")

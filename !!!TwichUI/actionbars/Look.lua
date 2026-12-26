@@ -27,9 +27,9 @@ local BED = 2 / 60   -- the dark bed reaches under the rim this far, so the worl
 local INSET = 4 / 60
 local MINIMAL_INSET = 2.55 / 60  -- the candidate's thinner charcoal cross-section
 local CHAMFER_INSET = 2.6 / 60  -- the corner of a square icon and bed must stay inside the candidate miter
-local function Grow(v)
-    local weight = C.TRIM_WEIGHTS and C.TRIM_WEIGHTS[v.trimWeight]
-    return weight and weight.grow or 1
+local function Grow(v, variant)
+    local weight = C.TRIM_WEIGHTS[v.trimWeight] or C.TRIM_WEIGHTS.slim
+    return variant == "spellcraft-r3" and weight.r3Grow or weight.grow
 end
 local function Inset(v, variant)
     return C.TRIM_VARIANTS[variant] and v.frame == "minimal" and MINIMAL_INSET or INSET
@@ -79,7 +79,9 @@ local function Letter(v, label, design, variant)
     local points, flags, far = Weight(v, label, design)
     local corner = v[label .. "Corner"]
     local side = SIDE[corner]
-    local clear = v.frame == "none" and 2 or math.ceil(v.size * Inset(v, variant) * Grow(v))   -- off the metal, on the icon
+    local inset = Inset(v, variant) * Grow(v, variant)
+    if variant == "spellcraft-r3" then inset = math.max(inset, CHAMFER_INSET) end
+    local clear = v.frame == "none" and 2 or math.ceil(v.size * inset)   -- off the metal, on the icon
     local r, g, b = Rgb(v[label .. "Color"])
     return { font = { font = Face(v, label), size = points, flags = flags }, shadow = far, color = { r, g, b },
         position = { anchor = corner, relAnchor = corner, offsetX = side[1] * clear + v[label .. "X"], offsetY = side[2] * (clear - 1) + v[label .. "Y"] }, justifyH = side[3] }
@@ -189,9 +191,12 @@ local function Trim(texture, frame, key, ppu, art)
     texture:SetTexCoord(CLEAR, 1 - CLEAR, CLEAR, 1 - CLEAR)
     local left, right, bottom, top = frame:GetLeft(), frame:GetRight(), frame:GetBottom(), frame:GetTop()
     if not (left and right and bottom and top) then Over(texture, frame) return end
+    local x1, x2 = D.SnapLength(left, ppu), D.SnapLength(right, ppu)
+    local y1, y2 = D.SnapLength(bottom, ppu), D.SnapLength(top, ppu)
     texture:ClearAllPoints()
-    texture:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", D.SnapLength(left, ppu) - left, D.SnapLength(bottom, ppu) - bottom)
-    texture:SetPoint("TOPRIGHT", frame, "TOPRIGHT", D.SnapLength(right, ppu) - right, D.SnapLength(top, ppu) - top)
+    texture:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", x1 - left, y1 - bottom)
+    texture:SetPoint("TOPRIGHT", frame, "TOPRIGHT", x2 - right, y2 - top)
+    return math.max(x2 - x1, y2 - y1) * ppu
 end
 
 function K.FitSocket(frame, v, variant)
@@ -199,13 +204,23 @@ function K.FitSocket(frame, v, variant)
     local plain = v.frame == "none"
     variant = C.TRIM_VARIANTS[variant] and C.TRIM_KINDS[v.frame] and variant or nil
     frame.twichSocketVariant = variant
-    -- a broader trim is metal all the way in and closes with its own hairline, so the icon starts under that line
-    -- (nearest pixel); rounding up, as for the slim trim, would leave the dark bed showing between them
-    local grow = Grow(v)
-    local width = v.size * Inset(v, variant) * grow * ppu
-    -- Each snapped edge can move by half a physical pixel. Follow that trim so its cut corners stay clear.
-    local corner = variant and math.ceil((v.size * ppu + 1) * CHAMFER_INSET) or 0
-    local inset = plain and 0 or math.max(corner, grow == 1 and math.ceil(width) or math.floor(width + 0.5)) / ppu
+    local socket = frame.twichSocket
+    socket:SetShown(not plain)
+    local pixels, cornerPixels = v.size * ppu, v.size * ppu + 1
+    if not plain then
+        local snapped = Trim(socket, frame, SOCKETS[v.frame], ppu, C.TrimArt(v.frame, v.trimWeight, variant))
+        if variant == "spellcraft-r3" then
+            pixels = snapped and math.floor(snapped + 0.5) or pixels
+            cornerPixels = pixels
+        end
+    end
+    local grow = Grow(v, variant)
+    local rim = pixels * Inset(v, variant) * grow
+    local corner = variant and math.ceil(cornerPixels * CHAMFER_INSET) or 0
+    local edge = grow == 1 and math.ceil(rim) or math.floor(rim + 0.5)
+    -- R3's icon meets the underside of the authored lip. Its snapped corners stay inside the miter.
+    if variant == "spellcraft-r3" then edge = math.floor(rim) end
+    local inset = plain and 0 or math.max(corner, edge) / ppu
     local icon, cut = frame.icon, v.zoom / 100
     local face = variant and frame.twichSocket or frame
     icon:ClearAllPoints()
@@ -213,7 +228,7 @@ function K.FitSocket(frame, v, variant)
     icon:SetPoint("BOTTOMRIGHT", face, "BOTTOMRIGHT", -inset, inset)
     icon:SetTexCoord(cut, 1 - cut, cut, 1 - cut)
     if plain then Over(frame.twichBed, icon) else
-        local under = math.max(corner, math.floor(v.size * BED * grow * ppu)) / ppu
+        local under = math.max(corner, math.floor(pixels * BED * grow)) / ppu
         frame.twichBed:ClearAllPoints()
         frame.twichBed:SetPoint("TOPLEFT", face, "TOPLEFT", under, -under)
         frame.twichBed:SetPoint("BOTTOMRIGHT", face, "BOTTOMRIGHT", -under, under)
@@ -228,11 +243,6 @@ function K.FitSocket(frame, v, variant)
         frame.twichContactShadow:Show()
     elseif frame.twichContactShadow then
         frame.twichContactShadow:Hide()
-    end
-    local socket = frame.twichSocket
-    socket:SetShown(not plain)
-    if not plain then
-        Trim(socket, frame, SOCKETS[v.frame], ppu, C.TrimArt(v.frame, v.trimWeight, variant))
     end
     if frame.CheckedTexture then
         local checked = variant and C.TrimArt(v.frame, v.trimWeight, variant, "forged") or C.TrimArt("active", v.trimWeight)

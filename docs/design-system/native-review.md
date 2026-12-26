@@ -14,7 +14,9 @@ In Forever, use `/reload` to load the deployed development build. Outside combat
 ./tools/package_design_review.py
 ```
 
-The script discovers the latest saved Design Studio report, recovers its marker from the acknowledged capture epochs, matches the original images and creates a uniquely named, verified ZIP in `test-output/design-system/`. It discovers the capture count and revision from the saved report, so the command remains the same as the gallery grows. For focused runs the packager automatically retains the full-resolution original screenshot bytes and uses a `-focused.zip` filename. For complete-gallery runs, review screenshots are resized to 85% of their original dimensions by default using Lanczos resampling and high-quality JPEG without chroma subsampling. Full-HD or smaller captures are retained, and original game screenshots and native diagnostics are untouched. Running again for the same run and image settings verifies and returns the existing ZIP. Use `--originals` for a byte-identical original complete-gallery bundle, or `--scale 75` for a smaller complete-gallery review bundle (the full-HD floor still applies). Focused runs always retain originals. The executable uses `uv` to provide Pillow. If screenshots are newer than the latest saved report, the script stops and asks you to reload and retry, preventing a stale run from being packaged. Avoid unrelated screenshots until the ZIP is created. Use `--wow` for a different Forever installation or `--out` for another output directory.
+The exporter pairs every native image with its acknowledged capture epoch and writes the original bytes, manifest, visual index, and native diagnostics into a timestamped directory on the Windows drive. It updates the review mode's `latest.json` after verifying the complete run. Configure the Windows-mounted root with `--output-dir`, `TUI_REVIEW_DIR`, or `review_dir` in `~/.config/twichui/review.json`, in that precedence order. Use `--wow` for a different Forever installation. Avoid unrelated screenshots until export has finished so the collector can match the run safely.
+
+Use `--format zip --originals` when an archive is specifically needed. The legacy ZIP mode also supports `--scale` for a smaller full-gallery archive. Focused ZIPs retain their original resolution.
 
 ### Optional marked-run collection
 
@@ -39,9 +41,17 @@ The previous v1.1 run was recovered this way after the owner flushed the report.
 
 ### Spellcraft socket refinement
 
-With the TwichUI action bars visible and outside combat, use `/tui dev design` and `/tuilab design capture spellcraft`. The eleven Studio views compare the previous and refined candidates. They cover compact and enlarged textures and five paused Awakening stages. Two additional views compare the same live bars with each candidate, using the current layout and bindings. The sweep restores the original art after the live views. Keep the pointer clear of the bars and let the sweep finish.
+With the TwichUI action bars visible and outside combat, use `/tui dev design` and `/tuilab design capture spellcraft`. The eleven Studio views compare Revision 2 with Revision 3 using matched backgrounds, compact and enlarged textures, and five paused Awakening stages. Two additional views compare the same live bars with each candidate, using the current layout and bindings. The sweep restores the original art after the live views. Keep the pointer clear of the bars and let the sweep finish.
 
-After the completion message, `/reload` and run `./tools/package_design_review.py --originals` from the checkout. The ZIP identifies the revision and includes the full-resolution captures, a pose index, and native diagnostics. For a live cooldown observation, close Studio and use `/tuilab spellcraft watch bar1.1 refined` for an action with its own cooldown. The watch compares the raw native swipe and rim reveal on isolated frames. End the observation with `/tuilab spellcraft stop` and `/reload` to save its report.
+On the 64-pixel texture, the nominal slim, medium, and broad rim widths are 4.00, 4.86, and 5.78 texels for Iron and Brass. Charcoal uses 2.55, 3.10, and 3.68 texels. The renderer crops a two-texel margin on each side, so the nominal physical rim width is the authored width multiplied by the displayed socket width and divided by 60. The capture records actual display scaling and button sizes alongside the artwork.
+
+After the completion message, `/reload`. From the development checkout the exporter can pin the review to the deployed commit.
+
+```sh
+./tools/package_design_review.py --mode spellcraft --revision "$(git rev-parse HEAD)"
+```
+
+The `spellcraft` review directory contains the captures and diagnostics for the matched revision. For a live cooldown observation, close Studio and use `/tuilab spellcraft watch bar1.1 r3` for an action with its own cooldown. The watch compares the native swipe and rim reveal on isolated frames. End it with `/tuilab spellcraft stop` and `/reload` to save its report.
 
 ## Walkthrough and diagnostics
 

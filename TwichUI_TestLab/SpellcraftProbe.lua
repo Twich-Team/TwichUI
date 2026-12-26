@@ -5,8 +5,8 @@ local TL, C, K, B = R.TestLab, R.DesignComponents, R.ActionBarLook, R.ActionButt
 local Probe = {}
 TL.SpellcraftProbe = Probe
 
-local PREVIOUS, REFINED, SIZE = "spellcraft", "spellcraft-refined", 40
-local STYLES = { previous = PREVIOUS, refined = REFINED }
+local PREVIOUS, R3, SIZE = "spellcraft-refined", "spellcraft-r3", 40
+local STYLES = { previous = PREVIOUS, refined = PREVIOUS, r3 = R3 }
 local FIXTURE_ICON = 135846
 local MAX_ROWS, SECONDS = 80, 180
 local EVENTS = { "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "ACTIONBAR_PAGE_CHANGED", "ACTIONBAR_SLOT_CHANGED",
@@ -285,19 +285,28 @@ function Probe.CaptureGameplay(t, first)
     local function Visible()
         return gameplayReview ~= nil and B.live and not InCombatLockdown() and records[1].button:IsVisible()
     end
-    for i, style in ipairs({ "previous", "refined" }) do
+    for i, style in ipairs({ "previous", "r3" }) do
         if not Visible() then Probe.RestoreGameplay(); return false end
         local variant, number = STYLES[style], first + i - 1
         local fact = ("p%02d"):format(number)
         DressGameplay(variant)
         local function BeforeCapture()
-            local matching = 0
+            local matching, measured = 0, {}
             for _, record in ipairs(records) do
                 if record.button.twichSocketVariant == variant then matching = matching + 1 end
+                local width = Plain(record.button:GetWidth(), "number")
+                if width then
+                    local pixels = width * R.DesignTheme.PixelsPerUnit(record.button)
+                    measured[("%.2f→%.2f"):format(width, pixels)] = true
+                end
             end
+            local sizes = {}
+            for size in pairs(measured) do sizes[#sizes + 1] = size end
+            table.sort(sizes)
             t:Fact(fact .. ".evidence", "live TwichUI action bars with current slots and settings")
             t:Fact(fact .. ".variant", variant)
             t:Fact(fact .. ".visible.buttons", matching)
+            t:Fact(fact .. ".socket.widths.logical.to.physical", table.concat(sizes, ","))
             t:Check(matching == #records, "visible live buttons use the expected shared renderer variant")
             t:Check(original and Geometry(VisibleRecords()) == original, "live action button rectangles held fixed")
             return true
@@ -322,7 +331,7 @@ function Probe.Command(input)
         return R.Print("Spellcraft live art: %s", target)
     end
     if command ~= "watch" or (appearance ~= "" and not STYLES[appearance]) then
-        return R.Print("/tuilab spellcraft watch <slot or bar1.1> [refined|previous] · style <refined|previous|off> · status · stop")
+        return R.Print("/tuilab spellcraft watch <slot or bar1.1> [r3|previous] · style <r3|previous|off> · status · stop")
     end
     local slot = target:match("^%d+$") and tonumber(target) or nil
     if slot and (slot < 1 or slot > 180) then slot = nil end
@@ -331,7 +340,7 @@ function Probe.Command(input)
         return R.Print("Choose a numeric action slot or a live TwichUI action button such as bar1.1.")
     end
     if InCombatLockdown() then return R.Print("Start the Spellcraft probe outside combat.") end
-    local variant = STYLES[appearance] or REFINED
+    local variant = STYLES[appearance] or R3
     if not (C_ActionBar and C.TRIM_CLEAR and C.TrimArt("iron", "slim", variant, "warm")) then
         return R.Print("The Spellcraft artwork or action API is unavailable on this build.")
     end

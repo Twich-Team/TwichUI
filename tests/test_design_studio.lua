@@ -80,7 +80,24 @@ for key in pairs(tokens.assets) do
     local f = assert(io.open(path, "rb"), path); local h = f:read(18); f:close()
     Same(h:byte(3), 2, "TGA uncompressed truecolor"); Same(h:byte(17), 32, "TGA 32 bit")
 end
-Same(count, 257, "approved assets, both Spellcraft socket sets and their contact shadow")
+Same(count, 302, "approved assets and the three Spellcraft socket sets")
+for _, material in ipairs({ "iron", "brass", "minimal" }) do
+    for _, weight in ipairs({ "slim", "medium", "broad" }) do
+        local mask
+        for _, tone in ipairs({ "neutral", "bright", "warm", "forged", "cold" }) do
+            local key = "Light/Spellcraft/R3/" .. material .. "_" .. weight .. "_" .. tone
+            local path = D.Asset(key):gsub("^.*media\\", ROOT .. "media/"):gsub("\\", "/")
+            local f = assert(io.open(path, "rb"), path)
+            local bytes = f:read("*a"); f:close()
+            Same(bytes:sub(13, 18), string.char(64, 0, 64, 0, 32, 40), "R3 format and orientation")
+            Same(#bytes, 18 + 64 * 64 * 4, "R3 byte count")
+            local alpha = bytes:sub(19):gsub("...(.)", "%1")
+            Same(alpha:byte(32 * 64 + 33), 0, "R3 keeps the icon aperture transparent")
+            mask = mask or alpha
+            Same(alpha, mask, "Awakening tones have identical coverage")
+        end
+    end
+end
 for key in pairs(tokens.fontFiles) do
     local path = D.Font(key):gsub("^.*media\\", ROOT .. "media/"):gsub("\\", "/")
     local f = assert(io.open(path, "rb"), path); Same(f:read(4), string.char(0, 1, 0, 0), "TrueType header"); f:close()

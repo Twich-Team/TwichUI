@@ -182,7 +182,7 @@
     "simulators": []
   },
   "live-review": {
-    "tests": ["test_testlab.lua", "test_live_review.py"],
+    "tests": ["test_testlab.lua", "test_live_review.py", "test_package_design_review.py"],
     "syntax": ["TwichUI_TestLab/**/*.lua"],
     "dependencies": [],
     "simulators": [{"script": "adventure", "args": ["live-acceptance", "tracker-live-sweep", "navigation-passive"]}]
