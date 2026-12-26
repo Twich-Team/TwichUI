@@ -10,12 +10,12 @@ invisible); `BLEND` pictures cover what is behind them.
 
 | Asset | State | Draw | Size | Colored by | Blend | Sheet | Used by |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `ember` | provisional (`media\echoes\VFXEmber_64.tga`) | one spark or ember: a hot core with a short soft falloff | 64 x 64 | the effect | ADD | none | spark, ready.sparks, ability, coins, orb, progress |
-| `glow` | provisional (`media\echoes\VFXInnerRadiance_128.tga`) | a soft round light, brightest at the middle, fading to nothing | 128 x 128 | the effect | ADD | none | highlight, spark, ready.flare, ability, coins, orb, progress |
-| `ring` | provisional (`media\echoes\VFXHalo_128.tga`) | a thin ring with a soft outer edge and an empty middle | 128 x 128 | the effect | ADD | none | ready.flare, ready.sparks, ability, orb |
-| `smoke` | provisional (`media\echoes\VFXDustCluster_128.tga`) | a soft puff of steam or smoke, no hard edges | 128 x 128 | the effect | BLEND | none | ready.mist |
-| `coin` | provisional (`Interface\MoneyFrame\UI-GoldIcon`) | a gold coin seen face on; with a sheet, one full turn | 64 x 64, or an 8-frame sheet of 64 x 64 (512 x 64) for a real flip | its own colors | BLEND | none | coins |
-| `orb` | missing, draws `glow` | a bright orb with structure inside, for travelling energy | 128 x 128 | the effect | ADD | none | orb |
+| `ember` | candidate (`media\living-forge\ember.tga`) | one spark or ember: a hot core with a short soft falloff | 64 x 64 | the effect | ADD | none | spark, ready.sparks, ability, coins, orb, progress |
+| `glow` | candidate (`media\living-forge\glow.tga`) | a soft round light, brightest at the middle, fading to nothing | 128 x 128 | the effect | ADD | none | highlight, spark, ready.flare, ability, coins, orb, progress |
+| `ring` | candidate (`media\living-forge\ring.tga`) | a thin ring with a soft outer edge and an empty middle | 128 x 128 | the effect | ADD | none | ready.flare, ready.sparks, ability, orb |
+| `smoke` | candidate (`media\living-forge\smoke.tga`) | a soft puff of steam or smoke, no hard edges | 128 x 128 | the effect | BLEND | none | ready.mist |
+| `coin` | candidate (`media\living-forge\coin.tga`) | a gold coin making one full turn | 8 frames of 64 x 64 (512 x 64) | its own colors | BLEND | 8 x 1, 8 frames | coins |
+| `orb` | candidate (`media\living-forge\orb.tga`) | a bright orb with structure inside, for travelling energy | 128 x 128 | the effect | ADD | none | orb |
 
 Already final and not on this list: the button trims and their lit versions (approved).
 
