@@ -56,6 +56,19 @@ do
     Check(an.a and an.locked and an.absent and an.fresh, "undo puts the anchor back and keeps the others")
 end
 
+do
+    local bar, other = "twichui.actionBar2", "other"
+    local barAnchor = { to = "screen:BOTTOM", point = "BOTTOM", rel = "BOTTOM", x = -22, y = 160 }
+    local db = { modules = {}, ui = { unlockAnchors = { [bar] = barAnchor, [other] = barAnchor } } }
+    local U, S = Load(db)
+    assert(loadfile(ROOT .. "actionbars/Config.lua"))()
+    local A = TwichUI.ActionBars
+    Check(A.Arrange("expanded") and S.UndoLabel() == "Expanded", "an arrangement shares Layout Studio's undo")
+    Check(db.ui.unlockAnchors[bar] == nil and db.ui.unlockAnchors[other] == barAnchor, "only the arranged anchor is cleared")
+    Check(S.Undo() and not S.UndoLabel() and not A.CanUndoArrangement(), "the arrangement undo is consumed once")
+    Check(U.Same(db.ui.unlockAnchors[bar], barAnchor) and db.ui.unlockAnchors[other] == barAnchor, "undo restores the prior anchor")
+end
+
 ---------------------------------------------------------------------------
 -- What a shared entry may be
 ---------------------------------------------------------------------------

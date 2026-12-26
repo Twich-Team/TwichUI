@@ -16,6 +16,20 @@ invisible); `BLEND` pictures cover what is behind them.
 | `smoke` | candidate (`media\living-forge\smoke.tga`) | a soft puff of steam or smoke, no hard edges | 128 x 128 | the effect | BLEND | none | ready.mist |
 | `coin` | candidate (`media\living-forge\coin.tga`) | a gold coin making one full turn | 8 frames of 64 x 64 (512 x 64) | its own colors | BLEND | 8 x 1, 8 frames | coins |
 | `orb` | candidate (`media\living-forge\orb.tga`) | a bright orb with structure inside, for travelling energy | 128 x 128 | the effect | ADD | none | orb |
+| `spellcraft.effects.corner_bloom` | candidate (`media\Spellcraft\Imbuement\corner_bloom.tga`) | broad feathered neutral socket illumination | 64 x 64 | the effect | ADD | none | spellcraft.holy, spellcraft.shadow, spellcraft.fire, spellcraft.frost, spellcraft.nature, spellcraft.arcane, spellcraft.blood, spellcraft.poison |
+| `spellcraft.effects.light_core` | candidate (`media\Spellcraft\Imbuement\light_core.tga`) | short hot point and halo | 32 x 32 | the effect | ADD | none | spellcraft.fire, spellcraft.blood |
+| `spellcraft.effects.micro_glint` | candidate (`media\Spellcraft\Imbuement\micro_glint.tga`) | fine transient star highlight | 64 x 64 | the effect | ADD | none | spellcraft.holy, spellcraft.frost, spellcraft.arcane |
+| `spellcraft.effects.light_dust` | candidate (`media\Spellcraft\Imbuement\light_dust.tga`) | small round luminous motes | 32 x 32 | the effect | ADD | none | spellcraft.holy, spellcraft.shadow, spellcraft.frost, spellcraft.nature, spellcraft.arcane, spellcraft.blood, spellcraft.poison |
+| `spellcraft.effects.ember_head` | candidate (`media\Spellcraft\Imbuement\ember_head.tga`) | hot irregular ember and short tail | 32 x 32 | the effect | ADD | none | spellcraft.fire |
+| `spellcraft.effects.ember_streak` | candidate (`media\Spellcraft\Imbuement\ember_streak.tga`) | directional individual spark with tapered tail | 64 x 64 | the effect | ADD | none | spellcraft.fire |
+| `spellcraft.effects.flame_plume` | candidate (`media\Spellcraft\Imbuement\flame_plume.tga`) | soft irregular heat plume | 128 x 128 | the effect | ADD | none | spellcraft.fire |
+| `spellcraft.effects.smoke_wisp_a` | candidate (`media\Spellcraft\Imbuement\smoke_wisp_a.tga`) | feathered translucent advected smoke | 128 x 128 | the effect | BLEND | none | spellcraft.shadow, spellcraft.nature |
+| `spellcraft.effects.smoke_wisp_b` | candidate (`media\Spellcraft\Imbuement\smoke_wisp_b.tga`) | different density silhouette for organic motion | 128 x 128 | the effect | BLEND | none | spellcraft.shadow, spellcraft.poison |
+| `spellcraft.effects.vapor_cloud` | candidate (`media\Spellcraft\Imbuement\vapor_cloud.tga`) | diffuse broken vapor cloud | 128 x 128 | the effect | BLEND | none | spellcraft.blood, spellcraft.poison |
+| `spellcraft.effects.mist_cloud` | candidate (`media\Spellcraft\Imbuement\mist_cloud.tga`) | soft scattered magical illumination | 128 x 128 | the effect | ADD | none | spellcraft.holy, spellcraft.shadow, spellcraft.frost, spellcraft.nature, spellcraft.arcane |
+| `spellcraft.effects.frost_fleck` | candidate (`media\Spellcraft\Imbuement\frost_fleck.tga`) | tiny faceted translucent ice shard | 64 x 64 | the effect | ADD | none | spellcraft.frost |
+| `spellcraft.effects.pollen_mote` | candidate (`media\Spellcraft\Imbuement\pollen_mote.tga`) | organic softly elliptical dust mote | 32 x 32 | the effect | ADD | none | spellcraft.nature |
+| `spellcraft.effects.venom_droplet` | candidate (`media\Spellcraft\Imbuement\venom_droplet.tga`) | tiny translucent specular magical droplet | 64 x 64 | the effect | BLEND | none | spellcraft.poison |
 
 Already final and not on this list: the button trims and their lit versions (approved).
 

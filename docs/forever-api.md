@@ -36,6 +36,8 @@ When you learn something another task will need, add one line here with its evid
   practice:* [lifecycle](lifecycle.md), [recipe](recipes/add-module.md#combat).
 - `ADDON_ACTION_BLOCKED` / `ADDON_ACTION_FORBIDDEN` name the function when this goes wrong. *Source.*
 
+- **Reload UI**. On 2026-12-26, Forever 1.60.1 build 71619 displayed “Interface action failed” after a Test Lab timer called `ReloadUI()` outside combat. The owner confirmed the UI stayed loaded until manual `/reload`. Use a player click or the slash command. The underlying `C_UI.Reload()` declaration does not specify timer eligibility. *In game* (run `d666fbbd101a`) and *source* (`Blizzard_SharedXML/InterfaceUtil.lua`, `UIManagerDocumentation.lua`).
+
 ## Secure actions
 
 - Templates and attribute resolution: `Blizzard_FrameXML/SecureTemplates.lua`. State and attribute drivers and secure
@@ -64,6 +66,12 @@ When you learn something another task will need, add one line here with its evid
   flashes; fixed and confirmed *in game, 2026-12-24*.
 - To draw a countdown without reading it, pass the duration object from `C_Spell.GetSpellCooldownDuration` to the widget.
   Provider to copy or reuse: `!!!TwichUI/timeflow/Provider.lua`. *Source.*
+- A native cooldown can use a custom swipe texture, fixed UV crop and reverse fill. Blizzard's Journeys progress ring
+  uses those controls. `C_ActionBar.GetActionCooldownDuration(slot, true)` supplies an opaque duration for a separate
+  Spellcraft Test Lab probe. The live rim reveal and restricted assignment still need Forever verification. *Source.*
+- The 71619 `ActionButtonTemplate` already defines `chargeCooldown`, inherited by LibActionButton. `SPELL_UPDATE_CHARGES`
+  has no payload and `currentCharges` may be secret. A cooldown widget finishing does not establish that a charge returned.
+  `C_Secrets.ShouldActionCooldownBeSecret(slot)` reports the restriction for a slot. *Source.*
 - Item cooldowns: `C_Item.GetItemCooldown` is not marked secret. *Source;* potions followed *in game, 2026-12-24*.
 
 ## Unit frames and units

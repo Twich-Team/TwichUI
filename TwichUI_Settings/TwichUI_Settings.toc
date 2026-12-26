@@ -131,8 +131,10 @@ center\Healer.lua
 center\CombatDesigns.lua
 center\Auraweave.lua
 center\Timeflow.lua
+center\BindingMap.lua
 center\Bindings.lua
 center\Radial.lua
+center\SpellcraftWorkshop.lua
 center\ActionBars.lua
 center\Canvas.lua
 center\CanvasChrome.lua

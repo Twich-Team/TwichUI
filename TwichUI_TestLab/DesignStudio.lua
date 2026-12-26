@@ -2,10 +2,12 @@
 local R = TwichUI
 local TL = R.TestLab
 local D, C = R.DesignTheme, R.DesignComponents
+local Spellcraft = TL.SpellcraftReview
 local function NewStudio(NAME)
 local Studio = {}
 local review = {}
 local pages = { "Foundations", "Containers", "Controls", "Data Display", "Gameplay Samples", "Motion", "Living Forge", "Living Interface", "Aura Comparison", "Timeflow", "Living Pilot", "Interaction", "Media & Color", "Editor Patterns", "Layout Lab", "Diagnostics" }
+if Spellcraft then table.insert(pages, 6, "Spellcraft") end
 local builders, built, nav, resetPaths = {}, {}, {}, {}
 local ctx, root, scroll, content, compare, navScroll, navBody, feedback, exportPanel, exportText
 local footer, lower, title, subtitle
@@ -566,6 +568,17 @@ builders["Gameplay Samples"] = function(p)
     return 1570
 end
 
+if Spellcraft then
+    function builders.Spellcraft(p)
+        if not Spellcraft.Available() then
+            Info(p, Spellcraft.Unavailable, 0)
+            return 48
+        end
+        review.spellcraft = Spellcraft.Build(ctx, p)
+        return p:GetHeight()
+    end
+end
+
 function builders.Motion(p)
     Heading(p, "Immediate response and brief settling", 0)
     Info(p, "Press and hover quickly. The sample value changes as soon as an action is accepted.", 41)
@@ -942,6 +955,10 @@ function Studio.ReviewPose(pose)
     Studio.Page(pose.page)
     local grid = review.grid
     local details, animated
+    if pose.spellcraft then
+        local fixture = review.spellcraft(pose.spellcraft, pose.ground, pose)
+        return root, built[pose.page], fixture, scroll
+    end
     if pose.expansion then
         details=TL.DesignExpansion.Pose(review,pose,scroll)
         return root,built[pose.page],details and details[1],scroll,details
@@ -1206,7 +1223,38 @@ local focusedPoses = {
     FocusedPose("media-artwork-tooltip",{id="media-artwork-tooltip-edge",edge=true,query="shield"}),
     FocusedPose("range-upper-hover"), FocusedPose("color-picker-open"), FocusedPose("color-picker-expanded"), FocusedPose("color-picker-repositioned"),
 }
-function Studio.CapturePoseCount(mode) return mode=="focused" and #focusedPoses or #poses end
+local function CapturePlan(mode, selection)
+    if mode == "spellcraft" and Spellcraft then
+        if selection == "elemental" then return Spellcraft.elementalPoses, mode end
+        if selection == "acceptance" then return Spellcraft.acceptancePoses, mode end
+        return selection == "iron" and Spellcraft.ironPoses or Spellcraft.poses, mode
+    end
+    if mode == "focused" then return focusedPoses, mode end
+    return poses, "full"
+end
+local function GameplayCount(mode, selection)
+    local probe = TL.SpellcraftProbe
+    if mode ~= "spellcraft" or not probe then return 0 end
+    if selection == "acceptance" then return probe.CurrentButton() and 1 or 0 end
+    if probe.CanCaptureGameplay() then return 2 end
+    if selection == "elemental" and probe.CurrentButton() then return 1 end
+    return 0
+end
+local function CaptureWorkshop(mode, load)
+    if mode ~= "spellcraft" then return false end
+    local launcher = R.SettingsLauncher
+    if load and launcher and not R.SettingsCenter then launcher.Load() end
+    local center = R.SettingsCenter
+    return center and center.SpellcraftWorkshop and not center.IsShown()
+        and (not R.SettingsUI or not R.SettingsUI.IsShown())
+end
+function Studio.CapturePoseCount(mode, selection)
+    if mode == "spellcraft" and (not Spellcraft or not Spellcraft.Available()) then return 0 end
+    local plan, selected = CapturePlan(mode, selection)
+    local gameplay = GameplayCount(selected, selection)
+    if selection == "iron" and gameplay == 0 then return 0 end
+    return #plan + gameplay + (selection ~= "iron" and selection ~= "acceptance" and CaptureWorkshop(selected) and 2 or 0)
+end
 
 local function Rect(frame)
     if not frame or not frame.GetRect then return "unavailable" end
@@ -1347,6 +1395,7 @@ local function PoseProbe(pose,frame,host,component,viewport,samples)
     local function Ready(overlay)
         if not Visible() or CaptureStudio.Stats().active~=0 then return false end
         if pose.page=="Data Display" then return TableReady(component,pose) end
+        if pose.spellcraft then return C.InScrollViewport(component, true) == true end
         if not overlay then return true end
         local d=Details(component)
         if pose.tooltip then return d.tooltipShown==true and d.tooltipAnchorVisible==true and d.tooltipEntry==d.chosen end
@@ -1366,6 +1415,37 @@ local function PoseProbe(pose,frame,host,component,viewport,samples)
     end
     return Visible,Signature,Ready
 end
+
+local function WorkshopPose(t, index, charge)
+    local center = R.SettingsCenter
+    local original, privacy = center.Selected(), center.reviewPrivacy
+    center.reviewPrivacy = true
+    session.closeWorkshop = function()
+        center.Close()
+        center.RestoreReviewRoute(original)
+        center.reviewPrivacy = privacy
+    end
+    center.Open("actionBars")
+    local workspace = center.Workspace()
+    if not (workspace and workspace.SelectCombatTab) then
+        t:Check(false, "Spellcraft Workshop workspace could be mounted")
+        return false
+    end
+    workspace:SelectCombatTab("spellcraft")
+    local face
+    if workspace.ReviewSpellcraft then
+        if charge then
+            face = workspace:ReviewSpellcraft("charges", nil, { count = 2, from = 1, phase = .24 })
+        else
+            face = workspace:ReviewSpellcraft("idle", "fire", nil, { time = R.Spellcraft.ByID.fire.peak, intensity = 1 })
+        end
+    end
+    local function Visible() return face and face:IsVisible() and not InCombatLockdown() end
+    local key = ("p%02d"):format(index)
+    t:Fact(key .. ".evidence", charge and "Workshop held charge return" or "Workshop held Fire peak")
+    return TL.Live.Capture(t, index, charge and "spellcraft-workshop-rekindle" or "spellcraft-workshop-fire", nil, Visible, true, nil, key,
+        { seconds = .45, frames = 3, signature = function() return Rect(face) end, ready = Visible, report = true }) ~= false
+end
 local function RunPoses(t, first, last)
     if not session then t:Skip("Start with /tuilab design capture") end
     if first == 1 then
@@ -1375,7 +1455,32 @@ local function RunPoses(t, first, last)
         t:Fact("source.revision", (metadata and metadata("TwichUI_TestLab","X-TwichUI-Revision")) or "unavailable")
         t:Fact("logical.width",UIParent:GetWidth()); t:Fact("logical.height",UIParent:GetHeight()); t:Fact("effective.scale",UIParent:GetEffectiveScale())
         if GetPhysicalScreenSize then local w,h=GetPhysicalScreenSize(); t:Fact("physical.width",w); t:Fact("physical.height",h) end
-        t:Fact("capture.mode",session.mode); t:Fact("capture.expected",#session.poses); Memory(t,"before")
+        t:Fact("capture.mode",session.mode); t:Fact("capture.expected",session.expected); Memory(t,"before")
+        if session.mode == "spellcraft" then
+            local version, build = GetBuildInfo()
+            t:Fact("client.version", version); t:Fact("client.build", build)
+            t:Fact("capture.fixture", "stock bar settings; staged states and native icon IDs")
+            if session.selection == "elemental" or session.selection == "acceptance" then
+                t:Fact("capture.spellcraft.previous", "2b6dab761811 accents")
+                t:Fact("capture.spellcraft.candidate", "Elemental Release · distributed socket light")
+                t:Fact("capture.spellcraft.socket", R.ActionBarLook.DefaultSocketVariant)
+                local order, durations = {}, {}
+                for i, choice in ipairs(R.Spellcraft.Recipes) do
+                    order[i], durations[i] = choice.id, ("%.0f"):format(choice.duration * 1000)
+                end
+                t:Fact("capture.spellcraft.order", table.concat(order, ","))
+                t:Fact("capture.spellcraft.duration.ms", table.concat(durations, ","))
+            else
+                t:Fact("capture.spellcraft.previous", "spellcraft-refined")
+                t:Fact("capture.spellcraft.candidate", "spellcraft-r3")
+            end
+            t:Fact("capture.spellcraft.selection", session.selection or "full")
+            t:Fact("capture.gameplay", session.gameplay == 2 and "live resting Dark Iron bars"
+                or session.gameplay == 1 and "live current bar only" or "unavailable; show resting Dark Iron bars")
+            if session.selection ~= "iron" and session.selection ~= "acceptance" then
+                t:Fact("capture.workshop", session.captureWorkshop and "native Settings Center with isolated preview" or "unavailable; close Settings before capture")
+            end
+        end
         if session.mode=="focused" then
             t:Fact("prepare.fields","status,elapsed.ms,frames,changes,stable.frames")
             t:Fact("settle.fields","status,elapsed.ms,frames,changes,stable.frames")
@@ -1433,6 +1538,8 @@ local function RunPoses(t, first, last)
                 if left and bottom then picker:SetPosition(left,bottom) end
             end
         end
+        -- Hold after layout but before capture settles so newly loaded textures have time to draw.
+        if pose.effectPhase then component:HoldImbuement(pose.effectPhase, pose.schoolOffset) end
         -- Sample genuine playback immediately before the native screenshot call. The shared
         -- capture interval elapses first; no deterministic texture rotation is applied here.
         local function BeforeCapture()
@@ -1485,7 +1592,10 @@ local function RunPoses(t, first, last)
                     if right and headerRight then t:Fact(pose.id..".column."..j..".right.delta",string.format("%.1f",right-headerRight)) end
                 end
             end
-            if animated then
+            if pose.effectPhase then
+                t:Fact(factPrefix .. ".imbuement.mode", pose.effectPhase == "before" and "2b6dab761811 reference"
+                    or "isolated production recipes")
+            elseif animated then
                 local active={}
                 for _,loader in ipairs(animated) do
                     if loader:IsVisible() and InViewport(loader,viewport)~=false then
@@ -1532,13 +1642,28 @@ local function RunPoses(t, first, last)
             if pose.id=="gameplay-states" then selectedFields=socketStateField end
             if pose.id=="editor-rule-undo" or pose.id=="editor-rule-match" then selectedFields=ruleUndoField end
             if pose.id:match("^editor%-progress%-") then selectedFields=progressField end
+            if pose.spellcraft then component:CheckFixture(t, factPrefix) end
             SpecimenDetails(t,i,samples,viewport,selectedFields)
             return true, stableBefore
         end
         if TL.Live.Capture(t,i,pose.id,nil,visible,true,BeforeCapture,factPrefix,
-            {seconds=settleSeconds,frames=3,timeout=3,signature=signature,ready=function() return ready(true) end,report=session.mode=="focused"})==false then return end
+            {seconds=settleSeconds,frames=3,timeout=3,signature=signature,ready=function() return ready(true) end,report=session.mode~="full"})==false then return end
     end
     if last == #session.poses then
+        if session.gameplay > 0 then
+            CaptureStudio.Close()
+            local probe = TL.SpellcraftProbe
+            local capture = session.gameplay == 2 and probe.CaptureGameplay or probe.CaptureCurrent
+            if capture(t, last + 1) == false then return end
+        end
+        if session.captureWorkshop then
+            CaptureStudio.Close()
+            for offset = 1, 0, -1 do
+                if not WorkshopPose(t, session.expected - offset, offset == 1) then return end
+                session.closeWorkshop()
+                session.closeWorkshop = nil
+            end
+        end
         local ctx=CaptureStudio.Context()
         t:Fact("pose.setup.max.ms",string.format("%.2f",session.maxSetupMs)); t:Fact("pose.setup.max.pose",session.maxSetupPose)
         t:Fact("layout.scan.max.wall.ms",string.format("%.2f",session.maxLayoutMs)); t:Fact("layout.scan.max.pose",session.maxLayoutPose)
@@ -1548,13 +1673,18 @@ local function RunPoses(t, first, last)
         for role,spec in pairs(D.Tokens.typography) do if type(spec)=="table" then t:Fact("token.font."..role,spec.font); t:Fact("token.size."..role,ctx:Get("typography."..role..".size")) end end
         t:Fact("texture.status.legend","assigned=texture path set; visual check pending")
         local assignedInputs, assignedGlyphs=0,{}
+        local assignedSockets = { previous = 0, refined = 0, r3 = 0 }
         for key,value in pairs(ctx.assets) do
             local glyph,nominal=key:match("^Editor/(.-)_(%d+)$")
+            local socket = key:match("^Light/Spellcraft/(.+)$")
             if key:match("^Controls/text_field") and value=="assigned; visual check pending" then
                 assignedInputs=assignedInputs+1
             elseif glyph and value=="assigned; visual check pending" then
                 assignedGlyphs[glyph]=assignedGlyphs[glyph] or {}
                 assignedGlyphs[glyph][#assignedGlyphs[glyph]+1]=tonumber(nominal)
+            elseif socket and socket ~= "Refined/contact_shadow" and value=="assigned; visual check pending" then
+                local version = socket:match("^R3/") and "r3" or socket:match("^Refined/") and "refined" or "previous"
+                assignedSockets[version] = assignedSockets[version] + 1
             else
                 t:Fact("texture."..key,value=="assigned; visual check pending" and "assigned" or ShortAsset(value))
             end
@@ -1563,6 +1693,9 @@ local function RunPoses(t, first, last)
         for glyph,sizes in pairs(assignedGlyphs) do
             table.sort(sizes)
             t:Fact("texture.Editor/"..glyph..".assigned",table.concat(sizes,","))
+        end
+        for version, count in pairs(assignedSockets) do
+            if count > 0 then t:Fact("texture.spellcraft." .. version .. ".assigned.count", count) end
         end
         for role,row in pairs(ctx:FontAudit()) do
             t:Fact("font."..role..".requested",row.requested:match("[^/\\]+$")); t:Fact("font."..role..".exact",row.assigned); t:Fact("font."..role..".fallback",row.locale); t:Fact("font."..role..".mismatch",row.failed)
@@ -1578,6 +1711,18 @@ local function RunPoses(t, first, last)
         CaptureStudio.Close(); local closed=CaptureStudio.Stats(); t:Check(closed.active==0 and not closed.listening,"review settled on close")
         CaptureStudio.Show(); CaptureStudio.Close(); local repeated=CaptureStudio.Stats(); t:Check(repeated.frames==initial.frames,"review frame reuse")
         t:Fact("factory.frames",initial.frames); t:Fact("cached.pages",initial.pages); t:Fact("closed.animations",closed.active); t:Fact("closed.listeners",closed.listening); local activeLoading=0; for _,g in ipairs(ctx.loadingGroups or {}) do if g:IsPlaying() then activeLoading=activeLoading+1 end end; t:Fact("closed.loading.animations",activeLoading); t:Check(activeLoading==0,"loading groups stop when closed"); Memory(t,"closed")
+        if session.selection == "elemental" or session.selection == "acceptance" then
+            local effects = R.Experience.Effects
+            local pool, held = effects.Stats(), 0
+            effects.Each(function(handle)
+                if handle.still and handle.opts.preview and handle.recipe:match("^spellcraft%.") then held = held + 1 end
+            end)
+            t:Fact("closed.imbuement.held", held)
+            for _, key in ipairs({ "made", "inUse", "free", "peak", "budget", "misses" }) do
+                t:Fact("closed.pool." .. key, pool[key])
+            end
+            t:Check(held == 0, "held Spellcraft poses released")
+        end
         TL.Live.Diagnostics(t)
     end
 end
@@ -1593,29 +1738,67 @@ if D and C and TL.Category and TL.Live then
     TL.Case{ id="design-studio.editors",cat="design-studio",class="owned",budget=60,run=function(t) RunPoses(t,91,#poses) end }
     TL.Case{ id="design-studio.focused-table",cat="design-studio",class="owned",budget=60,run=function(t) RunPoses(t,1,8) end }
     TL.Case{ id="design-studio.focused-overlays",cat="design-studio",class="owned",budget=60,run=function(t) RunPoses(t,9,#focusedPoses) end }
+    if Spellcraft then
+        TL.Case{ id="design-studio.spellcraft",cat="design-studio",class="owned",budget=65,
+            run=function(t) RunPoses(t,1,session and #session.poses or #Spellcraft.poses) end }
+    end
 end
-function Studio.Capture(mode)
-    if not D or not C or session or TL.Runner.Active() or not TL.Live.Begin("DESIGN") then
+function Studio.Capture(mode, selection)
+    if mode == "spellcraft" and (not Spellcraft or not Spellcraft.Available()) then
+        R.Print(Spellcraft and Spellcraft.Unavailable or "Spellcraft review is unavailable in this build.")
+        return false
+    end
+    if not D or not C or session or TL.Runner.Active() or InCombatLockdown() then
+        R.Print("Start Design Studio capture outside combat with no active Lab run."); return false
+    end
+    local plan
+    plan, mode = CapturePlan(mode, selection)
+    if TL.SpellcraftProbe and TL.SpellcraftProbe.Active() then
+        R.Print("Finish the live probe with /tuilab spellcraft stop before starting capture.")
+        return false
+    end
+    local gameplay = GameplayCount(mode, selection)
+    if selection == "iron" and gameplay == 0 then
+        R.Print("Show a TwichUI action bar with Dark Iron selected and let one button rest before starting the comparison.")
+        return false
+    end
+    if not TL.Live.Begin("DESIGN") then
         R.Print("Start Design Studio capture outside combat with no active Lab run."); return false
     end
     local normal = Studio.Frame()
-    mode=mode=="focused" and "focused" or "full"
-    local plan=mode=="focused" and focusedPoses or poses
-    R.Print("Design Studio "..mode.." capture starting ("..#plan.." screenshots). After the completion message, use /reload or log out to save matching diagnostics. Keep the mouse outside the gallery.")
-    session={ normal=normal, alpha=normal and normal:GetAlpha(), mode=mode, poses=plan }
+    local workshop = selection ~= "iron" and selection ~= "acceptance" and CaptureWorkshop(mode, true)
+    local expected = #plan + gameplay + (workshop and 2 or 0)
+    R.Print("Design Studio "..mode.." capture starting ("..expected.." screenshots). Use /tuilab autoreload cancel to stay after capture. Keep the mouse outside the gallery.")
+    session={ normal=normal, alpha=normal and normal:GetAlpha(), mode=mode, selection=selection, poses=plan, expected=expected,
+        gameplay=gameplay, captureWorkshop=workshop }
     if normal and normal:IsShown() then normal:SetAlpha(0) end
     -- The ordinary studio remains in place. The review is a separate top-level overlay.
     -- Keep the pointer outside the review during the sweep; rendered hover/press poses exercise owned handlers only.
     local function Done(summary)
-        CaptureStudio.ResetReview(); CaptureStudio.Close(); TL.Live.End()
+        local clean = true
+        local function Restore(fn, ...)
+            local ok, err = pcall(fn, ...)
+            if not ok then
+                clean = false
+                if R.Fault then R.Fault("Design Studio capture cleanup", err) end
+            end
+        end
+        if session.gameplay == 2 then Restore(TL.SpellcraftProbe.RestoreGameplay) end
+        if session.closeWorkshop then Restore(session.closeWorkshop) end
+        Restore(CaptureStudio.ResetReview)
+        Restore(CaptureStudio.Close)
         local saved=session; session=nil
-        if summary then TL.Live.Finish(summary) end
-        if saved.normal then saved.normal:SetAlpha(saved.alpha) end
-        R.Print("Design Studio capture ended. Now use /reload or log out to save the native report. The existing screenshots can be collected again with those diagnostics.")
+        if saved.normal then Restore(saved.normal.SetAlpha, saved.normal, saved.alpha) end
+        local run = TL.Live.End()
+        if run then run.cleanupFailed = not clean end
+        if summary then TL.Live.Finish(summary, run) end
     end
     local cases={}
     for _,case in ipairs(TL.Select({["design-studio"]=true})) do
-        if (case.id:find("design-studio.focused-",1,true)==1)==(mode=="focused") then cases[#cases+1]=case end
+        local caseMode = "full"
+        if case.id == "design-studio.spellcraft" then caseMode = "spellcraft"
+        elseif case.id:find("design-studio.focused-", 1, true) == 1 then caseMode = "focused" end
+        if caseMode == mode then cases[#cases + 1] = case end
     end
     local ok=TL.Runner.Start(cases,{cats={"design-studio"},onDone=Done})
     if not ok then Done() end

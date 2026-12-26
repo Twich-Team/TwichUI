@@ -96,7 +96,10 @@ local function Finish(reason)
     RN.last = s.summary
     if s.onDone then
         local ok, err = pcall(s.onDone, s.summary)
-        if not ok then RN.callbackError = tostring(err) end
+        if not ok then
+            RN.callbackError = tostring(err)
+            if TL.Live and TL.Live.CleanupError then TL.Live.CleanupError(s.summary) end
+        end
     end
 end
 
@@ -326,6 +329,7 @@ function RN.Start(list, opts)
     if state then return false, "running" end
     if type(list) ~= "table" or #list == 0 then return false, "empty" end
     if InCombat() then return false, "combat" end
+    if TL.Live and TL.Live.CancelCountdown then TL.Live.CancelCountdown("Another test started.") end
     frame = frame or CreateFrame("Frame")
     frame:SetScript("OnEvent", OnEvent)
     local clock = opts.clock or Clock

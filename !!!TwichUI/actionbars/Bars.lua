@@ -156,7 +156,8 @@ local function LayoutBar(id)
             RegisterStateDriver(header, "page", pages)
         end
     end
-    local key, count, name = K.Text(v)
+    local variant = not bar.kind and (K.LiveSocketVariant or K.DefaultSocketVariant) or nil
+    local key, count, name = K.Text(v, variant)
     local look = { empties = v.empties, flyout = Flyout(id, v), key = key, count = count, name = name, keyShow = v.keyShow,
         nameShow = v.nameShow, tooltip = v.tooltip, range = v.range, numbers = K.Numbers(v) }
     local locked = GetCVarBool("lockActionBars")
@@ -182,7 +183,7 @@ local function LayoutBar(id)
             end
             button.Count:SetAlpha(v.countShow and 1 or 0)
         end
-        K.Fit(button, v)
+        K.Fit(button, v, variant)
     end
     if bar.kind then
         M.Update(bar.kind)

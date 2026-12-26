@@ -99,7 +99,7 @@ local IMAGE_ONLY = { ["Background tiling"] = true, ["Background tile size"] = tr
   -- only while a card (not the shared look) is being edited in the notification appearance page
   ["Give this card its own look"] = true, ["Reset this card"] = true,
   ["Position on the frame"] = true,   -- only while the party sprite sits on the frame
-  ["Opacity while resting (%)"] = true }   -- only while an action bar is "living" (the fade choices here are "mouse")
+  ["Quiet opacity (%)"] = true, ["Living role"] = true }   -- only while an action bar is "living"
 local RECOVERY_ONLY = { ["Recover saved profile"] = true, ["EllesmereUI's layout"] = true }   -- (the second: only with EllesmereUI there)
 assert(R.TargetArt.Get("style") == "modern", "modern portrait frames are the default")
 R.TargetArt.Set("style", "legacy") -- these checks include the preserved legacy customization controls
@@ -108,6 +108,10 @@ R.EchoesConfig.Set("textCustomColor", true); R.EchoesConfig.Set("textShadow", tr
 for key, value in pairs({ fade = "mouse", perLine = 6, plate = "panel", frame = "brass", proc = "pixel", procTint = "color" }) do
   assert(R.ActionBars.Set("bar1", key, value), "action bar " .. key)
 end
+local livingRole = K.rowsById[R.ActionBarSettings.Id("livingRole")]
+assert(livingRole and not livingRole:Shown(), "living role is hidden for mouse fade")
+assert(R.ActionBars.Set("bar1", "fade", "living") and livingRole:Shown(), "living role is visible for living fade")
+assert(R.ActionBars.Set("bar1", "fade", "mouse"))
 -- Auraweave folds away what the chosen look and switches do not use.
 R.AuraweaveConfig.Set("palette", "custom"); R.AuraweaveConfig.Set("playerEnabled", true); R.AuraweaveConfig.Set("playerHarmful", true)
 local aura = R.AuraweaveSettings

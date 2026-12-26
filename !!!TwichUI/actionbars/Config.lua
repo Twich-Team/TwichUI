@@ -76,6 +76,7 @@ local S = {
     fade = One("never", { "never", "mouse", "combat", "living" }, true),   -- when it dims to restOpacity
     restOpacity = Range(0, 0, 90, true),
     quietOpacity = Range(35, 0, 90, true),            -- "living": how faint a bar gets while resting
+    livingRole = One("standard", { "standard", "utility", "combat" }, true),
     fadeWait = One("short", { "short", "medium", "long" }, true),   -- how long it stays after the pointer left
     fadeSpeed = One("soft", { "quick", "soft", "slow" }, true),
     tooltip = One("always", { "always", "peace", "never" }, true),
@@ -108,6 +109,8 @@ local S = {
     readySound = { default = "none", text = true, shared = true },
     light = Flag(true, true),                         -- the rim lights under the pointer, on a press, when ready
     cooldownLight = Flag(true, true),                 -- the border goes cold on cooldown and warms before ready
+    cooldownAwakening = Flag(false, true),             -- native perimeter presentation where the duration can be assigned safely
+    chargeEmbers = Flag(false, true),                  -- one pip per readable charge on a spell
     readyAccent = One("none", { "none", "flare", "sparks", "mist" }, true),   -- thrown off the border when ready
     press = One("soft", { "none", "soft", "strong" }, true),
     hover = One("soft", { "none", "soft", "bright" }, true),
@@ -157,6 +160,11 @@ end
 
 local function Ui()
     return type(TwichUIDB) == "table" and type(TwichUIDB.ui) == "table" and TwichUIDB.ui or nil
+end
+local GEOMETRY = { size = true, spacing = true, buttons = true, perLine = true }
+local function RelatedPositions(id)
+    local ui = Ui()
+    return A.byId[id] and not A.byId[id].kind and ui and ui.actionBarArrangement ~= nil
 end
 local function Saved(field, id)
     local ui = Ui()
@@ -223,7 +231,7 @@ function A.Set(id, key, value)
     local saved = Store("actionBars", id)
     if not saved then return false end
     if value == A.Default(id, key) then saved[key] = nil else saved[key] = value end
-    A.Notify("config", id ~= A.SHARED and id or nil)
+    A.Notify("config", id ~= A.SHARED and not (GEOMETRY[key] and RelatedPositions(id)) and id or nil)
     return true
 end
 
@@ -239,7 +247,7 @@ function A.UseShared(id)
     local saved = A.byId[id] and Saved("actionBars", id)
     if not saved or A.Overrides(id) == 0 then return false end
     for key in pairs(saved) do if S[key] and S[key].shared then saved[key] = nil end end
-    A.Notify("config", id)
+    A.Notify("config", not RelatedPositions(id) and id or nil)
     return true
 end
 -- Puts every bar, or one, back to how it shipped. Places are Unlock Mode's.
@@ -247,7 +255,7 @@ function A.Reset(id)
     local ui = Ui()
     if not (ui and type(ui.actionBars) == "table") then return end
     if id then ui.actionBars[id] = nil else ui.actionBars = nil end
-    A.Notify("config", id ~= A.SHARED and id or nil)
+    A.Notify("config", id ~= A.SHARED and not RelatedPositions(id) and id or nil)
 end
 
 -- The Design Studio's action button trims (Components.lua: C.Socket), as one choice for every bar. A bar's own trim stays.
@@ -283,41 +291,100 @@ function A.ApplyStyle(id)
     return false
 end
 
--- Ready-made arrangements: which bars are on and how each is set out. They go back to their usual places. Stance and pet
--- bars are left as they are; actions and keys never change.
-local ALONG, UP = { perLine = 12 }, { perLine = 1 }
+-- Arrangements place existing action pages. The newer presets keep a responsive base position for
+-- each row or wing. A place set in Unlock Mode takes priority over that base.
+local ROW = { perLine = 12, show = "always", fade = "never" }
+local UTILITY = { perLine = 6, show = "always", fade = "living", livingRole = "utility" }
+local COMBAT = { perLine = 6, show = "always", fade = "living", livingRole = "combat" }
+local COLUMN = { perLine = 1, show = "always", fade = "living", livingRole = "combat" }
 A.ARRANGEMENTS = {
     { id = "game", name = "As in the game", note = "The bars you turned on in the game's own options.", bars = nil },
     { id = "minimal", name = "One bar", note = "The main bar alone, low in the middle.", bars = {} },
-    { id = "compact", name = "Compact", note = "Two rows, low in the middle.", bars = { bar2 = ALONG } },
-    { id = "expanded", name = "Expanded", note = "Three rows in the middle and two bars on the right.", bars = { bar2 = ALONG, bar3 = ALONG, bar4 = UP, bar5 = UP } },
+    { id = "compact", name = "Compact", note = "Two centered rows.", rows = { "bar1", "bar2" }, bars = { bar1 = ROW, bar2 = ROW } },
+    { id = "expanded", name = "Expanded", note = "Two centered rows with a wing on each side.", rows = { "bar1", "bar2" },
+        left = "bar4", right = "bar5", bars = { bar1 = ROW, bar2 = ROW, bar4 = UTILITY, bar5 = COMBAT } },
+    { id = "stacked", name = "Stacked", note = "Three centered rows.", rows = { "bar1", "bar2", "bar3" },
+        bars = { bar1 = ROW, bar2 = ROW, bar3 = ROW } },
+    { id = "hybrid", name = "Hybrid", note = "Three centered rows, a wing and a vertical bar.", rows = { "bar1", "bar2", "bar3" },
+        left = "bar4", right = "bar5", bars = { bar1 = ROW, bar2 = ROW, bar3 = ROW, bar4 = UTILITY, bar5 = COLUMN } },
 }
+
+local function Arrangement(id)
+    for _, plan in ipairs(A.ARRANGEMENTS) do if plan.id == id then return plan end end
+end
+local function ActiveArrangement()
+    local ui = Ui()
+    return ui and Arrangement(ui.actionBarArrangement) or nil
+end
+local function PlanEnabled(plan, id)
+    if plan.bars then return plan.bars[id] and "on" or "off" end
+    return A.byId[id].toggle and "game" or "off"
+end
+
 function A.ArrangementInUse()
+    local active = ActiveArrangement()
     for _, plan in ipairs(A.ARRANGEMENTS) do
-        local same = true
+        local same = not plan.rows or plan == active
         for i = 2, 10 do
-            local wanted = A.Get("bar" .. i, "enabled")
-            local expect = plan.bars and (plan.bars["bar" .. i] and "on" or "off") or i <= 8 and "game" or "off"
-            same = same and wanted == expect
+            local id = "bar" .. i
+            same = same and A.Get(id, "enabled") == PlanEnabled(plan, id)
+        end
+        for id, shape in pairs(plan.bars or {}) do
+            for key, expected in pairs(shape) do same = same and A.Get(id, key) == expected end
         end
         if same then return plan.id end
     end
 end
+
+function A.IsPrimary(id)
+    local plan = ActiveArrangement()
+    return id == "bar1" or id == "bar2" and plan and plan.rows ~= nil
+end
+
+local function ArrangementBlocked()
+    if InCombatLockdown and InCombatLockdown() then return "combat" end
+    if R.Unlock and R.Unlock.Active and R.Unlock.Active() then return "editing" end
+    if not Ui() then return "unavailable" end
+end
+
 function A.Arrange(id)
-    local plan
-    for _, one in ipairs(A.ARRANGEMENTS) do if one.id == id then plan = one end end
+    local blocked = ArrangementBlocked()
+    if blocked then return false, blocked end
+    local plan = Arrangement(id)
+    if not plan then return false, "invalid" end
     local ui = Ui()
-    if not (plan and ui) then return false end
+    local snapshot = { arrangement = ui.actionBarArrangement, bars = {} }
+    local anchors = R.Unlock and R.Unlock.SavedAnchors and R.Unlock.SavedAnchors() or {}
     Together(function()
+        ui.actionBarArrangement = plan.rows and id or nil
         for i = 1, 10 do
-            local bar = "bar" .. i
+            local bar, anchorId = "bar" .. i, "twichui.actionBar" .. i
             local shape = plan.bars and plan.bars[bar]
-            if i > 1 then A.Set(bar, "enabled", plan.bars and (shape and "on" or "off") or i <= 8 and "game" or "off") end
-            if shape then for key, value in pairs(shape) do A.Set(bar, key, value) end end
-            if type(ui.actionBarPositions) == "table" then ui.actionBarPositions[bar] = nil end
+            local before = { settings = {} }
+            snapshot.bars[bar] = before
+            local function Change(key, value)
+                before.settings[key] = A.Own(bar, key) or false
+                A.Set(bar, key, value)
+            end
+            if i > 1 then Change("enabled", PlanEnabled(plan, bar)) end
+            for key, value in pairs(shape or {}) do Change(key, value) end
+            if i == 1 or shape or not plan.bars then
+                before.moved, before.anchor = true, anchors[anchorId]
+                local place = Saved("actionBarPositions", bar)
+                if place then before.position = { x = place.x, y = place.y } end
+                if type(ui.actionBarPositions) == "table" then ui.actionBarPositions[bar] = nil end
+                if type(ui.unlockAnchors) == "table" then ui.unlockAnchors[anchorId] = nil end
+            end
         end
+        ui.unlockUndo = { kind = "actionBars", label = plan.name, data = snapshot }
     end)
     return true
+end
+
+function A.CanUndoArrangement()
+    local ui = Ui()
+    local record = ui and ui.unlockUndo
+    return type(record) == "table" and record.kind == "actionBars"
 end
 
 -- Every setting of a bar as it stands: what the geometry, the renderer and the previews work from.
@@ -355,8 +422,7 @@ local STACK = { bar1 = 0, bar2 = 1, bar3 = 2, bar6 = 3, bar7 = 4, bar8 = 5, bar9
 local SIDE = { bar4 = 0, bar5 = 1 }                                                                  -- columns from its right edge
 local BOTTOM_GAP, SIDE_GAP = 96, 8   -- above the micro menu, the bags and the experience bars; nothing beside the right edge
 
-function A.DefaultPosition(id)
-    local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+local function StandardPosition(id, w, h)
     local size, gap = S.size.default, S.spacing.default
     local step = size + gap
     if SIDE[id] then return math.floor(w / 2 - SIDE_GAP - size / 2 - SIDE[id] * step), 0 end
@@ -368,7 +434,117 @@ function A.DefaultPosition(id)
     return math.floor(id == "stance" and -across or across), math.floor(base)
 end
 
+-- Each core row has its own center. The wings use the two-row footprint, irrespective of the
+-- wings' presence. On a narrow screen a wing that wouldn't fit alongside sits above the stack.
+local function ArrangementPositions(plan, sw, sh, values)
+    local places = {}
+    if not (plan and plan.rows) then return places end
+    local function Shape(id)
+        local v = values and values[id] or { buttons = A.Get(id, "buttons"), perLine = A.Get(id, "perLine"),
+            size = A.Get(id, "size"), spacing = A.Get(id, "spacing") }
+        local width, height = A.Footprint(v)
+        return width, height, v.spacing
+    end
+    local base = -sh / 2 + BOTTOM_GAP
+    local nextBottom, lastGap, halfCore = base, 0, 0
+    for i, id in ipairs(plan.rows) do
+        local width, height, gap = Shape(id)
+        if i <= 2 then halfCore = math.max(halfCore, width / 2) end
+        if i > 1 then nextBottom = nextBottom + math.max(lastGap, gap) end
+        places[id] = { 0, math.floor(nextBottom + height / 2 + 0.5) }
+        nextBottom, lastGap = nextBottom + height, gap
+    end
+    local overflow = nextBottom + SIDE_GAP * 2
+    local function Wing(id, side)
+        if not id then return end
+        local width, height = Shape(id)
+        local x, bottom = halfCore + SIDE_GAP * 2 + width / 2, base
+        local screenLimit = math.max(0, sw / 2 - SIDE_GAP - width / 2)
+        if x > screenLimit then
+            x, bottom = screenLimit, overflow
+            overflow = bottom + height + SIDE_GAP
+        end
+        places[id] = { side * math.floor(x), math.floor(bottom + height / 2 + 0.5) }
+    end
+    Wing(plan.left, -1)
+    Wing(plan.right, 1)
+    return places
+end
+
+function A.DefaultPosition(id)
+    local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+    local plan = ActiveArrangement()
+    local place = plan and plan.rows and plan.bars[id] and ArrangementPositions(plan, w, h)[id]
+    if place then return place[1], place[2] end
+    return StandardPosition(id, w, h)
+end
+
+function A.ArrangementPreview(plan, sw, sh)
+    sw, sh = sw or UIParent:GetWidth(), sh or UIParent:GetHeight()
+    local values = {}
+    for i = 1, 10 do
+        local id = "bar" .. i
+        local enabled = PlanEnabled(plan, id)
+        local bar = A.byId[id]
+        if i == 1 or enabled == "on" or (enabled == "game" and type(GetActionBarToggles) == "function"
+            and select(bar.toggle, GetActionBarToggles())) then
+            local v = A.Values(id)
+            for key, value in pairs(plan.bars and plan.bars[id] or {}) do v[key] = value end
+            values[id] = v
+        end
+    end
+    local places, out = ArrangementPositions(plan, sw, sh, values), {}
+    for i = 1, 10 do
+        local id = "bar" .. i
+        local v = values[id]
+        if v then
+            local x, y = StandardPosition(id, sw, sh)
+            if places[id] then x, y = unpack(places[id]) end
+            local width, height = A.Footprint(v)
+            out[#out + 1] = { id = id, x = x, y = y, width = width, height = height, values = v }
+        end
+    end
+    return out
+end
+
 local function Offset(n) return type(n) == "number" and n == n and n > -5000 and n < 5000 end
+
+local ARRANGEMENT_SETTINGS = { enabled = true, perLine = true, show = true, fade = true, livingRole = true }
+function A.RestoreArrangement(snapshot)
+    local blocked = ArrangementBlocked()
+    if blocked then return false, blocked end
+    if type(snapshot) ~= "table" or type(snapshot.bars) ~= "table" then return false, "invalid" end
+    local ui = Ui()
+    local plan = Arrangement(snapshot.arrangement)
+    local unlock = R.Unlock
+    Together(function()
+        ui.actionBarArrangement = plan and plan.rows and plan.id or nil
+        for i = 1, 10 do
+            local id, before = "bar" .. i, snapshot.bars["bar" .. i]
+            if type(before) == "table" and type(before.settings) == "table" then
+                for key, value in pairs(before.settings) do
+                    if ARRANGEMENT_SETTINGS[key] and (value == false or A.Valid(key, value, id)) then
+                        Store("actionBars", id)[key] = value ~= false and value or nil
+                    end
+                end
+                if before.moved == true then
+                    local p = before.position
+                    if type(p) == "table" and Offset(p.x) and Offset(p.y) then
+                        local saved = Store("actionBarPositions", id)
+                        saved.x, saved.y = p.x, p.y
+                    elseif type(ui.actionBarPositions) == "table" then ui.actionBarPositions[id] = nil end
+                    local anchorId = "twichui.actionBar" .. i
+                    local anchor = before.anchor
+                    if unlock and unlock.ValidAnchor and unlock.ValidAnchor(anchor) then
+                        if type(ui.unlockAnchors) ~= "table" then ui.unlockAnchors = {} end
+                        if not unlock.Cycles(ui.unlockAnchors, anchorId, anchor.to) then ui.unlockAnchors[anchorId] = unlock.Copy(anchor) end
+                    elseif type(ui.unlockAnchors) == "table" then ui.unlockAnchors[anchorId] = nil end
+                end
+            end
+        end
+    end)
+    return true
+end
 
 function A.Position(id)
     local p = Saved("actionBarPositions", id)

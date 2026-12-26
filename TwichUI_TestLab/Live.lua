@@ -169,6 +169,7 @@ function Live.Settle(t, options)
 end
 
 function Live.Capture(t, number, label, truncated, visible, measure, beforeCapture, factPrefix, options)
+    active.attempts = active.attempts + 1
     options = options or {}
     local factKey = factPrefix or label
     local caption = ("TWICHUI %s %02d · %s"):format(active.prefix, number, label)
@@ -245,6 +246,9 @@ function Live.Capture(t, number, label, truncated, visible, measure, beforeCaptu
     else t:Fact(factKey .. ".capture", status) end
     if status == "success" then
         if measure and not factPrefix then t:Fact(factKey .. ".capture.ack.ms", ("%.2f"):format((active.lastCapture - started) * 1000)) end
+        active.acknowledged = active.acknowledged + 1
+        active.pairs[("capture.pose.%02d"):format(number)] = label:gsub("[%c|]", " "):sub(1, 60)
+        active.pairs[("capture.epoch.%02d"):format(number)] = tostring(requestedAt)
         t:Fact(("capture.pose.%02d"):format(number), label)
         t:Fact(("capture.epoch.%02d"):format(number), requestedAt)
     end
@@ -254,6 +258,8 @@ end
 
 function Live.Diagnostics(t)
     if not active then t:Skip("No live capture is active.") end
+    active.diagnosed = active.acknowledged
+    t:Fact("capture.autoreload", active.explicit and active.reload and "confirmation" or "off")
     if active.settleCount then
         t:Fact("capture.settle.count", active.settleCount)
         t:Fact("capture.settle.timeout", active.settleTimeouts or 0)
@@ -271,8 +277,174 @@ function Live.Diagnostics(t)
     end
 end
 
+-- Only an explicit automated sweep can opt into reload. Nothing about a
+-- pending countdown is stored in SavedVariables or reconstructed at login.
+local hexBytes={}; for byte=0,255 do hexBytes[string.char(byte)]=("%02x"):format(byte) end
+local enabled, requested, pending = true, false, nil
+local function Say(message) TwichUI.Print("%s", message) end
+local function Manual(reason)
+    Say("UI reload skipped. " .. reason .. " Use /reload when safe to save available diagnostics.")
+end
+
+function Live.Request(start, ...)
+    requested = true
+    local ok, result = pcall(start, ...)
+    requested = false
+    if not ok then
+        if active and not TL.Runner.Active() then Live.End() end
+        Manual("Capture could not start.")
+        error(result, 0)
+    end
+    return result
+end
+
+local RELOAD_DIALOG = "TWICHUI_TESTLAB_CAPTURE_SAVED"
+local function Disarm()
+    local current = pending
+    pending = nil
+    if current.timer then current.timer:Cancel() end
+    if current.prompt then StaticPopup_Hide(RELOAD_DIALOG) end
+    observer:UnregisterAllEvents()
+    observer:SetScript("OnEvent", nil)
+end
+
+function Live.CancelCountdown(reason)
+    if not pending then return end
+    Disarm()
+    Manual(reason)
+end
+
+local function ReloadCommand(value)
+    if value == "off" or value == "on" then
+        enabled = value == "on"
+        if not enabled then
+            if active then active.reload = false end
+            Live.CancelCountdown("Disabled for this session.")
+        end
+    elseif value == "cancel" then
+        if pending then Live.CancelCountdown("Countdown cancelled.")
+        elseif active then active.reload = false; Say("This sweep will finish without reloading.")
+        else Say("No reload is pending.") end
+        return
+    elseif value ~= "" and value ~= "status" then
+        Say("Use /tuilab autoreload on, off, status or cancel.")
+        return
+    end
+    Say("Automatic reload prompt for screenshot sweeps is " .. (enabled and "on" or "off") .. " for this session.")
+end
+
+local function Unsafe(ticket)
+    if InCombatLockdown() then return "Combat started." end
+    if active or TL.Runner.Active() then return "Another test started." end
+    if TwichUI.DiagnosticsKit and TwichUI.DiagnosticsKit.State and TwichUI.DiagnosticsKit.State() ~= "stopped" then
+        return "A diagnostic recording is active or finishing."
+    end
+    if TL.SpellcraftProbe and TL.SpellcraftProbe.Active and TL.SpellcraftProbe.Active() then return "Stop the live probe first." end
+    local db = TwichUITestLabEvidenceDB
+    if db ~= ticket.db or db.schema ~= 2 or not db.reports or db.reports[1] ~= ticket.row
+        or ticket.row.reportHex ~= ticket.hex then return "The saved report changed." end
+    if type(ReloadUI) ~= "function" or not (C_Timer and C_Timer.NewTimer) then return "Reload is unavailable." end
+end
+
+-- Record the outcome in the specific finalized report. A logout event inside
+-- ReloadUI proves the boundary came from this call. An event after it returns
+-- has no source payload and must be reported as correlation only.
+local function InvokeClientReloadUI(ticket)
+    local calling, watch, done = true, nil, false
+    local receiptFrame = CreateFrame("Frame")
+    local function Receipt(status)
+        if TwichUITestLabEvidenceDB ~= ticket.db or ticket.db.reports[1] ~= ticket.row then return end
+        local line = "\nreload-receipt: " .. status .. "\n"
+        if #ticket.hex / 2 + #line <= TL.Report.MAX_BYTES then
+            ticket.row.reportHex = ticket.hex .. line:gsub(".", hexBytes)
+        end
+    end
+    local function FinishReceipt(status, reason)
+        if done then return end
+        done = true
+        if watch then watch:Cancel() end
+        receiptFrame:UnregisterAllEvents()
+        receiptFrame:SetScript("OnEvent", nil)
+        Receipt(status)
+        if reason then Manual(reason) end
+    end
+    Receipt("confirmation-invoked")
+    receiptFrame:SetScript("OnEvent", function(_, event, addon)
+        if event == "PLAYER_LOGOUT" then
+            FinishReceipt(calling and "logout-during-confirmed-call" or "logout-after-confirmed-call")
+        elseif event == "PLAYER_REGEN_DISABLED" then
+            FinishReceipt("combat-after-call", "Combat started.")
+        elseif type(addon) == "string" and (not issecretvalue or not issecretvalue(addon))
+            and (addon == "!!!TwichUI" or addon:match("^TwichUI_")) then
+            FinishReceipt("client-blocked", "The client reported a blocked action.")
+        end
+    end)
+    receiptFrame:RegisterEvent("PLAYER_LOGOUT")
+    receiptFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
+    receiptFrame:RegisterEvent("ADDON_ACTION_BLOCKED")
+    receiptFrame:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+    watch = C_Timer.NewTimer(5, function()
+        FinishReceipt("client-stayed-running", "The client did not reload.")
+    end)
+    ReloadUI()
+    calling = false
+end
+
+-- Forever 71619 rejected ReloadUI from a timer, even outside combat.
+-- The countdown may open a prompt. Only the player's click invokes ReloadUI.
+local function OfferPrompt(ticket)
+    local interact = TwichUI.Interact
+    if not (interact and interact.Confirm and StaticPopup_Hide) then
+        Live.CancelCountdown("Reload prompt unavailable.")
+        return
+    end
+    local function Accept()
+        if pending ~= ticket then return end
+        ticket.prompt = nil
+        local reason = Unsafe(ticket)
+        if reason then Live.CancelCountdown(reason); return end
+        Disarm()
+        InvokeClientReloadUI(ticket)
+    end
+    local function Decline()
+        if pending ~= ticket then return end
+        ticket.prompt = nil
+        Live.CancelCountdown("Staying in this session.")
+    end
+    local ok, popup = pcall(interact.Confirm, RELOAD_DIALOG,
+        "Capture complete. Reload the UI to save the matching diagnostics for export?", Accept,
+        { accept = "Reload UI", cancel = "Stay", onCancel = Decline })
+    if ok and popup then ticket.prompt = true else Live.CancelCountdown("Reload prompt unavailable.") end
+end
+
+local function Countdown(ticket)
+    if pending ~= ticket or ticket.prompt then return end
+    local reason = Unsafe(ticket)
+    if reason then Live.CancelCountdown(reason); return end
+    if ticket.seconds == 0 then
+        ticket.timer = nil
+        OfferPrompt(ticket)
+        return
+    end
+    Say(("Reload prompt in %d… /tuilab autoreload cancel to stay."):format(ticket.seconds))
+    ticket.seconds = ticket.seconds - 1
+    ticket.timer = C_Timer.NewTimer(1, function() Countdown(ticket) end)
+end
+
+local function StartCountdown(db, row, hex)
+    local ticket = { db = db, row = row, hex = hex, seconds = 3 }
+    pending = ticket
+    observer:SetScript("OnEvent", function(_, event)
+        Live.CancelCountdown(event == "PLAYER_REGEN_DISABLED" and "Combat started." or "Leaving the world.")
+    end)
+    observer:RegisterEvent("PLAYER_REGEN_DISABLED")
+    observer:RegisterEvent("PLAYER_LEAVING_WORLD")
+    Countdown(ticket)
+end
+
 function Live.Begin(prefix)
     if active or InCombatLockdown() or type(Screenshot) ~= "function" then return false end
+    Live.CancelCountdown("Another capture started.")
     local lab = TwichUI.DevLab and TwichUI.DevLab.Window and TwichUI.DevLab.Window.Frame and TwichUI.DevLab.Window.Frame()
     if lab and lab:IsShown() then lab:Hide(); aside = lab end
     observer = observer or CreateFrame("Frame")
@@ -282,11 +454,13 @@ function Live.Begin(prefix)
                 active.lastCapture = TL.Runner.Now()
                 active.capture = event == "SCREENSHOT_SUCCEEDED" and "success" or "failed"
             end
+        elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_LEAVING_WORLD" then
+            if active then active.interrupted = true end
         elseif active and (name == "!!!TwichUI" or type(name) == "string" and name:find("^TwichUI_")) then
             active.blocked = active.blocked + 1
         end
     end)
-    for _, event in ipairs({ "SCREENSHOT_SUCCEEDED", "SCREENSHOT_FAILED", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
+    for _, event in ipairs({ "SCREENSHOT_SUCCEEDED", "SCREENSHOT_FAILED", "PLAYER_REGEN_DISABLED", "PLAYER_LEAVING_WORLD", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
         observer:RegisterEvent(event)
     end
     if not badge then
@@ -299,23 +473,26 @@ function Live.Begin(prefix)
         badge.text:SetPoint("CENTER")
         badge:Hide()
     end
-    active = { prefix = prefix, blocked = 0, errors = ErrorCount(), noted = setmetatable({}, { __mode = "k" }) }
+    active = { prefix = prefix, explicit = requested and prefix ~= "POINTER", reload = enabled,
+        attempts = 0, acknowledged = 0, pairs = {}, blocked = 0, errors = ErrorCount(), noted = setmetatable({}, { __mode = "k" }) }
     -- errors from before this run are not this run's
     pcall(function() for _, err in ipairs(BugGrabber:GetDB() or {}) do active.noted[err] = tonumber(err.counter) or 1 end end)
     return true
 end
 
 function Live.End()
+    local run = active
+    if run then run.obstructed = Live.Obstruction() end
     if badge then badge:Hide() end
-    if observer then observer:UnregisterAllEvents() end
+    if observer then observer:UnregisterAllEvents(); observer:SetScript("OnEvent", nil) end
     active = nil
     if aside then aside:Show(); aside = nil end
+    return run
 end
 
 -- WoW flushes this separate, development-only scratch variable on normal logout or reload.
 -- Hex makes the bounded report readable by the local collector without evaluating a Lua file.
 local MAX_REPORTS = 4
-local hexBytes={}; for byte=0,255 do hexBytes[string.char(byte)]=("%02x"):format(byte) end
 function Live.Export(summary, report)
     if type(report) ~= "string" or #report > TL.Report.MAX_BYTES then return end
     local suite = table.concat(summary.cats or {}, ","):gsub("[^%w_,%.%-]", "_"):sub(1, 100)
@@ -347,15 +524,83 @@ function Live.Export(summary, report)
         end
     end
     TwichUITestLabEvidenceDB = { schema = 2, reports = reports }
+    return true, TwichUITestLabEvidenceDB
 end
 
 ---------------------------------------------------------------------------
 -- Screenshot captures: what a capture does when it ends, and the list the Developer Lab offers.
 ---------------------------------------------------------------------------
--- A finished capture writes its evidence, and tells the Developer Lab when it started the capture.
-function Live.Finish(summary)
-    if TL.Report and TL.Report.Build then Live.Export(summary, TL.Report.Build(summary)) end
-    if Live.listener then Live.listener(summary) end
+-- Pair each acknowledged request with its pose and epoch in this run's
+-- results. A partial report is still useful for diagnosis, but cannot reload.
+local function Complete(run, summary, report)
+    if summary.ended ~= "complete" or #summary.results == 0 or run.capture or run.blocked > 0
+        or run.attempts == 0 or run.acknowledged ~= run.attempts or run.diagnosed ~= run.attempts
+        or run.interrupted or run.obstructed or run.cleanupFailed or type(report) ~= "string"
+        or not report:match("^TWICHUI%-TESTLAB REPORT schema %d+\n")
+        or not report:find(" | ended: complete\n", 1, true)
+        or report:find("\n%.%.%. %(cut at %d+ bytes%)") then return false end
+    local facts = report:match("\nfacts: ([^\n]+)")
+    if not facts or not facts:find("blocked.twichui=0", 1, true) then return false end
+    for number = 1, run.attempts do
+        if not run.pairs[("capture.pose.%02d"):format(number)] or not run.pairs[("capture.epoch.%02d"):format(number)] then return false end
+    end
+    local matched, expected = 0, nil
+    for _, result in ipairs(summary.results) do
+        if result.status ~= "pass" then return false end
+        for _, fact in ipairs(result.facts or {}) do
+            local key, value = fact[1], fact[2]
+            if key == "capture.expected" then
+                if expected or not tonumber(value) then return false end
+                expected = tonumber(value)
+            elseif key:match("^capture%.pose%.%d+$") or key:match("^capture%.epoch%.%d+$") then
+                if run.pairs[key] ~= value or not facts:find(key .. "=" .. value, 1, true) then return false end
+                run.pairs[key] = nil
+                matched = matched + 1
+            end
+        end
+    end
+    return matched == run.attempts * 2 and (not expected or expected == run.attempts)
+end
+
+function Live.Finish(summary, run)
+    local ok, report = pcall(TL.Report.Build, summary)
+    local written, saved, db
+    if ok and run and run.explicit and type(report) == "string" then
+        report = report .. "\ncapture-finalized: pending"
+    end
+    if ok then written, saved, db = pcall(Live.Export, summary, report) end
+    local row = db and db.reports[1]
+    local hex = row and row.reportHex
+    local notified = true
+    if Live.listener then notified = pcall(Live.listener, summary) end
+    if not run or not run.explicit then return end
+    run.explicit = nil
+    if run.interrupted or summary.ended == "combat" then
+        Manual("Combat or a world transition interrupted capture.")
+        return
+    end
+    if not written or not saved or not row or not notified or not Complete(run, summary, report) then
+        Manual("Capture, cleanup or report incomplete (" .. tostring(summary.ended) .. ").")
+        return
+    end
+    local finalized = report:gsub("capture%-finalized: pending$", "capture-finalized: complete")
+    if #finalized + 80 > TL.Report.MAX_BYTES or TwichUITestLabEvidenceDB ~= db
+        or db.reports[1] ~= row or row.reportHex ~= hex then
+        Manual("The final report could not be sealed.")
+        return
+    end
+    hex = finalized:gsub(".", hexBytes)
+    row.reportHex = hex
+    Say(("Capture complete. %d screenshots acknowledged and report ready."):format(run.acknowledged))
+    if run.reload and enabled then StartCountdown(db, row, hex) else Manual("Disabled for this sweep.") end
+end
+
+-- A feature's own teardown may throw before handing the run back.
+function Live.CleanupError(summary)
+    if not active then return end
+    local run = Live.End()
+    run.cleanupFailed = true
+    Live.Finish(summary, run)
 end
 
 local function Call(module, fn, ...)
@@ -377,6 +622,11 @@ Live.captures = {
         about = "Every Design Studio pose. Keep the mouse outside the gallery.", start = function() Call("DesignStudio", "Capture") end },
     { id = "design-focused", label = "Design Studio focused capture", command = "design capture focused",
         about = "The focused Design Studio poses.", start = function() Call("DesignStudio", "Capture", "focused") end },
+    { id = "spellcraft-settings", label = "Spellcraft and Key Bindings settings", command = "design capture spellcraft settings",
+        about = "Photographs Action Bars and Key Bindings using read-only settings and action fixtures.",
+        start = function() Call("BindingSettingsReview", "Start") end },
+    { id = "design-spellcraft", label = "Spellcraft socket comparison", command = "design capture spellcraft",
+        about = "Socket relief and Awakening comparisons, with live gameplay bars when available.", start = function() Call("DesignStudio", "Capture", "spellcraft") end },
     { id = "hover", label = "Pointer observation", command = "modern hover",
         about = "Waits for you: move the pointer as the prompt asks.", start = function() Call("NativeHover", "Start") end },
     { id = "auction-inputs", label = "Auction House input states", command = "modern inputs",
@@ -406,30 +656,43 @@ if not SlashCmdList then return end
 SlashCmdList["TWICHUILAB"] = function(arg)
     local surface,phase=(arg or ""):match("^modern capture (%a+)%s*(%a*)$")
     local migration,batch=(arg or ""):match("^migration capture%s*(%a*)%s*(%d?)$")
+    local spellcraft = arg == "spellcraft" and "" or (arg or ""):match("^spellcraft%s+(.+)$")
     if migration and batch~="" then migration=migration..batch end
-    if migration and TL.MigrationReview then TL.MigrationReview.Start(migration)
-    elseif surface and TL.Modernization then TL.Modernization.Start(surface,phase)
+    local reload = (arg or ""):match("^autoreload%s*(%a*)$")
+    if reload then ReloadCommand(reload)
+    elseif spellcraft and TL.SpellcraftProbe then TL.SpellcraftProbe.Command(spellcraft)
+    elseif migration and TL.MigrationReview then Live.Request(TL.MigrationReview.Start, migration)
+    elseif surface and TL.Modernization then Live.Request(TL.Modernization.Start, surface,phase)
     elseif arg=="modern inputs" and TL.NativeHover then TL.NativeHover.Start("auction-inputs")
     elseif arg=="design inputs" and TL.NativeHover then TL.NativeHover.Start("studio-inputs")
     elseif arg=="modern hover" and TL.NativeHover then TL.NativeHover.Start()
     elseif arg=="modern hover stop" and TL.NativeHover then TL.NativeHover.Stop()
     elseif arg == "modern stop" then TL.Runner.Stop("user")
+    elseif arg == "design capture spellcraft settings stop" then TL.Runner.Stop("user")
     elseif arg == "design stop" and TL.DesignStudio then TL.DesignStudio.StopCapture()
-    elseif arg == "design capture focused" and TL.DesignStudio then TL.DesignStudio.Capture("focused")
-    elseif arg == "design capture" and TL.DesignStudio then TL.DesignStudio.Capture()
+    elseif arg == "design capture spellcraft settings" and TL.BindingSettingsReview then Live.Request(TL.BindingSettingsReview.Start)
+    elseif arg == "design capture spellcraft" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "spellcraft")
+    elseif arg == "design capture spellcraft acceptance" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "spellcraft", "acceptance")
+    elseif arg == "design capture spellcraft elemental" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "spellcraft", "elemental")
+    elseif arg == "design capture spellcraft iron" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "spellcraft", "iron")
+    elseif arg == "design spellcraft" and TL.DesignStudio then
+        TL.DesignStudio.Show()
+        TL.DesignStudio.Page("Spellcraft")
+    elseif arg == "design capture focused" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "focused")
+    elseif arg == "design capture" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture)
     elseif arg == "design" and TL.DesignStudio then
         TL.DesignStudio.Show()
-    elseif arg == "acceptance" and TL.Adventure then TL.Adventure.StartAcceptance()
+    elseif arg == "acceptance" and TL.Adventure then Live.Request(TL.Adventure.StartAcceptance)
     elseif arg == "acceptance stop" and TL.Adventure and TL.Adventure.AcceptanceActive() then TL.Runner.Stop("user")
-    elseif arg == "adventure" and TL.Adventure then TL.Adventure.Start()
+    elseif arg == "adventure" and TL.Adventure then Live.Request(TL.Adventure.Start)
     elseif arg == "adventure stop" and TL.Adventure and TL.Adventure.Active() then TL.Runner.Stop("user")
-    elseif arg == "tracker designer" and TL.Adventure then TL.Adventure.StartDesigner()
+    elseif arg == "tracker designer" and TL.Adventure then Live.Request(TL.Adventure.StartDesigner)
     elseif arg == "tracker designer stop" and TL.Adventure and TL.Adventure.DesignerActive() then TL.Runner.Stop("user")
-    elseif arg == "tracker" and TL.Adventure then TL.Adventure.StartTracker()
+    elseif arg == "tracker" and TL.Adventure then Live.Request(TL.Adventure.StartTracker)
     elseif arg == "tracker stop" and TL.Adventure and TL.Adventure.TrackerActive() then TL.Runner.Stop("user")
-    elseif arg == "navigation" and TL.Adventure then TL.Adventure.StartNavigation()
+    elseif arg == "navigation" and TL.Adventure then Live.Request(TL.Adventure.StartNavigation)
     elseif arg == "navigation stop" and TL.Adventure and TL.Adventure.NavigationActive() then TL.Runner.Stop("user")
-    elseif arg == "atlas" and TL.Cartography then TL.Cartography.Start()
+    elseif arg == "atlas" and TL.Cartography then Live.Request(TL.Cartography.Start)
     elseif arg == "atlas stop" and TL.Cartography and TL.Cartography.Active() then TL.Runner.Stop("user")
     elseif not (R.OpenDeveloperLab and R.OpenDeveloperLab("")) then
         R.Print("The Developer Lab is not installed.")

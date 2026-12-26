@@ -21,6 +21,12 @@ P.LIVING = {
     { name = "Resting", match = "all", conditions = { Cond("resting") }, level = "quiet" },
     { name = "Exploring", match = "all", conditions = { Cond("resting", true) }, level = "calm" },
 }
+-- Utility bars stay at full strength in town and exploration. These are the same player
+-- conditions as living bars, with a quieter target during a pull or instance.
+P.UTILITY = {
+    { name = "Combat or instance", match = "any", conditions = { Cond("combat"), Cond("dungeon"), Cond("raid") },
+        level = "calm" },
+}
 
 local results = {}
 function P.Matches(rule, facts)
@@ -54,9 +60,14 @@ function P.Alpha(policy, live)
         return math.min(full, policy.rest), "resting"
     end
     local facts = live.facts or {}
-    if live.combat then return full, "combat" end
-    if facts.target then return full, "target" end
+    if policy.rules ~= P.UTILITY then
+        if live.combat then return full, "combat" end
+        if facts.target then return full, "target" end
+    end
     if facts.vehicle then return full, "vehicle" end   -- its actions are the only way to play it
+    if policy.rules == P.UTILITY and facts.place == "other" then
+        return Level("calm", policy), P.UTILITY[1].name
+    end
     for _, rule in ipairs(policy.rules or P.LIVING) do
         if P.Matches(rule, facts) then return Level(rule.level, policy), rule.name end
     end

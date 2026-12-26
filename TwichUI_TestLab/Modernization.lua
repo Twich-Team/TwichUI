@@ -734,9 +734,9 @@ function M.Start(surface,phase)
     local function Done(summary)
         local clean,why=pcall(EndAuction)
         if not clean and R.Fault then R.Fault("auction visual review cleanup",why) end
-        TL.Live.End(); session=nil
-        if summary then TL.Live.Finish(summary) end
-        R.Print("Production capture ended. Use /reload, then package the latest run.")
+        local run = TL.Live.End(); session=nil
+        if run then run.cleanupFailed = not clean end
+        if summary then TL.Live.Finish(summary, run) end
     end
     local ok=TL.Runner.Start(TL.SelectCase and TL.SelectCase("visual-modernization.current",{["visual-modernization"]=true}) or TL.Select({["visual-modernization"]=true}),{cats={"visual-modernization"},onDone=Done})
     if not ok then Done() end

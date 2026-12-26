@@ -16,6 +16,7 @@ local CHOICES = {
         { "group", "In a group" }, { "never", "Never (keys still work)" } },
     fade = { { "never", "Never" }, { "mouse", "Unless the pointer is on it" }, { "combat", "Out of combat, unless the pointer is on it" },
         { "living", "Living: by where you are" } },
+    livingRole = { { "standard", "Standard" }, { "utility", "Utility" }, { "combat", "Combat" } },
     fadeWait = { { "short", "At once" }, { "medium", "After a second" }, { "long", "After three seconds" } },
     fadeSpeed = { { "quick", "Quickly" }, { "soft", "Softly" }, { "slow", "Slowly" } },
     layer = { { "low", "Below most things" }, { "medium", "As usual" }, { "high", "Above most things" } },
@@ -125,7 +126,9 @@ local function Build()
     Row("whole", "fade", "Dim it", "A dimmed bar comes back when the pointer reaches it. Its keys always work.", "When it shows")
     Row("whole", "restOpacity", "Opacity while dimmed (%)", "0 makes it invisible until it is needed.", "When it shows",
         function() return Get("fade") == "mouse" or Get("fade") == "combat" end)
-    Row("whole", "quietOpacity", "Opacity while resting (%)", "A living bar is whole in a fight, in a dungeon, with a target and under the pointer. In a city it fades to this; in the open world the first bar stays whole and the others sit between.", "When it shows",
+    Row("whole", "livingRole", "Living role", "Utility bars ease back in combat and instances. Combat bars ease back out of combat. Point at either bar or pick up an action to bring it forward.", "When it shows",
+        function() return Get("fade") == "living" end)
+    Row("whole", "quietOpacity", "Quiet opacity (%)", "The opacity of a living bar at its quietest. Utility and combat roles keep a visible minimum.", "When it shows",
         function() return Get("fade") == "living" end)
     Row("whole", "fadeWait", "Waits before dimming", nil, "When it shows", function() return Get("fade") ~= "never" end)
     Row("whole", "fadeSpeed", "How fast it dims", nil, "When it shows", function() return Get("fade") ~= "never" end)

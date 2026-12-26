@@ -1,16 +1,21 @@
 """Marker-free packaging must select exactly the latest completed native run."""
 
-from io import BytesIO
+from contextlib import redirect_stdout
+from hashlib import sha256
+from io import BytesIO, StringIO
 import json
 import os
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import package_design_review as pack
+import watch_spellcraft_review as watcher
+from test_diagnostics_export import database as observatory_db, session as observatory_session
 
 
 class PackageDesignReviewTest(unittest.TestCase):
@@ -18,7 +23,13 @@ class PackageDesignReviewTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         root = Path(self.temp.name)
-        self.wow, self.output = root / "Forever", root / "review"
+        # The repository runner keeps its temporary fixtures under test-output.
+        # Model the repository and external review destination as separate roots.
+        self.repo = root / "repository"
+        repo_root = patch.object(pack.review, "ROOT", self.repo)
+        repo_root.start()
+        self.addCleanup(repo_root.stop)
+        self.wow, self.output = root / "_forever_", root / "review"
         self.shots = self.wow / "Screenshots"
         self.shots.mkdir(parents=True)
         (self.wow / "Wow.exe").touch()
@@ -256,6 +267,254 @@ class PackageDesignReviewTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "do not match its capture epochs"):
             pack.package(self.wow, self.output)
         self.assertFalse(self.output.exists())
+
+    def save_spellcraft(self, first=110, revision="1234567890abcdef0123456789abcdef01234567", requested=None):
+        for epoch in (first, first + 2):
+            self.capture(epoch)
+        self.save_reports((first, revision, "spellcraft"))
+        original = self.report(first, revision, "spellcraft")
+        enriched = original.replace("run: design-studio | ended:",
+            "client 1.60.1 build 71619 interface 16001\nrun: design-studio | 1 fail | ended:").replace(
+            "capture.pose.01=first", "capture.pose.01=spellcraft-gameplay-previous").replace(
+            "capture.pose.02=second", "capture.pose.02=spellcraft-gameplay-r3")
+        enriched += " physical.width=3440 physical.height=1440 effective.scale=0.64"
+        if requested is not None:
+            enriched += f" capture.requested={requested}"
+        self.scratch.write_text(self.scratch.read_text().replace(original.encode().hex(), enriched.encode().hex()))
+        return enriched
+
+    def test_directory_is_the_default_and_retains_r3_live_native_bytes(self):
+        report = self.save_spellcraft()
+        args = ["package_design_review.py", "--wow", str(self.wow), "--output-dir", str(self.output),
+                "--mode", "spellcraft", "--revision", "12345678"]
+        with (patch.object(sys, "argv", args),
+              patch.object(pack, "windows_root", return_value=(self.output, r"C:\Reviews")) as root,
+              patch.object(pack.review, "collect", wraps=pack.review.collect) as collector,
+              patch.object(pack.review, "design_bundle", wraps=pack.review.design_bundle) as stage):
+            with redirect_stdout(StringIO()) as stdout:
+                self.assertEqual(pack.main(), 0)
+        root.assert_called_once_with(str(self.output))
+        self.assertFalse(collector.call_args.args[1].is_relative_to(self.output))
+        self.assertTrue(stage.call_args.args[1].is_relative_to(self.output / "spellcraft"))
+        self.assertIn(r"C:\Reviews\spellcraft", stdout.getvalue())
+        series = self.output / "spellcraft"
+        latest = json.loads((series / "latest.json").read_text())
+        directory = series / latest["path"]
+        manifest = json.loads((directory / "manifest.json").read_text())
+        self.assertEqual(manifest["run_id"], latest["run_id"])
+        self.assertEqual(manifest["revision"], latest["revision"])
+        self.assertTrue(manifest["captured_at"].endswith("+00:00"))
+        self.assertEqual(manifest["capture"], {"complete": True, "expected": 2, "actual": 2, "omissions": []})
+        self.assertEqual(manifest["client"]["build"], "71619")
+        self.assertEqual(manifest["display"]["ui_scale"], "0.64")
+        self.assertIn("1 fail", manifest["diagnostics"]["runner_summary"])
+        self.assertIn("No unambiguous Spellcraft probe", " ".join(manifest["diagnostics"]["omissions"]))
+        self.assertEqual((directory / "diagnostics" / "Native report.txt").read_text(), report)
+        self.assertTrue((directory / "START-HERE.md").is_file())
+        for row, epoch in zip(manifest["screenshots"], (110, 112), strict=True):
+            source = (self.shots / row["original"]).read_bytes()
+            self.assertEqual(row["original"], f"native-{epoch}.jpg")
+            self.assertEqual((directory / row["path"]).read_bytes(), source)
+            self.assertEqual(manifest["files"][row["path"]], {"bytes": len(source), "sha256": sha256(source).hexdigest()})
+        self.assertEqual(pack.export_directory(self.wow, self.output), directory)
+        self.assertEqual(set(series.iterdir()), {directory, series / "latest.json"})
+        self.assertFalse(list(self.output.rglob("*.zip")))
+
+    def test_spellcraft_links_most_recent_compatible_pre_capture_probe(self):
+        self.save_spellcraft(first=810)
+        revision = "1234567890abcdef0123456789abcdef01234567"
+        probe = f"client 1.60.1 build 71619 interface 16001\nrevision: {revision}\nObserved native cooldown."
+        reports = [(200, probe + " old"), (750, probe), (800, probe.replace("71619", "71000")),
+                   (801, probe.replace(revision, "wrong")), (815, probe + " after")]
+        saved_reports = pack.saved_reports
+        with patch.object(pack, "saved_reports", side_effect=lambda wow, suites:
+                          reports if suites == ("spellcraft-probe",) else saved_reports(wow, suites)):
+            directory = pack.export_directory(self.wow, self.output, mode="spellcraft")
+        manifest = json.loads((directory / "manifest.json").read_text())
+        self.assertEqual((directory / "diagnostics/Spellcraft probe.txt").read_text(), probe)
+        self.assertEqual(manifest["diagnostics"]["spellcraft_probe_completed_at"], pack.utc_stamp(750))
+
+    def spellcraft_session(self, uid, started, *, revision="1234567890abcdef0123456789abcdef01234567", build="71619"):
+        session = observatory_session(uid=uid, start=started)
+        session.update(name="Spellcraft", duration=30)
+        session["twichui"]["build"] = revision
+        session["client"]["build"] = build
+        session["capture"]["note"] = r"C:\Users\review-owner\WTF\Account\private\trace"
+        return session
+
+    def save_spellcraft_sessions(self, *sessions):
+        (self.scratch.parent / "TwichUI_DeveloperLab.lua").write_text(observatory_db(list(sessions)), encoding="utf-8")
+
+    def test_spellcraft_includes_the_latest_redacted_gameplay_trace_in_verified_directory(self):
+        self.save_spellcraft(first=810)
+        matching = self.spellcraft_session("matching", 710)
+        matching["bookmarks"][0].update(t=42, unix=752)
+        matching["pauses"] = [{"from": 1, "to": 31}]
+        later = dict(self.spellcraft_session("paused-after-sweep", 730), pauses=[{"from": 1, "to": 74}])
+        self.save_spellcraft_sessions(self.spellcraft_session("too-old", 100), self.spellcraft_session("earlier", 730),
+                                      matching, self.spellcraft_session("future", 785), later,
+                                      self.spellcraft_session("old-revision", 745, revision="12345678"),
+                                      self.spellcraft_session("another-client-build", 750, build="71000"),
+                                      dict(self.spellcraft_session("other-name", 755), name="Another session"),
+                                      dict(self.spellcraft_session("passive", 760), mode="passive"))
+        (self.shots / "bookmark.jpg").write_bytes(b"private bookmark")
+        os.utime(self.shots / "bookmark.jpg", (752, 752))
+        with redirect_stdout(StringIO()) as stdout:
+            directory = pack.export_directory(self.wow, self.output, mode="spellcraft")
+        self.assertEqual(stdout.getvalue(), "")
+        manifest = json.loads((directory / "manifest.json").read_text())
+        trace = manifest["diagnostics"]["spellcraft_performance"]
+        self.assertEqual(trace["completed_at"], pack.utc_stamp(770))
+        report = json.loads((directory / trace["path"] / "performance-summary.json").read_text())
+        self.assertEqual(report["frames"]["avgFps"], 50)
+        summary = json.loads((directory / trace["path"] / "session-summary.json").read_text())
+        self.assertEqual(summary["uid"], "matching")
+        self.assertIn(r"Users\<user>\WTF\Account\<account>", summary["note"])
+        for item in (directory / trace["path"]).rglob("*"):
+            if item.is_file():
+                self.assertEqual(manifest["files"][item.relative_to(directory).as_posix()], pack.file_stats(item))
+        self.assertFalse(list(directory.rglob("bookmark.jpg")))
+        self.assertFalse(list((directory / trace["path"]).rglob("*.jpg")))
+        self.assertFalse(list(directory.rglob("*.zip")))
+        self.assertIn("recorded gameplay performance trace", (directory / "START-HERE.md").read_text())
+        self.assertEqual(pack.export_directory(self.wow, self.output, mode="spellcraft"), directory)
+
+    def test_ambiguous_or_damaged_spellcraft_traces_leave_a_review_omission(self):
+        self.save_spellcraft(first=810)
+        self.save_spellcraft_sessions(self.spellcraft_session("one", 740), self.spellcraft_session("two", 740))
+        directory = pack.export_directory(self.wow, self.output, mode="spellcraft")
+        manifest = json.loads((directory / "manifest.json").read_text())
+        self.assertIsNone(manifest["diagnostics"]["spellcraft_performance"])
+        self.assertIn("No unambiguous Spellcraft Observatory", " ".join(manifest["diagnostics"]["omissions"]))
+        self.save_spellcraft(first=820)
+        broken = self.spellcraft_session("broken", 750)
+        del broken["capture"]["frames"]
+        self.save_spellcraft_sessions(broken)
+        newer = pack.export_directory(self.wow, self.output, mode="spellcraft")
+        manifest = json.loads((newer / "manifest.json").read_text())
+        self.assertIsNone(manifest["diagnostics"]["spellcraft_performance"])
+        self.assertIn("could not be verified and exported", " ".join(manifest["diagnostics"]["omissions"]))
+        self.assertEqual(json.loads((newer.parent / "latest.json").read_text())["path"], newer.name)
+
+    def test_rejects_invalid_build_partial_report_and_unflushed_capture(self):
+        self.save_spellcraft(requested=3)
+        with self.assertRaisesRegex(ValueError, "requested 3"):
+            pack.export_directory(self.wow, self.output, mode="spellcraft")
+        self.assertFalse((self.output / "spellcraft/latest.json").exists())
+        self.save_spellcraft()
+        with self.assertRaisesRegex(ValueError, "does not match revision"):
+            pack.export_directory(self.wow, self.output, revision="9876543")
+        self.capture(120)
+        with self.assertRaisesRegex(ValueError, "newer than the latest saved"):
+            pack.export_directory(self.wow, self.output)
+        self.assertFalse((self.output / "spellcraft/latest.json").exists())
+
+    def test_finalization_and_reload_receipt_travel_with_the_acknowledged_run(self):
+        self.save_spellcraft()
+        previous = pack.export_directory(self.wow, self.output)
+        pointer = previous.parent / "latest.json"
+        original_pointer = pointer.read_bytes()
+        report = self.save_spellcraft(130)
+        pending = report + "\ncapture-finalized: pending"
+        saved = self.scratch.read_text()
+        self.scratch.write_text(saved.replace(report.encode().hex(), pending.encode().hex()))
+        with self.assertRaisesRegex(ValueError, "did not finish finalization"):
+            pack.export_directory(self.wow, self.output)
+        self.assertEqual(pointer.read_bytes(), original_pointer)
+        final = report + "\ncapture-finalized: complete\nreload-receipt: logout-during-confirmed-call\n"
+        self.scratch.write_text(saved.replace(report.encode().hex(), final.encode().hex()))
+        directory = pack.export_directory(self.wow, self.output)
+        manifest = json.loads((directory / "manifest.json").read_text())
+        self.assertEqual(manifest["diagnostics"]["reload_receipt"], "logout-during-confirmed-call")
+        self.assertEqual((directory / "diagnostics/Native report.txt").read_text(), final)
+        self.assertTrue(previous.is_dir())
+
+    def test_watcher_exports_each_new_capture_from_the_deployed_build_once(self):
+        self.assertIsNone(watcher.export_available(self.wow, self.output))
+        toc = self.wow / watcher.LAB_TOC
+        toc.parent.mkdir(parents=True)
+        toc.write_text("## X-TwichUI-Revision: fedcba98\n")
+        self.save_spellcraft()
+        self.assertIsNone(watcher.export_available(self.wow, self.output))
+        self.assertFalse(self.output.exists())
+
+        toc.write_text("## X-TwichUI-Revision: 12345678\n")
+        first = watcher.export_available(self.wow, self.output)
+        self.assertTrue(first.is_dir())
+        with patch.object(pack, "export_directory", side_effect=AssertionError("duplicate export")):
+            self.assertIsNone(watcher.export_available(self.wow, self.output))
+            self.save_reports((120, "12345678", "focused"))
+            self.assertIsNone(watcher.export_available(self.wow, self.output))
+
+        self.save_spellcraft(130)
+        second = watcher.export_available(self.wow, self.output)
+        self.assertNotEqual(first, second)
+        self.assertTrue(first.is_dir())
+        self.assertEqual(json.loads((second.parent / "latest.json").read_text())["path"], second.name)
+
+    def test_interrupted_copy_keeps_latest_complete_run_and_removes_stage(self):
+        self.save_spellcraft()
+        previous = pack.export_directory(self.wow, self.output)
+        pointer = previous.parent / "latest.json"
+        original = pointer.read_bytes()
+        self.save_spellcraft(120)
+        with patch.object(pack.review, "copy2", side_effect=PermissionError("copy interrupted")):
+            with self.assertRaisesRegex(PermissionError, "copy interrupted"):
+                pack.export_directory(self.wow, self.output)
+        self.assertEqual(pointer.read_bytes(), original)
+        self.assertEqual(set(previous.parent.iterdir()), {previous, pointer})
+        current = pack.export_directory(self.wow, self.output)
+        self.assertNotEqual(previous, current)
+        self.assertTrue(previous.is_dir())
+        self.assertEqual(json.loads(pointer.read_bytes())["path"], current.name)
+
+    def test_collisions_preserve_existing_files_and_pointer(self):
+        self.save_spellcraft()
+        directory = pack.export_directory(self.wow, self.output)
+        pointer = directory.parent / "latest.json"
+        original = pointer.read_bytes()
+        screenshot = directory / "Native screenshots/01-spellcraft-gameplay-previous.jpg"
+        screenshot.write_bytes(b"preexisting other content")
+        with self.assertRaisesRegex(ValueError, "A different review already exists"):
+            pack.export_directory(self.wow, self.output)
+        self.assertEqual(screenshot.read_bytes(), b"preexisting other content")
+        self.assertEqual(pointer.read_bytes(), original)
+        self.assertEqual(set(directory.parent.iterdir()), {directory, pointer})
+
+    def test_permission_error_is_reported_without_falling_back_to_zip(self):
+        self.save_spellcraft()
+        args = ["package_design_review.py", "--wow", str(self.wow), "--output-dir", str(self.output)]
+        with patch.object(sys, "argv", args), patch.object(pack, "windows_root", return_value=(self.output, r"C:\Reviews")):
+            with patch.object(pack.review, "copy2", side_effect=PermissionError("read-only Windows directory")):
+                with patch.object(sys, "stderr", new_callable=StringIO) as error:
+                    self.assertEqual(pack.main(), 1)
+        self.assertIn("read-only Windows directory", error.getvalue())
+        self.assertEqual(list(self.output.rglob("*")), [self.output / "spellcraft"])
+
+    @unittest.skipIf(os.name == "nt", "WSL path translation and mount behavior")
+    def test_windows_root_prefers_override_then_environment_then_config(self):
+        fake_drive = Path(self.temp.name)
+        config = fake_drive / "settings" / "twichui"
+        config.mkdir(parents=True)
+        (config / "review.json").write_text(json.dumps({"review_dir": r"C:\Configured"}))
+
+        def translate(args, **kwargs):
+            _, option, path = args
+            if option == "-u":
+                converted = str(fake_drive / path[3:].replace("\\", "/"))
+            else:
+                converted = "C:\\" + Path(path).relative_to(fake_drive).as_posix().replace("/", "\\")
+            return pack.subprocess.CompletedProcess(args, 0, converted + "\n", "")
+
+        with patch.object(pack.subprocess, "run", side_effect=translate), patch.object(Path, "is_mount", return_value=True):
+            with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(config.parent)}, clear=True):
+                self.assertEqual(pack.windows_root(), (fake_drive / "Configured", r"C:\Configured"))
+                os.environ["TUI_REVIEW_DIR"] = r"C:\Environment"
+                self.assertEqual(pack.windows_root()[0], fake_drive / "Environment")
+                self.assertEqual(pack.windows_root(str(fake_drive / "Override"))[1], r"C:\Override")
+            with patch.object(Path, "is_mount", return_value=False):
+                with self.assertRaisesRegex(ValueError, "not mounted"):
+                    pack.windows_root(r"C:\Unavailable")
 
 
 if __name__ == "__main__":

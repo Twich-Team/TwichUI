@@ -39,30 +39,38 @@ local function Settle(state, now)
     state.group:Play()
 end
 
--- Leaving one button for the next one is not leaving the bar.
+local function CancelPointer(state)
+    if not state.pointerTimer then return end
+    state.pointerTimer:Cancel()
+    state.pointerTimer = nil
+end
+
+local function CheckPointerLater(state)
+    CancelPointer(state)
+    state.pointerTimer = C_Timer.NewTimer(state.linger, state.look)
+end
+
+-- Leaving one button for the next one, or the space between the two, is not leaving the bar.
 local function Look(state)
-    state.waiting = false
-    local over = state.header:IsMouseOver()
-    if over then
-        state.over = true
-        state.waiting = true
-        C_Timer.After(state.linger, state.look)
-    else state.over = false end
+    state.pointerTimer = nil
+    if not (B.live and state.mode ~= "never" and state.header:IsVisible()) then return end
+    state.over = state.header:IsMouseOver()
+    if state.over then CheckPointerLater(state) end
     Settle(state)
 end
 local function OnEnter(self)
     local record = B.Of(self)
     local state = record and bars[record.bar]
     if not state or state.mode == "never" then return end
+    CancelPointer(state)
     state.over = true
     Settle(state)
 end
 local function OnLeave(self)
     local record = B.Of(self)
     local state = record and bars[record.bar]
-    if not state or state.mode == "never" or state.waiting then return end
-    state.waiting = true
-    C_Timer.After(state.linger, state.look)
+    if not state or state.mode == "never" then return end
+    CheckPointerLater(state)
 end
 
 -- A fight shows the bars at once. One that ends waits as long as leaving the bar does, so that the next pull does not
@@ -126,8 +134,17 @@ function F.Apply(id)
     end
     state.mode, state.full = A.Get(id, "fade"), A.Get(id, "opacity") / 100
     state.rest = math.min(state.full, A.Get(id, "restOpacity") / 100)
-    state.quiet, state.primary = A.Get(id, "quietOpacity") / 100, id == "bar1"
+    local role = A.Get(id, "livingRole")
+    local quiet = A.Get(id, "quietOpacity") / 100
+    state.quiet = role == "standard" and quiet or math.max(0.20, quiet)
+    state.primary, state.rules = A.IsPrimary(id), role == "utility" and X.Presence.UTILITY or nil
     state.out, state.linger = OUT[A.Get(id, "fadeSpeed")], LINGER[A.Get(id, "fadeWait")]
+    if state.mode == "never" then
+        CancelPointer(state)
+        state.over = false
+    else
+        state.over = header:IsVisible() and header:IsMouseOver()
+    end
     Settle(state, true)
     local any, living = false, false
     for _, one in pairs(bars) do
@@ -145,5 +162,11 @@ end
 function F.Stop()
     Listen(false)
     Follow(false)
+    fights = fights + 1
+    for _, state in pairs(bars) do
+        CancelPointer(state)
+        state.group:Stop()
+        state.over = false
+    end
     held = false
 end

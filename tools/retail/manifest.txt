@@ -114,6 +114,7 @@ TwichUI_Settings/center/Workspace.lua
 TwichUI_Settings/center/CombatWorkspace.lua
 TwichUI_Settings/center/CombatDesigns.lua
 TwichUI_Settings/center/Home.lua
+TwichUI_Settings/center/BindingMap.lua
 TwichUI_Settings/center/Bindings.lua
 TwichUI_Settings/center/Radial.lua
 TwichUI_Settings/center/ActionBars.lua

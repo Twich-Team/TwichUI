@@ -16,6 +16,14 @@ The only changes to released addons are the data bar row **Developer Lab...** (d
 2. Pick a group and press **Run group**, or **Run all** for every group that runs without being asked for. Nothing starts by itself. Closing the Lab stops a run.
 3. **Copy report** or **Copy failures** selects the text; press Ctrl+C. The same evidence is saved for `tools/live_review.py` on `/reload`.
 
+### Automatic reload for screenshot sweeps
+
+A developer who starts an automated screenshot sweep from chat or the Developer Lab gets a three-second countdown and a **Reload UI** prompt after success. Test Lab waits for every client acknowledgement, checks the report against the requested images, restores temporary UI state and finishes the development evidence export. Click **Reload UI** once to flush the report to disk, or **Stay** to keep playing. Forever build 71619 rejected a timer-only reload outside combat. The timer only presents the choice, and the click rechecks safety before reloading. Regular tests, live probes, guided pointer runs and loading the addon never request a reload.
+
+Use `/tuilab autoreload off` before starting to stay in the current session. Use `/tuilab autoreload on` to re-enable it, `/tuilab autoreload status` to check the setting, or `/tuilab autoreload cancel` to opt out of just the current sweep. The prompt defaults to on when the UI loads. No countdown or pending request survives a reload.
+
+Combat, leaving the world, a failed or unfinished run, missing acknowledgements, incomplete cleanup, a changed or truncated report, a new test or active recording prevent the reload. Finish any recording and use `/reload` manually when safe. Interrupted sweeps need a fresh run for complete evidence. An interrupted countdown never resumes on leaving combat.
+
 ## What the categories hold
 
 | Category | Class | Evidence label | What it does |

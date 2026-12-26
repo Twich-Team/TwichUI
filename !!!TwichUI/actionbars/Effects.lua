@@ -12,6 +12,7 @@
 
 local R = TwichUI
 local A, B, D = R.ActionBars, R.ActionButtons, R.BarGlowDraw
+local H = R.ActionBarCharges
 local E = {}
 R.ActionBarEffects = E
 
@@ -20,10 +21,18 @@ local GOLD = "ffffd36a"
 local running = false
 
 local function Plain(value)
-    if value == nil or (issecretvalue and issecretvalue(value)) then return nil end
+    if issecretvalue and issecretvalue(value) then return nil end
     return value
 end
 local function Moves() return R.Look.Motion.Enabled() end
+
+local lit, cooling, global = {}, {}, {}
+local function Cue(record, trigger)
+    -- The existing overlay and cooldown observers own the rim. Never ask the
+    -- game for an extra cooldown or infer a proc from the decorative effect.
+    local reserved = lit[record.button] or cooling[record.button]
+    return R.Spellcraft and R.Spellcraft.Cue and R.Spellcraft.Cue(record, trigger, reserved)
+end
 
 ---------------------------------------------------------------------------
 -- Procs
@@ -53,10 +62,10 @@ end
 -- One voice through the shared sound service, which keeps the gap between procs.
 local function Sound(v) R.Experience.Audio.Play("proc", v.procSound, "actionbars") end
 
-local lit = {}   -- [button] = true: the game says its spell has procced
 local function Light(record, on)
     local button = record.button
     if (lit[button] or false) == on then return end
+    if on and R.Spellcraft then R.Spellcraft.Clear(record) end
     lit[button] = on or nil
     R.ActionBarLight.Proc(record, on)
     local v = Setting(record.bar)
@@ -79,7 +88,11 @@ local function Glow(spell, on)
     B.Each(function(record)
         local action = B.Action(record)
         if action and action.spell == spell then
-            heard = Light(record, on) or heard
+            local changed = Light(record, on)
+            if changed then
+                if record.button:IsVisible() then Cue(record, "proc") end
+                heard = changed
+            end
         end
     end)
     if heard then Sound(heard) end   -- once, however many buttons hold the spell
@@ -112,22 +125,29 @@ end
 
 -- Whether a button's own cooldown runs, not the global one. The game keeps both answers readable in a fight, and vouches
 -- for the second only while it is telling us that cooldowns changed.
-local cooling, global = {}, {}
-function E.Cooling(info)   -- its own cooldown runs, the global one does
-    if type(info) ~= "table" or Plain(info.isActive) ~= true then return false, false end
-    local shared = Plain(info.isOnGCD) == true
-    return not shared, shared
+local function Active(info)
+    info = Plain(info)
+    -- The table can carry restricted timing fields alongside the documented public flags.
+    if type(info) ~= "table" or Plain(info.isEnabled) ~= true then return nil end
+    return Plain(info.isActive)
 end
-local function Cooling(record)
+function E.Cooling(info)
+    local active = Active(info)
+    if active == false then return false, false end
+    if active ~= true then return nil end
+    local shared = Plain(info.isOnGCD)
+    if type(shared) == "boolean" then return not shared, shared end
+end
+local function Cooldown(record)
     local slot = B.Slot(record)
-    return E.Cooling(slot and C_ActionBar.GetActionCooldown(slot) or nil)
+    return slot and C_ActionBar.GetActionCooldown(slot) or nil
 end
 local function Ended(record, charge)
-    if not charge then R.ActionBarLight.Cooling(record, false) end
     if not record.button:IsVisible() then return end
     local v = Setting(record.bar)
-    Ready(record.button, v)
-    R.ActionBarLight.Ready(record, v, charge)
+    local decorated = Cue(record, charge and "charge" or "ready")
+    if not decorated then Ready(record.button, v) end
+    R.ActionBarLight.Ready(record, v, charge, decorated)
 end
 local seen
 local function OnCooldowns()
@@ -144,15 +164,19 @@ local function OnCooldowns()
             R.ActionBarLight.Cooling(record, false, true)
             return
         end
-        local on, shared = Cooling(record)
+        local on, shared = E.Cooling(Cooldown(record))
         local was = cooling[button]
+        if on and not was and R.Spellcraft then R.Spellcraft.Clear(record) end
         cooling[button] = on
         R.ActionBarLight.Cooling(record, on)
-        if (on or shared) and global[button] ~= shared then
+        -- Uncertainty must not leave the lighter GCD swipe on a possible own cooldown.
+        shared = shared == true
+        if global[button] ~= shared and (on or shared or (on == nil and global[button])) then
             global[button] = shared
             R.ActionBarLook.Swipe(button, Setting(record.bar), shared)
         end
-        if was and not on then Ended(record) end
+        -- A shared GCD can cover the end of an own cooldown. It does not prove completion.
+        if was and on == false and not shared then Ended(record) end
     end)
     if pt then R.Perf.Stop(pt) end
 end
@@ -191,26 +215,57 @@ local function OnPress(button, _, down)
         R.ActionBarLight.Press(record, v)
     end
 end
+local function UpdateCharge(record)
+    local v = Setting(record.bar)
+    if H.Observe(record, v, true) then
+        if v.readyCharge then Ended(record, true) elseif v.chargeEmbers then Cue(record, "charge") end
+    end
+end
 local function OnCharge(cooldown)
     local record = running and B.Of(cooldown:GetParent())
-    if record and Setting(record.bar).readyCharge then Ended(record, true) end
+    if record then UpdateCharge(record) end
 end
 -- The sweep ran out: the game does not always say so with an event.
 local function OnSwept(cooldown)
     local record = running and B.Of(cooldown:GetParent())
     if not record or not cooling[record.button] then return end
-    local slot = B.Slot(record)
-    local info = slot and C_ActionBar.GetActionCooldown(slot)
-    if type(info) == "table" and Plain(info.isActive) == true then return end
-    cooling[record.button] = false
-    Ended(record)
+    -- isOnGCD only describes the cooldown during SPELL_UPDATE_COOLDOWN.
+    local active = Active(Cooldown(record))
+    if active == true then return end
+    cooling[record.button] = active
+    R.ActionBarLight.Cooling(record, false)
+    if active == false then Ended(record) end
 end
+
+local function Reset(record)
+    local button = record.button
+    cooling[button] = nil
+    if global[button] then R.ActionBarLook.Swipe(button, Setting(record.bar), false) end
+    global[button] = nil
+    R.ActionBarLight.Cooling(record, false, true)
+    Quiet(button)
+    if presses[button] then presses[button].group:Stop() end
+    H.Clear(button)
+    if R.ActionBarLight.ClearReady then R.ActionBarLight.ClearReady(record) end
+    if R.Spellcraft and R.Spellcraft.Clear then R.Spellcraft.Clear(record) end
+end
+local function OnHide(button)
+    local record = running and B.Of(button)
+    if record then Reset(record) end
+end
+local function OnShow(button)
+    local record = running and B.Of(button)
+    if record then H.Observe(record, Setting(record.bar), false) end
+end
+
 local hooked = {}
 local function Hook(record)
     local button = record.button
     if not hooked[button] then
         hooked[button] = true
         button:HookScript("PostClick", OnPress)
+        button:HookScript("OnHide", OnHide)
+        button:HookScript("OnShow", OnShow)
         if not record.reads then button.cooldown:HookScript("OnCooldownDone", OnSwept) end
     end
     -- the library makes this one when a spell first has charges
@@ -219,6 +274,24 @@ local function Hook(record)
         hooked[charge] = true
         charge:HookScript("OnCooldownDone", OnCharge)
     end
+end
+
+local function OnCharges()
+    local pt = R.Perf.on and R.Perf.Start("actionbars.charges")
+    B.Each(function(record)
+        Hook(record)
+        UpdateCharge(record)
+    end)
+    if pt then R.Perf.Stop(pt) end
+end
+
+local function OnRestrictions()
+    if R.Spellcraft and R.Spellcraft.Clear then R.Spellcraft.Clear() end
+    B.Each(function(record)
+        H.Clear(record.button)
+        H.Observe(record, Setting(record.bar), false)
+        if cooling[record.button] then R.ActionBarLight.Cooling(record, true, true) end
+    end)
 end
 
 ---------------------------------------------------------------------------
@@ -233,8 +306,8 @@ end
 local function Check(record)
     Hook(record)
     Quality(record)
-    cooling[record.button] = nil
-    R.ActionBarLight.Cooling(record, false, true)
+    Reset(record)
+    H.Observe(record, Setting(record.bar), false)
     Light(record, Procced(record))
 end
 B.OnChange(function(what, record)
@@ -246,7 +319,12 @@ function E.Refresh(id)
     if id then settings[id], styles[id] = nil, nil else wipe(settings) wipe(styles) end
     wipe(global)   -- the bars were drawn again
     if not running then return end
-    if id then for _, record in ipairs(B.Bar(id)) do Quality(record) end else B.Each(Quality) end
+    local function Refresh(record)
+        Quality(record)
+        H.Observe(record, Setting(record.bar), false)
+        if R.Spellcraft and R.Spellcraft.Clear then R.Spellcraft.Clear(record) end
+    end
+    if id then for _, record in ipairs(B.Bar(id)) do Refresh(record) end else B.Each(Refresh) end
     for button in pairs(lit) do
         local record = B.Of(button)
         if not id or record.bar == id then
@@ -257,11 +335,13 @@ function E.Refresh(id)
 end
 
 local EVENTS = { SPELL_ACTIVATION_OVERLAY_GLOW_SHOW = OnGlowShow, SPELL_ACTIVATION_OVERLAY_GLOW_HIDE = OnGlowHide,
-    SPELL_UPDATE_COOLDOWN = OnCooldowns }
+    SPELL_UPDATE_COOLDOWN = OnCooldowns, SPELL_UPDATE_CHARGES = OnCharges,
+    ADDON_RESTRICTION_STATE_CHANGED = OnRestrictions, PLAYER_REGEN_ENABLED = OnRestrictions, PLAYER_REGEN_DISABLED = OnRestrictions }
 function E.Start()
     if running then return end
     running = true
-    E.Refresh()
+    wipe(settings)
+    wipe(styles)
     for event, fn in pairs(EVENTS) do R:On(event, fn) end
     B.Each(Check)
 end
@@ -271,9 +351,7 @@ function E.Stop()
     for event, fn in pairs(EVENTS) do R:Off(event, fn) end
     D.ReleaseOwner(OWNER)
     wipe(lit)
-    wipe(cooling)
-    wipe(global)
-    for frame in pairs(flashes) do Quiet(frame) end
+    B.Each(Reset)
 end
 function E.Snapshot()
     local out = { lit = 0, flashes = 0, presses = 0 }

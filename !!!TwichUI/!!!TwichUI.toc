@@ -236,6 +236,7 @@ design\Tokens.lua
 design\Theme.lua
 design\Appearance.lua
 design\Components.lua
+design\Keycap.lua
 design\Pieces.lua
 design\Chart.lua
 design\Interaction.lua
@@ -542,6 +543,7 @@ experience\Anchors.lua
 experience\Assets.lua
 experience\Effects.lua
 experience\Recipes.lua
+experience\Spellcraft.lua
 experience\LivingInterface.lua
 experience\Observe.lua
 
@@ -550,6 +552,7 @@ experience\Observe.lua
 # only file that knows LibActionButton, Look.lua how a button is drawn, Bars.lua the secure bars, Takeover.lua puts the
 # game's bars away and back, Main.lua is the switch and the handover. actionbars\Unlock.lua is loaded after Unlock Mode.
 actionbars\Config.lua
+actionbars\SpellcraftConfig.lua
 actionbars\Share.lua
 actionbars\Registry.lua
 actionbars\Library.lua
@@ -589,6 +592,8 @@ glows\Draw.lua
 glows\Notice.lua
 glows\Controller.lua
 # On the action bars: procs, cooldowns that end, presses (after glows\Draw.lua, whose overlay the procs share)
+actionbars\Imbuement.lua
+actionbars\ChargeEmbers.lua
 actionbars\Effects.lua
 actionbars\Light.lua
 

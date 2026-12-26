@@ -197,6 +197,52 @@ local function Overlay(record)
     return o
 end
 
+local function Guide(parent, theme, actions)
+    local C = R.DesignComponents
+    local bar = C.Panel(theme, parent, true)
+    bar:SetFrameStrata("FULLSCREEN_DIALOG")
+    bar:SetSize(560, 138)
+    bar:SetPoint("TOP", UIParent, "TOP", 0, -90)
+    bar:EnableMouse(true)
+    local title = C.Text(theme, bar, "sectionTitle", "Quick bind")
+    title:SetPoint("TOPLEFT", 18, -14)
+    bar.status = C.Text(theme, bar, "body", "")
+    bar.status:SetPoint("TOPLEFT", 18, -44)
+    bar.status:SetPoint("RIGHT", -18, 0)
+    bar.status:SetJustifyH("LEFT")
+    bar.hint = C.Text(theme, bar, "supporting", "", "supportText")
+    bar.hint:SetPoint("TOPLEFT", 18, -68)
+    bar.hint:SetPoint("RIGHT", -18, 0)
+    bar.hint:SetJustifyH("LEFT")
+    local function Button(label, x, variant, click)
+        local b = C.Button(theme, bar, label, 112, variant, click)
+        b:SetPoint("BOTTOMLEFT", x, 14)
+        return b
+    end
+    bar.save = Button("Save", 430, "primary", actions.save)
+    Button("Cancel", 310, "secondary", actions.cancel)
+    bar.undo = Button("Undo", 18, "secondary", actions.undo)
+    bar.replace = Button("Replace", 18, "primary", actions.replace)
+    bar.keep = Button("Keep", 138, "secondary", actions.keep)
+    return bar
+end
+
+-- Test Lab uses the same guide panel with inert buttons and no input catcher.
+function Q.ReviewGuide(parent, theme, conflict)
+    if not (R.TestLab and R.SettingsCenter and R.SettingsCenter.reviewPrivacy) then return end
+    local guide = Guide(parent, theme, {})
+    guide.status:SetText(conflict and "Review sample · F is already used by another bar slot."
+        or "Review sample · Draft cancelled. Your original bindings are still in use.")
+    guide.hint:SetText(conflict and "Replace or keep the draft assignment. Saving is a separate step." or
+        "Point at a button and press a key. Escape cancels the draft.")
+    guide.replace:SetShown(conflict)
+    guide.keep:SetShown(conflict)
+    guide.undo:SetShown(not conflict)
+    guide.undo:SetEnabled(false)
+    guide.save:SetEnabled(false)
+    return guide
+end
+
 local function Build()
     ctx = R.DesignTheme.New()
     local C = R.DesignComponents
@@ -211,31 +257,8 @@ local function Build()
         if key == "ESCAPE" then if pending then Q.Replace(false) else Q.Close() end
         elseif take then Q.Press(hovered, key) end
     end)
-    bar = C.Panel(ctx, catcher, true)
-    bar:SetFrameStrata("FULLSCREEN_DIALOG")
-    bar:SetSize(560, 138)
-    bar:SetPoint("TOP", UIParent, "TOP", 0, -90)
-    bar:EnableMouse(true)
-    local title = C.Text(ctx, bar, "sectionTitle", "Quick bind")
-    title:SetPoint("TOPLEFT", 18, -14)
-    bar.status = C.Text(ctx, bar, "body", "")
-    bar.status:SetPoint("TOPLEFT", 18, -44)
-    bar.status:SetPoint("RIGHT", -18, 0)
-    bar.status:SetJustifyH("LEFT")
-    bar.hint = C.Text(ctx, bar, "supporting", "", "supportText")
-    bar.hint:SetPoint("TOPLEFT", 18, -68)
-    bar.hint:SetPoint("RIGHT", -18, 0)
-    bar.hint:SetJustifyH("LEFT")
-    local function Button(label, x, variant, click)
-        local b = C.Button(ctx, bar, label, 112, variant, click)
-        b:SetPoint("BOTTOMLEFT", x, 14)
-        return b
-    end
-    bar.save = Button("Save", 430, "primary", function() Q.Save() end)
-    Button("Cancel", 310, "secondary", function() Q.Close() end)
-    bar.undo = Button("Undo", 18, "secondary", function() Q.Undo() end)
-    bar.replace = Button("Replace", 18, "primary", function() Q.Replace(true) end)
-    bar.keep = Button("Keep", 138, "secondary", function() Q.Replace(false) end)
+    bar = Guide(catcher, ctx, { save = Q.Save, cancel = Q.Close, undo = Q.Undo,
+        replace = function() Q.Replace(true) end, keep = function() Q.Replace(false) end })
 end
 
 -- TwichUI's other buttons that have a key binding of their own (Bindings.xml): offered while they are on screen.

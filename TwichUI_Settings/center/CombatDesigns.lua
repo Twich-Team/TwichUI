@@ -19,6 +19,12 @@ function S.CombatDesign(name, w)
             if key == "whole" then return pane.review.selectWhole() end
             return pane.review.selectPart(key)
         end
+        if pane.review.barDesigner then
+            w.review.barDesigner = function(id, part)
+                Open()
+                return pane.review.barDesigner(id, part)
+            end
+        end
         -- "SCENE:part": a sample situation first, then a selected part
         w.review.designScene = function(key)
             local scene, part = tostring(key):match("^(%w+):(.+)$")

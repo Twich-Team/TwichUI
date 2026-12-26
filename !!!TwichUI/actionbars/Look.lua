@@ -4,29 +4,36 @@
 --
 -- Everything takes v, a bar's settings as A.Values(id) gives them.
 --   K.Attach(frame)          the art, once for each frame (a CheckButton of the game's, or K.Cell's)
---   K.Fit(frame, v)          fits and styles it; after a change of size or look
+--   K.Fit(frame, v, variant) fits and styles it, with an optional explicit art variant
+--   K.FitSocket(frame, v, variant) reapplies the art and icon fit without resetting cooldown widgets
 --   K.Text(v)                the lettering as three descriptors { font, color, position, justifyH }: key, count, name
 --   K.Letters(frame, v)      puts that lettering on frame.HotKey, .Count and .Name
 --   K.Plate(host, v)         the panel behind a whole bar
 --   K.Cell(parent)           a button to look at: the same parts, nothing to click
---   K.Sample(parent, id)     { Update(self, v, scene) }: a whole bar of cells
+--   K.Sample(parent, id)     { Update(self, v, scene, options), ClearPose(self) }: a whole bar of cells
 
 local R = TwichUI
 local D, C, G = R.DesignTheme, R.DesignComponents, R.GameplayLook
 local K = {}
 R.ActionBarLook = K
+K.DefaultSocketVariant = "spellcraft-r3"
 
 -- frame setting -> the Design Studio's action button trim (C.Socket's three variants).
 local SOCKETS = { iron = "Gameplay/icon_socket_dark_iron", brass = "Gameplay/icon_socket_antique_brass", minimal = "Gameplay/icon_socket_minimal_charcoal" }
 local ACTIVE, SHADE = "Gameplay/icon_socket_active", "Gameplay/cooldown_mask"
 -- The trims' pictures have two clear or faint pixels of 64 around the metal. They are cut off, so that the metal is the
 -- button's edge and buttons without spacing touch. Bed and inset are measured on what is left.
-local CLEAR = 2 / 64
+local CLEAR = C.TRIM_CLEAR
 local BED = 2 / 60   -- the dark bed reaches under the rim this far, so the world never shows between metal and icon
-local INSET = 4 / 60          -- how much of a button a trim takes
-local function Grow(v)
-    local weight = C.TRIM_WEIGHTS and C.TRIM_WEIGHTS[v.trimWeight]
-    return weight and weight.grow or 1
+local INSET = 4 / 60
+local MINIMAL_INSET = 2.55 / 60  -- the candidate's thinner charcoal cross-section
+local CHAMFER_INSET = 2.6 / 60  -- the corner of a square icon and bed must stay inside the candidate miter
+local function Grow(v, variant)
+    local weight = C.TRIM_WEIGHTS[v.trimWeight] or C.TRIM_WEIGHTS.slim
+    return variant == "spellcraft-r3" and weight.r3Grow or weight.grow
+end
+local function Inset(v, variant)
+    return C.TRIM_VARIANTS[variant] and v.frame == "minimal" and MINIMAL_INSET or INSET
 end
 local BASE = 40               -- the button size the lettering's design sizes are meant for
 K.OUT_OF_RANGE, K.NO_POWER, K.UNUSABLE = { 0.8, 0.1, 0.1 }, { 0.5, 0.5, 1.0 }, { 0.4, 0.4, 0.4 }   -- the library's own
@@ -69,18 +76,20 @@ local function Weight(v, label, design)
     if outline == "bar" then outline = v.outline end
     return points, Edge(outline, points)
 end
-local function Letter(v, label, design)
+local function Letter(v, label, design, variant)
     local points, flags, far = Weight(v, label, design)
     local corner = v[label .. "Corner"]
     local side = SIDE[corner]
-    local clear = v.frame == "none" and 2 or math.ceil(v.size * INSET * Grow(v))   -- off the metal, on the icon
+    local inset = Inset(v, variant) * Grow(v, variant)
+    if variant == "spellcraft-r3" then inset = math.max(inset, CHAMFER_INSET) end
+    local clear = v.frame == "none" and 2 or math.ceil(v.size * inset)   -- off the metal, on the icon
     local r, g, b = Rgb(v[label .. "Color"])
     return { font = { font = Face(v, label), size = points, flags = flags }, shadow = far, color = { r, g, b },
         position = { anchor = corner, relAnchor = corner, offsetX = side[1] * clear + v[label .. "X"], offsetY = side[2] * (clear - 1) + v[label .. "Y"] }, justifyH = side[3] }
 end
-function K.Text(v)
+function K.Text(v, variant)
     local design = D.Tokens.typography.gameplayValue.size
-    return Letter(v, "key", design), Letter(v, "count", design), Letter(v, "name", design * 0.8)
+    return Letter(v, "key", design, variant), Letter(v, "count", design, variant), Letter(v, "name", design * 0.8, variant)
 end
 local function Write(region, frame, letter, width)
     if not region then return end
@@ -93,7 +102,7 @@ local function Write(region, frame, letter, width)
     if width then region:SetWidth(width) end
 end
 function K.Letters(frame, v)
-    local key, count, name = K.Text(v)
+    local key, count, name = K.Text(v, frame.twichSocketVariant)
     Write(frame.HotKey, frame, key)
     Write(frame.Count, frame, count)
     Write(frame.Name, frame, name, v.size - 6)
@@ -166,40 +175,86 @@ end
 
 -- A trim over the whole button. Each side goes to the nearest pixel by itself: a size that is not a whole number of
 -- pixels would otherwise leave a gap between some neighbours.
+local function TrimArt(texture, art)
+    if texture.designArtKey ~= art then
+        texture:SetTexture(art)
+        texture.designArtKey = art
+    end
+end
+
 local function Trim(texture, frame, key, ppu, art)
     if art then
         -- set once: a new layout reuses it, and the approved picture still comes back when it is asked for
-        if texture.designArtKey ~= art then texture:SetTexture(art) texture.designArtKey = art end
+        TrimArt(texture, art)
     else
         C.SquareArt(Context(), texture, frame, key, false)
     end
     texture:SetTexCoord(CLEAR, 1 - CLEAR, CLEAR, 1 - CLEAR)
     local left, right, bottom, top = frame:GetLeft(), frame:GetRight(), frame:GetBottom(), frame:GetTop()
     if not (left and right and bottom and top) then Over(texture, frame) return end
+    local x1, x2 = D.SnapLength(left, ppu), D.SnapLength(right, ppu)
+    local y1, y2 = D.SnapLength(bottom, ppu), D.SnapLength(top, ppu)
     texture:ClearAllPoints()
-    texture:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", D.SnapLength(left, ppu) - left, D.SnapLength(bottom, ppu) - bottom)
-    texture:SetPoint("TOPRIGHT", frame, "TOPRIGHT", D.SnapLength(right, ppu) - right, D.SnapLength(top, ppu) - top)
+    texture:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", x1 - left, y1 - bottom)
+    texture:SetPoint("TOPRIGHT", frame, "TOPRIGHT", x2 - right, y2 - top)
+    return math.max(x2 - x1, y2 - y1) * ppu
+end
+
+function K.FitSocket(frame, v, variant)
+    local ppu = D.PixelsPerUnit(frame)
+    local plain = v.frame == "none"
+    variant = C.TRIM_VARIANTS[variant] and C.TRIM_KINDS[v.frame] and variant or nil
+    frame.twichSocketVariant = variant
+    local socket = frame.twichSocket
+    socket:SetShown(not plain)
+    local pixels, cornerPixels = v.size * ppu, v.size * ppu + 1
+    if not plain then
+        local snapped = Trim(socket, frame, SOCKETS[v.frame], ppu, C.TrimArt(v.frame, v.trimWeight, variant))
+        if variant == "spellcraft-r3" then
+            pixels = snapped and math.floor(snapped + 0.5) or pixels
+            cornerPixels = pixels
+        end
+    end
+    local grow = Grow(v, variant)
+    local rim = pixels * Inset(v, variant) * grow
+    local corner = variant and math.ceil(cornerPixels * CHAMFER_INSET) or 0
+    local edge = grow == 1 and math.ceil(rim) or math.floor(rim + 0.5)
+    -- R3's icon meets the underside of the authored lip. Its snapped corners stay inside the miter.
+    if variant == "spellcraft-r3" then edge = math.floor(rim) end
+    local inset = plain and 0 or math.max(corner, edge) / ppu
+    local icon, cut = frame.icon, v.zoom / 100
+    local face = variant and frame.twichSocket or frame
+    icon:ClearAllPoints()
+    icon:SetPoint("TOPLEFT", face, "TOPLEFT", inset, -inset)
+    icon:SetPoint("BOTTOMRIGHT", face, "BOTTOMRIGHT", -inset, inset)
+    icon:SetTexCoord(cut, 1 - cut, cut, 1 - cut)
+    if plain then Over(frame.twichBed, icon) else
+        local under = math.max(corner, math.floor(pixels * BED * grow)) / ppu
+        frame.twichBed:ClearAllPoints()
+        frame.twichBed:SetPoint("TOPLEFT", face, "TOPLEFT", under, -under)
+        frame.twichBed:SetPoint("BOTTOMRIGHT", face, "BOTTOMRIGHT", -under, under)
+    end
+    -- A soft contact shadow on the icon surface, above the icon and below the rim and cooldowns.
+    if variant == "spellcraft-refined" then
+        if not frame.twichContactShadow then
+            local shadow = G.Art(frame, "Light/Spellcraft/Refined/contact_shadow", "ARTWORK", 1)
+            shadow:SetAllPoints(icon)
+            frame.twichContactShadow = shadow
+        end
+        frame.twichContactShadow:Show()
+    elseif frame.twichContactShadow then
+        frame.twichContactShadow:Hide()
+    end
+    if frame.CheckedTexture then
+        local checked = variant and C.TrimArt(v.frame, v.trimWeight, variant, "forged") or C.TrimArt("active", v.trimWeight)
+        Trim(frame.CheckedTexture, frame, ACTIVE, ppu, checked)
+    end
 end
 
 local HOVER = { none = 0, soft = 0.55, bright = 1 }
-function K.Fit(frame, v)
-    local ppu = D.PixelsPerUnit(frame)
-    local plain = v.frame == "none"
-    -- a broader trim is metal all the way in and closes with its own hairline, so the icon starts under that line
-    -- (nearest pixel); rounding up, as for the slim trim, would leave the dark bed showing between them
-    local grow = Grow(v)
-    local inset = plain and 0 or (grow == 1 and math.ceil(v.size * INSET * ppu) or math.floor(v.size * INSET * grow * ppu + 0.5)) / ppu
-    local icon, cut = frame.icon, v.zoom / 100
-    icon:ClearAllPoints()
-    icon:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
-    icon:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
-    icon:SetTexCoord(cut, 1 - cut, cut, 1 - cut)
-    if plain then Over(frame.twichBed, icon) else
-        local under = math.floor(v.size * BED * Grow(v) * ppu) / ppu
-        frame.twichBed:ClearAllPoints()
-        frame.twichBed:SetPoint("TOPLEFT", frame, "TOPLEFT", under, -under)
-        frame.twichBed:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -under, under)
-    end
+function K.Fit(frame, v, variant)
+    K.FitSocket(frame, v, variant)
+    local icon = frame.icon
     -- the library writes the lettering of a real button, but knows no shadow
     -- only the shadow distance is needed here: no table of lettering for each button
     local design = D.Tokens.typography.gameplayValue.size
@@ -207,18 +262,12 @@ function K.Fit(frame, v)
     if hotKey then local _, _, far = Weight(v, "key", design) Shadow(hotKey, far) end
     if count then local _, _, far = Weight(v, "count", design) Shadow(count, far) end
     if name then local _, _, far = Weight(v, "name", design * 0.8) Shadow(name, far) end
-    local socket = frame.twichSocket
-    socket:SetShown(not plain)
-    if not plain then
-        Trim(socket, frame, SOCKETS[v.frame], ppu, C.TrimArt and C.TrimArt(v.frame, v.trimWeight))
-    end
     for _, key in ipairs({ "HighlightTexture", "PushedTexture", "Border", "Flash" }) do
         if frame[key] then Over(frame[key], icon) end
     end
-    for _, key in ipairs({ "CheckedTexture", "NewActionTexture", "SpellHighlightTexture", "AutoCastOverlay" }) do
+    for _, key in ipairs({ "NewActionTexture", "SpellHighlightTexture", "AutoCastOverlay" }) do
         if frame[key] then Over(frame[key], frame) end
     end
-    if frame.CheckedTexture then Trim(frame.CheckedTexture, frame, ACTIVE, ppu, C.TrimArt and C.TrimArt("active", v.trimWeight)) end
     if frame.HighlightTexture then frame.HighlightTexture:SetAlpha(HOVER[v.hover]) end
     for _, key in ipairs({ "cooldown", "chargeCooldown", "lossOfControlCooldown" }) do
         if frame[key] then Over(frame[key], icon) end
@@ -296,34 +345,83 @@ K.SCENES = {
     { "pressed", "Pressed" }, { "proc", "Proc" }, { "ready", "Cooldown just ended" }, { "range", "Out of range" }, { "power", "Not enough power" }, { "unusable", "Not usable" },
     { "charges", "Charges, stacks and items" }, { "page", "Another page" }, { "empty", "Empty slots" },
 }
-local function Pose(cell, v, scene, n)
+local SAMPLE_LIGHT = { illumination = 1 }
+local function PoseMaterial(cell, v, scene, some, cooling)
+    local variant, socket = cell.twichSocketVariant, cell.twichSocket
+    local state = "dormant"
+    if scene == "hover" or scene == "hoverSelected" then state = "hover"
+    elseif scene == "pressed" and some then state = "pressed"
+    elseif scene == "ready" and some then state = "ready"
+    elseif not variant and (scene == "active" or scene == "selected" or scene == "cooldownSelected") and some then state = "selected" end
+    if not v.light and not (state == "ready" and v.cooldownLight) then state = "dormant" end
+    if not cell.twichSampleLight and state ~= "dormant" then
+        cell.twichSampleLight = C.Illumination(cell, cell.icon, { preview = SAMPLE_LIGHT })
+    end
+    if cell.twichSampleLight then
+        cell.twichSampleLight:SetLook(v.frame, v.trimWeight or "slim", variant)
+        cell.twichSampleLight:Snap(state)
+    end
+    cell.twichSocketRestArt = nil
+    if cooling and variant then
+        cell.twichSocketRestArt = socket.designArtKey
+        TrimArt(socket, C.TrimArt(v.frame, v.trimWeight, variant, "cold"))
+    end
+    R.ActionBarLight.Paint(socket, nil, cooling and not variant and 1 or 0)
+end
+
+local function ClearIsolatedPose(cell)
+    if not cell.twichIsolatedPose then return end
+    cell.twichIsolatedPose = nil
+    if cell.twichSampleLight then cell.twichSampleLight:Snap("dormant") end
+    if R.ActionBarEffects then R.ActionBarEffects.Pose(cell) end
+    if cell.twichSocketRestArt then TrimArt(cell.twichSocket, cell.twichSocketRestArt) end
+    cell.twichSocketRestArt = nil
+    R.ActionBarLight.Paint(cell.twichSocket, nil, 0)
+    cell.CheckedTexture:Hide()
+    cell.PushedTexture:Hide()
+    cell.cooldown:Clear()
+    cell.cooldown:Hide()
+end
+
+local function Pose(cell, v, scene, n, isolated)
     local icon = cell.icon
     local some = n % 3 == 1 or scene == "range" or scene == "power" or scene == "unusable"
+    local selected = scene == "active" or isolated and (scene == "selected" or scene == "cooldownSelected" or scene == "hoverSelected")
+    local cooling = (scene == "cooldown" or isolated and scene == "cooldownSelected") and some
+    local charges = scene == "charges" or isolated and scene == "chargesProc"
     icon:SetVertexColor(1, 1, 1)   -- guardrail: allow local-style -- a tint for a player-owned state is reset to plain
-    cell.PushedTexture:SetShown(scene == "pressed" and n == 1)
-    cell.CheckedTexture:SetShown(scene == "active" and some)
-    local key = K.Text(v)
+    cell.PushedTexture:SetShown(scene == "pressed" and (n == 1 or isolated and some) or false)
+    cell.CheckedTexture:SetShown(selected and some or false)
+    local key = K.Text(v, cell.twichSocketVariant)
     cell.HotKey:SetVertexColor(key.color[1], key.color[2], key.color[3])
     if scene == "range" then
         if v.range == "button" then icon:SetVertexColor(unpack(K.OUT_OF_RANGE)) else cell.HotKey:SetVertexColor(unpack(K.OUT_OF_RANGE)) end
     elseif scene == "power" then icon:SetVertexColor(unpack(K.NO_POWER))
     elseif scene == "unusable" then icon:SetVertexColor(unpack(K.UNUSABLE)) end
     -- a cooldown that stands still: started in the past and paused, so nothing ticks while a preview is open
-    local length = scene == "global" and 1.5 or scene == "cooldown" and some and 60 or nil
+    local length = scene == "global" and 1.5 or cooling and 60 or nil
     K.Swipe(cell, v, scene == "global")
-    K.Quality(cell, scene == "charges" and v.quality and n % 4 == 0 and 2 + n / 4 or nil)
+    K.Quality(cell, charges and v.quality and n % 4 == 0 and 2 + n / 4 or nil)
     if length then
         cell.cooldown:SetCooldown(GetTime() - length * STOOD, length)
         if cell.cooldown.Pause then cell.cooldown:Pause() end
         local numbers = K.Numbers(v)
-        if numbers == nil then numbers = GetCVarBool and GetCVarBool("countdownForCooldowns") end
+        if numbers == nil then numbers = isolated or GetCVarBool and GetCVarBool("countdownForCooldowns") end
         cell.cooldown:SetHideCountdownNumbers(scene == "global" or not numbers)
         cell.cooldown:Show()
     else
         cell.cooldown:Clear()
         cell.cooldown:Hide()
     end
-    if R.ActionBarEffects then R.ActionBarEffects.Pose(cell, scene == "proc" and some and "proc" or scene == "ready" and some and "ready" or nil, v) end
+    if isolated then
+        cell.twichIsolatedPose = true
+        PoseMaterial(cell, v, scene, some, cooling and v.cooldownLight)
+    end
+    if R.ActionBarEffects then
+        local effect = (scene == "proc" or isolated and scene == "chargesProc") and some and "proc"
+            or not isolated and scene == "ready" and some and "ready" or nil
+        R.ActionBarEffects.Pose(cell, effect, v)
+    end
 end
 
 local SAMPLE_KEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" }
@@ -352,14 +450,21 @@ function K.First(id)
     end
 end
 
--- full: every cell gets a picture, so a look can be judged on an empty bar.
+-- full: every cell gets a picture, so a look can be judged on an empty bar. An isolated review only uses stand-ins.
+-- options.variant picks the art explicitly, and options.iconIndex can vary the first stand-in for matched comparisons.
 function K.Sample(parent, id, full)
     local A = R.ActionBars
     local cells, sample = {}, {}
     sample.cells = cells
     function sample.SetBar(_, other) id = other end
-    function sample.Update(_, v, scene)
+    function sample.ClearPose()
+        for _, cell in ipairs(cells) do ClearIsolatedPose(cell) end
+    end
+    function sample.Update(_, v, scene, options)
         local bar = A.byId[id] or A.BARS[1]
+        local isolated = options and options.isolated
+        local variant = options and options.variant or not isolated and not bar.kind and K.DefaultSocketVariant or nil
+        local firstIcon = isolated and options.iconIndex or 1
         for n = 1, A.PER_BAR do
             local cell = cells[n]
             local shown = n <= v.buttons
@@ -367,28 +472,33 @@ function K.Sample(parent, id, full)
                 cell = K.Cell(parent)
                 cells[n] = cell
             end
-            if cell then cell:SetShown(shown) end
+            if cell then
+                if not shown or not isolated then ClearIsolatedPose(cell) end
+                cell:SetShown(shown)
+            end
             if shown then
                 local x, y = A.Cell(n, v)
                 cell:SetSize(v.size, v.size)
                 cell:ClearAllPoints()
                 cell:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-                local art = Held(bar, n, scene) or full and STANDINS[scene == "page" and #STANDINS + 1 - n or n] or nil
+                local fixture = scene == "page" and #STANDINS + 1 - n or n
+                local art = not isolated and Held(bar, n, scene)
+                if not art and (full or isolated) then art = STANDINS[(fixture + firstIcon - 2) % #STANDINS + 1] end
                 if scene == "empty" and n % 2 == 0 then art = nil end
                 cell.icon:SetTexture(art)
                 cell.icon:SetShown(art ~= nil)
-                K.Fit(cell, v)
+                K.Fit(cell, v, variant)
                 K.Letters(cell, v)
                 local L = R.ActionBarLibrary
-                local bound = L and GetBindingKey and L.KeyText(A.Binding(bar, n), bar.page and R.ActionButtons.Holds((bar.page - 1) * A.PER_BAR + n))
-                cell.HotKey:SetText(bound or full and SAMPLE_KEYS[n] or "")
+                local bound = not isolated and L and GetBindingKey and L.KeyText(A.Binding(bar, n), bar.page and R.ActionButtons.Holds((bar.page - 1) * A.PER_BAR + n))
+                cell.HotKey:SetText(bound or (not (options and options.realKeys) and (full or isolated)) and SAMPLE_KEYS[n] or "")
                 cell.HotKey:SetShown(v.keyShow)
-                cell.Count:SetText(full and art and (n % 4 == 0 or scene == "charges") and tostring(n % 5 + 1) or "")
+                cell.Count:SetText((full or isolated) and art and (n % 4 == 0 or scene == "charges" or isolated and scene == "chargesProc") and tostring(n % 5 + 1) or "")
                 cell.Count:SetShown(v.countShow)
-                cell.Name:SetText(full and art and n == 2 and "Macro" or "")
+                cell.Name:SetText((full or isolated) and art and n == 2 and "Macro" or "")
                 cell.Name:SetShown(v.nameShow)
                 cell:SetAlpha((art or v.empties) and 1 or 0.35)   -- a hidden empty slot still shows where it is
-                Pose(cell, v, art and scene or nil, n)
+                Pose(cell, v, art and scene or nil, n, isolated)
             end
         end
         K.Plate(parent, v)

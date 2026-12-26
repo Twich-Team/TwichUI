@@ -119,8 +119,9 @@ function U.Confirm(workspace, text, action, options)
         local modal=C.Modal(workspace.ctx,owner,490,186,{})
         local title=U.Text(modal,"Confirm change","heading",18,16,454)
         local body=U.Text(modal,"","body",18,49,454)
-        local function Finish(kind)
-            local pending=request;request=nil;modal:Close()
+        local function Finish(kind,dismissed)
+            local pending=request;request=nil
+            if not dismissed then modal:Close() end
             if not pending or not pending.workspace:IsVisible() or S.reviewPrivacy or pending.generation~=R.Profiles.Generation() then return end
             if kind=="accept" then pending.action()
             elseif kind=="alt" and pending.options.onAlt then pending.options.onAlt()
@@ -129,7 +130,9 @@ function U.Confirm(workspace, text, action, options)
         local cancel=U.Button(modal,"Cancel",18,132,138,function() Finish("cancel") end)
         local alt=U.Button(modal,"Save and leave",176,132,138,function() Finish("alt") end)
         local accept=U.Button(modal,"Confirm",334,132,138,function() Finish("accept") end,"destructive")
-        modal:HookScript("OnHide",function() request=nil end)
+        modal:HookScript("OnHide",function()
+            if request and request.options.cancelOnDismiss then Finish("cancel",true) else request=nil end
+        end)
         confirmation=function(w,message,callback,opts)
             request={workspace=w,action=callback,options=opts,generation=R.Profiles.Generation()}
             title:SetText(opts.title or "Confirm change")
@@ -520,7 +523,10 @@ function U.Field(parent, rowId, x, y, width, options)
     if kind ~= "status" and C.Tooltip then
         C.Tooltip(ctx, control, {title=options.label or row:GetName(), text=function()
             if not row:Enabled() and Enabled() then return "Configure this preference while the feature is off. Your live feature stays disabled." end
-            return row:DisabledReason() or row:GetTooltip()
+            local text = row:DisabledReason() or row:GetTooltip()
+            local origin = options.origin and options.origin()
+            if origin then return origin .. (text and text ~= "" and ("\n" .. text) or "") end
+            return text
         end})
     end
     U.OnRefresh(parent, Paint); Paint()

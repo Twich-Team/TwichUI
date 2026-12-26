@@ -10,9 +10,8 @@
 --   light:Snap("dormant")                   there at once, ending any ease or flash
 --   light:Kindle(alpha)                     the warm trim at this opacity, under the states; nil hides it. The value
 --                                           is only handed to the texture, so it may be one the game keeps hidden
---   light:SetLook(kind, weight)             which trim it is (C.TRIM_KINDS; anything else shows nothing) and how
---                                           broad its metal is (C.TRIM_WEIGHTS)
---   C.TrimArt(kind, weight)                 the resting picture of that weight, or nil for the approved slim one
+--   light:SetLook(kind, weight, variant)    the material and weight, with an optional explicit art variant
+--   C.TrimArt(kind, weight, variant, tone)  the trim texture, or nil for the approved slim one
 --   light:Refresh()                         after the settings changed
 --
 -- trim is the texture to follow (default frame.twichSocket, else the frame).
@@ -22,15 +21,22 @@ R.DesignComponents = R.DesignComponents or {}
 local C = R.DesignComponents
 
 local ART = [[media\design-v1\Light\]]
-local CLEAR = 2 / 64   -- the trims' own clear margin, cut off as on the button
+C.TRIM_CLEAR = 2 / 64   -- the trims' own clear margin, cut off as on the button
 
 C.TRIM_KINDS = { iron = true, brass = true, minimal = true }
+C.TRIM_VARIANTS = { spellcraft = "Light/Spellcraft/", ["spellcraft-refined"] = "Light/Spellcraft/Refined/",
+    ["spellcraft-r3"] = "Light/Spellcraft/R3/" }
 -- How broad the trim's metal is: the same art with its band stretched. grow is how much of a button it then takes.
-C.TRIM_WEIGHTS = { slim = { name = "Slim", grow = 1, suffix = "" }, medium = { name = "Medium", grow = 1.35, suffix = "_m" },
-    broad = { name = "Broad", grow = 1.7, suffix = "_b" } }
+C.TRIM_WEIGHTS = { slim = { name = "Slim", grow = 1, suffix = "" },
+    medium = { name = "Medium", grow = 1.35, r3Grow = 1.215, suffix = "_m" },
+    broad = { name = "Broad", grow = 1.7, r3Grow = 1.445, suffix = "_b" } }
 C.TRIM_WEIGHT_ORDER = { "slim", "medium", "broad" }
-function C.TrimArt(kind, weight)
+function C.TrimArt(kind, weight, variant, tone)
     local w = C.TRIM_WEIGHTS[weight]
+    local directory = C.TRIM_VARIANTS[variant]
+    if directory and C.TRIM_KINDS[kind] then
+        return R.DesignTheme.Asset(directory .. kind .. "_" .. (w and weight or "slim") .. "_" .. (tone or "neutral"))
+    end
     if not w or w.suffix == "" then return nil end
     return R.PATH .. ART .. "trim_" .. kind .. w.suffix .. ".tga"
 end
@@ -64,23 +70,32 @@ local function Strength(self)
     return view.illumination, view.flash
 end
 
-local function Path(self, tone) return R.PATH .. ART .. "glow_" .. self.kind .. "_" .. tone .. C.TRIM_WEIGHTS[self.weight].suffix .. ".tga" end
+local function Path(self, tone)
+    if C.TRIM_VARIANTS[self.variant] then return C.TrimArt(self.kind, self.weight, self.variant, tone) end
+    return R.PATH .. ART .. "glow_" .. self.kind .. "_" .. tone .. C.TRIM_WEIGHTS[self.weight].suffix .. ".tga"
+end
 
 local function Layer(self, sub)
     local t = self.frame:CreateTexture(nil, "OVERLAY", nil, sub)
     t:SetAllPoints(self.trim)
-    t:SetTexCoord(CLEAR, 1 - CLEAR, CLEAR, 1 - CLEAR)
+    local clear = C.TRIM_CLEAR
+    t:SetTexCoord(clear, 1 - clear, clear, 1 - clear)
     t:Hide()
     return t
 end
 
+local function Texture(t, self, tone)
+    if t.tone ~= tone or t.kind ~= self.kind or t.weight ~= self.weight or t.variant ~= self.variant then
+        t.tone, t.kind, t.weight, t.variant = tone, self.kind, self.weight, self.variant
+        t.trimPath = Path(self, tone)
+        t:SetTexture(t.trimPath)
+    end
+    return t.trimPath
+end
+
 local function Show(t, self, tone, mix, scale)
     local alpha = tone and math.min(1, mix * scale) or 0
-    if alpha <= 0 then t:Hide() return end
-    if t.tone ~= tone or t.kind ~= self.kind or t.weight ~= self.weight then
-        t.tone, t.kind, t.weight = tone, self.kind, self.weight
-        t:SetTexture(Path(self, tone))
-    end
+    if alpha <= 0 or not Texture(t, self, tone) then t:Hide() return end
     t:SetAlpha(alpha)
     t:Show()
 end
@@ -148,11 +163,14 @@ function Light:Flash(name)
     return true
 end
 function Light:Refresh() Draw(self) end
-function Light:SetLook(kind, weight)
+function Light:SetLook(kind, weight, variant)
     weight = C.TRIM_WEIGHTS[weight] and weight or self.weight
-    if kind == self.kind and weight == self.weight then return end
-    self.kind, self.weight = kind, weight
+    if kind == self.kind and weight == self.weight and variant == self.variant then return end
+    self.kind, self.weight, self.variant = kind, weight, variant
     if self.over then Draw(self) end
+    if self.kindled and self.kindled:IsShown() then
+        if not C.TRIM_KINDS[kind] or not Texture(self.kindled, self, "warm") then self.kindled:Hide() end
+    end
 end
 
 -- Its own layer, below the states' two. Never read the value back or decide anything from it.
@@ -166,10 +184,7 @@ function Light:Kindle(alpha)
         layer = Layer(self, 1)
         self.kindled = layer
     end
-    if layer.kind ~= self.kind or layer.weight ~= self.weight then
-        layer.kind, layer.weight = self.kind, self.weight
-        layer:SetTexture(Path(self, "warm"))
-    end
+    Texture(layer, self, "warm")
     layer:SetAlpha(alpha)
     layer:Show()
 end
@@ -177,7 +192,7 @@ end
 function C.Illumination(frame, face, options)
     local light = setmetatable({ frame = frame, face = face or frame, module = options and options.module,
         preview = options and options.preview, trim = options and options.trim or frame.twichSocket or frame,
-        kind = options and options.kind or "iron",
+        kind = options and options.kind or "iron", variant = options and options.variant,
         weight = options and options.weight or "slim", state = "dormant", mix = 0, pastMix = 0, pastFrom = 0, from = 0, to = 0 },
         Light)
     light.apply = function(_, p)

@@ -7,15 +7,15 @@
 --
 --   F.Define(id, { name, description, status = "experimental"|"candidate"|"approved", travel, follow,
 --                  cues = { { at = seconds|"start"|"arrive", category, sound } }, layers = { layer... } })
---   layer = { name, art = assetId, use = particleId, path = "stay"|"perimeter"|"burst"|"rise"|"travel", at = "from"|"to",
+--   layer = { name, art = assetId, use = particleId, path = "stay"|"perimeter"|"burst"|"rise"|"travel"|"arc", at = "from"|"to",
 --             count, delay, stagger, life, size = { from, to } (times the unit), alpha = n|{ from, to },
 --             fade = "out"|"there"|"hold", particle, moves, blend, color, lift, spread, fall, spin, flip, lag,
 --             rotate = { from, to } (radians), move = { x0, y0, x1, y1 } (units), stretch = { wide, tall },
---             cycles (turns of a sprite sheet), arrives = true (says when its first sprite lands) }
+--             arc = { start turn, turns swept, x radius, y radius }, cycles (turns of a sprite sheet), arrives }
 --   F.Particle(id, layer fields)       a named emitter a layer takes with use = id; the layer's own fields win
 --   F.Play(id, { from, to, at, fallback, unit, color, scale, intensity, duration, alpha, key, owner, module,
 --                chain = { ids }, follow = false, without = { [layer] = true }, art = { [assetId] = otherId },
---                sounds = { [category] = name }, silent, onStart, onArrive(toId), onDone(finished) })
+--                sounds = { [category] = name }, silent, preview, previewTime, previewReduced, onStart, onArrive(toId), onDone(finished) })
 --        -> handle, or nil and why ("unknown", "off", "budget", "from", "to")
 --   F.Sequence({ { id, opts }, ... }) -> handle; the next starts when the one before finishes
 --   F.StandIn(id)                      the recipe's art that is not final
@@ -44,6 +44,7 @@ function F.Define(id, recipe)
         local config = layer.use and F.PARTICLES[layer.use]
         if config then for key, value in pairs(config) do if layer[key] == nil then layer[key] = value end end end
         if not (layer.art and layer.life and layer.size and layer.path) then return false end
+        if layer.path == "arc" and not (layer.arc and #layer.arc == 4) then return false end
     end
     if not F.RECIPES[id] then F.ORDER[#F.ORDER + 1] = id end
     F.RECIPES[id] = recipe
@@ -124,7 +125,7 @@ end
 
 -- a recipe as text that F.Define takes back, with any layers left out and art put in
 local ORDER = { "name", "art", "use", "path", "at", "count", "delay", "stagger", "life", "size", "alpha", "fade", "particle",
-    "moves", "blend", "color", "lift", "spread", "fall", "spin", "flip", "lag", "rotate", "move", "stretch", "cycles", "arrives" }
+    "moves", "blend", "color", "lift", "spread", "fall", "spin", "flip", "lag", "rotate", "move", "stretch", "arc", "cycles", "arrives" }
 local function Text(value)
     if type(value) == "string" then return ("%q"):format(value) end
     if type(value) ~= "table" then return tostring(value) end
@@ -241,6 +242,10 @@ local function Draw(handle, time)
                 local ex, ey = Edge(M.EASE.inout(t) * 1.25 - p.index * (l.lag or 0.03), at.width / 2)
                 x, y = x + ex, y + ey
                 size = size * (1 - (p.index - 1) / (l.count or 1) * 0.7)
+            elseif l.path == "arc" then
+                local arc = l.arc
+                local angle = (arc[1] + arc[2] * M.EASE.out(t) + p.u) * 2 * pi
+                x, y = x + cos(angle) * arc[3] * unit, y + sin(angle) * arc[4] * unit
             end
             if l.move then
                 x = x + (l.move[1] + (l.move[3] - l.move[1]) * t) * unit
@@ -302,7 +307,8 @@ local playable, art = {}, {}
 function F.Play(id, opts)
     local recipe = F.RECIPES[id]
     if not recipe then return nil, "unknown" end
-    local view = X.Resolve(opts.module)
+    local view = opts.preview and opts.previewReduced and X.Compose(opts.module, nil, true) or X.Resolve(opts.module)
+    local still = opts.preview and type(opts.previewTime) == "number" and not recipe.travel and not opts.chain
     -- with decoration off only a travelling recipe still goes on, to say it arrived
     if not view.decorative and not recipe.travel then F.stats.off = F.stats.off + 1 return nil, "off" end
     local source = opts.from or opts.at
@@ -351,15 +357,19 @@ function F.Play(id, opts)
     for li, l in ipairs(recipe.layers) do
         if playable[li] then
             local n = l.count or 1
-            if l.particle then n = max(1, floor(n * thin)) end
+            -- Several independent one-sprite layers can each round up to one.
+            if l.particle then n = min(left - handle.particles, max(1, floor(n * thin))) end
             for i = 1, n do
-                local texture = F.Take(art[li], l.color or color, unit, l.blend)
+                local texture = F.Take(art[li], l.color or color, unit, l.blend, opts.preview)
                 if not texture then break end
                 handle.textures[#handle.textures + 1] = texture
                 if l.particle then handle.particles = handle.particles + 1 end
                 local start = (l.delay or 0) + (i - 1) * (l.stagger or 0)
+                -- Native stills are repeatable and do not perturb the game's random sequence.
+                local u, a, b = .04, (i * .37) % 1, (i * .67) % 1
+                if not still then u, a, b = random() * .08, random(), random() end
                 handle.sprites[#handle.sprites + 1] = { layer = l, texture = texture, sheet = art[li].sheet, start = start,
-                    index = i, u = (i - 1) / n + random() * 0.08, a = (random() - 0.5) * (l.spread or 0), b = random() }
+                    index = i, u = (i - 1) / n + u, a = (a - 0.5) * (l.spread or 0), b = b }
                 total = max(total, start + l.life + (l.lag or 0) * n)
                 count = count + 1
             end
@@ -368,8 +378,14 @@ function F.Play(id, opts)
     if count == 0 then return nil, "off" end
     F.Keep(handle)
     if opts.key then keyed[opts.key] = handle end
+    if still then
+        handle.still = true
+        Draw(handle, max(0, min(total, opts.previewTime)))
+        return handle
+    end
     if opts.onStart then opts.onStart() end
     local seconds = total * (opts.duration or 1)
+    if opts.preview and opts.previewReduced then seconds = min(seconds, .12 / view.time) end
     local rate = total / seconds
     M.Play(handle, "recipe", { from = 0, to = 1, duration = seconds, ease = "linear", rank = M.RANK.decorative,
         apply = function(_, p) Draw(handle, p * seconds * rate) end,
@@ -425,7 +441,10 @@ function F.Cancel(handle)
         handle.current = nil
         return
     end
+    local onDone = handle and handle.still and handle.textures and handle.onDone
     cancel(handle)
+    if handle and handle.still and handle.key and keyed[handle.key] == handle then keyed[handle.key] = nil end
+    if onDone then onDone(false) end
 end
 function F.CancelOwner(owner)
     for sequence in pairs(sequences) do if sequence.owner == owner then F.Cancel(sequence) end end

@@ -28,6 +28,31 @@ Load("chronicle/Style.lua"); Load("Look.lua"); Load("design/Tokens.lua"); Load("
 local count=MI_MADE; Load("design/Interaction.lua"); assert(MI_MADE==count,"factory registration is lazy")
 local D,C=c.TwichUI.DesignTheme,c.TwichUI.DesignComponents; local ctx=D.New()
 local p=Frame("Frame",nil,c.UIParent); p:SetSize(900,600)
+do
+    local took, cancelled
+    local capture = C.KeyCapture(ctx, p, 220, {
+        read = function(key) return key end,
+        set = function(key) took = key end,
+        done = function() cancelled = true end,
+    })
+    capture.SetPropagateKeyboardInput = function(self,on) self.propagate=on end
+    capture.IsMouseOver = function() return true end
+    capture:Fire("OnClick", "LeftButton")
+    capture:Fire("OnEvent", "GLOBAL_MOUSE_DOWN")
+    capture:Fire("OnKeyDown", "F")
+    assert(took == "F" and not cancelled and not next(capture.events), "inside click preserves capture and selection releases listeners")
+    capture:Fire("OnClick", "LeftButton")
+    capture.IsMouseOver = function() return false end
+    capture:Fire("OnEvent", "GLOBAL_MOUSE_DOWN")
+    capture:Fire("OnKeyDown", "G")
+    assert(took == "F" and cancelled and not next(capture.events), "outside click cancels without taking the next key")
+    cancelled = false
+    capture:Fire("OnClick", "LeftButton")
+    c.GetCurrentKeyBoardFocus = function() return p end
+    capture:Fire("OnKeyDown", "H")
+    c.GetCurrentKeyBoardFocus = nil
+    assert(took == "F" and cancelled and capture.propagate, "a focused text field retains input")
+end
 local calls=0
 local chip=C.Chip(ctx,p,112,"Test",{kind="removable",onRemove=function() calls=calls+1 end})
 chip:ReviewSelect(); assert(calls==0,"remove is an independent action"); chip:ReviewRemove(); assert(calls==1)
