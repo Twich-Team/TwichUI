@@ -55,9 +55,8 @@ function Review.Build(ctx, parent)
     local stage = C.Frame(ctx, "Frame", parent)
     stage:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -76)
     stage:SetSize(parent:GetWidth(), 278)
-    local backdrop = C.Fill(ctx, stage, "windowBackground")
-    local finish = C.Art(ctx, stage, "Materials/worked_iron", "BACKGROUND", 1)
-    finish:SetAllPoints(); finish:SetAlpha(.14)
+    local backdrop = C.Fill(ctx, stage, "warmIvory", 1, "BORDER")
+    C.Material(ctx, stage, "charcoal_panel")
     local title = C.Text(ctx, parent, "sectionTitle", "Forged Instruments", "titleText")
     title:SetPoint("TOPLEFT", parent, "TOPLEFT")
     local hint = C.Text(ctx, stage, "supporting", "", "supportText")
@@ -87,7 +86,7 @@ function Review.Build(ctx, parent)
         ctx:ClosePopovers()
         interact, scene, label = overlay, mode, nil
         local bright = mode == "bright"
-        backdrop:SetColorTexture(ctx:Color(bright and "warmIvory" or "windowBackground"))
+        backdrop:SetShown(bright)
         hint:SetTextColor(ctx:Color(bright and "windowBackground" or "supportText"))
         local danger = SampleSet({ bags = Ready({ amount = 79, total = 80, free = 1 }),
             durability = Ready({ lowest = 28, amount = 61, total = 100 }), world_latency = { status = "restricted" } })
@@ -146,8 +145,8 @@ function Review.Build(ctx, parent)
     for index, row in ipairs(modeRows) do
         local mode = row[2]
         local short = ({ "Combat Lens", "Bright", "Styles", "Ribbons", "States" })[index]
-        local button = C.Button(ctx, parent, short, 105, "nav", function() Use(mode) end)
-        button:SetPoint("TOPLEFT", 109 * (index - 1), -34)
+        local button = C.Button(ctx, parent, short, index == 1 and 132 or 88, "nav", function() Use(mode) end)
+        button:SetPoint("TOPLEFT", index == 1 and 0 or 136 + 93 * (index - 2), -34)
         tabs[index] = button
     end
     parent:HookScript("OnSizeChanged", function(_, width) stage:SetWidth(width); Layout() end)

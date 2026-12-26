@@ -6,7 +6,7 @@ local FRAME = "Gameplay/Databars/Frames/"
 local GLYPH = "Gameplay/Databars/Glyphs/"
 
 C.InstrumentStyle = {
-    spacing = D.Tokens.spacing.xxs, padding = D.Tokens.spacing.sm, iconSize = 16,
+    font = "bodyRegular", spacing = D.Tokens.spacing.xxs, padding = D.Tokens.spacing.sm, iconSize = 16,
     alignment = "CENTER", border = "forged", opacity = .94,
 }
 
@@ -164,6 +164,6 @@ end
 function C.InstrumentDivider(ctx, host)
     local art = C.Art(ctx, host, FRAME .. "separator_trim", "ARTWORK")
     art:SetAllPoints()
-    ctx:Bind(host, function() art:SetVertexColor(ctx:Color("frameAccent")) end)
+    ctx:Bind(host, function() art:SetVertexColor(ctx:Color("frameAccent")); art:SetAlpha(.68) end)
     return art
 end

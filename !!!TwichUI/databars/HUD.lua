@@ -8,7 +8,22 @@ local U = R.Unlock
 local host, authored
 local views, byID, registered = {}, {}, {}
 local KEY = "databars"
+local pending
+local Resize
 local function UI() return TwichUIDB and TwichUIDB.ui end
+local function Locked() return InCombatLockdown and InCombatLockdown() end
+
+local function CombatEnded()
+    R:Off("PLAYER_REGEN_ENABLED", CombatEnded)
+    local work = pending
+    pending = nil
+    if work then work() end
+end
+
+local function Defer(work)
+    if not pending then R:On("PLAYER_REGEN_ENABLED", CombatEnded) end
+    if not pending or work == D.Refresh then pending = work end
+end
 
 local groups = { money = "gold", bags = "inventory", item_quantity = "inventory", xp = "experience",
     watched_reputation = "reputation", mail = "mail" }
@@ -82,8 +97,9 @@ local function Place(view, bar, index)
     view.frame:SetSize(w, h)
 end
 
-local function Resize()
+Resize = function()
     if not authored then return end
+    if Locked() then Defer(Resize); return end
     for index, bar in ipairs(authored.bars) do Place(views[index], bar, index) end
 end
 
@@ -154,6 +170,8 @@ local function Show()
 end
 
 function D.Refresh()
+    if Locked() then Defer(D.Refresh); return end
+    if pending then pending = nil; R:Off("PLAYER_REGEN_ENABLED", CombatEnded) end
     for key in pairs(byID) do byID[key] = nil end
     Hide()
     local ui = UI()
@@ -186,7 +204,8 @@ function D.Command(arg)
     local mode = (arg or ""):match("^%s*(%S*)"):lower()
     if mode == "on" or mode == "off" then R:SetEnabled(KEY, mode == "on") end
     if mode == "" or mode == "status" or mode == "on" or mode == "off" then
-        R.Print("Databars %s. /tui databars on | off", R:Enabled(KEY) and "on" or "off")
+        if pending == D.Refresh then R.Print("Databar changes will apply after combat.")
+        else R.Print("Databars %s. /tui databars on | off", R:Enabled(KEY) and "on" or "off") end
     else R.Print("Usage: /tui databars on | off | status") end
 end
 

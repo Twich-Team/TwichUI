@@ -10,6 +10,8 @@ local reserve = {
     local_clock = 76, server_clock = 76, fps = 58, home_latency = 55, world_latency = 55,
     zone = 156, subzone = 156, coordinates = 109, xp = 208, watched_reputation = 235,
 }
+local essentialText = { money = 39, bags = 45, durability = 43, local_clock = 51,
+    server_clock = 51, fps = 36, home_latency = 34, world_latency = 34 }
 
 local function Size(node, style, kind, bar)
     if node.provider == "separator" then return 6, 6 end
@@ -17,7 +19,8 @@ local function Size(node, style, kind, bar)
     local caps = kind == "bare" and 0 or (kind == "centerpiece" and bar.height + 12 or bar.height)
     local fontScale = (style.fontSize or 13) / 13
     local icon = node.display == "text" and 0 or style.iconSize + style.spacing
-    local minimum = caps + style.padding * 2 + icon + (node.display == "icon" and 0 or 22 * fontScale) + 1
+    local minText = node.display == "icon" and 0 or (essentialText[node.provider] or 22) * fontScale
+    local minimum = caps + style.padding * 2 + icon + minText + 1
     local preferred = (reserve[node.provider] or 128) * fontScale + caps + style.padding * 2
     if node.display == "icon" then preferred = minimum end
     local width = math.max(minimum, node.width or preferred)
@@ -85,7 +88,9 @@ function L.Plan(bar, width, height, defaults)
     local hasWings = #groups.left > 0 or #groups.right > 0
     -- Reserve equal room on either side of the centered group. The center therefore
     -- stays at the actual midpoint even when the left and right contents differ.
-    local centerLimit = hasWings and math.min(usable * .46, CenterSpace(groups, gap)) or usable
+    local wingMinimum = math.max(Length(groups.left, gap, "minimum"), Length(groups.right, gap, "minimum"))
+    local centerBudget = math.max(Length(groups.center, gap, "minimum"), usable - 2 * (wingMinimum + wingGap))
+    local centerLimit = hasWings and math.min(usable * .46, CenterSpace(groups, gap), centerBudget) or usable
     local center = Allocate(groups.center, centerLimit, gap)
     local wingSpace = math.max(0, (usable - center) / 2 - (center > 0 and wingGap or 0))
     if center == 0 and #groups.left > 0 and #groups.right > 0 and arrangement == "groups" then
@@ -93,7 +98,7 @@ function L.Plan(bar, width, height, defaults)
     end
     local left = Allocate(groups.left, (#groups.right == 0 and center == 0) and usable or wingSpace, gap)
     local rightBudget = (#groups.left == 0 and center == 0) and usable - left or wingSpace
-    local rightInset = math.min(bar.rightInset, math.max(0, rightBudget - Length(groups.right, gap, "minimum")))
+    local rightInset = math.min(bar.rightInset, math.max(0, rightBudget - Length(groups.right, gap, "width")))
     local right = Allocate(groups.right, math.max(0, rightBudget - rightInset), gap)
     local sizes = { left = left, center = center, right = right }
     local starts = { left = outer, center = (length - center) / 2, right = length - outer - rightInset - right }

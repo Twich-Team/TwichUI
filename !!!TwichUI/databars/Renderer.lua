@@ -11,6 +11,10 @@ local fallbackIcons = {
     coordinates = "navigation", xp = "xp", watched_reputation = "workspaceAdventure",
 }
 local coordinateProvider = { provider = "coordinates" }
+local condensedGold = { provider = "money", format = "whole_gold" }
+local condensedBags = { provider = "bags", format = "compact" }
+
+local function Locked() return InCombatLockdown and InCombatLockdown() end
 
 local function Plain(text)
     return text and text:gsub("[%c]", function(c) return c == "\n" and c or " " end):gsub("|", "||")
@@ -64,7 +68,7 @@ local function Details(cell)
 end
 
 local function OpenGold(review)
-    if not review and R.OpenSettings then R:OpenSettings("goldLedger") end
+    if not review and not Locked() and R.OpenSettings then R:OpenSettings("goldLedger") end
 end
 
 local function Cell(ctx, root, review)
@@ -110,12 +114,14 @@ local function Cell(ctx, root, review)
         local instance, rect, sample = self.instance, self.rect, self.sample
         if not instance or not rect or instance.provider == "separator" or instance.provider == "spacer" then return end
         local style, data = rect.style, sample and sample.data
-        local text, validity, nativeIcon = D.Present(instance, sample)
-        if self.coordinates and self.coordinates.status == "ready" and validity == "ready" then
+        local rawState = Severity(instance.provider, sample and sample.status == "ready" and data)
+        local display = rawState and instance.provider == "bags" and not instance.format and condensedBags or self.displayInstance
+        local text, validity, nativeIcon = D.Present(display or instance, sample)
+        if rect.w >= 192 and self.coordinates and self.coordinates.status == "ready" and validity == "ready" then
             text = text .. "  ·  " .. D.Present(coordinateProvider, self.coordinates)
         end
         local nextArt = instance.display ~= "text" and (style.icon or nativeIcon or fallbackIcons[instance.provider]) or nil
-        local nextState = Severity(instance.provider, validity == "ready" and data)
+        local nextState = validity == "ready" and rawState or nil
         local color = nextState == "critical" and "error" or nextState == "warning" and "warning"
             or validity ~= "ready" and "supportText" or "bodyText"
         local showText = instance.display ~= "icon" or not nextArt or nextArt == "off" or validity ~= "ready"
@@ -148,7 +154,9 @@ local function Cell(ctx, root, review)
             PositionContent(iconShown, alertShown, hasProgress)
             self.geometry, self.iconShown, self.alertShown, self.hasProgress = rect, iconShown, alertShown, hasProgress
         end
-        if tooltip and tooltip:IsShown() then tooltip:Open() end
+        if tooltip and tooltip:IsShown() then
+            if Locked() then tooltip:Close() else tooltip:Open() end
+        end
     end
 
     local function CanInteract()
@@ -158,10 +166,12 @@ local function Cell(ctx, root, review)
         self.pointer = enabled
         local interact = CanInteract()
         local click = interact and self.instance.provider == "money"
-        frame:EnableMouse(interact and (click or self.instance.tooltip ~= "off") or false)
-        if frame.SetMouseClickEnabled then frame:SetMouseClickEnabled(click == true) end
-        if frame.SetMouseMotionEnabled then
-            frame:SetMouseMotionEnabled(interact and (click or self.instance.tooltip ~= "off") or false)
+        if not Locked() then
+            frame:EnableMouse(interact and (click or self.instance.tooltip ~= "off") or false)
+            if frame.SetMouseClickEnabled then frame:SetMouseClickEnabled(click == true) end
+            if frame.SetMouseMotionEnabled then
+                frame:SetMouseMotionEnabled(interact and (click or self.instance.tooltip ~= "off") or false)
+            end
         end
         if not interact then
             if tooltip then tooltip:Close() end
@@ -175,7 +185,7 @@ local function Cell(ctx, root, review)
         light(phase, still)
     end
     local function Tooltip()
-        if not CanInteract() or cell.instance.tooltip == "off" then return false end
+        if Locked() or not CanInteract() or cell.instance.tooltip == "off" then return false end
         if not tooltip then
             tooltip = C.Tooltip(ctx, frame, {
                 width = 218, canOpen = function()
@@ -194,7 +204,7 @@ local function Cell(ctx, root, review)
         return tooltip:Open()
     end
     local function Menu()
-        if InCombatLockdown and InCombatLockdown() then return false end
+        if Locked() then return false end
         if tooltip then tooltip:Close() end
         if not menu then
             menu = C.ContextMenu(ctx, frame, 190, {
@@ -223,6 +233,13 @@ local function Cell(ctx, root, review)
 
     function cell:Layout(instance, rect)
         self.instance, self.rect = instance, rect
+        local scale = (rect.style.fontSize or 13) / 13
+        self.displayInstance = nil
+        if instance.provider == "money" and instance.format == "compact" and rect.w < 95 * scale then
+            self.displayInstance = condensedGold
+        elseif instance.provider == "bags" and not instance.format and rect.w < 75 * scale then
+            self.displayInstance = condensedBags
+        end
         Place(frame, root, rect)
         self.face:Set(rect.kind, rect.style, rect.h, false)
         local separator = instance.provider == "separator"
@@ -281,7 +298,7 @@ function D.CreateView(parent, ctx, options)
         cell:Paint()
     end
     local function Layout()
-        if not bar or root:GetWidth() <= 0 or root:GetHeight() <= 0 then return end
+        if Locked() or not bar or root:GetWidth() <= 0 or root:GetHeight() <= 0 then return end
         local layout = D.Layout.Plan(bar, root:GetWidth(), root:GetHeight(), DEFAULT)
         view.layout = layout
         for index, rect in ipairs(layout.shells) do
@@ -334,7 +351,9 @@ function D.CreateView(parent, ctx, options)
     end
     local function Show()
         shown = true
-        Layout()
+        if Locked() then
+            for _, cell in pairs(active) do cell:Pointer((presence or 1) > 0); Start(cell) end
+        else Layout() end
     end
     local function Hide()
         shown = false

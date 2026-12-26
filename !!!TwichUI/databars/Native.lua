@@ -31,6 +31,7 @@ Provider("money", {
         local copper = data.copper % 100
         local silver = math.floor(data.copper / 100) % 100
         local gold = math.floor(data.copper / 10000)
+        if instance.format == "whole_gold" and gold > 0 then return ("%dg"):format(gold) end
         if instance.format == "compact" and gold > 0 then return ("%dg %02ds"):format(gold, silver) end
         return ("%dg %02ds %02dc"):format(gold, silver, copper)
     end,
@@ -140,6 +141,7 @@ Provider("bags", {
     source = "bags", label = "Bags", category = "Resources",
     format = function(instance, data)
         if instance.format == "free" then return ("%d free / %d"):format(data.free, data.total) end
+        if instance.format == "compact" then return ("%d/%d"):format(data.amount, data.total) end
         return ("%d / %d"):format(data.amount, data.total)
     end,
 })
