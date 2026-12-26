@@ -26,6 +26,15 @@
 !!!TwichUI/media/healerwatch/cup-large.tga
 !!!TwichUI/media/healerwatch/speech-large.tga
 !!!TwichUI/media/healerwatch/vessel-large.tga
+# Living Interface visual pilot. DXT1 removed 4,912–10,030 nonblack texels
+# per strip in a trial, affecting dim filaments and dust. Keep the supplied
+# 32-bit references for native visual approval.
+!!!TwichUI/media/living-interface/timeflow/chronomancy/dust.tga
+!!!TwichUI/media/living-interface/timeflow/chronomancy/dust_tint.tga
+!!!TwichUI/media/living-interface/timeflow/chronomancy/silk.tga
+!!!TwichUI/media/living-interface/timeflow/chronomancy/silk_tint.tga
+!!!TwichUI/media/living-interface/timeflow/chronomancy/veil.tga
+!!!TwichUI/media/living-interface/timeflow/chronomancy/veil_tint.tga
 !!!TwichUI/media/nav/wayfarer-leather.tga
 !!!TwichUI/media/reminders/ammo.tga
 !!!TwichUI/media/reminders/custom.tga

@@ -19,6 +19,7 @@ SIZE_SUFFIX = re.compile(r"(-small|-tiny|-large|_((brass|neutral)_)?(16|20|24|32
 # Named at run time, checked by hand: the code builds the file name from parts.
 RUNTIME_NAMED = {
     "media/auraweave/ink/": "auraweave/Effects.lua: ink layers, wisps by theme",
+    "media/living-interface/": "experience/LivingInterface.lua: material roles and neutral tint variants",
     "media/guildbank/frame-": "FrameLook.lua: FRAME_DIR .. part",
     "media/sounds/quiet-forged/": "modules/Media.lua: family .. variant",
     "media/style-v2/craft/": "CraftLook.lua: skin .. state",
@@ -31,8 +32,8 @@ UNSURE = {
     "media/auction/list-bookmark-": "likely superseded by the design-v1 bookmark art; a test still reads them",
     "media/auction/vendor-warning.tga": "64 px copy of the -small file the game uses",
 }
-# Large art ships compressed (tools/encode_blp.py). The TGA files that predate the rule are listed here; the list
-# only shrinks as they are converted.
+# Large art ships compressed (tools/encode_blp.py). The baseline lists existing art
+# and the exceptions documented alongside their paths.
 BASELINE = os.path.join(ROOT, "tools", "art_baseline.txt")
 LARGE = 256 * 256
 

@@ -536,6 +536,7 @@ experience\Anchors.lua
 experience\Assets.lua
 experience\Effects.lua
 experience\Recipes.lua
+experience\LivingInterface.lua
 experience\Observe.lua
 
 # Action bars: TwichUI's own bars for the game's action slots, in place of the game's or EllesmereUI's (docs/action-bars.md). Off until

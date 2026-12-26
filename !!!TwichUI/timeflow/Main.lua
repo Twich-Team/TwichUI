@@ -25,6 +25,9 @@ function M.Style(overrides)
     for key, value in pairs(overrides or {}) do style[key] = value end
     local class = UnitClass and select(2, UnitClass("player"))
     style.theme, style.themeKey = S.Theme(style.theme, class, style.classArt)
+    if style.themeKey == "chronomancy" and R.Experience then
+        style.reducedMotion = style.reducedMotion or R.Experience.Reduced()
+    end
     if style.preset == "command" then
         local lanes = {}
         for _, lane in ipairs(C.LANES) do
@@ -63,7 +66,8 @@ local function Visibility()
     if not holder then return end
     local mode = C.Get("visibility")
     local show = active and (moving or mode == "always" or Combat()
-        or (mode == "busy" and (P.Busy() or #view.effects > 0 or view.dockShown and view.dockShown > 0)))
+        or (mode == "busy" and (P.Busy() or #view.effects > 0 or view.chronomancyActive and view.chronomancy.cooloff > 0
+            or view.dockShown and view.dockShown > 0)))
     if show and not moving and RuledOut() then show = false end
     holder:SetAlpha((moving or Combat()) and 1 or C.Get("idleOpacity") / 100)
     holder:SetShown(show and true or false)
@@ -174,6 +178,7 @@ local function OnEvent(_, event, first, _, spell)
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         P.Cast(spell)
     elseif PLACE[event] then
+        if event == "ZONE_CHANGED_NEW_AREA" then view:StopChronomancy() end
         Visibility()
     elseif event == "PLAYER_REGEN_DISABLED" then
         if moving then M.Move(false) end
@@ -351,7 +356,14 @@ C.Subscribe(function(key)
     if key == nil or key == "spells" or key == "autoTrack" or key == "minCooldown" then Retrack(false)
     else Visibility() end
 end)
-R:OnInit(function() if R:Enabled("timeflow") then M.Refresh() end end)
+R:OnInit(function()
+    if R.Experience then
+        R.Experience.OnChange(function(key)
+            if key ~= "preview" and active and view.chronomancyActive then Restyle(); Wake() end
+        end)
+    end
+    if R:Enabled("timeflow") then M.Refresh() end
+end)
 R:On("PLAYER_LOGIN", function() if R:Enabled("timeflow") then M.Refresh() end end)
 
 if R.Perf and R.Perf.Gauge then

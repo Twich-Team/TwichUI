@@ -135,8 +135,144 @@ local function Scroll(tex,bar,file,w,h,fromRight,flipX,flipY,spread)
     Repeat(tex,file,w+tile,h,flipX,flipY,spread)
 end
 -- Creates the layers once and styles them. Called before native access restrictions, and by the preview.
+-- The pilot strips are finite. An exact mask follows the native fill's anchors; neither
+-- Lua nor Living Forge samples those bounds. This path stays on native AnimationGroups.
+local function BuildPilot(regions)
+    local bar = regions.bar
+    local template = not Preview(regions) and "DisableUntrustedLayoutScriptsTemplate" or nil
+    local frame = CreateFrame("Frame",nil,bar,template)
+    frame:SetFrameLevel(bar:GetFrameLevel()+1)
+    frame:EnableMouse(false)
+    frame:SetClipsChildren(true)
+    local mask = frame:CreateMaskTexture()
+    Wrap(mask,[[ink\mask_bar.tga]])
+    local pilot = { frame = frame, mask = mask }
+    for i, role in ipairs({"body", "flow", "endpoint", "particle", "flash"}) do
+        pilot[role] = Layer(frame, i, nil, {mask})
+    end
+    pilot.warm = Child(bar,2)
+    pilot.warm.glow = Layer(pilot.warm,1,nil,{mask})
+    pilot.warm:Hide()
+    pilot.edgeSprites = {pilot.endpoint,pilot.flash,pilot.warm.glow}
+    return pilot
+end
+
+local function ApplyPilot(regions, s, material)
+    if not regions.pilot then regions.pilot = BuildPilot(regions) end
+    local fx, bar = regions.pilot, regions.bar
+    local fill = bar:GetStatusBarTexture()
+    local g = regions.geometry
+    local h, w = g.height, g.barWidth
+    local L = R.LivingInterface
+    local policy, moving = L.Policy("auraweave", s)
+    local strength = (s.motionIntensity or 50)/100
+    local still = not moving or not E.Enabled(s,false)
+    local r, gr, b, a = Color(s.pilotTint, "FFFFFFFF")
+    local gain = a*(s.fillOpacity or 100)/100*(s.brightness or 100)/100
+    local reverse = s.fillDirection == "reverse"
+    local edge = reverse and "LEFT" or "RIGHT"
+    local sign = reverse and 1 or -1
+    local roleRoot = "auraweave/" .. material.art .. "/"
+    fx.frame:ClearAllPoints()
+    fx.frame:SetAllPoints(fill)
+    fx.mask:ClearAllPoints()
+    fx.mask:SetAllPoints(fill)
+    local function Paint(tex, role, width, height, target, point, x, y, alpha, shown)
+        local loaded = tex:SetTexture(L.Path(roleRoot .. role, s.pilotTint ~= nil))
+        if loaded == false and not tex.missingPilotArt then
+            tex.missingPilotArt = true
+            if R.Fault then R.Fault("Auraweave artwork", "Could not load " .. roleRoot .. role) end
+        end
+        tex:SetTexCoord(reverse and 1 or 0, reverse and 0 or 1, 0, 1)
+        tex:SetVertexColor(r,gr,b)
+        tex:ClearAllPoints()
+        tex:SetSize(width,height)
+        tex:SetPoint("CENTER",target,point,x,y)
+        tex:SetAlpha(alpha)
+        tex:SetShown(shown and loaded ~= false)
+    end
+    local edgeWidth = math.min(10, h*.55)
+    local dim = math.min(1.15, policy.illumination)
+    local bodyAlpha, flowAlpha = gain*.64*dim, gain*(.24+.14*strength)*dim
+    local edgeAlpha = gain*(h<=14 and .45 or .64)*dim
+    local particle = not still and s.motes~=false and policy.particles>0 and h>=18 and (Preview(regions) or regions.pilotMote)
+    Paint(fx.body,"body",w,h,bar,"CENTER",0,0,bodyAlpha,true)
+    fx.body:ClearAllPoints()
+    fx.body:SetAllPoints(fill)
+    Paint(fx.flow,"flow",w,h,bar,"CENTER",0,0,flowAlpha,s.wisps~=false)
+    -- Keep the two brightest layers physically inside the fill even when mask
+    -- sampling is unavailable. Trimming the top/bottom leaves room for a lift.
+    fx.flow:ClearAllPoints()
+    fx.flow:SetPoint("TOPLEFT",fill,"TOPLEFT",0,-2)
+    fx.flow:SetPoint("BOTTOMRIGHT",fill,"BOTTOMRIGHT",0,2)
+    Paint(fx.endpoint,"endpoint",edgeWidth,h,fill,edge,sign*edgeWidth*.5,0,edgeAlpha,s.edgeGlow~=false)
+    Paint(fx.particle,"particle",4,4,fill,edge,sign*8,-h*.15,0,particle)
+    Paint(fx.flash,"endpoint",edgeWidth,h,fill,edge,sign*edgeWidth*.5,0,0,s.edgeGlow~=false)
+    Paint(fx.warm.glow,"endpoint",edgeWidth,h,fill,edge,sign*edgeWidth*.5,0,edgeAlpha*.45,
+        not still and s.endFlash~=false and s.edgeGlow~=false)
+    if not moving or s.endFlash==false then fx.warm:Hide() end
+    fx.previewWidth = nil
+    fx.style = { material=material, still=still, strength=strength, gain=gain, body=bodyAlpha, flow=flowAlpha,
+        edge=edgeAlpha, pace=policy.time*(s.motion=="subtle" and 1.35 or 1),
+        wisps=s.wisps~=false, particle=particle, assign=s.assignmentFlash~=false and s.edgeGlow~=false }
+    fx.frame:SetShown(true)
+    return fx
+end
+
+-- Simulator and preview clocks supply their own plain fraction. Use it to
+-- size the sample canvas on clients where StatusBar artwork anchors stay full size.
+function E.PreviewFill(regions, fraction)
+    if not Preview(regions) or not regions.usesPilot then return end
+    local fx, g, bar = regions.pilot, regions.geometry, regions.bar
+    if not fx or not fx.style then return end
+    local width = math.floor(g.barWidth*fraction*2+.5)/2
+    if width == fx.previewWidth then return end
+    fx.previewWidth = width
+    local reverse = regions.paint.reverse
+    local x = reverse and g.barWidth - width or 0
+    fx.frame:SetShown(width > .01)
+    fx.frame:ClearAllPoints()
+    fx.frame:SetPoint("TOPLEFT",bar,"TOPLEFT",x,0)
+    fx.frame:SetSize(math.max(.01,width),g.height)
+    fx.mask:ClearAllPoints()
+    fx.mask:SetAllPoints(fx.frame)
+    fx.body:ClearAllPoints()
+    fx.body:SetAllPoints(fx.frame)
+    fx.flow:ClearAllPoints()
+    fx.flow:SetPoint("TOPLEFT",fx.frame,"TOPLEFT",0,-2)
+    fx.flow:SetPoint("BOTTOMRIGHT",fx.frame,"BOTTOMRIGHT",0,2)
+    local edge, sign = reverse and "LEFT" or "RIGHT", reverse and 1 or -1
+    local size = math.max(.01,math.min(10,g.height*.55,width))
+    for _, tex in ipairs(fx.edgeSprites) do
+        tex:ClearAllPoints()
+        tex:SetSize(size,g.height)
+        tex:SetPoint("CENTER",fx.frame,edge,sign*size*.5,0)
+    end
+    fx.particle:ClearAllPoints()
+    fx.particle:SetPoint("CENTER",fx.frame,edge,sign*math.min(8,width*.5),-g.height*.15)
+    if width <= .01 then fx.warm:Hide() end
+end
+
 function E.Apply(regions,width,style,polarity)
     local s=style or {}
+    local material=R.LivingInterface and R.LivingInterface.AURAS[s.pilotMaterial]
+    if material then
+        if regions.fx then
+            E.Stop(regions)
+            regions.fx.frame:Hide(); regions.fx.warm:Hide(); regions.fx.finish:Hide()
+        end
+        regions.usesPilot = true
+        local ok, fx = pcall(ApplyPilot, regions, s, material)
+        if ok then return fx end
+        if regions.pilot then regions.pilot.frame:Hide(); regions.pilot.warm:Hide() end
+        if R.Fault then pcall(R.Fault,"Auraweave pilot layers",fx) end
+        return nil
+    end
+    if regions.usesPilot then
+        E.Stop(regions)
+        if regions.pilot then regions.pilot.frame:Hide(); regions.pilot.warm:Hide() end
+        regions.usesPilot = false
+    end
     if not regions.fx then
         local ok,fx=pcall(Build,regions)
         if not ok then
@@ -177,6 +313,7 @@ function E.Apply(regions,width,style,polarity)
     end
     for _,tex in ipairs(fx.sparks) do tex:SetBlendMode(open and "BLEND" or "ADD") end
     -- The built-in ink draws its own soft-edged body; a chosen texture keeps the plain fill.
+    fx.frame:SetShown(true)
     local ink=not minimal and (s.fillTexture==nil or s.fillTexture=="auto" or s.fillTexture=="living"
         or THEMES[s.fillTexture]~=nil)
     if ink then bar:SetStatusBarColor(r,gr,b,0) end
@@ -296,13 +433,60 @@ local function Shed(target,x,y,alpha,seconds,delay)
     group:SetLooping("REPEAT")
     return group
 end
+local function PilotAnimations(fx, out)
+    local s = fx.style
+    local material = s.material
+    local groups = fx.groups
+    if not groups then
+        groups = {
+            body = Alpha(fx.body, 0, 1, 1, true),
+            flow = Drift(fx.flow, 0, 0, 1, "BOUNCE"),
+            glint = Alpha(fx.flow, 0, 1, 1, true),
+            particle = Alpha(fx.particle, 0, 1, 1, true),
+            flash = Alpha(fx.flash, 1, 0, .23, false),
+        }
+        fx.groups = groups
+    end
+    local function SetAlpha(group, from, to, seconds)
+        local animation = group:GetAnimations()
+        animation:SetFromAlpha(from); animation:SetToAlpha(to); animation:SetDuration(seconds)
+    end
+    SetAlpha(groups.body,s.body*.77,s.body,material.body*s.pace)
+    out.shown[1]=groups.body
+    if s.wisps then
+        if material.dy > 0 then
+            local move = groups.flow:GetAnimations()
+            move:SetOffset(0,material.dy)
+            move:SetDuration(material.flow*s.pace)
+            out.shown[#out.shown+1]=groups.flow
+        end
+        SetAlpha(groups.glint,s.flow*material.flowLow,s.flow,material.flow*s.pace)
+        out.shown[#out.shown+1]=groups.glint
+    end
+    if s.particle then
+        SetAlpha(groups.particle,0,s.gain*.63,material.mote*s.pace)
+        out.shown[#out.shown+1]=groups.particle
+    end
+    if s.assign then
+        SetAlpha(groups.flash,s.edge,0,.23*s.pace)
+        out.assigned[1]=groups.flash
+    end
+    return out
+end
+
+function E.Layers(regions)
+    if regions.usesPilot then return regions.pilot and regions.pilot.style and regions.pilot end
+    return regions.fx
+end
+
 -- The animation groups for a styled bar: shown (loop while the effect is up), assigned (once, when it lands).
 -- Static, reduced and zero strength make none.
 function E.Animations(regions)
-    local fx=regions.fx
+    local fx=E.Layers(regions)
     local out={shown={},assigned={}}
     if not fx or fx.style.still then return out end
     local s=fx.style
+    if s.material then return PilotAnimations(fx,out) end
     local fast=s.motion=="enhanced"
     local pace=(fast and 1 or 1.6)*(1.4-.8*s.strength)
     local direction=s.reverse and -1 or 1
@@ -336,11 +520,17 @@ end
 
 -- Preview only: plays what the game would play on a live bar.
 function E.Play(regions)
-    local fx=regions.fx
+    local fx=E.Layers(regions)
     if not Preview(regions) or not fx then return end
     local s=fx.style
-    local key=table.concat({s.width,s.motion,s.strength,tostring(s.reverse),tostring(s.still),tostring(s.assign),
-        tostring(s.minimal),s.gain},":")
+    local key
+    if s.material then
+        key=table.concat({s.material.art,s.pace,s.body,s.flow,s.edge,s.gain,tostring(s.still),
+            tostring(s.wisps),tostring(s.particle),tostring(s.assign)},":")
+    else
+        key=table.concat({s.width,s.motion,s.strength,tostring(s.reverse),tostring(s.still),tostring(s.assign),
+            tostring(s.minimal),s.gain},":")
+    end
     if fx.key~=key then
         E.Stop(regions)
         fx.key,fx.played=key,E.Animations(regions)
@@ -348,21 +538,21 @@ function E.Play(regions)
     for _,group in ipairs(fx.played.shown) do if not group:IsPlaying() then group:Play() end end
 end
 function E.Flash(regions)
-    local fx=regions.fx
+    local fx=E.Layers(regions)
     if not Preview(regions) or not fx or not fx.played then return end
     for _,group in ipairs(fx.played.assigned) do group:Stop(); group:Play() end
 end
 -- Preview only: the last part of an effect, which the game decides on live bars.
 function E.Ending(regions,ending)
-    local fx=regions.fx
+    local fx=E.Layers(regions)
     if not Preview(regions) or not fx then return end
     fx.warm:SetShown(ending==true)
-    if ending and fx.style.still then fx.warm.glow:SetAlpha(fx.style.gain*.3) end
+    if ending and fx.style.still and not fx.style.material then fx.warm.glow:SetAlpha(fx.style.gain*.3) end
 end
 function E.Stop(regions)
     -- Never touch anything on native frames, even when called accidentally.
-    local fx=regions.fx
+    local fx=E.Layers(regions)
     if not Preview(regions) or not fx or not fx.played then return end
     for _,list in pairs(fx.played) do for _,group in ipairs(list) do group:Stop() end end
-    fx.key,fx.played=nil,nil
+    if not fx.groups then fx.key,fx.played=nil,nil end
 end

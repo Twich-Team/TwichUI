@@ -102,7 +102,10 @@ end
 C.DEFAULTS.customSpells="none"
 C.CUSTOM_LIMIT=8
 C.CUSTOM_THEMES={{"shadow","Shadow"},{"holy","Holy"},{"fire","Fire"},{"nature","Nature"},{"frost","Frost"},
-    {"arcane","Arcane"},{"physical","Physical"},{"custom","My color"}}
+    {"arcane","Arcane"},{"physical","Physical"},{"custom","My color"},
+    {"livingholy","Living Holy"},{"livingblood","Living Blood"},{"livingpoison","Living Poison"}}
+local PILOT = { livingholy = true, livingblood = true, livingpoison = true }
+function C.IsPilot(theme) return PILOT[theme] == true end
 function C.CustomList(value)
     if value=="none" then return {} end
     if type(value)~="string" or #value>1200 then return nil end
@@ -110,6 +113,12 @@ function C.CustomList(value)
     for _,theme in ipairs(C.CUSTOM_THEMES) do themes[theme[1]]=true end
     for part in (value..";"):gmatch("(.-);") do
         local list,kind,theme,color=part:match("^([%d%.]+)/([hda])/(%a+)/(%x%x%x%x%x%x%x%x)$")
+        local tinted
+        if not list then
+            list,kind,theme,color=part:match("^([%d%.]+)/([hda])/(%a+)/(%x%x%x%x%x%x%x%x)/t$")
+            if not PILOT[theme] then return nil end
+            tinted = true
+        end
         if not list or not themes[theme] or #out>=C.CUSTOM_LIMIT then return nil end
         local ids={}
         for token in (list.."."):gmatch("(.-)%.") do
@@ -118,7 +127,7 @@ function C.CustomList(value)
             seen[id]=true
             ids[#ids+1]=id
         end
-        out[#out+1]={ids=ids,kind=kind,theme=theme,color=color}
+        out[#out+1]={ids=ids,kind=kind,theme=theme,color=color,tinted=tinted}
     end
     return out
 end
@@ -126,6 +135,7 @@ function C.SetCustomList(list)
     local parts={}
     for _,entry in ipairs(list) do
         parts[#parts+1]=table.concat(entry.ids,".").."/"..entry.kind.."/"..entry.theme.."/"..entry.color
+            .. (entry.tinted and "/t" or "")
     end
     return C.Set("customSpells",#parts>0 and table.concat(parts,";") or "none")
 end

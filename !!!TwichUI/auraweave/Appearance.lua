@@ -79,6 +79,13 @@ function A.Resolve(style, polarity, context)
     local fill, fillState, fillKey = M.Fill(s.fillTexture,s,polarity,context)
     local track, trackState = M.Track(s.track)
     local r,g,b,a = M.Palette(s,polarity)
+    local L = R.LivingInterface
+    local material = L and L.AURAS[s.pilotMaterial]
+    if material then
+        fill, track = L.Path("underlay/fill_" .. (s.preset == "minimal" and "satin" or material.fill)), L.Path("underlay/track_slate")
+        fillState, trackState = "builtin", "builtin"
+        r,g,b,a = M.Color(s.pilotTint,material.color)
+    end
     local br,bg,bb,ba = M.Color(s.backgroundColor,"FFFFFFFF")
     local brightness = Number(s.brightness,100,20,100)/100
     return {
@@ -274,10 +281,17 @@ function A.Apply(regions, width, style, polarity)
     if regions.context == "preview" and effects then effects.Apply(regions,width,s,polarity) end
     return regions
 end
-function A.Create(parent, width, style, polarity, context)
+function A.SetPreviewValue(regions, fraction)
+    if regions.context ~= "preview" then return end
+    regions.bar:SetValue(fraction)
+    local effects = R.AuraweaveEffects
+    if effects then effects.PreviewFill(regions,fraction) end
+end
+
+function A.Create(parent, width, style, polarity, context, pilotMote)
     local bar = CreateFrame("StatusBar",nil,parent)
     local regions = {parent=parent,bar=bar,edges={},iconEdges={},
-        context=context == "native" and "native" or "preview",preview=context ~= "native"}
+        context=context == "native" and "native" or "preview",preview=context ~= "native",pilotMote=pilotMote}
     regions.track=bar:CreateTexture(nil,"BACKGROUND")
     regions.icon=parent:CreateTexture(nil,"ARTWORK")
     -- Text and borders sit on their own frame so the ink layers can never cover them.

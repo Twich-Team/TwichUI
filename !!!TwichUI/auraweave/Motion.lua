@@ -54,7 +54,7 @@ function M.BindNative(button, regions, immutableStyle, polarity)
     local ok, err = pcall(function()
         assert(Methods(button, "AddAuraShownAnimation"), "Native shown animation binder unavailable")
         local E = R.AuraweaveEffects
-        assert(E and regions and regions.fx, "Ink layers unavailable")
+        assert(E and regions and (E.Layers and E.Layers(regions) or regions.fx), "Ink layers unavailable")
         local groups = E.Animations(regions)
         for _, group in ipairs(groups.shown) do
             button:AddAuraShownAnimation(group)
@@ -71,8 +71,12 @@ function M.BindNative(button, regions, immutableStyle, polarity)
         end
     end)
     if ok then
-        result.mode, result.reason = mode, "native-shown-animation"
-        result.nativeShownAlpha = true
+        if result.shownGroups > 0 then
+            result.mode, result.reason = mode, "native-shown-animation"
+            result.nativeShownAlpha = true
+        else
+            result.reason = "decorative-motion-off"
+        end
     else
         -- Unadopted groups are never played, so the bar stays as a still picture.
         counts.fallbacks = counts.fallbacks + 1
@@ -80,7 +84,9 @@ function M.BindNative(button, regions, immutableStyle, polarity)
         Fault("motion initialization", err)
     end
     -- The warm glow near the end: the game decides when (its refresh window) and shows the frame.
-    local warm = regions and regions.fx and regions.fx.warm
+    local E = R.AuraweaveEffects
+    local layers = regions and (E and E.Layers and E.Layers(regions) or regions.fx)
+    local warm = layers and layers.warm
     if warm and Methods(button, "AddPandemicRegion") then
         local bound, why = pcall(button.AddPandemicRegion, button, warm)
         if not bound then Fault("ending glow", why) end

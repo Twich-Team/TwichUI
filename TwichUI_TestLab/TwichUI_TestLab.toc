@@ -57,6 +57,7 @@ DesignExpansion.lua
 LivingForge.lua
 LivingForgeStage.lua
 LivingForgeLayers.lua
+LivingInterface.lua
 DesignStudio.lua
 Modernization.lua
 SettingsReviewFixtures.lua

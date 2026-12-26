@@ -30,7 +30,7 @@ C.LIMITS = {
 }
 C.CHOICES = {
     preset = { { "minimal", "Minimal" }, { "precision", "Precision (recommended)" }, { "command", "Command" } },
-    theme = { { "auto", "Match my class" }, { "neutral", "Quiet Forged" }, { "priest", "Priest" }, { "druid", "Druid" },
+    theme = { { "auto", "Match my class" }, { "neutral", "Quiet Forged" }, { "chronomancy", "Chronomancy (pilot)" }, { "priest", "Priest" }, { "druid", "Druid" },
         { "mage", "Mage" }, { "warrior", "Warrior" }, { "rogue", "Rogue" }, { "warlock", "Warlock" },
         { "paladin", "Paladin" }, { "hunter", "Hunter" }, { "shaman", "Shaman" } },
     direction = { { "left", "Right to left" }, { "right", "Left to right" } },

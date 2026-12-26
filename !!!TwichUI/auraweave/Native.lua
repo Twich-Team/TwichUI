@@ -207,7 +207,7 @@ local function RecordMotion(scope, result)
     motionCapabilities[scope] = result
     if fallback then effectFallback = effectFallback or "motion-static-fallback" end
 end
-local function Initializer(scope, family, custom)
+local function Initializer(scope, family, custom, ClaimMote)
     local style, fixedWidth = styles[scope], width
     if custom then style = R.AuraweaveMedia.CustomStyle(style, custom)
     elseif family then style = R.AuraweaveMedia.FamilyStyle(style, family) end
@@ -249,7 +249,8 @@ local function Initializer(scope, family, custom)
             button:SetCancelAuraButtons(nil)
             button:EnableMouse(false) -- public input setter, no scripts or private click hooks
             button:SetSize(fixedWidth, style.height)
-            local regions = R.AuraweaveAppearance.Create(button, fixedWidth, style, scope, "native")
+            local mote = style.pilotMaterial and style.motes ~= false and style.height >= 18 and ClaimMote()
+            local regions = R.AuraweaveAppearance.Create(button, fixedWidth, style, scope, "native", mote)
             -- Optional animation setup consumes only newly created references.
             -- Failure must not replace or disable the owner's working aura path.
             if R.AuraweaveMotion and R.AuraweaveMotion.BindNative then
@@ -307,7 +308,7 @@ local function CustomSignature()
     local media = R.AuraweaveMedia
     for _, scope in ipairs(scopes) do
         for _, entry in ipairs(media and media.CustomSpells and media.CustomSpells(scope) or {}) do
-            parts[#parts+1] = scope .. table.concat(entry.ids, ".") .. entry.theme .. entry.color
+            parts[#parts+1] = scope .. table.concat(entry.ids, ".") .. entry.theme .. entry.color .. (entry.tinted and "/t" or "")
         end
     end
     return table.concat(parts, ";")
@@ -316,8 +317,17 @@ end
 -- Frames can never be destroyed, so a retired container is kept under the look it was built with. Undoing an
 -- edit, or going back and forth between two looks, brings it back instead of building another.
 local retired, built = {}, nil
+local function PilotPolicy()
+    if not R.LivingInterface or not C.Get("customSpells"):find("/living", 1, true) then return "" end
+    local policy = R.Experience.Resolve("auraweave")
+    return table.concat({policy.time, policy.particles, policy.illumination,
+        tostring(policy.decorative), tostring(policy.reduced)}, "/")
+end
+
+local builtPolicy
+local pilotBuilds, MAX_PILOT_BUILDS = 0, 12
 local function Signature()
-    local parts = { tostring(R[spec.position].Resolve().width), CustomSignature() }
+    local parts = { tostring(R[spec.position].Resolve().width), CustomSignature(), PilotPolicy() }
     local keys = {}
     for key in pairs(C.SCOPED) do if Baked(key) then keys[#keys+1] = key end end
     table.sort(keys)
@@ -328,8 +338,9 @@ local function Signature()
     return table.concat(parts, "\31")
 end
 
-local function Build()
-    built = Signature()
+local function Build(signature, pilotPolicy)
+    built = signature
+    builtPolicy = pilotPolicy
     local kept = retired[built]
     if kept then
         retired[built] = nil
@@ -340,6 +351,7 @@ local function Build()
         return
     end
     -- One container per look. No abandoned pool per edit or toggle.
+    if pilotPolicy ~= "" then pilotBuilds = pilotBuilds + 1 end
     holder = CreateFrame("Frame", nil, UIParent)
     holder:EnableMouse(false)
     holder:Hide()
@@ -368,10 +380,18 @@ local function Build()
             groups[#groups+1] = { key = scope .. "-" .. entry[1], scope = scope, family = entry[1], ids = entry[2] }
         end
     end
+    -- One anchored micro-particle per prepared row, eight rows per native
+    -- container. Recycled buttons keep their slot; retired holders are hidden.
+    local motes = 0
+    local function ClaimMote()
+        if motes >= 8 then return false end
+        motes = motes + 1
+        return true
+    end
     for index, group in ipairs(groups) do
         local scope = group.scope
         container:AddAuraGroup(group.key, FilterFor(group), {
-            initializeFrame = Initializer(scope, group.family, group.custom), candidateFilters = Candidates(group),
+            initializeFrame = Initializer(scope, group.family, group.custom, ClaimMote), candidateFilters = Candidates(group),
             maxFrameCount = Limit(group), sortMethod = method, sortDirection = direction,
             layout = Layout(group, index),
         })
@@ -382,6 +402,7 @@ local function Build()
 end
 
 local function ChangedStyle()
+    if PilotPolicy() ~= builtPolicy then return true end
     if math.abs(R[spec.position].Resolve().width - width) > 0.5 then return true end
     if CustomSignature() ~= builtCustom then return true end
     for _, scope in ipairs(scopes) do
@@ -439,9 +460,18 @@ local function Configure()
         if holder then holder:Hide() end
         return
     end
-    if initialized and not editing and ChangedStyle() then Retire() end
-    if not initialized then Build() end
     reloadRequired = false
+    if not initialized or (not editing and ChangedStyle()) then
+        local signature, policy = Signature(), PilotPolicy()
+        -- Native buttons cannot be restyled or reclaimed. Reuse old looks, but
+        -- bound the number of new pilot pools that live tuning can leave behind.
+        if initialized and policy ~= "" and pilotBuilds >= MAX_PILOT_BUILDS and not retired[signature] then
+            reloadRequired = true
+        else
+            if initialized then Retire() end
+            Build(signature,policy)
+        end
+    end
     local method, direction = Sort()
     -- All of these are documented inbound setters; they reuse the same two pools.
     for index, group in ipairs(groups) do
@@ -544,6 +574,13 @@ C.Subscribe(function(key)
         return
     end
     Queue()
+end)
+R:OnInit(function()
+    if R.Experience then
+        R.Experience.OnChange(function(key)
+            if key ~= "preview" and initialized and Enabled() and PilotPolicy() ~= builtPolicy then Queue() end
+        end)
+    end
 end)
 local function Startup()
     if startupReady or startupQueued then return end

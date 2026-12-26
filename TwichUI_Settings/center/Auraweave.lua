@@ -89,7 +89,7 @@ local function Sample(parent)
     local function Animate(row)
         local data, style, regions = row.data, row.style, row.regions
         local remaining = data.start - elapsed % data.start
-        regions.bar:SetValue(remaining / data.length)
+        A.SetPreviewValue(regions,remaining / data.length)
         regions.time:SetText(Time(remaining, style.durationFormat))
         local warn = style.lowTimeColorEnabled and remaining <= style.warningSeconds
         local text = A.TextStyle(style, "time")
@@ -204,7 +204,10 @@ local function Sample(parent)
                 end
             end
         end
-        for i = #wanted + 1, #rows do rows[i].host:Hide() end
+        for i = #wanted + 1, #rows do
+            if E then E.Stop(rows[i].regions) end
+            rows[i].host:Hide()
+        end
         frame:SetSize(width, math.max(1, tall))
         return width, math.max(1, tall), parts
     end
@@ -368,7 +371,7 @@ local function Presets(parent, width, w)
             regions = regions or A.Create(host, each - 28, style, polarity, "preview")
             A.Apply(regions, each - 28, style, polarity)
             local s = SAMPLES[polarity][1]
-            regions.bar:SetMinMaxValues(0, 1); regions.bar:SetValue(.7)
+            regions.bar:SetMinMaxValues(0, 1); A.SetPreviewValue(regions,.7)
             regions.icon:SetTexture(Icon(s[2])); regions.name:SetText(s[1]); regions.time:SetText(s[4] .. "s"); regions.stacks:SetText("")
             tile:SetEnabled(Config.CanEdit())
         end)
@@ -457,8 +460,8 @@ end
 -- Spells with their own look. Drag one from the spellbook onto the card, or search for it.
 local function SpellColors(parent, width, w)
     local Config, Media = R.AuraweaveConfig, R.AuraweaveMedia
-    U.Section(parent, "Spell colors", 0, 0, width)
-    local note = U.Text(parent, "Give a spell its own bar color. Drag it from your spellbook onto the box below, or choose it by name. The game applies this to debuffs on enemies and buffs on friends.",
+    U.Section(parent, "Spell appearance", 0, 0, width)
+    local note = U.Text(parent, "Give a spell its own material and color. Drag it from the spellbook or choose it by name. Preview changes appear immediately. Live bars update after edits settle outside combat.",
         "caption", 0, 30, width)
     local top = 30 + math.max(30, note:GetStringHeight()) + 10
     local selector
@@ -493,7 +496,12 @@ local function SpellColors(parent, width, w)
         if field == "remove" then table.remove(list, index)
         else
             entry[field] = value
-            if field == "color" then entry.theme = "custom" end
+            if field == "color" then
+                if Config.IsPilot(entry.theme) then entry.tinted = true
+                else entry.theme = "custom" end
+            elseif field == "theme" and not Config.IsPilot(value) then
+                entry.tinted = nil
+            end
         end
         Config.SetCustomList(list); S.Refresh()
     end
@@ -501,7 +509,7 @@ local function SpellColors(parent, width, w)
     for i, theme in ipairs(Config.CUSTOM_THEMES) do options[i] = { label = theme[2], value = theme[1] } end
     local function Row(index)
         local f = C.Frame(w.ctx, "Frame", parent)
-        U.Place(f, parent, 0, listTop + (index - 1) * 48, width, 40)
+        U.Place(f, parent, 0, listTop + (index - 1) * 75, width, 72)
         f.icon = C.Icon(w.ctx, f, 28, 134400)
         U.Place(f.icon, f, 0, 6, 28, 28)
         local nameWidth = math.max(80, width - 38 - 150 - 140 - 90 - 24)
@@ -512,6 +520,15 @@ local function SpellColors(parent, width, w)
             Change(index, "color", ("FF%02X%02X%02X"):format(r * 255 + .5, g * 255 + .5, b * 255 + .5))
         end }), f, x + 158, 4)
         U.Button(f, "Remove", x + 306, 4, 90, function() Change(index, "remove") end)
+        f.sample = C.Frame(w.ctx, "Frame", f)
+        f.sample:SetPoint("TOPLEFT", f, "TOPLEFT", 38, -42)
+        f.resetTint = U.Button(f, "Reset tint", x + 158, 40, 140, function() Change(index,"tinted",nil) end)
+        f:HookScript("OnHide",function()
+            if f.regions then R.AuraweaveEffects.Stop(f.regions) end
+        end)
+        f:HookScript("OnShow",function()
+            if f.regions then R.AuraweaveEffects.Play(f.regions) end
+        end)
         return f
     end
     local empty = U.Text(parent, "No spells have their own color yet.", "supporting", 0, listTop, width)
@@ -526,15 +543,30 @@ local function SpellColors(parent, width, w)
                 f.name:SetText(C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id) or ("Spell " .. id))
                 f.icon:SetIcon(C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id) or 134400)
                 f.theme:SetValue(entry.theme)
-                local r, g, b = Media.Color(entry.color)
+                local pilot = R.LivingInterface and R.LivingInterface.AURAS[entry.theme]
+                local r, g, b = Media.Color(pilot and not entry.tinted and pilot.color or entry.color)
                 f.color:SetValue(r, g, b, 1)
+                f.resetTint:SetShown(pilot ~= nil and entry.tinted == true)
+                local polarity = entry.kind == "d" and "harmful" or "helpful"
+                local style = Media.CustomStyle(Config.Snapshot(polarity),entry)
+                style.height, style.stacks = 18, false
+                local A, E = R.AuraweaveAppearance, R.AuraweaveEffects
+                local sampleWidth = math.min(232, width - 178)
+                f.regions = f.regions or A.Create(f.sample,sampleWidth,style,polarity,"preview")
+                A.Apply(f.regions,sampleWidth,style,polarity)
+                f.regions.icon:SetTexture(C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id) or 134400)
+                f.regions.name:SetText(f.name:GetText())
+                f.regions.time:SetText("8.4s")
+                f.regions.bar:SetMinMaxValues(0,1)
+                A.SetPreviewValue(f.regions,.72)
                 f:Show()
+                if f:IsVisible() then E.Play(f.regions) end
             elseif rows[i] then rows[i]:Hide() end
         end
     end
     U.OnRefresh(parent, Paint)
     Paint()
-    return listTop + Config.CUSTOM_LIMIT * 48
+    return listTop + Config.CUSTOM_LIMIT * 75
 end
 
 -- The player bar's effects in one place: what it shows, what was taken off it, and adding one.
@@ -674,7 +706,7 @@ S.Register("auraweave", function(w)
                 { title = "Player bars", rows = Page.sections.player,
                     description = "A second set above your own unit frame, for effects on you. Style them under Design with \"Player bars\"." },
             } },
-            { key = "spells", label = "Spell colors", build = SpellColors },
+            { key = "spells", label = "Spell appearance", build = SpellColors },
             { key = "visibility", label = "Position", groups = {
                 { title = "Placement", rows = Page.sections.place },
                 { title = "Player bar placement", rows = Page.sections.playerPlace,

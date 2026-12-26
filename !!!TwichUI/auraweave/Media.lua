@@ -101,7 +101,7 @@ function M.CustomSpells(polarity)
     local out, letter = {}, polarity == "helpful" and "h" or "d"
     for _, entry in ipairs(C and C.CustomList(C.Get("customSpells")) or {}) do
         if entry.kind == letter or entry.kind == "a" then
-            out[#out + 1] = { ids = Ranks(entry.ids), theme = entry.theme, color = entry.color }
+            out[#out + 1] = { ids = Ranks(entry.ids), theme = entry.theme, color = entry.color, tinted = entry.tinted }
         end
     end
     return out
@@ -109,6 +109,10 @@ end
 function M.CustomStyle(style, entry)
     local out = M.FamilyStyle(style, entry.theme)
     if entry.theme == "custom" then out.fillColor = entry.color end
+    if R.LivingInterface and R.LivingInterface.AURAS[entry.theme] then
+        out.pilotMaterial = entry.theme
+        out.pilotTint = entry.tinted and entry.color or nil
+    end
     return out
 end
 function M.ForSpell(style, polarity, spellID)
