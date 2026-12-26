@@ -297,6 +297,12 @@ function A.Apply(regions, width, style, polarity)
     if regions.context == "preview" and effects then effects.Apply(regions,width,s,polarity) end
     return regions
 end
+function A.RestylePreview(regions, width, style, polarity)
+    if regions.context == "preview" then
+        return A.Apply(regions, width, style, polarity)
+    end
+end
+
 function A.SetPreviewValue(regions, fraction)
     if regions.context ~= "preview" then return end
     regions.bar:SetValue(fraction)

@@ -72,7 +72,7 @@ function Gallery.Build(ctx, page)
             end
             row.age = nil
             row.host:Show()
-            A.Apply(row.regions,width,style,polarity)
+            A.RestylePreview(row.regions,width,style,polarity)
             row.regions.name:SetText(material[1])
             row.regions.icon:SetTexture("Interface\\Icons\\" .. material[3])
             row.regions.bar:SetMinMaxValues(0,1)

@@ -46,7 +46,7 @@ function Gallery.Review(ctx, page)
     local focusLayers={{"core","Core"},{"arcs","Arcs"},{"haze","Glow"},{"infall","Infall"},{"feeds","Strands"}}
     local auraLayers={{"body","Body"},{"loop","Loop"},{"detailArt","Detail"},{"light","Light"},{"crest","Rim"},
         {"particle","Particles"}}
-    local edgeLayers={{"mote1","Mote A"},{"mote2","Mote B"},{"events","Events"},{"apply","Apply"},
+    local edgeLayers={{"mote1","Mote A"},{"mote2","Mote B"},{"events","Events"},{"apply","Application"},
         {"refresh","Refresh"},{"stack","Stack"},{"window","Ending"},{"dissolve","Dissolve"}}
     local railLayers = {{"woven","Weave"},{"silk","Silk"},{"secondary","Veil"},{"packets","Packets"},
         {"dust","Dust"},{"wake","Wake"},{"focus","NOW"},{"ready","Ready"}}
@@ -136,7 +136,7 @@ function Gallery.Review(ctx, page)
         local inset = pose.detail and 76 or 0
         Place(row.label,x,y+(pose.height-row.label:GetStringHeight())/2)
         Place(row.host,x+inset,y)
-        if row.regions then A.Apply(row.regions,pose.width,style,polarity)
+        if row.regions then A.RestylePreview(row.regions,pose.width,style,polarity)
         else row.regions = A.Create(row.host,pose.width,style,polarity,"preview") end
         local regions = row.regions
         regions.icon:SetTexture("Interface\\Icons\\" .. icon)
@@ -367,7 +367,7 @@ function Gallery.Review(ctx, page)
     local materials={Option("All materials",0)}
     for i=1,8 do materials[i+1]=Option(samples[i][1],i) end
     choices.selection=Place(C.Dropdown(ctx,page,141,materials,0,function(v) demo.selection=v end),690,88)
-    Button("apply","Apply aura",126,0,129)
+    Button("apply","Add aura",126,0,129)
     Button("refresh","Refresh aura",140,134,129)
     Button("stack","Increase stacks",158,282,129)
     Button("expire","Expire aura",133,448,129)
@@ -422,7 +422,7 @@ function Gallery.Review(ctx, page)
         end
     end
     choices.ready=C.Button(ctx,page,"Preview ready",174,"secondary",Gallery.Converge)
-    function Gallery.ApplyAura() demo:Action("apply") end
+    function Gallery.AddAura() demo:Action("apply") end
     demo.redraw=Draw
     local oldStatus, oldTimer, oldAudio
     function demo.status()

@@ -78,7 +78,7 @@ function Review.Build(ctx,page)
             if col[1]=="living" then style.track,style.backgroundOpacity="graphite",63 end
             style.borderColor="99"..style.borderColor:sub(3)
             local q=row[j]
-            if q then A.Apply(q,d.width,style,polarity)
+            if q then A.RestylePreview(q,d.width,style,polarity)
             else
                 q=A.Create(C.Frame(ctx,"Frame",page),d.width,style,polarity,"preview")
                 row[j]=q
