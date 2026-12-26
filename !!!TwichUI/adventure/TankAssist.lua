@@ -334,10 +334,8 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
                     local marker = panel.markers[used]
                     if not marker then
                         marker = CreateFrame("Button", nil, strokeLayer)
-                        marker.rim = marker:CreateTexture(nil, "BACKGROUND", nil, -1)
-                        marker.rim:SetAllPoints(); marker.rim:SetTexture(routeDot)
-                        marker.back = marker:CreateTexture(nil, "BACKGROUND")
-                        marker.back:SetPoint("CENTER"); marker.back:SetTexture(routeDot)
+                        marker.rim, marker.sizeRim = A.Cartography.MarkerDisc(marker, -4)
+                        marker.back, marker.sizeBack = A.Cartography.MarkerDisc(marker, -2)
                         marker.back:SetVertexColor(.13, .08, .06)
                         marker.icon = marker:CreateTexture(nil, "OVERLAY")
                         marker.icon:SetPoint("CENTER")
@@ -363,8 +361,12 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
                     local grow = panel.symbolGrow or 1
                     local outer = (size + (active and 5 or 0)) * grow / glyphScale
                     marker:SetSize(outer, outer)
-                    marker.back:SetSize((size - 4) * grow / glyphScale, (size - 4) * grow / glyphScale)
-                    marker.icon:SetSize((size - 10) * grow / glyphScale, (size - 10) * grow / glyphScale)
+                    marker.sizeRim(outer); marker.sizeBack((size - 4) * grow / glyphScale)
+                    -- A plain stop is a small round dot; the other icons carry their own margin.
+                    local dot = texture == routeDot
+                    if dot then texture = A.Cartography.CIRCLE end
+                    local inner = (size - 10) * (dot and .6 or 1) * grow / glyphScale
+                    marker.icon:SetSize(inner, inner)
                     if active then marker.rim:SetVertexColor(1, .84, .43)
                     else marker.rim:SetVertexColor(unpack(tint)) end
                     marker.icon:SetTexture(texture)
