@@ -468,12 +468,12 @@ function Routing.NewTankPanel(parent, canvas, showFloor, openStep, options)
         local passed = panel.elapsed or 0
         panel:SetScript("OnUpdate", function(_, elapsed)
             passed = passed + elapsed
+            -- One press walks one step: stop on the next mark and wait there for the player.
             if passed >= secondsPerStop then
-                passed = 0
                 panel.elapsed = nil
                 Select(panel.step + 1)
-                local nextPoint = panel.points[panel.step]
-                if panel.step == #panel.points or PausesPreview(nextPoint) then Stop(); return end
+                Stop()
+                return
             end
             panel.elapsed = passed
             if cursor:IsShown() and not (R.NavPrefs and R.NavPrefs.ReducedMotion()) then
@@ -1203,9 +1203,10 @@ local function BuildPopout()
         local key = latest and ("%s:%d:%s"):format(tostring(run.id), latest, tostring(latestKill.t))
         local moved = key ~= self.killKey
         self.killKey = key
-        -- A new kill moves the step once; the step controls are the player's until the next one. While the window
+        -- A new kill moves the step to that boss once, so Play shows the way on from there; the step controls are the
+        -- player's until the next one. While the window
         -- follows the Dungeon Tracker, the Tracker owns the step.
-        if moved and key and not self.follow and latest < #points then panel:ChooseStop(latest + 1)
+        if moved and key and not self.follow then panel:ChooseStop(latest)
         else panel:Redraw() end
         if moved and key then panel:RevealArea() end
         self:Position(A.DungeonPosition and A.DungeonPosition.Snapshot(), true)
