@@ -219,6 +219,7 @@ function S.CombatBuilders.actionBars(pane, height)
             SetValue = function(_, value) A.Set(bar.id, "enabled", value) end }
     end
     local function Shared() return Page.bar == A.SHARED end
+    local RefreshFooter
     pane.setScene = function(key) scene = key end   -- for captures
     local quick = {}
     for i, key in ipairs(QUICK) do quick[i] = { Page.Id(key), key == "size" and "Size" or "Space" } end
@@ -249,7 +250,10 @@ function S.CombatBuilders.actionBars(pane, height)
         partNote = "These settings apply to every button of the bar.",
         parts = { { "icon", "Buttons" }, { "cooldown", "Cooldowns" }, { "proc", "Procs" }, { "key", "Key" }, { "count", "Count" }, { "name", "Macro name" } },
         quick = { whole = quick },
-        onSelect = function(_, element) if element ~= nil then Page.bar = element end end,
+        onSelect = function(_, element)
+            if element ~= nil then Page.bar = element end
+            if RefreshFooter then RefreshFooter() end
+        end,
         scenarios = { list = L.SCENES, get = function() return scene end, set = function(key) scene = key end },
         elements = {
             title = "Bars", intro = "Click a bar to edit it.", used = "In use. Click to edit it.", items = items,
@@ -303,18 +307,6 @@ function S.CombatBuilders.actionBars(pane, height)
             end }
         end,
     })
-    local priorBar
-    pane:HookScript("OnHide", function()
-        if priorBar then Page.bar, priorBar = priorBar, nil end
-    end)
-    pane.review.barDesigner = function(id, part)
-        if not S.reviewPrivacy or not R.TestLab then return false end
-        if id ~= A.SHARED and not A.byId[id] then return false end
-        priorBar = priorBar or Page.bar
-        if not pane.review.selectElement(id) then return false end
-        if part then return pane.review.selectPart(part) end
-        return true
-    end
     -- going back to the shared look is one click, offered only for a bar that has left it
     local back = U.Button(pane, "Use the shared look", 208, height + 32, 190, function()
         Write(function() A.UseShared(Page.bar) end)
@@ -326,10 +318,26 @@ function S.CombatBuilders.actionBars(pane, height)
             or ("Put the look and shape of %s back to how they shipped? Its place, your spells and keys stay."):format(A.byId[id].name)
         R.Interact.Confirm("TWICHUI_ACTION_BAR_RESET", text, function() Write(function() A.Reset(id) end) end, { accept = "Reset" })
     end, "secondary", 28)
-    U.OnRefresh(pane, function()
+    RefreshFooter = function()
         back:SetShown(not Shared() and A.Overrides(Page.bar) > 0)
         reset:SetLabel(Shared() and "Reset the shared look" or "Reset this bar")
+    end
+    U.OnRefresh(pane, RefreshFooter)
+    RefreshFooter()
+
+    local priorBar
+    pane:HookScript("OnHide", function()
+        if priorBar then Page.bar, priorBar = priorBar, nil end
     end)
+    pane.review.barDesigner = function(id, part)
+        if not S.reviewPrivacy or not R.TestLab then return false end
+        if id ~= A.SHARED and not A.byId[id] then return false end
+        priorBar = priorBar or Page.bar
+        if not pane.review.selectElement(id) then return false end
+        if part and not pane.review.selectPart(part) then return false end
+        local expected = id == A.SHARED and "Reset the shared look" or "Reset this bar"
+        return Page.bar == id and reset.text:GetText() == expected
+    end
 end
 
 S.Register("actionBars", function(w)

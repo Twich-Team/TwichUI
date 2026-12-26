@@ -528,6 +528,15 @@ S.Register("bindings", function(w)
     end
     local function Warn(state) return state == "conflict" or state == "override" end
 
+    local function Summary(one)
+        local reached = Compile.Reached(one.targets)
+        if reached == 0 then return Compile.Summary(one) end
+        local targets = {}
+        for i = 1, reached do targets[i] = CHOICES.units[one.targets[i]] end
+        local conditions = Compile.Summary(one):match(" · .+$") or ""
+        return table.concat(targets, ", then ") .. conditions
+    end
+
     local function Note(one, me)
         if S.reviewPrivacy then return one.off and "Turned off" or one.group or "Review fixture" end
         if E.problems[one.id] then return E.problems[one.id][1] end
@@ -538,7 +547,7 @@ S.Register("bindings", function(w)
         end
         if E.status == "waiting" then return "Applies when combat ends" end
         local class = ClassWords(one.load)
-        return E.Missing(one) or (class and (class .. " · ") or "") .. (one.group and (one.group .. " · ") or "") .. Compile.Summary(one)
+        return E.Missing(one) or (class and (class .. " · ") or "") .. (one.group and (one.group .. " · ") or "") .. Summary(one)
     end
 
     local cond = { react = react, life = life, combat = combat, combatLabel = combatLabel, stance = stance, formLabel = formLabel,
@@ -563,7 +572,7 @@ S.Register("bindings", function(w)
             issues[#issues + 1] = ("Your first bar turns pages while %s is held; this binding wins on this key."):format(paged)
         end
         local summary = #issues > 0 and table.concat(issues, "\n")
-            or one.off and "Turned off" or Compile.Summary(one)
+            or one.off and "Turned off" or Summary(one)
         local label = Warn(state) and (S.BindingStateLabel[state] .. " · ") or ""
         local short = (state == "override" and "TwichUI takes priority while this binding applies.") or summary
         if state == "override" and S.reviewPrivacy then short = REVIEW_KEYS[one.key].note end
