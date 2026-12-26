@@ -12,20 +12,28 @@ local M = X.Motion
 local F = {}
 X.Effects = F
 
-local layer
+local layer, previewLayer
 local pool, made, inUse = {}, 0, 0
+local parents = {}
 local masks, masked = {}, {}   -- [texture] = its mask, made once; on it now
 local WHITE = { 1, 1, 1 }
 local live = {}
 F.stats = { travelled = 0, highlighted = 0, cancelled = 0, budget = 0, off = 0, missing = 0, peak = 0, misses = 0 }
 
-local function Layer()
-    if not layer then
-        layer = CreateFrame("Frame", "TwichUIEffectsLayer", UIParent)
-        layer:SetAllPoints(UIParent)
-        layer:SetFrameStrata("HIGH")
-        layer:EnableMouse(false)
+local function MakeLayer(name, strata)
+    local frame = CreateFrame("Frame", name, UIParent)
+    frame:SetAllPoints(UIParent)
+    frame:SetFrameStrata(strata)
+    frame:EnableMouse(false)
+    return frame
+end
+
+local function Layer(preview)
+    if preview then
+        previewLayer = previewLayer or MakeLayer(nil, "TOOLTIP")
+        return previewLayer
     end
+    layer = layer or MakeLayer("TwichUIEffectsLayer", "HIGH")
     return layer
 end
 
@@ -36,20 +44,26 @@ function F.Raise(strata)
 end
 
 -- a sprite of an asset (experience/Assets.lua) from the pool
-local function Take(spec, color, size, blend)
+local function Take(spec, color, size, blend, preview)
     local texture = table.remove(pool)
+    local host = Layer(preview)
     if not texture then
         if made >= X.HARD_LIMIT then F.stats.misses = F.stats.misses + 1 return nil end
         made = made + 1
-        texture = Layer():CreateTexture(nil, "ARTWORK")
+        texture = host:CreateTexture(nil, "ARTWORK")
+        parents[texture] = host
+    elseif parents[texture] ~= host then
+        texture:SetParent(host)
+        parents[texture] = host
+        if masks[texture] then masks[texture]:SetParent(host) end
     end
     texture:SetBlendMode(blend or spec.blend or "ADD")
     inUse = inUse + 1
     if inUse > F.stats.peak then F.stats.peak = inUse end
     texture:SetTexture(X.Assets.Path(spec))
     if spec.sheet then texture:SetTexCoord(X.Assets.Coords(spec.sheet, 0)) end
-    if spec.mask and texture.AddMaskTexture and Layer().CreateMaskTexture then
-        local mask = masks[texture] or Layer():CreateMaskTexture()
+    if spec.mask and texture.AddMaskTexture and host.CreateMaskTexture then
+        local mask = masks[texture] or host:CreateMaskTexture()
         masks[texture] = mask
         mask:SetTexture(spec.mask:find("^Interface") and spec.mask or R.PATH .. spec.mask, "CLAMPTOBLACKADDITIVE",
             "CLAMPTOBLACKADDITIVE")

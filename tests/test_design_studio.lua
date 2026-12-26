@@ -80,7 +80,7 @@ for key in pairs(tokens.assets) do
     local f = assert(io.open(path, "rb"), path); local h = f:read(18); f:close()
     Same(h:byte(3), 2, "TGA uncompressed truecolor"); Same(h:byte(17), 32, "TGA 32 bit")
 end
-Same(count, 302, "approved assets and the three Spellcraft socket sets")
+Same(count, 305, "approved assets, Spellcraft socket sets and charge states")
 for _, material in ipairs({ "iron", "brass", "minimal" }) do
     for _, weight in ipairs({ "slim", "medium", "broad" }) do
         local mask

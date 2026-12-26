@@ -28,7 +28,7 @@ end
 ---------------------------------------------------------------------------
 -- Overview: ready-made the button trims and arrangements
 ---------------------------------------------------------------------------
--- A plan's bars drawn as blocks in their usual places on a small screen.
+-- The proposed positions, drawn in the same proportions as the player's screen.
 local function Map(ctx, parent, width, height, plan)
     local A = R.ActionBars
     local screen = U.Panel(parent, 0, 0, width, height, "worked_iron")
@@ -37,20 +37,8 @@ local function Map(ctx, parent, width, height, plan)
         local blocks = {}
         local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
         local scale = math.min(width / sw, height / sh)
-        for i = 1, 8 do
-            local id = "bar" .. i
-            local on = i == 1
-            if i > 1 then
-                if plan.bars then on = plan.bars[id] ~= nil
-                elseif type(GetActionBarToggles) == "function" then on = select(A.byId[id].toggle, GetActionBarToggles()) and true or false end
-            end
-            if on then
-                local shape = plan.bars and plan.bars[id]
-                local w, h = A.Footprint({ size = A.SETTINGS.size.default, spacing = A.SETTINGS.spacing.default, buttons = 12,
-                    perLine = shape and shape.perLine or A.Default(id, "perLine") })
-                local x, y = A.DefaultPosition(id)
-                blocks[#blocks + 1] = { x * scale, y * scale, math.max(2, w * scale), math.max(2, h * scale) }
-            end
+        for _, bar in ipairs(A.ArrangementPreview(plan, sw, sh)) do
+            blocks[#blocks + 1] = { bar.x * scale, bar.y * scale, math.max(2, bar.width * scale), math.max(2, bar.height * scale) }
         end
         show(blocks)
     end
@@ -61,7 +49,7 @@ local function Tiles(parent, y, width, tall, across, list, inUse, choose, draw)
     for i, entry in ipairs(list) do
         local column, row = (i - 1) % across, math.floor((i - 1) / across)
         local tile = U.Tile(parent, column * (each + 12), y + row * (tall + 10), each, tall, entry.name, entry.note, nil,
-            function() Write(function() choose(entry.id) end) end, function() return inUse() == entry.id end)
+            function() choose(entry.id, entry) end, function() return inUse() == entry.id end)
         draw(tile, entry, each)
     end
     return y + math.ceil(#list / across) * (tall + 10)
@@ -71,7 +59,8 @@ local function Overview(parent, width, w)
     local A = R.ActionBars
     U.Section(parent, "Look", 0, 0, width)
     U.Text(parent, "The trim around every button. A bar with a trim of its own in the Bar Designer keeps it.", "supporting", 0, 28, width)
-    local y = Tiles(parent, 52, width, 152, 3, A.STYLES, A.StyleInUse, A.ApplyStyle, function(tile, style, each)
+    local function ApplyStyle(id) Write(function() A.ApplyStyle(id) end) end
+    local y = Tiles(parent, 52, width, 152, 3, A.STYLES, A.StyleInUse, ApplyStyle, function(tile, style, each)
         local values = { buttons = 3, perLine = 3, spacing = 8, size = 60, opacity = 100, plate = "none" }
         for key, value in pairs(style.values) do values[key] = value end
         local mini = Mini(tile, "bar1", values)
@@ -80,8 +69,28 @@ local function Overview(parent, width, w)
     end)
     y = y + 14
     U.Section(parent, "Arrangement", 0, y, width)
-    U.Text(parent, "Turns bars on or off and puts them in their usual places. What is on them never changes.", "supporting", 0, y + 28, width)
-    y = Tiles(parent, y + 52, width, 170, 2, A.ARRANGEMENTS, A.ArrangementInUse, A.Arrange, function(tile, plan)
+    local undo = U.Button(parent, "Undo arrangement", width - 140, y - 1, 140, function()
+        if A.CanUndoArrangement() then
+            Write(function()
+                local ok, why = R.LayoutStudio.Undo()
+                if not ok then R.Print(why == "combat" and "Undo the arrangement outside combat." or "Finish editing the layout before undoing.") end
+            end)
+        end
+    end)
+    U.OnRefresh(w, function() undo:SetEnabled(A.CanUndoArrangement()) end)
+    U.Text(parent, "Choose a preview to review its bar positions before applying.", "supporting", 0, y + 28, width)
+    local function Arrange(id, plan)
+        local bars = A.ArrangementPreview(plan)
+        local text = ("Apply %s and place %d action %s as shown? You can restore the previous arrangement with Undo."):format(
+            plan.name, #bars, #bars == 1 and "bar" or "bars")
+        U.Confirm(w, text, function()
+            Write(function()
+                local ok, why = A.Arrange(id)
+                if not ok then R.Print(why == "combat" and "Apply the arrangement outside combat." or "Finish editing the layout before applying an arrangement.") end
+            end)
+        end, { title = plan.name, accept = "Apply" })
+    end
+    y = Tiles(parent, y + 52, width, 170, 2, A.ARRANGEMENTS, A.ArrangementInUse, Arrange, function(tile, plan)
         local screen, draw = Map(w.ctx, tile, 152, 86, plan)
         screen:ClearAllPoints(); screen:SetPoint("BOTTOM", 0, 12)
         U.OnRefresh(w, draw)
@@ -223,6 +232,7 @@ S.Register("actionBars", function(w)
                 { title = "Position, keys and reset", rows = { Page.move, Page.bind, Page.adopt, Page.reset } },
             } },
             { key = "appearance", label = "Bar Designer", canvas = S.CombatDesign("actionBars", w) },
+            { key = "spellcraft", label = "Spellcraft", full = true, build = S.SpellcraftWorkshop },
         },
     })
 end)

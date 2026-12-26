@@ -302,6 +302,9 @@ TwichUI.DesignTokens = {
         ["Gameplay/icon_socket_minimal_charcoal"] = "Gameplay/icon_socket_minimal_charcoal.tga",
         ["Gameplay/icon_socket_active"] = "Gameplay/icon_socket_active.tga",
         ["Gameplay/icon_socket_active_32"] = "Gameplay/icon_socket_active_32.tga",
+        ["Gameplay/Spellcraft/diamond_empty"] = "Gameplay/Spellcraft/diamond_empty.tga",
+        ["Gameplay/Spellcraft/diamond_lit"] = "Gameplay/Spellcraft/diamond_lit.tga",
+        ["Gameplay/Spellcraft/diamond_rekindle"] = "Gameplay/Spellcraft/diamond_rekindle.tga",
         -- Checkpoint 1 action-bar rims, selected only by the Spellcraft comparison.
         -- Iron and brass candidates share matching cold and forged art.
         ["Light/Spellcraft/iron_slim_neutral"] = "Light/Spellcraft/iron_slim_neutral.tga",

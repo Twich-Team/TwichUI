@@ -14,6 +14,7 @@ from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import package_design_review as pack
+import watch_spellcraft_review as watcher
 
 
 class PackageDesignReviewTest(unittest.TestCase):
@@ -318,6 +319,20 @@ class PackageDesignReviewTest(unittest.TestCase):
         self.assertEqual(set(series.iterdir()), {directory, series / "latest.json"})
         self.assertFalse(list(self.output.rglob("*.zip")))
 
+    def test_spellcraft_links_most_recent_compatible_pre_capture_probe(self):
+        self.save_spellcraft(first=810)
+        revision = "1234567890abcdef0123456789abcdef01234567"
+        probe = f"client 1.60.1 build 71619 interface 16001\nrevision: {revision}\nObserved native cooldown."
+        reports = [(200, probe + " old"), (750, probe), (800, probe.replace("71619", "71000")),
+                   (801, probe.replace(revision, "wrong")), (815, probe + " after")]
+        saved_reports = pack.saved_reports
+        with patch.object(pack, "saved_reports", side_effect=lambda wow, suites:
+                          reports if suites == ("spellcraft-probe",) else saved_reports(wow, suites)):
+            directory = pack.export_directory(self.wow, self.output, mode="spellcraft")
+        manifest = json.loads((directory / "manifest.json").read_text())
+        self.assertEqual((directory / "diagnostics/Spellcraft probe.txt").read_text(), probe)
+        self.assertEqual(manifest["diagnostics"]["spellcraft_probe_completed_at"], pack.utc_stamp(750))
+
     def test_rejects_invalid_build_partial_report_and_unflushed_capture(self):
         self.save_spellcraft(requested=3)
         with self.assertRaisesRegex(ValueError, "requested 3"):
@@ -330,6 +345,29 @@ class PackageDesignReviewTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "newer than the latest saved"):
             pack.export_directory(self.wow, self.output)
         self.assertFalse((self.output / "spellcraft/latest.json").exists())
+
+    def test_watcher_exports_each_new_capture_from_the_deployed_build_once(self):
+        self.assertIsNone(watcher.export_available(self.wow, self.output))
+        toc = self.wow / watcher.LAB_TOC
+        toc.parent.mkdir(parents=True)
+        toc.write_text("## X-TwichUI-Revision: fedcba98\n")
+        self.save_spellcraft()
+        self.assertIsNone(watcher.export_available(self.wow, self.output))
+        self.assertFalse(self.output.exists())
+
+        toc.write_text("## X-TwichUI-Revision: 12345678\n")
+        first = watcher.export_available(self.wow, self.output)
+        self.assertTrue(first.is_dir())
+        with patch.object(pack, "export_directory", side_effect=AssertionError("duplicate export")):
+            self.assertIsNone(watcher.export_available(self.wow, self.output))
+            self.save_reports((120, "12345678", "focused"))
+            self.assertIsNone(watcher.export_available(self.wow, self.output))
+
+        self.save_spellcraft(130)
+        second = watcher.export_available(self.wow, self.output)
+        self.assertNotEqual(first, second)
+        self.assertTrue(first.is_dir())
+        self.assertEqual(json.loads((second.parent / "latest.json").read_text())["path"], second.name)
 
     def test_interrupted_copy_keeps_latest_complete_run_and_removes_stage(self):
         self.save_spellcraft()

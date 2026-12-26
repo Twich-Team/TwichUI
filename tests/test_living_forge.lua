@@ -442,7 +442,47 @@ G.Cooling(record, false, true)
 look.cooldownLight = false
 G.Cooling(record, true, true)
 Check(button.metal > 0.7, "switched off, a cooldown changes nothing")
+
+local create, wedge = CreateFrame, nil
+local locked, restricted, assigned = false, false, 0
+InCombatLockdown = function() return locked end
+C_Secrets = { ShouldActionCooldownBeSecret = function() return restricted end }
+local opaque = setmetatable({}, { __index = function() error("the rim must not inspect timing") end })
+C_ActionBar.GetActionCooldownDuration = function(slot, ignoreGCD)
+  Check(slot == 1 and ignoreGCD, "only the own cooldown duration is supplied")
+  return opaque
+end
+CreateFrame = function(kind, ...)
+  local frame = create(kind, ...)
+  if kind == "Cooldown" then
+    wedge = frame
+    function frame:SetAllPoints(region) self.anchor = region end
+    function frame:SetSwipeTexture(art) self.swipeArt = art end
+    function frame:SetReverse(on) self.reverse = on end
+    function frame:SetCooldownFromDurationObject(object)
+      Check(not locked and not restricted and object == opaque, "only the native widget gets the untouched duration object")
+      assigned = assigned + 1
+    end
+    function frame:Clear() Check(not locked, "clearing the timer is also gated outside combat") end
+  end
+  return frame
+end
+button.twichSocketVariant = "spellcraft-r3"
+look.cooldownAwakening = true
+G.Cooling(record, true, true)
+Check(assigned == 1 and G.Snapshot().nativeSweeps == 1 and G.Snapshot().warming == 0, "the opt-in native swipe needs no shared warming tick")
+Check(wedge.anchor == button.twichSocket and wedge.reverse and wedge.swipeArt:find("iron_medium_warm", 1, true)
+  and button.twichSocket.texture:find("iron_medium_cold", 1, true), "the matching warm texture covers the original cold rim, in the approved direction")
+locked = true
+look.cooldownLight = true
+G.Cooling(record, true, true)
+Check(assigned == 1 and not wedge.shown and button.twichSocket.texture:find("iron_medium_neutral", 1, true)
+  and button.metal == G.COLD[1], "entering combat hides the protected presentation and retains the whole-rim fallback")
+locked, restricted = false, true
+G.Cooling(record, true, true)
+Check(assigned == 1 and not wedge.shown, "a restricted action cannot bind a custom rim timer")
 G.Stop()
+CreateFrame = create
 
 -- the Studio's Layers tab asks its shared controls only for what they have (the client errors on anything else)
 do

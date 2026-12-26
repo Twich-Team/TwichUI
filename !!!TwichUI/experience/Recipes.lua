@@ -15,7 +15,7 @@
 --   F.Particle(id, layer fields)       a named emitter a layer takes with use = id; the layer's own fields win
 --   F.Play(id, { from, to, at, fallback, unit, color, scale, intensity, duration, alpha, key, owner, module,
 --                chain = { ids }, follow = false, without = { [layer] = true }, art = { [assetId] = otherId },
---                sounds = { [category] = name }, silent, onStart, onArrive(toId), onDone(finished) })
+--                sounds = { [category] = name }, silent, preview, onStart, onArrive(toId), onDone(finished) })
 --        -> handle, or nil and why ("unknown", "off", "budget", "from", "to")
 --   F.Sequence({ { id, opts }, ... }) -> handle; the next starts when the one before finishes
 --   F.StandIn(id)                      the recipe's art that is not final
@@ -353,7 +353,7 @@ function F.Play(id, opts)
             local n = l.count or 1
             if l.particle then n = max(1, floor(n * thin)) end
             for i = 1, n do
-                local texture = F.Take(art[li], l.color or color, unit, l.blend)
+                local texture = F.Take(art[li], l.color or color, unit, l.blend, opts.preview)
                 if not texture then break end
                 handle.textures[#handle.textures + 1] = texture
                 if l.particle then handle.particles = handle.particles + 1 end

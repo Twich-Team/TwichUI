@@ -10,13 +10,17 @@ end
 local now, motion, events, sounds = 100, true, {}, 0
 GetTime = function() return now end
 issecretvalue = function(v) return v == "SECRET" end
+issecrettable = function(v) return type(v) == "table" and v.hasSecretFields end
 wipe = function(t) for k in pairs(t) do t[k] = nil end end
 UnitClass = function() return "Mage", "MAGE" end
 RAID_CLASS_COLORS = { MAGE = { r = 0, g = 0.5, b = 1 } }
 PlaySoundFile = function() sounds = sounds + 1 end
-local overlayed, cooldowns = {}, {}
+local overlayed, cooldowns, charges = {}, {}, {}
 C_SpellActivationOverlay = { IsSpellOverlayed = function(id) return overlayed[id] or false end }
-C_ActionBar = { GetActionCooldown = function(slot) return cooldowns[slot] or { isActive = false, isOnGCD = false } end }
+C_ActionBar = {
+  GetActionCooldown = function(slot) return cooldowns[slot] or { isActive = false, isEnabled = true, isOnGCD = false } end,
+  GetActionCharges = function(slot) return charges[slot] end,
+}
 
 -- A frame that remembers its scripts, whether it shows and what plays.
 local function Region()
@@ -31,6 +35,7 @@ local function Region()
   function r:GetAlpha() return 1 end
   function r:GetWidth() return 40 end
   function r:GetHeight() return 40 end
+  function r:EnableMouse() end
   function r:SetScript(name, fn) self.scripts[name] = fn end
   function r:HookScript(name, fn) assert(not self.scripts[name], "hooked once") self.scripts[name] = fn end
   function r:Play() self.playing = true end
@@ -49,7 +54,7 @@ for i, spell in ipairs(spells) do
   local button = Region()
   button.icon, button.cooldown = Region(), Region()
   button.cooldown.parent = button
-  records[i] = { id = "bar1." .. i, bar = "bar1", button = button, held = spell, spell = spell, slot = i }
+  records[i] = { id = "bar1." .. i, bar = "bar1", button = button, held = spell, kind = "spell", spell = spell, slot = i }
   byButton[button] = records[i]
 end
 local R = { Perf = {}, PATH = "", Look = { Motion = { Enabled = function() return motion end } }, DesignTheme = { Asset = function(k) return k end } }
@@ -58,7 +63,8 @@ function R:On(event, fn) events[event] = fn end
 function R:Off(event) events[event] = nil end
 function R:ResolveSound(name) return name end
 R.ActionButtons = { Each = function(fn) for _, record in ipairs(records) do fn(record) end end, Of = function(b) return byButton[b] end,
-  Slot = function(record) return record.slot end, Action = function(record) return record.spell and { spell = record.spell } or nil end,
+  Slot = function(record) return record.slot end, Action = function(record) return record.spell and { spell = record.spell, kind = record.kind } or nil end,
+  DirectSpell = function(slot) for _, record in ipairs(records) do if record.slot == slot and record.kind == "spell" then return record.spell end end end,
   Bar = function() return records end, OnChange = function(fn) changed = fn end }
 TwichUIDB = { ui = {} }
 UIParent = { GetWidth = function() return 1920 end, GetHeight = function() return 1080 end }
@@ -67,6 +73,20 @@ assert(loadfile(ROOT .. "glows/Draw.lua"))()
 assert(loadfile(ROOT .. "design/Pieces.lua"))()
 assert(loadfile(ROOT .. "experience/Config.lua"))()
 assert(loadfile(ROOT .. "experience/Audio.lua"))()
+local diamonds, rekindles = {}, 0
+R.GameplayLook = { Art = function(parent, key)
+  local t = Region()
+  t.parent = parent
+  function t:SetTexture(path) self.path = path end
+  t:SetTexture(key)
+  diamonds[#diamonds + 1] = t
+  return t
+end }
+R.Experience.Motion = { Cancel = function() end, Play = function()
+  rekindles = rekindles + 1
+  return true
+end }
+assert(loadfile(ROOT .. "actionbars/ChargeEmbers.lua"))()
 local lit = {}   -- what Effects.lua tells the Living Forge side (actionbars/Light.lua has its own test)
 local cold = {}
 R.ActionBarLight = { Cooling = function(record, on) cold[record.id] = on and true or false end, Proc = function() end, Press = function(record) lit[#lit + 1] = record.id end,
@@ -76,6 +96,8 @@ local swipes = {}
 R.ActionBarLook = { Swipe = function(button, _, shared) swipes[#swipes + 1] = shared end, Quality = function() end }
 local A, D, E = R.ActionBars, R.BarGlowDraw, R.ActionBarEffects
 local one, two, three = records[1].button, records[2].button, records[3].button
+two.chargeCooldown = Region()
+two.chargeCooldown.parent = two
 local function Beams() local n = 0 for _, f in ipairs(made) do if f.sweep and (f.sweep.playing or f.pulse.playing) and f.shown then n = n + 1 end end return n end
 local function Still() for _, f in ipairs(made) do if f.sweep then f.sweep:Stop() f.pulse:Stop() f:Hide() end end end
 
@@ -123,20 +145,26 @@ Check(D.WinnerOf(one) == nil and D.WinnerOf(three) == "procs", "another spell on
 
 -- cooldowns
 local function Tick() now = now + 0.1 events.SPELL_UPDATE_COOLDOWN() end
-cooldowns[2] = { isActive = true, isOnGCD = true, duration = "SECRET" }
+local function Active(gcd)
+  return { isActive = true, isEnabled = true, isOnGCD = gcd, startTime = "SECRET", duration = "SECRET", hasSecretFields = true }
+end
+cooldowns[2] = Active(true)
 Tick()
 cooldowns[2] = nil
 Tick()
 Check(Beams() == 0 and #swipes == 1 and swipes[1] == true, "the global cooldown looks different and ends in silence")
 Check(cold["bar1.2"] == false, "the global cooldown never chills a border")
-cooldowns[2] = { isActive = true, isOnGCD = false, startTime = "SECRET", duration = "SECRET" }
+cooldowns[2] = Active(false)
 Tick()
 Check(cold["bar1.2"] == true, "its own cooldown does")
-cooldowns[2] = { isActive = true, isOnGCD = true }
+cooldowns[2] = Active(true)
 Tick()
-Check(Beams() == 1, "a real one shows, also under the global one, with its times hidden")
+Check(Beams() == 0 and swipes[#swipes] == true, "a covering global cooldown is not proof that an own cooldown ended")
+cooldowns[2] = Active(false) Tick()
+cooldowns[2] = nil Tick()
+Check(Beams() == 1, "a confirmed inactive spell shows a real completion with its times hidden")
 Still()
-cooldowns[2] = { isActive = true, isOnGCD = false }
+cooldowns[2] = Active(false)
 Tick()
 cooldowns[2] = nil
 two.cooldown.scripts.OnCooldownDone(two.cooldown)
@@ -145,20 +173,51 @@ Tick()
 Still()
 Tick()
 Check(Beams() == 0, "once")
+for _, unresolved in ipairs({ "SECRET", Active("SECRET"), { isActive = false, isEnabled = false } }) do
+  cooldowns[2] = Active(false) Tick()
+  cooldowns[2] = unresolved Tick()
+  cooldowns[2] = nil Tick()
+  Check(Beams() == 0, "unknown and held cooldowns discard the pending completion")
+end
 two:Hide()
-cooldowns[2] = { isActive = true, isOnGCD = false } Tick()
+cooldowns[2] = Active(false) Tick()
 cooldowns[2] = nil Tick()
 Check(Beams() == 0, "nothing plays out of sight")
 two:Show()
-cooldowns[2] = { isActive = true, isOnGCD = false } Tick()
+cooldowns[2] = Active(false) Tick()
 two:Hide() Tick()
 cooldowns[2] = nil
 two:Show() Tick()
 Check(Beams() == 0, "nor is it caught up on when the bar returns")
-cooldowns[2] = { isActive = true, isOnGCD = false } Tick()
+cooldowns[2] = Active(false) Tick()
 changed("content", records[2])
 cooldowns[2] = nil Tick()
 Check(Beams() == 0, "a page turn is not a cooldown that ended")
+
+-- Charge events and the native completion callback can describe the same increment.
+local function Charges(current, maximum) charges[2] = { currentCharges = current, maxCharges = maximum }; events.SPELL_UPDATE_CHARGES() end
+A.Set("all", "chargeEmbers", true)
+Charges(1, 2)
+Check(Beams() == 0 and #diamonds == 2 and diamonds[1].path:find("diamond_lit", 1, true)
+  and diamonds[2].path:find("diamond_empty", 1, true), "the first readable count seeds one lit and one empty pip")
+Charges(0, 2)
+Check(diamonds[1].path:find("diamond_empty", 1, true) and rekindles == 0, "a spend extinguishes its own pip")
+Charges(1, 2)
+Check(diamonds[1].path:find("diamond_lit", 1, true) and lit[#lit] == "charge" and rekindles == 1
+  and Beams() == 1, "one readable increment rekindles one pip and notifies ready feedback")
+local cuesBefore = #lit
+two.chargeCooldown.scripts.OnCooldownDone(two.chargeCooldown)
+Check(#lit == cuesBefore and rekindles == 1, "the duplicate sweep callback cannot announce the same increment")
+Still()
+Charges("SECRET", 2)
+Check(not diamonds[1].parent:IsShown(), "unreadable counts hide the custom diamonds")
+Charges(2, 2)
+Check(Beams() == 0 and rekindles == 1 and #lit == cuesBefore, "restored readability cannot be mistaken for a charge return")
+Charges(1, 2)
+two.scripts.OnHide(two)
+Charges(2, 2)
+Check(Beams() == 0 and rekindles == 1, "the first observation after a hide is only a new baseline")
+A.Set("all", "chargeEmbers", false)
 
 -- presses
 one.scripts.PostClick(one, "LeftButton", true)

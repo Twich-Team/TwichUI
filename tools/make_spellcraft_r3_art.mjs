@@ -157,6 +157,14 @@ function rim(kind, weight, tone) {
         if (kind === 'minimal') t = clamp(t * .84);
         const rgb = t < .5 ? palette[0].map((v, i) => lerp(v, palette[1][i], t * 2))
             : palette[1].map((v, i) => lerp(v, palette[2][i], (t - .5) * 2));
+        // Slightly temper the resting iron face, leaving the outer shoulder,
+        // brightest reflection, chamfer facets and recessed lip as approved.
+        if (kind === 'iron' && tone === 'neutral' && face !== 2) {
+            const metalFace = clamp((at - .25) / .05) * clamp((.76 - at) / .08);
+            const belowHighlight = clamp((.90 - t) / .13);
+            const shade = 1 - .15 * metalFace * belowHighlight;
+            return [...rgb.map(value => value * shade), 1];
+        }
         return [...rgb, 1];
     };
 }

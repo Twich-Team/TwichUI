@@ -98,9 +98,47 @@ end
 TwichUIDB.ui.actionBars.all.frame = nil
 Check(A.ArrangementInUse() == "game", "bars start as the game has them")
 TwichUIDB.ui.actionBarPositions = { bar2 = { x = 5, y = 5 }, pet = { x = 6, y = 6 } }
+local expanded = A.ARRANGEMENTS[4]
+local preview = A.ArrangementPreview(expanded, 1920, 1080)
+Check(#preview == 4 and preview[1].id == "bar1" and preview[2].id == "bar2" and preview[3].id == "bar4"
+  and preview[4].id == "bar5" and preview[3].values.perLine == 6,
+  "expanded previews the two centered rows and two wings on the existing action pages")
+Check(A.Position("bar2") == 5 and A.ArrangementInUse() == "game", "the preview leaves the profile alone")
 A.Arrange("expanded")
-Check(A.ArrangementInUse() == "expanded" and A.Shown("bar3") and A.Shown("bar5") and not A.Shown("bar6"), "an arrangement turns bars on and off")
+Check(A.ArrangementInUse() == "expanded" and A.Shown("bar2") and not A.Shown("bar3") and A.Shown("bar4") and A.Shown("bar5"),
+  "applying expanded uses the pages shown in the preview")
 Check(not TwichUIDB.ui.actionBarPositions.bar2 and TwichUIDB.ui.actionBarPositions.pet.x == 6, "and puts only those bars in their places")
+for _, row in ipairs(preview) do
+  Check(A.Position(row.id) == row.x and select(2, A.Position(row.id)) == row.y, "the applied placement matches its preview")
+end
+Check(A.IsPrimary("bar1") and A.IsPrimary("bar2") and not A.IsPrimary("bar4"), "both core rows have primary presence")
+Check(A.Get("bar1", "fade") == "never" and A.Get("bar2", "fade") == "never" and A.Get("bar4", "livingRole") == "utility"
+  and A.Get("bar5", "livingRole") == "combat", "the core stays whole and each wing gets its own visibility role")
+local west, east = A.Position("bar4"), A.Position("bar5")
+Check(west < 0 and east == -west, "the wings sit independently on opposite sides of the core")
+A.Set("bar5", "enabled", "off")
+Check(A.Position("bar4") == west and A.Position("bar1") == 0 and A.Position("bar2") == 0, "hiding one wing cannot move the others")
+A.Set("bar1", "size", 56)
+Check(A.Position("bar1") == 0 and A.Position("bar2") == 0 and A.Position("bar4") < west,
+  "sections use the live core footprint when button sizes change")
+local wide = A.ArrangementPreview(expanded, 3440, 1440)
+Check(wide[1].x == 0 and wide[2].x == 0 and wide[3].x < 0 and wide[4].x == -wide[3].x,
+  "ultrawide uses the same centered layout")
+local narrower = A.ArrangementPreview(expanded, 800, 600)
+Check(narrower[1].x == 0 and narrower[2].x == 0 and narrower[3].y > narrower[2].y and narrower[4].y > narrower[3].y,
+  "a narrow effective screen stacks wings above the core instead of pushing them over it")
+combat = true
+Check(not A.Arrange("stacked") and not A.RestoreArrangement(TwichUIDB.ui.unlockUndo.data), "arrangement and undo wait out combat")
+combat = false
+Check(A.CanUndoArrangement() and A.RestoreArrangement(TwichUIDB.ui.unlockUndo.data)
+  and A.Position("bar2") == 5 and A.Get("bar1", "size") == 56 and not TwichUIDB.ui.actionBarArrangement,
+  "Undo restores the affected layout and keeps unrelated edits")
+A.Set("bar1", "size", 40)
+A.Arrange("stacked")
+Check(A.ArrangementInUse() == "stacked" and A.Position("bar3") == 0 and not A.Shown("bar4"), "stacked places three centered rows")
+A.Arrange("hybrid")
+Check(A.ArrangementInUse() == "hybrid" and A.Get("bar5", "perLine") == 1 and A.Position("bar5") > 0,
+  "hybrid combines centered rows, a wing and an independent column")
 A.Arrange("game")
 TwichUIDB.ui.actionBars.bar1 = {}
 TwichUIDB.ui.actionBars.bar1.size = "big"

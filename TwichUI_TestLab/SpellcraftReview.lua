@@ -6,9 +6,10 @@ R.TestLab.SpellcraftReview = Review
 
 local WEIGHTS = { "Slim", "Medium", "Broad" }
 local GROUNDS = { "Dark", "Bright", "Busy" }
-local VIEWS = { "Materials", "States", "Craftsmanship", "Awakening", "Dense rows" }
+local VIEWS = { "Materials", "States", "Craftsmanship", "Awakening", "Dense rows", "Dark Iron", "Imbuement", "Embers", "Layouts" }
 local VARIANTS = { "spellcraft-refined", "spellcraft-r3" }
-local POSE_GROUNDS = { Craftsmanship = { "Dark", "Bright" }, Awakening = { "Dark", "Busy" }, ["Dense rows"] = { "Busy" } }
+local POSE_GROUNDS = { Craftsmanship = { "Dark", "Bright" }, Awakening = { "Dark", "Busy" }, ["Dense rows"] = { "Busy" },
+    ["Dark Iron"] = { "Dark", "Bright" }, Imbuement = { "Dark", "Busy" }, Embers = { "Dark" }, Layouts = { "Dark" } }
 local STATES = {
     { "Neutral", "idle" }, { "Hover", "hover" }, { "Pressed", "pressed" },
     { "Cooling", "cooldown" }, { "Ready", "ready" }, { "Selected", "selected" },
@@ -22,7 +23,8 @@ Review.poses = {}
 for _, view in ipairs(VIEWS) do
     for _, ground in ipairs(POSE_GROUNDS[view] or GROUNDS) do
         local id = ("spellcraft-" .. view .. "-" .. ground):lower():gsub(" ", "-")
-        Review.poses[#Review.poses + 1] = { page = "Spellcraft", id = id, spellcraft = view, ground = ground }
+        Review.poses[#Review.poses + 1] = { page = "Spellcraft", id = id, spellcraft = view, ground = ground,
+            imbuementElapsed = view == "Imbuement" and (ground == "Dark" and .12 or .25) or nil }
     end
 end
 
@@ -102,6 +104,11 @@ local function GridSpecs(view)
     for _, size in ipairs({ 28, 32, 40 }) do
         columns[#columns + 1] = { label = size .. " logical px", size = size }
     end
+    if view == "Dark Iron" then
+        local rows = {}
+        for _, weight in ipairs(WEIGHTS) do rows[#rows + 1] = { "Dark Iron", "idle", weight, "iron" } end
+        return rows, columns, ROW_HEIGHT
+    end
     return MaterialRows(true), columns, ROW_HEIGHT
 end
 
@@ -117,6 +124,7 @@ end
 
 local function BuildGrid(ctx, parent, view)
     local dense, detail = view == "Dense rows", view == "Craftsmanship"
+    local iron = view == "Dark Iron"
     local specs, sets, rowHeight, caption = GridSpecs(view)
     local probe = R.TestLab.SpellcraftProbe
     local grid = C.Frame(ctx, "Frame", parent)
@@ -125,6 +133,7 @@ local function BuildGrid(ctx, parent, view)
     local header = 25
     local columns, rows = {}, {}
     local left = dense and 0 or LABEL_WIDTH
+    if iron then Text(ctx, grid, "Before / adjusted", "supporting", 0, 0, LABEL_WIDTH - 5) end
     if caption then Text(ctx, grid, caption, "supporting", 0, 0, dense and 350 or LABEL_WIDTH - 5) end
     if not dense then
         for i, column in ipairs(sets) do
@@ -184,14 +193,20 @@ local function BuildGrid(ctx, parent, view)
         end
     end
     grid:SetHeight(header + #rows * rowHeight)
+    local function Variant(index) return iron and VARIANTS[2] or VARIANTS[index] end
     grid:HookScript("OnShow", function()
         for _, row in ipairs(rows) do
             for _, pair in ipairs(row.pairs) do
                 for i, specimen in ipairs(pair) do
                     specimen.sample:Update(pair.config, pair.scene,
-                        { isolated = true, variant = VARIANTS[i], iconIndex = pair.iconIndex })
+                        { isolated = true, variant = Variant(i), iconIndex = pair.iconIndex })
+                    if iron and i == 1 then
+                        specimen.before = [[Interface\AddOns\TwichUI_TestLab\media\Spellcraft\Before\iron_]]
+                            .. pair.config.trimWeight .. "_neutral.tga"
+                        specimen.sample.cells[1].twichSocket:SetTexture(specimen.before)
+                    end
                     if pair.percent then
-                        specimen.sweep = probe.Pose(specimen.sample.cells[1], VARIANTS[i], pair.config.frame,
+                        specimen.sweep = probe.Pose(specimen.sample.cells[1], Variant(i), pair.config.frame,
                             pair.config.trimWeight, pair.percent)
                     end
                 end
@@ -203,6 +218,9 @@ local function BuildGrid(ctx, parent, view)
             for _, pair in ipairs(row.pairs) do
                 for _, specimen in ipairs(pair) do
                     if pair.percent then probe.ClearPose(specimen.sample.cells[1]) end
+                    if specimen.before then
+                        specimen.sample.cells[1].twichSocket:SetTexture(C.TrimArt("iron", pair.config.trimWeight, VARIANTS[2]))
+                    end
                     specimen.sample:ClearPose()
                 end
             end
@@ -235,7 +253,7 @@ local function BuildGrid(ctx, parent, view)
                     count = count + 1
                     nativeIcons = nativeIcons and type(icon) == "number" and icon > 0
                     matched = matched and icon == after.icon:GetTexture()
-                    variants = variants and before.twichSocketVariant == VARIANTS[1] and after.twichSocketVariant == VARIANTS[2]
+                    variants = variants and before.twichSocketVariant == Variant(1) and after.twichSocketVariant == Variant(2)
                     local size = pair.config.size
                     local aw, ah, bw, bh = before:GetWidth(), before:GetHeight(), after:GetWidth(), after:GetHeight()
                     sizeDelta = math.max(sizeDelta, math.abs(aw - size), math.abs(ah - size), math.abs(bw - size), math.abs(bh - size))
@@ -262,7 +280,7 @@ local function BuildGrid(ctx, parent, view)
         t:Fact(prefix .. ".pair.delta.max.px", ("%.4f"):format(pairDelta * pixels))
         t:Fact(prefix .. ".viewport.outside", outside)
         t:Check(matched and nativeIcons, "matched pairs use identical native spell icon file IDs")
-        t:Check(variants, "each pair used the Revision 2 and Revision 3 socket variants")
+        t:Check(variants, "each pair used its requested socket variants")
         -- The native frame can report a size rounded to the nearest physical pixel.
         t:Check(sizeDelta * pixels <= .501, "socket size matches the request within half a physical pixel")
         t:Check(pairDelta * pixels <= .01, "paired socket dimensions match at native scale")
@@ -275,10 +293,94 @@ local function BuildGrid(ctx, parent, view)
     return grid
 end
 
+local function Evidence(ctx, parent, view)
+    local grid = C.Frame(ctx, "Frame", parent)
+    grid:Hide()
+    grid:SetPoint("TOPLEFT", 0, -GRID_TOP)
+    grid:SetSize(670, view == "Layouts" and 328 or 206)
+    local samples = {}
+    local A, K, W = R.ActionBars, R.ActionBarLook, R.Spellcraft
+    local function Tile(index, width, height, perRow, label)
+        local tile = C.Panel(ctx, grid, true, "worked_iron")
+        tile:SetSize(width, height)
+        tile:SetPoint("TOPLEFT", (index - 1) % perRow * (width + 8), -math.floor((index - 1) / perRow) * (height + 8))
+        Text(ctx, tile, label, "controlLabel", 10, 8, width - 20)
+        return tile
+    end
+    local function Button(tile, index)
+        local host = C.Frame(ctx, "Frame", tile)
+        host:SetSize(40, 40); host:SetPoint("CENTER", 0, -10)
+        local values = {}
+        for key, setting in pairs(A.SETTINGS) do values[key] = setting.default end
+        values.size, values.buttons, values.perLine, values.trimWeight = 40, 1, 1, "medium"
+        values.numbers = "on"
+        local sample = K.Sample(host, "bar1", true)
+        sample:Update(values, "idle", { isolated = true, variant = K.DefaultSocketVariant, iconIndex = index })
+        return sample.cells[1]
+    end
+    if view == "Imbuement" then
+        for index, recipe in ipairs(W.Recipes) do
+            local tile = Tile(index, 158, 88, 4, recipe.name)
+            local cell = Button(tile, index)
+            samples[index] = { cell = cell, recipe = recipe.id, busy = BusyGround(ctx, cell:GetParent()) }
+            local play = C.Button(ctx, tile, "Play", 44, "secondary", function()
+                local sample = samples[index]
+                W.Preview(sample.cell, sample.recipe, sample)
+            end)
+            play:SetPoint("BOTTOMRIGHT", -8, 6)
+        end
+        function grid:PlayImbuement()
+            local count = 0
+            for _, sample in ipairs(samples) do
+                if W.Preview(sample.cell, sample.recipe, sample) then count = count + 1 end
+            end
+            return count
+        end
+        grid:HookScript("OnHide", function() for _, sample in ipairs(samples) do W.StopPreview(sample) end end)
+    elseif view == "Embers" then
+        for index, state in ipairs({ "Empty", "One charge", "Two charges", "Full" }) do
+            local tile = Tile(index, 158, 88, 4, state)
+            local cell = Button(tile, index)
+            cell.Count:SetText(tostring(index - 1))
+            R.ActionBarCharges.Pose(cell, index - 1, 3, 40)
+            samples[index] = cell
+        end
+    else
+        local screenWidth, screenHeight = UIParent:GetWidth(), UIParent:GetHeight()
+        local scale = math.min(210 / screenWidth, 112 / screenHeight)
+        for _, plan in ipairs(A.ARRANGEMENTS) do
+            if plan.rows then
+                local tile = Tile(#samples + 1, 320, 156, 2, plan.name)
+                local map = C.Frame(ctx, "Frame", tile)
+                map:SetSize(210, 112); map:SetPoint("BOTTOM", 0, 10)
+                local blocks = {}
+                for _, bar in ipairs(A.ArrangementPreview(plan, screenWidth, screenHeight)) do
+                    blocks[#blocks + 1] = { bar.x * scale, bar.y * scale, math.max(2, bar.width * scale), math.max(2, bar.height * scale) }
+                end
+                C.ScreenMap(ctx, map)(blocks)
+                samples[#samples + 1] = map
+            end
+        end
+    end
+    function grid:Layout() end
+    function grid:ShowGround(ground)
+        if view == "Imbuement" then
+            for _, sample in ipairs(samples) do sample.busy:SetShown(ground == "Busy") end
+        end
+        self.ground = ground
+    end
+    function grid:ReviewDetails() return { caption = view .. " · isolated fixture" } end
+    function grid:CheckFixture(t, key)
+        t:Fact(key .. ".fixture", self:ReviewDetails().caption)
+        t:Fact(key .. ".specimens", #samples)
+    end
+    return grid
+end
+
 function Review.Build(ctx, parent)
     local grids, view, ground = {}, VIEWS[1], GROUNDS[1]
     local viewChoice, groundChoice
-    Text(ctx, parent, "Spellcraft socket comparison", "sectionTitle", 0, 0, 340)
+    Text(ctx, parent, "Spellcraft review", "sectionTitle", 0, 0, 340)
     local rule = C.Divider(ctx, parent)
     rule:SetPoint("TOPLEFT", 0, -31)
     rule:SetPoint("TOPRIGHT", 0, -31)
@@ -288,7 +390,8 @@ function Review.Build(ctx, parent)
         view, ground = nextView, nextGround
         local grid = grids[view]
         if not grid then
-            grid = BuildGrid(ctx, parent, view)
+            if view == "Imbuement" or view == "Embers" or view == "Layouts" then grid = Evidence(ctx, parent, view)
+            else grid = BuildGrid(ctx, parent, view) end
             grids[view] = grid
         end
         grid:ShowGround(ground)
@@ -303,7 +406,7 @@ function Review.Build(ctx, parent)
     for i, item in ipairs(VIEWS) do
         views[i] = { value = item, label = item == "Craftsmanship" and "Detail" or item }
     end
-    viewChoice = C.Segmented(ctx, parent, 478, views, view, function(v) Set(v, ground) end)
+    viewChoice = C.Dropdown(ctx, parent, 218, views, view, function(v) Set(v, ground) end)
     viewChoice:SetPoint("TOPLEFT", 0, -42)
     groundChoice = C.Segmented(ctx, parent, 200, GROUNDS, ground, function(v) Set(view, v) end)
     groundChoice:SetPoint("TOPLEFT", viewChoice, "TOPRIGHT", 12, 0)

@@ -156,7 +156,7 @@ local function LayoutBar(id)
             RegisterStateDriver(header, "page", pages)
         end
     end
-    local variant = not bar.kind and K.LiveSocketVariant or nil
+    local variant = not bar.kind and (K.LiveSocketVariant or K.DefaultSocketVariant) or nil
     local key, count, name = K.Text(v, variant)
     local look = { empties = v.empties, flyout = Flyout(id, v), key = key, count = count, name = name, keyShow = v.keyShow,
         nameShow = v.nameShow, tooltip = v.tooltip, range = v.range, numbers = K.Numbers(v) }

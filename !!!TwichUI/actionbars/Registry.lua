@@ -7,6 +7,7 @@
 --   B.Bar("bar1")       a bar's records in order
 --   B.Each(fn)          fn(record) for every one
 --   B.Slot(record)      the action slot it shows now (a paged bar's changes), or nil
+--   B.DirectSpell(slot) a readable direct spell ID, never a macro's inferred spell
 --   B.Action(record)    { slot, kind = "spell"|"macro"|"item"|..., id, spell, item, name, text = a macro's name }, or nil
 --                       when it is empty
 --   B.Holds(slot)       the same for an action slot
@@ -29,7 +30,7 @@ local function Notify(what, record)
 end
 
 local function Plain(v)
-    if v == nil or (issecretvalue and issecretvalue(v)) then return nil end
+    if issecretvalue and issecretvalue(v) then return nil end
     return v
 end
 
@@ -63,6 +64,15 @@ end
 function B.Slot(record)
     local slot = Plain(record.button.action)
     return type(slot) == "number" and slot > 0 and slot or nil
+end
+
+function B.DirectSpell(slot)
+    slot = Plain(slot)
+    if type(slot) ~= "number" or slot <= 0 or slot % 1 ~= 0 or not GetActionInfo then return nil end
+    local kind, id = GetActionInfo(slot)
+    if Plain(kind) ~= "spell" then return nil end
+    id = Plain(id)
+    return type(id) == "number" and id > 0 and id % 1 == 0 and id or nil
 end
 
 local function Named(out)

@@ -16,6 +16,7 @@ local R = TwichUI
 local D, C, G = R.DesignTheme, R.DesignComponents, R.GameplayLook
 local K = {}
 R.ActionBarLook = K
+K.DefaultSocketVariant = "spellcraft-r3"
 
 -- frame setting -> the Design Studio's action button trim (C.Socket's three variants).
 local SOCKETS = { iron = "Gameplay/icon_socket_dark_iron", brass = "Gameplay/icon_socket_antique_brass", minimal = "Gameplay/icon_socket_minimal_charcoal" }
@@ -462,6 +463,7 @@ function K.Sample(parent, id, full)
     function sample.Update(_, v, scene, options)
         local bar = A.byId[id] or A.BARS[1]
         local isolated = options and options.isolated
+        local variant = options and options.variant or not isolated and not bar.kind and K.DefaultSocketVariant or nil
         local firstIcon = isolated and options.iconIndex or 1
         for n = 1, A.PER_BAR do
             local cell = cells[n]
@@ -485,7 +487,7 @@ function K.Sample(parent, id, full)
                 if scene == "empty" and n % 2 == 0 then art = nil end
                 cell.icon:SetTexture(art)
                 cell.icon:SetShown(art ~= nil)
-                K.Fit(cell, v, options and options.variant)
+                K.Fit(cell, v, variant)
                 K.Letters(cell, v)
                 local L = R.ActionBarLibrary
                 local bound = not isolated and L and GetBindingKey and L.KeyText(A.Binding(bar, n), bar.page and R.ActionButtons.Holds((bar.page - 1) * A.PER_BAR + n))

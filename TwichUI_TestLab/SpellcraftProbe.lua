@@ -2,6 +2,7 @@
 -- The live duration goes directly to the widgets. The probe never reads timing from it or from them.
 local R = TwichUI
 local TL, C, K, B = R.TestLab, R.DesignComponents, R.ActionBarLook, R.ActionButtons
+local Light = R.ActionBarLight
 local Probe = {}
 TL.SpellcraftProbe = Probe
 
@@ -27,50 +28,17 @@ local function Read(fn, slot, kind)
 end
 
 local function ConfigureSwipe(widget, cell, variant, kind, weight)
-    local clear = C.TRIM_CLEAR
     local warm = C.TrimArt(kind, weight, variant, "warm")
-    widget:ClearAllPoints()
-    widget:SetAllPoints(cell.twichSocket)
-    widget:SetSwipeTexture(warm, 1, 1, 1, 1)
-    widget:SetTexCoordRange({ x = clear, y = clear }, { x = 1 - clear, y = 1 - clear })
-    widget:SetReverse(true)
-    widget:SetDrawSwipe(true)
-    widget:SetDrawEdge(false)
-    widget:SetDrawBling(false)
-    widget:SetHideCountdownNumbers(true)
+    Light.ConfigureSweep(widget, cell.twichSocket, warm)
 end
 
-function Probe.ClearPose(cell)
-    local widget = cell.twichAwakeningPose
-    if widget then widget:Clear(); widget:Hide() end
-    if cell.twichAwakeningRest then
-        cell.twichSocket:SetTexture(cell.twichAwakeningRest)
-        cell.twichAwakeningRest = nil
-    end
-end
-
--- Only the supplied fixture has an explicit percentage. Live uses an opaque duration in AssignDuration.
-function Probe.Pose(cell, variant, kind, weight, percent)
-    Probe.ClearPose(cell)
-    cell.twichAwakeningRest = C.TrimArt(kind, weight, variant)
-    cell.twichSocket:SetTexture(C.TrimArt(kind, weight, variant, percent == 100 and "warm" or "cold"))
-    if percent <= 0 or percent >= 100 then return true end
-    local widget = cell.twichAwakeningPose
-    if not widget then
-        widget = CreateFrame("Cooldown", nil, cell, "CooldownFrameTemplate")
-        cell.twichAwakeningPose = widget
-    end
-    ConfigureSwipe(widget, cell, variant, kind, weight)
-    widget:Pause()
-    widget:SetCooldown(GetTime() - percent / 100 * 120, 120)
-    widget:Show()
-    return true
-end
+function Probe.ClearPose(cell) return Light.ClearPose(cell) end
+function Probe.Pose(cell, variant, kind, weight, percent) return Light.Pose(cell, variant, kind, weight, percent) end
 
 local function MakePanel()
     local ctx = R.DesignTheme.New()
     local view = C.Panel(ctx, UIParent, true)
-    view:SetSize(406, 208)
+    view:SetSize(406, 230)
     view:SetPoint("TOP", UIParent, "TOP", 0, -112)
     view:SetFrameStrata("HIGH")
     view:Hide()
@@ -95,13 +63,13 @@ local function MakePanel()
         return cell
     end
 
-    view.rim = Specimen("Native rim", 16, 78)
-    view.reference = Specimen("Native swipe", 176, 78)
+    view.rim = Specimen("Native rim", 16, 100)
+    view.reference = Specimen("Native swipe", 176, 100)
     view.reference.cooldown:SetDrawBling(false)
     local poses = {}
-    for i = 1, 5 do poses[i] = Specimen((i - 1) * 25 .. "%", 16 + (i - 1) * 77, 144) end
+    for i = 1, 5 do poses[i] = Specimen((i - 1) * 25 .. "%", 16 + (i - 1) * 77, 166) end
     local fixtureLabel = C.Text(ctx, view, "supporting", "Paused artwork references")
-    fixtureLabel:SetPoint("TOPLEFT", 16, -123)
+    fixtureLabel:SetPoint("TOPLEFT", 16, -145)
     function view:Art(variant)
         K.Fit(self.rim, values, variant)
         self.rim.twichSocket:SetTexture(C.TrimArt("iron", "slim", variant, "cold"))
@@ -119,8 +87,10 @@ local function MakePanel()
 end
 
 local function ClearSwipe()
-    panel.rim.cooldown:Clear()
-    panel.reference.cooldown:Clear()
+    for _, widget in ipairs({ panel.rim.cooldown, panel.reference.cooldown }) do
+        widget:Hide()
+        if not InCombatLockdown() then widget:Clear() end
+    end
 end
 
 local function CooldownState(active, global, enabled)
@@ -133,12 +103,18 @@ local function CooldownState(active, global, enabled)
 end
 
 local function AssignDuration(slot)
+    if InCombatLockdown() then return "combat fallback" end
+    local restricted = C_Secrets and Read(C_Secrets.ShouldActionCooldownBeSecret, slot, "boolean")
+    if restricted ~= false then return restricted and "restricted fallback" or "unknown fallback" end
     if not C_ActionBar.GetActionCooldownDuration then return "unavailable" end
     local got, duration = pcall(C_ActionBar.GetActionCooldownDuration, slot, true)
-    if not got or type(duration) == "nil" then return "unavailable" end
+    if not got or (issecretvalue and issecretvalue(duration)) or duration == nil then return "unavailable" end
     local rim = pcall(panel.rim.cooldown.SetCooldownFromDurationObject, panel.rim.cooldown, duration)
     local native = pcall(panel.reference.cooldown.SetCooldownFromDurationObject, panel.reference.cooldown, duration)
-    return rim and native and "accepted" or "rejected"
+    if not (rim and native) then return "rejected" end
+    panel.rim.cooldown:Show()
+    panel.reference.cooldown:Show()
+    return "accepted"
 end
 
 local function Record(event, state)
@@ -177,6 +153,9 @@ local function Observe(event, eventSlot, _, castSpell)
             info and Plain(info.isEnabled, "boolean"))
         session.assignment = session.cooldown == "own" and AssignDuration(slot) or nil
         if session.assignment ~= "accepted" then ClearSwipe() end
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        ClearSwipe()
+        session.assignment = "combat fallback"
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         local id = Plain(castSpell, "number")
         if spell and id == spell then Record(event, "matching readable spell ID") end
@@ -188,11 +167,13 @@ local function Observe(event, eventSlot, _, castSpell)
     local current = charges and Plain(charges.currentCharges, "number")
     local maximum = charges and Plain(charges.maxCharges, "number")
     local restricted = slot and C_Secrets and Read(C_Secrets.ShouldActionCooldownBeSecret, slot, "boolean")
-    local state = ("Slot %s · %s · duration %s\nCharges %s/%s · charge widget %s\nRestricted %s · combat %s · spell ID %s")
+    local state = ("Slot %s · %s · duration %s\nCharges %s/%s · charge widget %s\nRestricted %s · combat %s · spell ID %s\nLive rim %s · Embers %s")
         :format(slot or "unavailable", session.cooldown, session.assignment or "—", current or "?", maximum or "?",
             not record and "n/a" or (record.button.chargeCooldown and "present" or "missing"),
             restricted == nil and "unknown" or tostring(restricted), tostring(InCombatLockdown()),
-            spell and "readable" or "unavailable")
+            spell and "readable" or "unavailable",
+            not record and "n/a" or (Light.IsSweeping(record.button) and "progressing" or "inactive"),
+            not record and "n/a" or (R.ActionBarCharges.Visible(record.button) and "shown" or "hidden"))
     if state ~= session.status or newContent then
         session.status = state
         panel.status:SetText(state)
@@ -246,7 +227,7 @@ local function DressGameplay(variant)
         if record.reads or not record.button.twichSocket then return end
         local v = bars[record.bar]
         if not v then v = R.ActionBars.Values(record.bar); bars[record.bar] = v end
-        K.FitSocket(record.button, v, variant)
+        K.FitSocket(record.button, v, variant or K.DefaultSocketVariant)
         K.Letters(record.button, v)
     end)
     R.ActionBarLight.Refresh()

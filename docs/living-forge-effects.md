@@ -24,5 +24,13 @@ preset lights anything, and calls `onArrive`); the preset caps effects, particle
 | `coins` | Flying coins | experimental | coins flip from a source to the gold display | 15 (14) | 1.45 | coin, ember, glow | confirm at arrive |
 | `orb` | Holy orb | experimental | an orb crosses between anchors and bursts where it lands | 11 (9) | 1.34 | orb, ember, ring, glow | none |
 | `progress` | Progression energy | experimental | a stream of embers into a progress bar | 15 (14) | 1.50 | ember, glow | none |
+| `spellcraft.holy` | Holy Filament | candidate | One localized holy action socket cue | 3 (2) | 0.42 | spellcraft.accent.holy, ember | none |
+| `spellcraft.shadow` | Shadow Wisp | candidate | One localized shadow action socket cue | 2 (1) | 0.48 | spellcraft.accent.shadow, smoke | none |
+| `spellcraft.fire` | Ember Burst | candidate | One localized fire action socket cue | 3 (2) | 0.35 | spellcraft.accent.fire, ember | none |
+| `spellcraft.frost` | Frost Glint | candidate | One localized frost action socket cue | 2 (1) | 0.40 | spellcraft.accent.frost, ember | none |
+| `spellcraft.nature` | Verdant Curl | candidate | One localized nature action socket cue | 3 (2) | 0.50 | spellcraft.accent.nature, ember | none |
+| `spellcraft.arcane` | Arcane Trace | candidate | One localized arcane action socket cue | 2 (0) | 0.42 | spellcraft.accent.arcane, glow | none |
+| `spellcraft.blood` | Crimson Pulse | candidate | One localized blood action socket cue | 2 (0) | 0.38 | spellcraft.accent.blood, glow | none |
+| `spellcraft.poison` | Venom Dissolve | candidate | One localized poison action socket cue | 3 (2) | 0.45 | spellcraft.accent.poison, ember | none |
 
 Particle emitters a layer can take with `use`: `spark.burst`, `steam.rise`, `trail.follow`.

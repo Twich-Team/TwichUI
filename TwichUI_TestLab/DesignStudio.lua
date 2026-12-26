@@ -1228,9 +1228,17 @@ local function CaptureGameplay(mode)
     local probe = TL.SpellcraftProbe
     return mode == "spellcraft" and probe and probe.CanCaptureGameplay and probe.CanCaptureGameplay()
 end
+local function CaptureWorkshop(mode, load)
+    if mode ~= "spellcraft" then return false end
+    local launcher = R.SettingsLauncher
+    if load and launcher and not R.SettingsCenter then launcher.Load() end
+    local center = R.SettingsCenter
+    return center and center.SpellcraftWorkshop and not center.IsShown()
+        and (not R.SettingsUI or not R.SettingsUI.IsShown())
+end
 function Studio.CapturePoseCount(mode)
     local plan, selected = CapturePlan(mode)
-    return #plan + (CaptureGameplay(selected) and 2 or 0)
+    return #plan + (CaptureGameplay(selected) and 2 or 0) + (CaptureWorkshop(selected) and 1 or 0)
 end
 
 local function Rect(frame)
@@ -1392,6 +1400,30 @@ local function PoseProbe(pose,frame,host,component,viewport,samples)
     end
     return Visible,Signature,Ready
 end
+
+local function WorkshopPose(t, index)
+    local center = R.SettingsCenter
+    local original, privacy = center.Selected(), center.reviewPrivacy
+    center.reviewPrivacy = true
+    session.closeWorkshop = function()
+        center.Close()
+        center.RestoreReviewRoute(original)
+        center.reviewPrivacy = privacy
+    end
+    center.Open("actionBars")
+    local workspace = center.Workspace()
+    if not (workspace and workspace.SelectCombatTab) then
+        t:Check(false, "Spellcraft Workshop workspace could be mounted")
+        return false
+    end
+    workspace:SelectCombatTab("spellcraft")
+    local face = workspace.ReviewSpellcraft and workspace:ReviewSpellcraft("charges")
+    local function Visible() return face and face:IsVisible() and not InCombatLockdown() end
+    local key = ("p%02d"):format(index)
+    t:Fact(key .. ".evidence", "native Workshop with an isolated charge fixture")
+    return TL.Live.Capture(t, index, "spellcraft-workshop", nil, Visible, true, nil, key,
+        { seconds = .45, frames = 3, signature = function() return Rect(face) end, ready = Visible, report = true }) ~= false
+end
 local function RunPoses(t, first, last)
     if not session then t:Skip("Start with /tuilab design capture") end
     if first == 1 then
@@ -1409,6 +1441,7 @@ local function RunPoses(t, first, last)
             t:Fact("capture.spellcraft.previous", "spellcraft-refined")
             t:Fact("capture.spellcraft.candidate", "spellcraft-r3")
             t:Fact("capture.gameplay", session.captureGameplay and "live TwichUI bars" or "unavailable; TwichUI action bars must be visible")
+            t:Fact("capture.workshop", session.captureWorkshop and "native Settings Center with isolated preview" or "unavailable; close Settings before capture")
         end
         if session.mode=="focused" then
             t:Fact("prepare.fields","status,elapsed.ms,frames,changes,stable.frames")
@@ -1519,7 +1552,18 @@ local function RunPoses(t, first, last)
                     if right and headerRight then t:Fact(pose.id..".column."..j..".right.delta",string.format("%.1f",right-headerRight)) end
                 end
             end
-            if animated then
+            if pose.imbuementElapsed then
+                local start = TL.Runner.Now()
+                local played = component:PlayImbuement()
+                local view = R.Experience.Resolve("actionbars")
+                t:Wait(pose.imbuementElapsed)
+                t:Fact(factPrefix .. ".imbuement.mode", "isolated native playback")
+                t:Fact(factPrefix .. ".imbuement.elapsed.ms", math.floor((TL.Runner.Now() - start) * 1000 + .5))
+                t:Fact(factPrefix .. ".imbuement.playing", played)
+                t:Fact(factPrefix .. ".imbuement.preset", view.preset)
+                t:Fact(factPrefix .. ".imbuement.reduced", view.reduced)
+                t:Fact(factPrefix .. ".imbuement.pool.in.use", R.Experience.Effects.Stats().inUse)
+            elseif animated then
                 local active={}
                 for _,loader in ipairs(animated) do
                     if loader:IsVisible() and InViewport(loader,viewport)~=false then
@@ -1577,6 +1621,12 @@ local function RunPoses(t, first, last)
         if session.captureGameplay then
             CaptureStudio.Close()
             if TL.SpellcraftProbe.CaptureGameplay(t, last + 1) == false then return end
+        end
+        if session.captureWorkshop then
+            CaptureStudio.Close()
+            if not WorkshopPose(t, session.expected) then return end
+            session.closeWorkshop()
+            session.closeWorkshop = nil
         end
         local ctx=CaptureStudio.Context()
         t:Fact("pose.setup.max.ms",string.format("%.2f",session.maxSetupMs)); t:Fact("pose.setup.max.pose",session.maxSetupPose)
@@ -1652,14 +1702,17 @@ function Studio.Capture(mode)
     local plan
     plan, mode = CapturePlan(mode)
     local gameplay = CaptureGameplay(mode)
-    local expected = #plan + (gameplay and 2 or 0)
+    local workshop = CaptureWorkshop(mode, true)
+    local expected = #plan + (gameplay and 2 or 0) + (workshop and 1 or 0)
     R.Print("Design Studio "..mode.." capture starting ("..expected.." screenshots). After the completion message, use /reload or log out to save matching diagnostics. Keep the mouse outside the gallery.")
-    session={ normal=normal, alpha=normal and normal:GetAlpha(), mode=mode, poses=plan, expected=expected, captureGameplay=gameplay }
+    session={ normal=normal, alpha=normal and normal:GetAlpha(), mode=mode, poses=plan, expected=expected,
+        captureGameplay=gameplay, captureWorkshop=workshop }
     if normal and normal:IsShown() then normal:SetAlpha(0) end
     -- The ordinary studio remains in place. The review is a separate top-level overlay.
     -- Keep the pointer outside the review during the sweep; rendered hover/press poses exercise owned handlers only.
     local function Done(summary)
         if session.captureGameplay then TL.SpellcraftProbe.RestoreGameplay() end
+        if session.closeWorkshop then session.closeWorkshop() end
         CaptureStudio.ResetReview(); CaptureStudio.Close(); TL.Live.End()
         local saved=session; session=nil
         if summary then TL.Live.Finish(summary) end

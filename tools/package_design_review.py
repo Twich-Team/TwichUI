@@ -82,15 +82,21 @@ def saved_reports(wow, selected_suites):
     return reports
 
 
-def latest_report(wow, selected_suites=SUITES):
+def latest_report(wow, selected_suites=SUITES, *, missing_ok=False):
     reports = saved_reports(wow, selected_suites)
     if not reports:
+        if missing_ok:
+            return None
         raise ValueError("No saved Design Studio report found. Finish the capture, /reload in-game, then run this command again.")
     finished = max(at for at, _ in reports)
     latest = [report for at, report in reports if at == finished]
     if len(latest) != 1:
         raise ValueError("Multiple different Design Studio reports have the same finish time; use the marked-run collector to select the intended run.")
     return finished, latest[0]
+
+
+def report_id(report):
+    return hashlib.sha256(report.encode("utf-8")).hexdigest()[:12]
 
 
 def run_status(report, finished, expected, first):
@@ -239,7 +245,7 @@ def package(wow, output, scale=100, *, mode=None, revision=None):
     if focused and scale != 100:
         raise ValueError("Focused native reviews require full-resolution screenshots. Run without --scale or use --originals.")
 
-    digest = hashlib.sha256(report.encode("utf-8")).hexdigest()[:12]
+    digest = report_id(report)
     suffix = "-focused" if focused else f"-review{scale}" if scale != 100 else ""
     surface = facts.get("capture.surface", [""])[0]
     phase = facts.get("capture.phase", ["candidate"])[0]
@@ -361,17 +367,20 @@ def capture_manifest(wow, evidence, staged, revision, run_id):
     build = fact("client.build") or (client[2] if client else None)
     diagnostics_omissions = ["No separate performance trace is linked to this capture. The native report includes runner timings."]
     coverage_omissions = []
+    probe_ended = None
     if fact("capture.mode") == "spellcraft":
         probes = {(end, text) for end, text in saved_reports(wow, ("spellcraft-probe",))
-                  if evidence.first <= end <= evidence.finished and f"\nrevision: {revision}\n" in text
+                  if evidence.first - 600 <= end <= evidence.finished and f"\nrevision: {revision}\n" in text
                   and build and re.search(rf"^client \S+ build {re.escape(build)} interface ", text, re.MULTILINE)}
-        if len(probes) == 1:
-            _, probe = probes.pop()
+        most_recent = max((end for end, _ in probes), default=None)
+        latest = {text for end, text in probes if end == most_recent}
+        if len(latest) == 1:
+            probe_ended = utc_stamp(most_recent)
             probe_path = diagnostics_dir / "Spellcraft probe.txt"
-            probe_path.write_bytes(probe.encode("utf-8"))
+            probe_path.write_bytes(latest.pop().encode("utf-8"))
             files["diagnostics/Spellcraft probe.txt"] = file_stats(probe_path)
         else:
-            diagnostics_omissions.append("No unambiguous Spellcraft probe report matches this capture window, revision and client build.")
+            diagnostics_omissions.append("No unambiguous Spellcraft probe report matches the revision, client build and ten-minute review window.")
         names = set(labels.values())
         after = {"spellcraft-gameplay-refined", "spellcraft-gameplay-r3"}
         if "spellcraft-gameplay-previous" not in names or names.isdisjoint(after):
@@ -390,7 +399,7 @@ def capture_manifest(wow, evidence, staged, revision, run_id):
                     "logical_height": fact("logical.height") or fact("ui.height")},
         "capture": {"complete": True, "expected": expected, "actual": len(screenshots), "omissions": coverage_omissions},
         "diagnostics": {"runner_summary": next(line for line in evidence.report.splitlines() if line.startswith("run: ")),
-                        "omissions": diagnostics_omissions},
+                        "spellcraft_probe_completed_at": probe_ended, "omissions": diagnostics_omissions},
         "screenshots": screenshots, "files": files,
     }
 
@@ -438,7 +447,7 @@ def export_directory(wow, output, *, mode=None, revision=None):
     if len(recorded) != 1 or not re.fullmatch(r"[a-fA-F0-9]{7,64}", recorded[0]):
         raise ValueError("The matching native report does not identify a deployed source revision.")
     recorded_revision = recorded[0].lower()
-    run_id = hashlib.sha256(evidence.report.encode("utf-8")).hexdigest()[:12]
+    run_id = report_id(evidence.report)
     timestamp = datetime.fromtimestamp(evidence.first, timezone.utc).strftime("%Y%m%d-%H%M%S")
     series = output / ("spellcraft" if evidence.facts.get("capture.mode") == ["spellcraft"] else evidence.suite)
     if series.is_symlink():

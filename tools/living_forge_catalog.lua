@@ -8,7 +8,7 @@ local function Build()
     local R = { PATH = "", Look = { Motion = { Enabled = function() return true end } }, Perf = { on = false },
         On = quiet, Off = quiet }
     TwichUI = R
-    for _, file in ipairs({ "Config", "Events", "Motion", "Anchors", "Assets", "Effects", "Recipes" }) do
+    for _, file in ipairs({ "Config", "Events", "Motion", "Anchors", "Assets", "Effects", "Recipes", "Spellcraft" }) do
         assert(loadfile(ROOT .. "experience/" .. file .. ".lua"))()
     end
     local F, S = R.Experience.Effects, R.Experience.Assets

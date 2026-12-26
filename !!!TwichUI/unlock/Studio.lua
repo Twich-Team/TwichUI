@@ -408,6 +408,9 @@ function S.Undo()
     elseif u.kind == "layout" then
         local ok, why = DraftFor(u.data):Commit()
         if not ok then return false, why end
+    elseif u.kind == "actionBars" then
+        local ok, why = R.ActionBars.RestoreArrangement(u.data)
+        if not ok then return false, why end
     else
         for key, value in pairs(u.data.switches or {}) do
             if KnownSwitch(key) then R:SetEnabled(key, value == true) end

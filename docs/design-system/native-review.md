@@ -41,7 +41,7 @@ The previous v1.1 run was recovered this way after the owner flushed the report.
 
 ### Spellcraft socket refinement
 
-With the TwichUI action bars visible and outside combat, use `/tui dev design` and `/tuilab design capture spellcraft`. The eleven Studio views compare Revision 2 with Revision 3 using matched backgrounds, compact and enlarged textures, and five paused Awakening stages. Two additional views compare the same live bars with each candidate, using the current layout and bindings. The sweep restores the original art after the live views. Keep the pointer clear of the bars and let the sweep finish.
+With TwichUI action bars visible and outside combat, use `/tui dev design` and `/tuilab design capture spellcraft`. Close Settings before starting. The suite compares Revision 2 with Revision 3, and shows the accepted and darkened Dark Iron side by side. It stages five paused Awakening positions, two live-rendered Imbuement frames, four static Ember states and four preset layout maps. When available, it adds two actual gameplay bar screenshots and a Spellcraft Workshop screenshot with fixture data. The sweep restores the live bar art after capture. Keep the pointer clear of the bars and let the sweep finish.
 
 On the 64-pixel texture, the nominal slim, medium, and broad rim widths are 4.00, 4.86, and 5.78 texels for Iron and Brass. Charcoal uses 2.55, 3.10, and 3.68 texels. The renderer crops a two-texel margin on each side, so the nominal physical rim width is the authored width multiplied by the displayed socket width and divided by 60. The capture records actual display scaling and button sizes alongside the artwork.
 
@@ -51,7 +51,11 @@ After the completion message, `/reload`. From the development checkout the expor
 ./tools/package_design_review.py --mode spellcraft --revision "$(git rev-parse HEAD)"
 ```
 
-The `spellcraft` review directory contains the captures and diagnostics for the matched revision. For a live cooldown observation, close Studio and use `/tuilab spellcraft watch bar1.1 r3` for an action with its own cooldown. The watch compares the native swipe and rim reveal on isolated frames. End it with `/tuilab spellcraft stop` and `/reload` to save its report.
+For automatic export, leave `python3 tools/watch_spellcraft_review.py` running in a WSL terminal. It checks every four seconds for a saved Spellcraft report from the deployed Forever build, skips the current published run, and uses the same configured Windows destination. Finish the capture and `/reload` as usual. Press Ctrl+C to stop, or pass `--once` to check for a pending export and exit.
+
+For active review, enable Forged Awakening and Charge Embers in Settings → Action Bars → Spellcraft, and choose a spell with a readable own cooldown or multiple charges. Close Settings and Studio. Start `/tuilab spellcraft watch bar1.1 r3`, using the appropriate button ID. Use the action normally and wait for the cooldown or charges to return. The watch compares isolated native swipes, records readable client events and identifies combat or restricted fallbacks. End it with `/tuilab spellcraft stop`, then start the Studio capture within ten minutes. One `/reload` after the capture saves both reports. The exporter attaches the most recent unambiguous probe that matches the revision, client build and review window.
+
+For performance, start `/tui dev obs start diagnostic Spellcraft` before the idle, active and reduced-motion passes. Include rapid use, overlapping school assignments and a combat transition where practical. Finish with `/tui dev obs stop` before reloading. Record a short in-game clip of the actual bar at the same time if the desktop capture workflow is available. The Observatory trace exports separately with `python3 tools/diagnostics_export.py --client forever`. Use `--list` to select the Spellcraft session if there are newer traces. Record the result at 1920×1080 and the usual ultrawide setting when both are available.
 
 ## Walkthrough and diagnostics
 
