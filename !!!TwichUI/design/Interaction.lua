@@ -1041,9 +1041,11 @@ function C.KeyCapture(ctx, parent, width, options)
     local function Label() b:SetLabel(listening and "Press a key (Escape cancels)" or current or "Set key") end
     local function Stop()
         listening = false
+        b:UnregisterEvent("PLAYER_REGEN_DISABLED")
         b:EnableKeyboard(false); b:EnableMouseWheel(false); b:SetSelected(false); Label()
     end
     local function Take(input)
+        if options.blocked and options.blocked() then Stop(); return true end
         local key = options.read(input)
         if not key then return end
         Stop(); options.set(key)
@@ -1057,10 +1059,12 @@ function C.KeyCapture(ctx, parent, width, options)
             if not Take(button) then Cancel() end
         elseif button == "LeftButton" and not (options.blocked and options.blocked()) then
             listening = true
+            b:RegisterEvent("PLAYER_REGEN_DISABLED")
             b:SetPropagateKeyboardInput(false)
             b:EnableKeyboard(true); b:EnableMouseWheel(true); b:SetSelected(true); Label()
         end
     end)
+    b:SetScript("OnEvent", function() Cancel() end)
     b:SetScript("OnKeyDown", function(_, key)
         if not listening then return end
         if key == "ESCAPE" then Cancel() else Take(key) end

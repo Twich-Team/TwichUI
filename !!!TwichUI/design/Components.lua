@@ -404,17 +404,19 @@ end
 -- A rounded surface of any size cut from a control picture: fixed corners, stretched edges and middle.
 -- The control art is 256x64 with its rounded rim inside the outer 12px, which these cuts keep whole.
 local NINE_X, NINE_Y = { 0, 12 / 256, 244 / 256, 1 }, { 0, 12 / 64, 52 / 64, 1 }
-function C.Nine(ctx, parent, key, corner, layer, sub)
+function C.Nine(ctx, parent, key, corner, layer, sub, slice)
     corner = corner or 6
     local s = { pieces = {} }
+    local u, v = slice and slice.x or NINE_X, slice and slice.y or NINE_Y
     for y = 1, 3 do for x = 1, 3 do
         local art = C.Art(ctx, parent, key, layer or "BACKGROUND", sub)
-        art:SetTexCoord(NINE_X[x], NINE_X[x + 1], NINE_Y[y], NINE_Y[y + 1])
+        art:SetTexCoord(u[x], u[x + 1], v[y], v[y + 1])
         if art.SetTexelSnappingBias then art:SetTexelSnappingBias(0); art:SetSnapToPixelGrid(true) end
         s.pieces[#s.pieces + 1] = { art = art, x = x, y = y }
     end end
     local function Layout()
-        local size = D.SnapLength(corner, D.PixelsPerUnit(parent))
+        local length = type(corner) == "function" and corner(parent) or corner
+        local size = D.SnapLength(length, D.PixelsPerUnit(parent))
         local at = { 0, size, -size, 0 }
         for _, piece in ipairs(s.pieces) do
             local art, x, y = piece.art, piece.x, piece.y

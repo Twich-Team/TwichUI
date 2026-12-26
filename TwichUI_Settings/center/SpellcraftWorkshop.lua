@@ -76,7 +76,7 @@ function S.SpellcraftWorkshop(parent, width, w)
     local middle, right = leftWidth + 18, leftWidth + middleWidth + 36
     local rightWidth = width - right
     local byID, selected, assigned = {}, nil, false
-    local generation, reviewing
+    local generation, reviewing, audition, previewReduced
     local scene, previewRecipe = "idle", Imbuement.Recipes[1] and Imbuement.Recipes[1].id
     local chargeCount = CHARGES
     local Refresh, Redraw, Select, Rebuild, Play, ChargeStep
@@ -115,30 +115,30 @@ function S.SpellcraftWorkshop(parent, width, w)
 
     U.Section(parent, "Spellcraft preview", middle, 0, middleWidth)
     local previewName = U.Text(parent, "", "body", middle, 33, middleWidth)
-    local surface = U.Panel(parent, middle, 65, middleWidth, 222, "worked_iron")
+    local surface = U.Panel(parent, middle, 65, middleWidth, 184, "worked_iron")
     local bright = C.Fill(ctx, surface, "warmIvory", 1, "BACKGROUND")
     bright:Hide()
     local main, row = C.Frame(ctx, "Frame", surface), C.Frame(ctx, "Frame", surface)
-    main:SetPoint("TOP", surface, "TOP", 0, -42)
-    row:SetPoint("BOTTOM", surface, "BOTTOM", 0, 25)
+    main:SetPoint("TOP", surface, "TOP", 0, -22)
+    row:SetPoint("BOTTOM", surface, "BOTTOM", 0, 24)
     local portrait, neighbours = K.Sample(main, "bar1", true), K.Sample(row, "bar1", true)
     local half = math.floor((middleWidth - 8) / 2)
-    U.Place(C.Segmented(ctx, parent, half, GROUNDS, "dark", function(value) bright:SetShown(value == "bright") end), parent, middle, 297)
+    U.Place(C.Segmented(ctx, parent, half, GROUNDS, "dark", function(value) bright:SetShown(value == "bright") end), parent, middle, 258)
     local scenario = C.Dropdown(ctx, parent, middleWidth - half - 8, SCENES, scene, function(value)
         Stop(); scene, chargeCount = value, CHARGES; Redraw()
     end)
-    U.Place(scenario, parent, middle + half + 8, 297)
-    local previewNote = U.Text(parent, "", "supporting", middle, 337, middleWidth)
+    U.Place(scenario, parent, middle + half + 8, 258)
+    local previewNote = U.Text(parent, "", "supporting", middle, 293, middleWidth)
 
     local options = { { value = "inherit", label = "Inherit bar feedback" }, { value = "none", label = "Disable imbuement" } }
     for _, entry in ipairs(Imbuement.Recipes) do
         options[#options + 1] = { value = entry.id, label = entry.name }
     end
     local effectChoice, triggerChoice, play
-    U.Text(parent, "Effect family", "controlLabel", middle, 365, half)
-    U.Text(parent, "Trigger", "controlLabel", middle + half + 8, 365, middleWidth - half - 8)
-    effectChoice = C.Dropdown(ctx, parent, half, options, "inherit", function(value)
-        previewRecipe = value
+    U.Section(parent, "Selected spell assignment", right, 525, rightWidth)
+    U.Text(parent, "Trigger", "controlLabel", right, 608, rightWidth)
+    effectChoice = C.Dropdown(ctx, parent, rightWidth, options, "inherit", function(value)
+        previewRecipe, audition = value, nil
         local id = selected
         if id and P.CanEdit() and Editable() then
             local choice = P.Get(id)
@@ -149,19 +149,57 @@ function S.SpellcraftWorkshop(parent, width, w)
             Stop(); Redraw()
         end
     end)
-    triggerChoice = C.Dropdown(ctx, parent, middleWidth - half - 8, TRIGGERS, "ready", function(value)
+    triggerChoice = C.Dropdown(ctx, parent, rightWidth, TRIGGERS, "ready", function(value)
         local id = selected
         local choice = id and P.Get(id)
         if choice and choice.recipe ~= "none" then
             Write(function() P.Set(id, { recipe = choice.recipe, trigger = value }) end)
         end
     end)
-    U.Place(effectChoice, parent, middle, 387); U.Place(triggerChoice, parent, middle + half + 8, 387)
+    U.Place(effectChoice, parent, right, 558); U.Place(triggerChoice, parent, right, 630)
     local buttonWidth = math.floor((middleWidth - 16) / 3)
-    play = U.Button(parent, "Play effect", middle, 430, buttonWidth, function() Play() end, "primary")
-    local spend = U.Button(parent, "Spend charge", middle + buttonWidth + 8, 430, buttonWidth, function() ChargeStep(-1) end)
-    local restore = U.Button(parent, "Restore charge", middle + 2 * (buttonWidth + 8), 430, buttonWidth, function() ChargeStep(1) end)
-    local effectNote = U.Text(parent, "", "supporting", middle, 471, middleWidth)
+    play = U.Button(parent, "Play effect", middle, 540, buttonWidth, function() Play() end, "primary")
+    local spend = U.Button(parent, "Spend charge", middle + buttonWidth + 8, 540, buttonWidth, function() ChargeStep(-1) end)
+    local restore = U.Button(parent, "Restore charge", middle + 2 * (buttonWidth + 8), 540, buttonWidth, function() ChargeStep(1) end)
+    local effectNote = U.Text(parent, "", "supporting", middle, 619, middleWidth)
+
+    local tiles = {}
+    local FAMILIES = { holy="Holy", shadow="Shadow", fire="Fire", frost="Frost", nature="Nature",
+        arcane="Arcane", blood="Blood", poison="Poison" }
+    U.Section(parent, "Effect library", middle, 324, middleWidth)
+    local tileWidth = math.floor((middleWidth - 18) / 4)
+    local auditionLabel = U.Text(parent, "", "supporting", middle, 510, middleWidth)
+    local function StoreRecipe(recipe)
+        if not selected or not P.CanEdit() then return end
+        local id, choice = selected, P.Get(selected)
+        if recipe == "inherit" or recipe == "none" then audition = nil end
+        Write(function()
+            if recipe == "inherit" then P.Set(id, nil)
+            else P.Set(id, { recipe = recipe, trigger = choice and choice.trigger or "ready" }) end
+        end)
+    end
+    for i, family in ipairs(Imbuement.Recipes) do
+        local id = family.id
+        local tile = U.Card(parent, middle + ((i - 1) % 4) * (tileWidth + 6), 357 + math.floor((i - 1) / 4) * 74,
+            tileWidth, 67, function()
+                Stop(); audition = id; Redraw()
+                local view = X.Resolve("actionbars")
+                if not view.reduced then Play() end
+            end)
+        local art = C.Art(ctx, tile, "Settings/effect-library/" .. id)
+        local artWidth = math.min(tileWidth - 10, 62)
+        art:SetSize(artWidth, artWidth / 2)
+        art:SetPoint("TOP", 0, -6)
+        local name = C.Text(ctx, tile, "controlLabel", FAMILIES[id])
+        name:SetPoint("BOTTOM", 0, 8)
+        if R.Interact then R.Interact.Tip(tile, family.name, "Preview this family. Use Assign preview to save it to the selected spell.") end
+        tiles[id] = tile
+    end
+    local assign = U.Button(parent, "Assign preview", middle, 581, buttonWidth, function()
+        if audition then StoreRecipe(audition) end
+    end)
+    local reset = U.Button(parent, "Reset to default", middle + buttonWidth + 8, 581, buttonWidth, function() StoreRecipe("inherit") end)
+    local disable = U.Button(parent, "Disable effect", middle + 2 * (buttonWidth + 8), 581, buttonWidth, function() StoreRecipe("none") end)
 
     U.Section(parent, "Shared button look", right, 0, rightWidth)
     local function BarChoice(label, key, values, y)
@@ -178,7 +216,7 @@ function S.SpellcraftWorkshop(parent, width, w)
     end
     local material = BarChoice("Material", "frame", MATERIALS, 35)
     local weight = BarChoice("Border weight", "trimWeight", WEIGHTS, 103)
-    local awake = Toggle("Forged Awakening", 175, function() return A.Get(A.SHARED, "cooldownAwakening") end,
+    local awake = Toggle("Cooldown Awakening", 175, function() return A.Get(A.SHARED, "cooldownAwakening") end,
         function(value) A.Set(A.SHARED, "cooldownAwakening", value) end)
     local charges = Toggle("Charge Embers", 218, function() return A.Get(A.SHARED, "chargeEmbers") end,
         function(value) A.Set(A.SHARED, "chargeEmbers", value) end)
@@ -238,7 +276,7 @@ function S.SpellcraftWorkshop(parent, width, w)
     local function PreviewRecipe()
         local item = byID[selected]
         local assignment = item and Assignment(selected)
-        local recipe = item and assignment and assignment.recipe or (not item and previewRecipe)
+        local recipe = audition or item and assignment and assignment.recipe or (not item and previewRecipe)
         return recipe, item, assignment
     end
 
@@ -250,16 +288,24 @@ function S.SpellcraftWorkshop(parent, width, w)
         DrawOne(portrait, main, SAMPLE_SIZE, 1, 1, scene == "charges" and "idle" or scene, variant)
         DrawOne(neighbours, row, A.Get(A.SHARED, "size"), 3, ACTUAL_SLOT, "idle", variant)
         PaintCharges()
+        for id, tile in pairs(tiles) do tile:SetSelected(id == recipe) end
+        local preview = recipe and Imbuement.ByID[recipe]
+        auditionLabel:SetText(preview and ("Preview · " .. preview.name) or "Choose a family to preview it")
+        local editable = item ~= nil and Editable() and P.CanEdit()
+        assign:SetEnabled(editable and audition ~= nil)
+        reset:SetEnabled(editable and choice ~= nil)
+        disable:SetEnabled(editable and (not choice or choice.recipe ~= "none"))
         effectChoice:SetValue(item and (choice and choice.recipe or "inherit") or (previewRecipe or "inherit"))
         triggerChoice:SetValue(choice and choice.trigger or "ready")
         effectChoice:SetEnabled(not item or (Editable() and P.CanEdit()))
         triggerChoice:SetEnabled(choice ~= nil and choice.recipe ~= "none" and Editable() and P.CanEdit())
         play:SetEnabled(recipe and Imbuement.ByID[recipe] ~= nil and view.decorative and view.illumination > 0 and strength > 0 or false)
-        effectNote:SetText(item and (not choice and "Uses the bar's existing feedback." or choice.recipe == "none" and "Spell imbuement is off for this action." or "Plays on the chosen verified cue.")
+        effectNote:SetText(item and not item.onBar and "Off bars · the saved assignment is kept." or item and (not choice and "Uses the bar's existing feedback." or choice.recipe == "none" and "Spell imbuement is off for this action." or "Plays on the chosen verified cue.")
             or "Select a spell to assign a recipe. The sample can play any family here.")
         policyNote:SetText(not view.decorative and "Decorative effects are off in Experience settings."
             or view.illumination <= 0 and "Action bar illumination is off."
             or strength == 0 and "Imbuements are off at 0% intensity."
+            or previewReduced and "Reduced-motion review sample."
             or view.reduced and "Reduced motion simplifies the preview and live effects."
             or "Adjust intensity to replay the selected effect.")
     end
@@ -269,7 +315,7 @@ function S.SpellcraftWorkshop(parent, width, w)
         for id, item in pairs(byID) do
             local choice = Assignment(id)
             if (assigned and choice) or (not assigned and item.onBar) then
-                item.status = not choice and "Inherited" or choice.recipe == "none" and "Disabled" or "Assigned"
+                item.status = not choice and "Inherited" or choice.recipe == "none" and "Disabled" or not item.onBar and "Off bars" or "Assigned"
                 rows[#rows + 1] = item
             end
         end
@@ -278,10 +324,11 @@ function S.SpellcraftWorkshop(parent, width, w)
         if first and first > 1 then tableView:Scroll(1 - first) end
     end
 
-    Select = function(id) Stop(); selected, chargeCount = id, CHARGES; Redraw() end
+    Select = function(id) Stop(); selected, chargeCount, audition = id, CHARGES, nil; Redraw() end
     Play = function(forced, options)
         local recipe = forced or PreviewRecipe()
         local strength = options and options.intensity or P.Intensity()
+        if previewReduced and not options then options = { reduced = true } end
         Stop()
         if not (recipe and Imbuement.ByID[recipe] and strength > 0 and X.Resolve("actionbars").decorative) then return false end
         local actual = Imbuement.Preview(neighbours.cells[ACTUAL_SLOT], recipe, ACTUAL, strength, options)
@@ -297,7 +344,9 @@ function S.SpellcraftWorkshop(parent, width, w)
 
     Refresh = function()
         if not parent:IsVisible() then return end
-        if generation ~= R.Profiles.Generation() or reviewing ~= S.reviewPrivacy then ReadCatalog() end
+        if generation ~= R.Profiles.Generation() or reviewing ~= S.reviewPrivacy then
+            Stop(); audition = nil; ReadCatalog()
+        end
         local enabled = Editable()
         material:SetValue(A.Get(A.SHARED, "frame")); weight:SetValue(A.Get(A.SHARED, "trimWeight"))
         awake:SetValue(A.Get(A.SHARED, "cooldownAwakening")); charges:SetValue(A.Get(A.SHARED, "chargeEmbers"))
@@ -321,6 +370,7 @@ function S.SpellcraftWorkshop(parent, width, w)
     end)
     parent:HookScript("OnHide", function(self)
         self:UnregisterAllEvents()
+        audition, previewReduced = nil, nil
         Stop()
         if portrait.cells[1] then
             Light.ClearPose(portrait.cells[1])
@@ -336,16 +386,18 @@ function S.SpellcraftWorkshop(parent, width, w)
         if S.reviewPrivacy then
             UpdateCatalog()
             search:SetText("")
-            tableView:SetSelection(REVIEW_SPELL)
+            tableView:SetSelection(effect and effect.spell or REVIEW_SPELL)
         end
         if pose then
             scene, chargeCount = pose, charge and charge.count or CHARGES - 1
             scenario:SetValue(scene)
         end
+        previewReduced = effect and effect.reduced or nil
+        audition = recipe
         Stop(); Redraw()
         if pose == "charges" and charge then PaintCharges(charge.from, charge.phase) end
         if recipe then Play(recipe, effect) end
         return surface
     end
-    return math.max(520, 115 + tableView:GetHeight())
+    return math.max(690, 115 + tableView:GetHeight())
 end

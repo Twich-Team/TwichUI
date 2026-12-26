@@ -66,6 +66,7 @@ SpellcraftLayouts.lua
 SpellcraftReview.lua
 SpellcraftProbe.lua
 DesignStudio.lua
+BindingSettingsReview.lua
 Modernization.lua
 SettingsReviewFixtures.lua
 MigrationReview.lua

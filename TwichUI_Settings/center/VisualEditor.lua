@@ -575,7 +575,7 @@ function S.VisualEditor(w, spec)
 
     local fields = {}
     local function Field(into, row, fieldWidth, stacked, shown)
-        local field, tall = U.Field(into.body, row.id, 0, 0, fieldWidth, { stacked = stacked, write = Setting(row) and function(value)
+        local field, tall = U.Field(into.body, row.id, 0, 0, fieldWidth, { stacked = stacked, origin = spec.origin and function() return spec.origin(row) end, write = Setting(row) and function(value)
             Write(Setting(row), value)
         end or nil })
         if field then
@@ -617,16 +617,25 @@ function S.VisualEditor(w, spec)
             if entry then slot:SetLabel(entry.title or ObjectName(entry.key)) end
         end
     end
-    local lastHeading
+    local lastHeading, collapsed = nil, {}
     for _, row in ipairs(rows) do
         -- a long list for the whole design is split under the design's own headings
         local heading = spec.headings and objects[row.id] == "whole" and not quickIds[row.id] and not held[row.id] and spec.headings(row)
         if heading and heading ~= lastHeading then
             lastHeading = heading
-            stack:Heading(heading, function() return Inspected() == "whole" end)
+            if spec.collapseHeadings then
+                local control
+                control = U.Button(stack.body, heading .. " · Collapse", 0, 0, stack.width, function()
+                    collapsed[heading] = not collapsed[heading]
+                    control:SetLabel(heading .. (collapsed[heading] and " · Expand" or " · Collapse"))
+                    refresh()
+                end)
+                stack:Add(control, 32, function() return Inspected() == "whole" end)
+                collapsed[heading .. "Control"] = control
+            else stack:Heading(heading, function() return Inspected() == "whole" end) end
         end
         local function Current() return ObjectOf(selected) == objects[row.id] and row:Shown() == true end
-        local function Beside() return Inspected() == objects[row.id] and row:Shown() == true end
+        local function Beside() return Inspected() == objects[row.id] and not (heading and collapsed[heading]) and row:Shown() == true end
         if held[row.id] then
             Field(popovers[held[row.id]].stack, row, 286, Stacked(row), Current)
         elseif quickIds[row.id] then
@@ -772,6 +781,14 @@ function S.VisualEditor(w, spec)
     w.selectRow = function(id)
         local object = objects[id]
         if not object or fields[id] == nil then return false end
+        if spec.collapseHeadings and spec.headings then
+            local row = K.rowsById[id]
+            local heading = row and spec.headings(row)
+            if heading and collapsed[heading] then
+                collapsed[heading] = nil
+                collapsed[heading .. "Control"]:SetLabel(heading .. " · Collapse")
+            end
+        end
         if object == "behaviour" and tabbed then mode = "behaviour"; refresh(); return true end
         mode = "design"
         if object == "behaviour" then Select(nil); return true end

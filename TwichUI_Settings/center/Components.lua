@@ -520,7 +520,10 @@ function U.Field(parent, rowId, x, y, width, options)
     if kind ~= "status" and C.Tooltip then
         C.Tooltip(ctx, control, {title=options.label or row:GetName(), text=function()
             if not row:Enabled() and Enabled() then return "Configure this preference while the feature is off. Your live feature stays disabled." end
-            return row:DisabledReason() or row:GetTooltip()
+            local text = row:DisabledReason() or row:GetTooltip()
+            local origin = options.origin and options.origin()
+            if origin then return origin .. (text and text ~= "" and ("\n" .. text) or "") end
+            return text
         end})
     end
     U.OnRefresh(parent, Paint); Paint()

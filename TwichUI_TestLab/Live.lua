@@ -622,6 +622,9 @@ Live.captures = {
         about = "Every Design Studio pose. Keep the mouse outside the gallery.", start = function() Call("DesignStudio", "Capture") end },
     { id = "design-focused", label = "Design Studio focused capture", command = "design capture focused",
         about = "The focused Design Studio poses.", start = function() Call("DesignStudio", "Capture", "focused") end },
+    { id = "spellcraft-settings", label = "Spellcraft and Key Bindings settings", command = "design capture spellcraft settings",
+        about = "Photographs Action Bars and Key Bindings using read-only settings and action fixtures.",
+        start = function() Call("BindingSettingsReview", "Start") end },
     { id = "design-spellcraft", label = "Spellcraft socket comparison", command = "design capture spellcraft",
         about = "Socket relief and Awakening comparisons, with live gameplay bars when available.", start = function() Call("DesignStudio", "Capture", "spellcraft") end },
     { id = "hover", label = "Pointer observation", command = "modern hover",
@@ -665,7 +668,9 @@ SlashCmdList["TWICHUILAB"] = function(arg)
     elseif arg=="modern hover" and TL.NativeHover then TL.NativeHover.Start()
     elseif arg=="modern hover stop" and TL.NativeHover then TL.NativeHover.Stop()
     elseif arg == "modern stop" then TL.Runner.Stop("user")
+    elseif arg == "design capture spellcraft settings stop" then TL.Runner.Stop("user")
     elseif arg == "design stop" and TL.DesignStudio then TL.DesignStudio.StopCapture()
+    elseif arg == "design capture spellcraft settings" and TL.BindingSettingsReview then Live.Request(TL.BindingSettingsReview.Start)
     elseif arg == "design capture spellcraft" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "spellcraft")
     elseif arg == "design capture spellcraft acceptance" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "spellcraft", "acceptance")
     elseif arg == "design capture spellcraft elemental" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "spellcraft", "elemental")

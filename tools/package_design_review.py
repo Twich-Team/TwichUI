@@ -459,7 +459,8 @@ def capture_manifest(wow, evidence, staged, revision, run_id):
     coverage_omissions = []
     probe_ended = None
     performance = None
-    if mode == "spellcraft":
+    settings = mode == "spellcraft" and fact("capture.spellcraft.selection") == "settings"
+    if mode == "spellcraft" and not settings:
         performance, performance_omission = stage_spellcraft_performance(wow, evidence.first, revision, build, diagnostics_dir)
         if performance_omission:
             diagnostics_omissions.append(performance_omission + " The native report includes runner timings.")
@@ -486,7 +487,7 @@ def capture_manifest(wow, evidence, staged, revision, run_id):
         after = {"spellcraft-gameplay-refined", "spellcraft-gameplay-r3"}
         if "spellcraft-gameplay-previous" not in names or names.isdisjoint(after):
             coverage_omissions.append("Live gameplay comparison was unavailable in this capture.")
-    else:
+    elif not settings:
         diagnostics_omissions.append("No separate performance trace is linked to this capture. The native report includes runner timings.")
 
     # Older reports have no receipt. The report hash covers this trailer
@@ -498,6 +499,8 @@ def capture_manifest(wow, evidence, staged, revision, run_id):
     )
     report_details = {"runner_summary": next(line for line in evidence.report.splitlines() if line.startswith("run: ")),
                       "spellcraft_probe_completed_at": probe_ended, "omissions": diagnostics_omissions}
+    if settings:
+        report_details["scope"] = "read-only native Settings Center fixtures"
     if receipt:
         report_details["reload_receipt"] = receipt[1]
     if mode == "spellcraft":

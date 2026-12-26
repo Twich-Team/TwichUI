@@ -491,7 +491,7 @@ function K.Sample(parent, id, full)
                 K.Letters(cell, v)
                 local L = R.ActionBarLibrary
                 local bound = not isolated and L and GetBindingKey and L.KeyText(A.Binding(bar, n), bar.page and R.ActionButtons.Holds((bar.page - 1) * A.PER_BAR + n))
-                cell.HotKey:SetText(bound or (full or isolated) and SAMPLE_KEYS[n] or "")
+                cell.HotKey:SetText(bound or (not (options and options.realKeys) and (full or isolated)) and SAMPLE_KEYS[n] or "")
                 cell.HotKey:SetShown(v.keyShow)
                 cell.Count:SetText((full or isolated) and art and (n % 4 == 0 or scene == "charges" or isolated and scene == "chargesProc") and tostring(n % 5 + 1) or "")
                 cell.Count:SetShown(v.countShow)

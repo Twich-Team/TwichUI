@@ -109,6 +109,7 @@ local R, bars, controls = TwichUI, { { page = 1, count = 1 } }, {}
 local function NoOp() end
 local function Frame()
     local frame = { shown = true }
+    function frame:SetSelected(value) self.selected = value end
     function frame:SetSize(w, h) self.width, self.height = w, h end
     function frame:SetValue(value) self.value = value end
     function frame:SetShown(value) self.shown = value end
@@ -121,8 +122,12 @@ local function Frame()
     return frame
 end
 local C, U, refresh = R.DesignComponents, {}
-for _, key in ipairs({ "Frame", "Fill", "Input", "Segmented" }) do C[key] = Frame end
+for _, key in ipairs({ "Frame", "Fill", "Input", "Segmented", "Art", "Text" }) do C[key] = Frame end
 for _, key in ipairs({ "Section", "Text", "Panel" }) do U[key] = Frame end
+U.Card = function(_, _, _, _, _, click)
+    controls.tile = click
+    return Frame()
+end
 U.Hint = NoOp
 U.Place = function(frame, _, x, _, width) frame.x, frame.width = x, width or frame.width; return frame end
 U.OnRefresh = function(_, fn) refresh = fn end
@@ -194,10 +199,14 @@ R.TestLab = {}
 C_Spell = { GetSpellName = function() return "Workshop test spell" end, GetSpellTexture = function() return 135810 end }
 assert(loadfile(REPO .. "TwichUI_Settings/center/SpellcraftWorkshop.lua"))()
 local workshop, page, width = {}, Frame(), 1139
-assert(R.SettingsCenter.SpellcraftWorkshop(page, width, workshop) == 520)
+assert(R.SettingsCenter.SpellcraftWorkshop(page, width, workshop) == 690)
 page:OnShow()
 assert(#controls.catalog.items == 1)
 controls.catalog:SetSelection(123)
+controls.tile()
+assert(not P.Get(123), "library audition must never assign a spell")
+controls["Assign preview"].click()
+assert(P.Get(123).recipe == "fire")
 controls.inherit("fire")
 local actual, enlarged = "spellcraft.workshop.actual", "spellcraft.workshop.enlarged"
 assert(P.Get(123).recipe == "fire" and effects[actual].frame.size == 28 and effects[enlarged].frame.size == 76)

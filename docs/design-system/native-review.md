@@ -173,3 +173,9 @@ After the UI reloads, run the existing collector command in the repository.
 ```
 
 If the tooltip is the only missing pose, retain that ZIP and use `/tuilab migration capture tooltip` for a single guided retry. The native screenshots are kept at original resolution and paired with the acknowledged report. The qualification suite does not repeat the accepted Auction House, Fishing, Adventure, Group Finder or Magic Inventory poses. Native visual approval remains pending until the new focused evidence is reviewed.
+
+### Binding and Spellcraft Settings Kit
+
+On the deployed Forever build, close Settings, Quick Bind and Design Studio outside combat. Run `/tuilab design capture spellcraft settings`. It captures 17 native Settings Center poses, including the arrangement previews, inspector, Workshop library, keyboard modifier layers, binding override, and Quick Bind guide. Temporary review settings and fictional binding rows are used for screenshot evidence. The Quick Bind guide fixture never enters a binding draft or starts its input catcher. It cannot establish native click or key behavior.
+
+Use `/tuilab design capture spellcraft settings stop` to cancel. Click **Reload UI** once after the successful countdown so the exporter gets the acknowledged images, finalized report and reload receipt. The same Spellcraft watcher publishes the settings sweep to the existing Windows review series and retains earlier directories. Run at 1920×1080 separately if that display mode is available.

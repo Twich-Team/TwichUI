@@ -68,7 +68,7 @@ c.STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 c.TwichUI.MenuStyle = { Fonts = { Usable = function() return true end } }
 Load(c, ROOT .. "chronicle/Style.lua"); Load(c, ROOT .. "Look.lua")
 local before = MI_MADE
-Load(c, core .. "Tokens.lua"); Load(c, core .. "Theme.lua"); Load(c, core .. "Components.lua"); Load(c, core .. "Pieces.lua")
+Load(c, core .. "Tokens.lua"); Load(c, core .. "Theme.lua"); Load(c, core .. "Components.lua"); Load(c, core .. "Keycap.lua"); Load(c, core .. "Pieces.lua")
 Load(c, core .. "Interaction.lua"); Load(c, core .. "ListMarker.lua"); Load(c, core .. "MediaSelectors.lua"); Load(c, core .. "ColorPicker.lua"); Load(c, core .. "Production.lua")
 Same(MI_MADE, before, "core candidate creates no frames at load")
 local D, C = c.TwichUI.DesignTheme, c.TwichUI.DesignComponents
@@ -80,7 +80,22 @@ for key in pairs(tokens.assets) do
     local f = assert(io.open(path, "rb"), path); local h = f:read(18); f:close()
     Same(h:byte(3), 2, "TGA uncompressed truecolor"); Same(h:byte(17), 32, "TGA 32 bit")
 end
-Same(count, 305, "approved assets, Spellcraft socket sets and charge states")
+Same(count, 324, "approved assets, Spellcraft socket sets and Settings Kit")
+do
+    local ctx = D.New()
+    local keycap = C.Keycap(ctx, c.UIParent, 96, 30)
+    keycap:SetKeycap("Ctrl+F", "override", "Native command held underneath")
+    Same(keycap.state, "override")
+    Same(keycap:GetWidth(), 96)
+    assert(keycap.description:find("Intentional override", 1, true))
+    assert(ctx.assets["Settings/keycaps/override"])
+    keycap:SetSelected(true)
+    assert(ctx.assets["Settings/keycaps/selected"])
+    keycap:SetFocused(true)
+    assert(ctx.assets["Settings/keycaps/focus"])
+    keycap:SetKeycap("Ctrl+F", "missing")
+    Same(keycap.state, "disabled", "unknown state cannot look available")
+end
 for _, material in ipairs({ "iron", "brass", "minimal" }) do
     for _, weight in ipairs({ "slim", "medium", "broad" }) do
         local mask

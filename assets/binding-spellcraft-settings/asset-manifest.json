@@ -1,0 +1,346 @@
+{
+  "version": "1.0",
+  "scope": "settings-only",
+  "runtimeFormat": "uncompressed 32-bit top-origin TGA, straight alpha, power of two",
+  "sourceNote": "Static library thumbnails are compositions of the 14 unchanged approved elemental particle source textures. Not animation frames. Existing runtime art and recipes remain authoritative.",
+  "assets": [
+    {
+      "id": "settings/keycaps/neutral",
+      "file": "runtime/keycaps/neutral.tga",
+      "source": "source/png/keycaps/neutral.png",
+      "width": 64,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "4842a0cd3abae382b480bb1d282ade688366ad5e615ca6bc8eef1c7443c07287",
+      "nineSlice": {
+        "left": 13,
+        "right": 13,
+        "top": 13,
+        "bottom": 13
+      },
+      "semantic": "neutral"
+    },
+    {
+      "id": "settings/keycaps/game",
+      "file": "runtime/keycaps/game.tga",
+      "source": "source/png/keycaps/game.png",
+      "width": 64,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "e9a18a0d41d55e138854e2054e7e84e3364dd0b9ea7bbcd754d6e4f464e842ca",
+      "nineSlice": {
+        "left": 13,
+        "right": 13,
+        "top": 13,
+        "bottom": 13
+      },
+      "semantic": "game"
+    },
+    {
+      "id": "settings/keycaps/twichui",
+      "file": "runtime/keycaps/twichui.tga",
+      "source": "source/png/keycaps/twichui.png",
+      "width": 64,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "faa715fd33360a26a4e278509cd96a90eb281d50f52e879a894ae43e90bb0db3",
+      "nineSlice": {
+        "left": 13,
+        "right": 13,
+        "top": 13,
+        "bottom": 13
+      },
+      "semantic": "twichui"
+    },
+    {
+      "id": "settings/keycaps/override",
+      "file": "runtime/keycaps/override.tga",
+      "source": "source/png/keycaps/override.png",
+      "width": 64,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "8cd4063ae9693cc7d4eac3b87fd6e5932d93a9546d114e5bb6c5480c07a7edfd",
+      "nineSlice": {
+        "left": 13,
+        "right": 13,
+        "top": 13,
+        "bottom": 13
+      },
+      "semantic": "override"
+    },
+    {
+      "id": "settings/keycaps/conflict",
+      "file": "runtime/keycaps/conflict.tga",
+      "source": "source/png/keycaps/conflict.png",
+      "width": 64,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "989b887ef70e825599e50571d3d83788dc290310d724dde026580c1bf2088046",
+      "nineSlice": {
+        "left": 13,
+        "right": 13,
+        "top": 13,
+        "bottom": 13
+      },
+      "semantic": "conflict"
+    },
+    {
+      "id": "settings/keycaps/disabled",
+      "file": "runtime/keycaps/disabled.tga",
+      "source": "source/png/keycaps/disabled.png",
+      "width": 64,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "e697b095b8be3ea4cd278fd3dc343593e82bf741c0863edcee2b3503762556cc",
+      "nineSlice": {
+        "left": 13,
+        "right": 13,
+        "top": 13,
+        "bottom": 13
+      },
+      "semantic": "disabled"
+    },
+    {
+      "id": "settings/keycaps/selected",
+      "file": "runtime/keycaps/selected.tga",
+      "source": "source/png/keycaps/selected.png",
+      "width": 64,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "b130565af3f90d1f4c775865fd215abab2153c66cc54c6662e4fc1cd336645cb",
+      "nineSlice": {
+        "left": 13,
+        "right": 13,
+        "top": 13,
+        "bottom": 13
+      },
+      "overlay": true
+    },
+    {
+      "id": "settings/keycaps/focus",
+      "file": "runtime/keycaps/focus.tga",
+      "source": "source/png/keycaps/focus.png",
+      "width": 64,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "73c9b241e8d639af868e14f01665aea430d461c10471af8e74ff61d5f26cedba",
+      "nineSlice": {
+        "left": 13,
+        "right": 13,
+        "top": 13,
+        "bottom": 13
+      },
+      "overlay": true
+    },
+    {
+      "id": "settings/keycaps/hover",
+      "file": "runtime/keycaps/hover.tga",
+      "source": "source/png/keycaps/hover.png",
+      "width": 64,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "3481306d0bc5ac78c28a07c6f93f6234bdeefcfa53e4be1d840dcdcd803481b8",
+      "nineSlice": {
+        "left": 13,
+        "right": 13,
+        "top": 13,
+        "bottom": 13
+      },
+      "overlay": true
+    },
+    {
+      "id": "settings/keycaps/pressed",
+      "file": "runtime/keycaps/pressed.tga",
+      "source": "source/png/keycaps/pressed.png",
+      "width": 64,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "abec3ff449868bfb3466fd2ffc71530050d9713ebba1accff81af8a386c3b0d2",
+      "nineSlice": {
+        "left": 13,
+        "right": 13,
+        "top": 13,
+        "bottom": 13
+      },
+      "overlay": true
+    },
+    {
+      "id": "settings/input/mouse_silhouette",
+      "file": "runtime/input/mouse_silhouette.tga",
+      "source": "source/png/input/mouse_silhouette.png",
+      "width": 64,
+      "height": 128,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "17dc67cb7f723bdf5ba2f800b7dd5d888867c9a3966e1d39c3b186eb40a57c08",
+      "note": "Optional decorative orientation aid. Mouse button bindings use labeled reusable keycaps."
+    },
+    {
+      "id": "settings/effect-library/holy",
+      "file": "runtime/effect-library/holy.tga",
+      "source": "source/png/effect-library/holy.png",
+      "width": 128,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "046ac1755187519301a650fc64a8666bfb4207d8825e365b20e5feb2055829e7",
+      "recipeId": "spellcraft.holy",
+      "displayName": "Holy Filament",
+      "staticOnly": true,
+      "sourcePrimitives": [
+        "corner_bloom",
+        "mist_cloud",
+        "micro_glint",
+        "light_core",
+        "light_dust"
+      ]
+    },
+    {
+      "id": "settings/effect-library/fire",
+      "file": "runtime/effect-library/fire.tga",
+      "source": "source/png/effect-library/fire.png",
+      "width": 128,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "ff6f09e5ee427298dd50b0d08d8b080fbbfb8fa300940cc59d274c23038b9f00",
+      "recipeId": "spellcraft.fire",
+      "displayName": "Ember Burst",
+      "staticOnly": true,
+      "sourcePrimitives": [
+        "corner_bloom",
+        "flame_plume",
+        "ember_streak",
+        "ember_head",
+        "light_core"
+      ]
+    },
+    {
+      "id": "settings/effect-library/shadow",
+      "file": "runtime/effect-library/shadow.tga",
+      "source": "source/png/effect-library/shadow.png",
+      "width": 128,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "bd336d6b5864f07e6cf16c4c3cd42342980f02625950bf5f82b4056018db9108",
+      "recipeId": "spellcraft.shadow",
+      "displayName": "Shadow Wisp",
+      "staticOnly": true,
+      "sourcePrimitives": [
+        "corner_bloom",
+        "smoke_wisp_a",
+        "smoke_wisp_b",
+        "light_core",
+        "light_dust"
+      ]
+    },
+    {
+      "id": "settings/effect-library/frost",
+      "file": "runtime/effect-library/frost.tga",
+      "source": "source/png/effect-library/frost.png",
+      "width": 128,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "7529cd1b7cccde3dda772d510fdbf377d5c0b4c7ac3969b5242a0861badd1ddc",
+      "recipeId": "spellcraft.frost",
+      "displayName": "Frost Glint",
+      "staticOnly": true,
+      "sourcePrimitives": [
+        "corner_bloom",
+        "vapor_cloud",
+        "frost_fleck",
+        "micro_glint"
+      ]
+    },
+    {
+      "id": "settings/effect-library/nature",
+      "file": "runtime/effect-library/nature.tga",
+      "source": "source/png/effect-library/nature.png",
+      "width": 128,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "199ff2e7f5f901d1b60dd43141f09da3c189e5e91b6e9aa6d6698fc83dd6bf79",
+      "recipeId": "spellcraft.nature",
+      "displayName": "Verdant Curl",
+      "staticOnly": true,
+      "sourcePrimitives": [
+        "corner_bloom",
+        "mist_cloud",
+        "smoke_wisp_b",
+        "pollen_mote"
+      ]
+    },
+    {
+      "id": "settings/effect-library/arcane",
+      "file": "runtime/effect-library/arcane.tga",
+      "source": "source/png/effect-library/arcane.png",
+      "width": 128,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "030097eaf74f88ab7312943ec9e6af2ea3eb6e8f3532e4d615e4019deba1d4cb",
+      "recipeId": "spellcraft.arcane",
+      "displayName": "Arcane Trace",
+      "staticOnly": true,
+      "sourcePrimitives": [
+        "corner_bloom",
+        "mist_cloud",
+        "micro_glint",
+        "ember_streak",
+        "light_dust"
+      ]
+    },
+    {
+      "id": "settings/effect-library/blood",
+      "file": "runtime/effect-library/blood.tga",
+      "source": "source/png/effect-library/blood.png",
+      "width": 128,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "7068e88569259835877e4ecb60bf3265d0a78ecc1620842daa062fc534deebe5",
+      "recipeId": "spellcraft.blood",
+      "displayName": "Crimson Pulse",
+      "staticOnly": true,
+      "sourcePrimitives": [
+        "corner_bloom",
+        "smoke_wisp_a",
+        "light_core",
+        "ember_head",
+        "light_dust"
+      ]
+    },
+    {
+      "id": "settings/effect-library/poison",
+      "file": "runtime/effect-library/poison.tga",
+      "source": "source/png/effect-library/poison.png",
+      "width": 128,
+      "height": 64,
+      "blend": "BLEND",
+      "alpha": "straight",
+      "sha256": "25a4ea14c1499c76c1b52ddf6c854841df88b9cd0d0be63fb3575a0a9c7f7781",
+      "recipeId": "spellcraft.poison",
+      "displayName": "Venom Dissolve",
+      "staticOnly": true,
+      "sourcePrimitives": [
+        "corner_bloom",
+        "vapor_cloud",
+        "venom_droplet",
+        "light_dust"
+      ]
+    }
+  ]
+}

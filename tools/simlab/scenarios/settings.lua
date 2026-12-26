@@ -1028,4 +1028,34 @@ if key == "guildLocations" then
         Lab.Settle(.3)
     end)
 end
+-- The legacy navigation scenarios above exercise a different renderer.
+-- Explicitly mount the Settings Center and exercise the actual review entry points.
+if (key == "actionBars" or key == "bindings") and params.task == "spellcraft-settings" then
+    Lab.Step("Spellcraft Settings Center", function()
+        local center = R.SettingsCenter
+        local beforeSettings, beforeBindings = RuleDigest(TwichUIDB.ui.actionBars), RuleDigest(R.Bindings.List())
+        R.SettingsUI.Close()
+        R.TestLab = R.TestLab or {}
+        center.reviewPrivacy = true
+        center.Open(key)
+        Lab.Settle(.3)
+        local workspace = center.Workspace()
+        Lab.Check("construct", "mounted custom Settings Center workspace", true, workspace and workspace.hasWorkspace == true)
+        if key == "actionBars" then
+            Lab.Check("review", "preview Expanded arrangement", true, center.ReviewState("barOverview", "iron", "expanded"))
+            Lab.Check("review", "bar inspector opens", true, center.ReviewState("design", "whole"))
+            Lab.Check("review", "Spellcraft tab opens", true, center.ReviewState("combatTab", "spellcraft"))
+            Lab.Settle(.3)
+            local sample = workspace:ReviewSpellcraft("idle", "fire", nil, { time=.23, intensity=1, reduced=true })
+            Lab.Check("review", "effect preview is visible", true, sample and sample:IsVisible())
+        else
+            for _, pose in ipairs({ "editor", "conditions", "organization", "details", "override", "map", "mouse", "modifiers" }) do
+                Lab.Check("review", "binding state " .. pose, true, center.ReviewState("bindingSettings", pose))
+            end
+        end
+        Lab.Settle(.3)
+        Lab.Check("privacy", "fixture preserves bindings", beforeBindings, RuleDigest(R.Bindings.List()))
+        Lab.Check("privacy", "fixture preserves action bars", beforeSettings, RuleDigest(TwichUIDB.ui.actionBars))
+    end)
+end
 Lab.Finish()
