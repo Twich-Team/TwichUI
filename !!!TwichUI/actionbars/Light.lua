@@ -46,7 +46,7 @@ end
 local function Dress(button, light)
     local record = B.Of(button)
     if not record then return end
-    light:SetLook(A.Get(record.bar, "frame"), A.Get(record.bar, "trimWeight"))
+    light:SetLook(A.Get(record.bar, "frame"), A.Get(record.bar, "trimWeight"), button.twichSocketVariant)
 end
 
 local function LightOf(button)

@@ -64,6 +64,12 @@ When you learn something another task will need, add one line here with its evid
   flashes; fixed and confirmed *in game, 2026-12-24*.
 - To draw a countdown without reading it, pass the duration object from `C_Spell.GetSpellCooldownDuration` to the widget.
   Provider to copy or reuse: `!!!TwichUI/timeflow/Provider.lua`. *Source.*
+- A native cooldown can use a custom swipe texture, fixed UV crop and reverse fill. Blizzard's Journeys progress ring
+  uses those controls. `C_ActionBar.GetActionCooldownDuration(slot, true)` supplies an opaque duration for a separate
+  Spellcraft Test Lab probe. The live rim reveal and restricted assignment still need Forever verification. *Source.*
+- The 71619 `ActionButtonTemplate` already defines `chargeCooldown`, inherited by LibActionButton. `SPELL_UPDATE_CHARGES`
+  has no payload and `currentCharges` may be secret. A cooldown widget finishing does not establish that a charge returned.
+  `C_Secrets.ShouldActionCooldownBeSecret(slot)` reports the restriction for a slot. *Source.*
 - Item cooldowns: `C_Item.GetItemCooldown` is not marked secret. *Source;* potions followed *in game, 2026-12-24*.
 
 ## Unit frames and units

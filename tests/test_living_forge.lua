@@ -368,6 +368,11 @@ Check(light.over.texture:find("glow_brass_warm", 1, true), "each trim has its ow
 light:SetLook("brass", "broad")
 Check(light.over.texture:find("glow_brass_warm_b", 1, true) and C.TrimArt("iron", "medium"):find("trim_iron_m", 1, true)
     and not C.TrimArt("iron", "slim"), "a broader border has its own pictures, the slim one stays the approved art")
+light:SetLook("brass", "broad", "spellcraft")
+Check(light.over.texture == C.TrimArt("brass", "broad", "spellcraft", "warm")
+    and light.over.texture == "Light/Spellcraft/brass_broad_warm", "candidate illumination follows the selected material and weight")
+light:SetLook("brass", "broad")
+Check(light.over.texture:find("glow_brass_warm_b", 1, true), "restoring the approved variant also restores its illumination")
 for _, kind in ipairs({ "iron", "brass", "minimal", "active" }) do
     for _, weight in ipairs({ "medium", "broad" }) do
         local path = C.TrimArt(kind, weight):match("media\\.*"):gsub("\\", "/")

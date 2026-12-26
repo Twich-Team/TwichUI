@@ -377,6 +377,8 @@ Live.captures = {
         about = "Every Design Studio pose. Keep the mouse outside the gallery.", start = function() Call("DesignStudio", "Capture") end },
     { id = "design-focused", label = "Design Studio focused capture", command = "design capture focused",
         about = "The focused Design Studio poses.", start = function() Call("DesignStudio", "Capture", "focused") end },
+    { id = "design-spellcraft", label = "Spellcraft socket comparison", command = "design capture spellcraft",
+        about = "Seven native captures of approved and candidate trim using isolated fixtures.", start = function() Call("DesignStudio", "Capture", "spellcraft") end },
     { id = "hover", label = "Pointer observation", command = "modern hover",
         about = "Waits for you: move the pointer as the prompt asks.", start = function() Call("NativeHover", "Start") end },
     { id = "auction-inputs", label = "Auction House input states", command = "modern inputs",
@@ -406,8 +408,10 @@ if not SlashCmdList then return end
 SlashCmdList["TWICHUILAB"] = function(arg)
     local surface,phase=(arg or ""):match("^modern capture (%a+)%s*(%a*)$")
     local migration,batch=(arg or ""):match("^migration capture%s*(%a*)%s*(%d?)$")
+    local spellcraft = arg == "spellcraft" and "" or (arg or ""):match("^spellcraft%s+(.+)$")
     if migration and batch~="" then migration=migration..batch end
-    if migration and TL.MigrationReview then TL.MigrationReview.Start(migration)
+    if spellcraft and TL.SpellcraftProbe then TL.SpellcraftProbe.Command(spellcraft)
+    elseif migration and TL.MigrationReview then TL.MigrationReview.Start(migration)
     elseif surface and TL.Modernization then TL.Modernization.Start(surface,phase)
     elseif arg=="modern inputs" and TL.NativeHover then TL.NativeHover.Start("auction-inputs")
     elseif arg=="design inputs" and TL.NativeHover then TL.NativeHover.Start("studio-inputs")
@@ -415,6 +419,10 @@ SlashCmdList["TWICHUILAB"] = function(arg)
     elseif arg=="modern hover stop" and TL.NativeHover then TL.NativeHover.Stop()
     elseif arg == "modern stop" then TL.Runner.Stop("user")
     elseif arg == "design stop" and TL.DesignStudio then TL.DesignStudio.StopCapture()
+    elseif arg == "design capture spellcraft" and TL.DesignStudio then TL.DesignStudio.Capture("spellcraft")
+    elseif arg == "design spellcraft" and TL.DesignStudio then
+        TL.DesignStudio.Show()
+        TL.DesignStudio.Page("Spellcraft")
     elseif arg == "design capture focused" and TL.DesignStudio then TL.DesignStudio.Capture("focused")
     elseif arg == "design capture" and TL.DesignStudio then TL.DesignStudio.Capture()
     elseif arg == "design" and TL.DesignStudio then

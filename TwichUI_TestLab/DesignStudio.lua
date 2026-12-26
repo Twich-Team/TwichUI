@@ -2,10 +2,12 @@
 local R = TwichUI
 local TL = R.TestLab
 local D, C = R.DesignTheme, R.DesignComponents
+local Spellcraft = TL.SpellcraftReview
 local function NewStudio(NAME)
 local Studio = {}
 local review = {}
 local pages = { "Foundations", "Containers", "Controls", "Data Display", "Gameplay Samples", "Motion", "Living Forge", "Living Interface", "Aura Comparison", "Timeflow", "Living Pilot", "Interaction", "Media & Color", "Editor Patterns", "Layout Lab", "Diagnostics" }
+if Spellcraft then table.insert(pages, 6, "Spellcraft") end
 local builders, built, nav, resetPaths = {}, {}, {}, {}
 local ctx, root, scroll, content, compare, navScroll, navBody, feedback, exportPanel, exportText
 local footer, lower, title, subtitle
@@ -566,6 +568,13 @@ builders["Gameplay Samples"] = function(p)
     return 1570
 end
 
+if Spellcraft then
+    function builders.Spellcraft(p)
+        review.spellcraft = Spellcraft.Build(ctx, p)
+        return p:GetHeight()
+    end
+end
+
 function builders.Motion(p)
     Heading(p, "Immediate response and brief settling", 0)
     Info(p, "Press and hover quickly. The sample value changes as soon as an action is accepted.", 41)
@@ -942,6 +951,10 @@ function Studio.ReviewPose(pose)
     Studio.Page(pose.page)
     local grid = review.grid
     local details, animated
+    if pose.spellcraft then
+        local fixture = review.spellcraft(pose.spellcraft, pose.ground)
+        return root, built[pose.page], fixture, scroll
+    end
     if pose.expansion then
         details=TL.DesignExpansion.Pose(review,pose,scroll)
         return root,built[pose.page],details and details[1],scroll,details
@@ -1206,7 +1219,15 @@ local focusedPoses = {
     FocusedPose("media-artwork-tooltip",{id="media-artwork-tooltip-edge",edge=true,query="shield"}),
     FocusedPose("range-upper-hover"), FocusedPose("color-picker-open"), FocusedPose("color-picker-expanded"), FocusedPose("color-picker-repositioned"),
 }
-function Studio.CapturePoseCount(mode) return mode=="focused" and #focusedPoses or #poses end
+local function CapturePlan(mode)
+    if mode == "spellcraft" and Spellcraft then return Spellcraft.poses, mode end
+    if mode == "focused" then return focusedPoses, mode end
+    return poses, "full"
+end
+function Studio.CapturePoseCount(mode)
+    local plan = CapturePlan(mode)
+    return #plan
+end
 
 local function Rect(frame)
     if not frame or not frame.GetRect then return "unavailable" end
@@ -1347,6 +1368,7 @@ local function PoseProbe(pose,frame,host,component,viewport,samples)
     local function Ready(overlay)
         if not Visible() or CaptureStudio.Stats().active~=0 then return false end
         if pose.page=="Data Display" then return TableReady(component,pose) end
+        if pose.spellcraft then return C.InScrollViewport(component, true) == true end
         if not overlay then return true end
         local d=Details(component)
         if pose.tooltip then return d.tooltipShown==true and d.tooltipAnchorVisible==true and d.tooltipEntry==d.chosen end
@@ -1376,6 +1398,11 @@ local function RunPoses(t, first, last)
         t:Fact("logical.width",UIParent:GetWidth()); t:Fact("logical.height",UIParent:GetHeight()); t:Fact("effective.scale",UIParent:GetEffectiveScale())
         if GetPhysicalScreenSize then local w,h=GetPhysicalScreenSize(); t:Fact("physical.width",w); t:Fact("physical.height",h) end
         t:Fact("capture.mode",session.mode); t:Fact("capture.expected",#session.poses); Memory(t,"before")
+        if session.mode == "spellcraft" then
+            local version, build = GetBuildInfo()
+            t:Fact("client.version", version); t:Fact("client.build", build)
+            t:Fact("capture.fixture", "stock bar settings; staged states and native icon IDs")
+        end
         if session.mode=="focused" then
             t:Fact("prepare.fields","status,elapsed.ms,frames,changes,stable.frames")
             t:Fact("settle.fields","status,elapsed.ms,frames,changes,stable.frames")
@@ -1532,11 +1559,12 @@ local function RunPoses(t, first, last)
             if pose.id=="gameplay-states" then selectedFields=socketStateField end
             if pose.id=="editor-rule-undo" or pose.id=="editor-rule-match" then selectedFields=ruleUndoField end
             if pose.id:match("^editor%-progress%-") then selectedFields=progressField end
+            if pose.spellcraft then component:CheckFixture(t, factPrefix) end
             SpecimenDetails(t,i,samples,viewport,selectedFields)
             return true, stableBefore
         end
         if TL.Live.Capture(t,i,pose.id,nil,visible,true,BeforeCapture,factPrefix,
-            {seconds=settleSeconds,frames=3,timeout=3,signature=signature,ready=function() return ready(true) end,report=session.mode=="focused"})==false then return end
+            {seconds=settleSeconds,frames=3,timeout=3,signature=signature,ready=function() return ready(true) end,report=session.mode~="full"})==false then return end
     end
     if last == #session.poses then
         local ctx=CaptureStudio.Context()
@@ -1593,14 +1621,17 @@ if D and C and TL.Category and TL.Live then
     TL.Case{ id="design-studio.editors",cat="design-studio",class="owned",budget=60,run=function(t) RunPoses(t,91,#poses) end }
     TL.Case{ id="design-studio.focused-table",cat="design-studio",class="owned",budget=60,run=function(t) RunPoses(t,1,8) end }
     TL.Case{ id="design-studio.focused-overlays",cat="design-studio",class="owned",budget=60,run=function(t) RunPoses(t,9,#focusedPoses) end }
+    if Spellcraft then
+        TL.Case{ id="design-studio.spellcraft",cat="design-studio",class="owned",budget=45,run=function(t) RunPoses(t,1,#Spellcraft.poses) end }
+    end
 end
 function Studio.Capture(mode)
     if not D or not C or session or TL.Runner.Active() or not TL.Live.Begin("DESIGN") then
         R.Print("Start Design Studio capture outside combat with no active Lab run."); return false
     end
     local normal = Studio.Frame()
-    mode=mode=="focused" and "focused" or "full"
-    local plan=mode=="focused" and focusedPoses or poses
+    local plan
+    plan, mode = CapturePlan(mode)
     R.Print("Design Studio "..mode.." capture starting ("..#plan.." screenshots). After the completion message, use /reload or log out to save matching diagnostics. Keep the mouse outside the gallery.")
     session={ normal=normal, alpha=normal and normal:GetAlpha(), mode=mode, poses=plan }
     if normal and normal:IsShown() then normal:SetAlpha(0) end
@@ -1615,7 +1646,10 @@ function Studio.Capture(mode)
     end
     local cases={}
     for _,case in ipairs(TL.Select({["design-studio"]=true})) do
-        if (case.id:find("design-studio.focused-",1,true)==1)==(mode=="focused") then cases[#cases+1]=case end
+        local caseMode = "full"
+        if case.id == "design-studio.spellcraft" then caseMode = "spellcraft"
+        elseif case.id:find("design-studio.focused-", 1, true) == 1 then caseMode = "focused" end
+        if caseMode == mode then cases[#cases + 1] = case end
     end
     local ok=TL.Runner.Start(cases,{cats={"design-studio"},onDone=Done})
     if not ok then Done() end

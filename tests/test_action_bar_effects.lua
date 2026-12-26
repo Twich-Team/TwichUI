@@ -182,6 +182,7 @@ R.DesignTheme = { New = function() return {} end, PixelsPerUnit = function() ret
   SnapLength = function(value, per) return math.floor(value * per + 0.5) / per end }
 R.DesignTheme.Font, R.DesignTheme.Tokens = function() return "face" end, { typography = { gameplayValue = { font = "x", size = 13 } } }
 R.DesignComponents = { SquareArt = function() end }
+assert(loadfile(ROOT .. "design/Illumination.lua"))()
 local function Look(size, trim, edge, keyEdge)
   local v = { frame = trim, size = size, zoom = 8, hover = "soft", font = "default", outline = edge }
   for _, label in ipairs({ "key", "count", "name" }) do
@@ -192,19 +193,20 @@ local function Look(size, trim, edge, keyEdge)
   return v
 end
 assert(loadfile(ROOT .. "actionbars/Look.lua"))()
-local function Trimmed(left, size, trim)
+local function Trimmed(left, size, trim, variant)
   local function Texture()
     local t = { SetShown = function() end, SetAllPoints = function() end }
     function t:ClearAllPoints() self.at = {} end
     function t:SetPoint(point, _, _, x) self.at[point] = x end
     function t:SetTexCoord(...) self.cut = { ... } end
+    function t:SetTexture(path) self.path = path end
     return t
   end
   local frame = { icon = Texture(), twichBed = Texture(), twichSocket = Texture() }
   function frame:GetLeft() return left end function frame:GetRight() return left + size end
   function frame:GetBottom() return 10.3 end function frame:GetTop() return 10.3 + size end
-  R.ActionBarLook.Fit(frame, Look(size, trim, "OUTLINE"))
-  return left + frame.twichSocket.at.BOTTOMLEFT, left + size + frame.twichSocket.at.TOPRIGHT, frame.twichSocket.cut
+  R.ActionBarLook.Fit(frame, Look(size, trim, "OUTLINE"), variant)
+  return left + frame.twichSocket.at.BOTTOMLEFT, left + size + frame.twichSocket.at.TOPRIGHT, frame.twichSocket.cut, frame
 end
 for _, trim in ipairs({ "iron", "brass", "minimal" }) do
   for size = 24, 64 do
@@ -218,6 +220,17 @@ for _, trim in ipairs({ "iron", "brass", "minimal" }) do
   end
 end
 Check(true, "no trim leaves a gap at spacing 0")
+local left, right, cut, candidate = Trimmed(100.37, 40, "minimal", "spellcraft")
+local originalLeft, originalRight, _, original = Trimmed(100.37, 40, "minimal")
+Check(candidate.twichSocket.path == "Light/Spellcraft/minimal_slim_neutral" and candidate.twichSocketVariant == "spellcraft",
+  "the shared fit explicitly selects candidate art")
+Check(left == originalLeft and right == originalRight and cut[1] == 2 / 64 and cut[2] == 62 / 64,
+  "candidate art uses the same socket extent and crop")
+Check(candidate.icon.at.TOPLEFT < original.icon.at.TOPLEFT and candidate.twichBed.at.TOPLEFT >= 40 * 2.6 / 60,
+  "the thinner candidate fits more icon art while the bed stays behind its chamfer")
+R.ActionBarLook.Fit(candidate, Look(40, "minimal", "OUTLINE"))
+Check(candidate.twichSocketVariant == nil and candidate.icon.at.TOPLEFT == original.icon.at.TOPLEFT,
+  "omitting the variant restores the original geometry")
 -- Outline, shadow, both or neither, for the whole bar and for one label.
 local function Edge(edge, keyEdge)
   local key, count = R.ActionBarLook.Text(Look(40, "iron", edge, keyEdge))
