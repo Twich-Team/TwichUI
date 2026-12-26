@@ -15,6 +15,10 @@ Information priority: immediate nearby enemy casts/mechanics and urgent cues; hi
 | DPS | Personal offensive cooldowns, class resources, target casts, mechanics | Center resource/cooldown core, distinct encounter lane, compact party and target/Auraweave groups, meter with personal highlight. |
 | Sanctuary/exploration | World, navigation, quests, social and useful noncombat controls | Calm materials, visible essential controls, optional faded combat wings, idle timeline recedes, professional/travel/food utility controls, relevant quest/map and conversation context. Hide stale combat/dungeon content outside a relevant context. |
 
+![Flagship healer reference](references/healer-layout.png)
+
+![Expanded action-bar reference](references/expanded-action-bars.png)
+
 ![Tank role reference](references/tank-layout.png)
 
 ![DPS role reference](references/dps-layout.png)

@@ -16,7 +16,7 @@ This kit is the common visual and experience reference for all V3 feature-design
 6. [Reference index](references/README.md) — which images to use and their limitations.
 7. [Feature brief template](FEATURE-BRIEF-TEMPLATE.md) — scope and handoff; [2.9 Spellcraft brief](FEATURE-BRIEF-2.9-SPELLCRAFT.md) is the first example.
 
-Start with the component and motion boards, plus the relevant role composition. Obtain the latest approved healer composition before making a final HUD design. The reference index distinguishes included files from linked references. The portable distribution includes a private Library link sheet for any references that are not yet embedded; do not publish private Library links to the public repository.
+Start with the component and motion boards, plus the relevant role composition. All seven approved reference images are embedded, including the flagship healer and expanded action-bar concepts; see the reference index.
 
 ## Operating rules
 

@@ -13,7 +13,7 @@
 
 ## Visual brief
 
-Start with the Quiet Forged component board, Living Interface board, approved healer HUD, and the expanded-wing concept. Evaluate actual button/cooldown art at ~real gameplay scale, no excessive thick gold trim or oversized alternative icon set. Show states side by side, two-row and expanded variant, resting vs combat presence and independent player core anchor. Approval precedes generating final assets.
+Start with the [Quiet Forged component board](references/quiet-forged-components.png), [Living Interface board](references/living-interface-motion.png), [approved healer HUD](references/healer-layout.png), and the [expanded-wing concept](references/expanded-action-bars.png). Evaluate actual button/cooldown art at ~real gameplay scale, no excessive thick gold trim or oversized alternative icon set. Show states side by side, two-row and expanded variant, resting vs combat presence and independent player core anchor. Approval precedes generating final assets.
 
 ## Acceptance
 
