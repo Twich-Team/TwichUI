@@ -36,6 +36,8 @@ When you learn something another task will need, add one line here with its evid
   practice:* [lifecycle](lifecycle.md), [recipe](recipes/add-module.md#combat).
 - `ADDON_ACTION_BLOCKED` / `ADDON_ACTION_FORBIDDEN` name the function when this goes wrong. *Source.*
 
+- **Reload UI**. On 2026-12-26, Forever 1.60.1 build 71619 displayed “Interface action failed” after a Test Lab timer called `ReloadUI()` outside combat. The owner confirmed the UI stayed loaded until manual `/reload`. Use a player click or the slash command. The underlying `C_UI.Reload()` declaration does not specify timer eligibility. *In game* (run `d666fbbd101a`) and *source* (`Blizzard_SharedXML/InterfaceUtil.lua`, `UIManagerDocumentation.lua`).
+
 ## Secure actions
 
 - Templates and attribute resolution: `Blizzard_FrameXML/SecureTemplates.lua`. State and attribute drivers and secure

@@ -119,7 +119,7 @@ function S.SpellcraftWorkshop(parent, width, w)
     local bright = C.Fill(ctx, surface, "warmIvory", 1, "BACKGROUND")
     bright:Hide()
     local main, row = C.Frame(ctx, "Frame", surface), C.Frame(ctx, "Frame", surface)
-    main:SetPoint("TOP", surface, "TOP", 0, -29)
+    main:SetPoint("TOP", surface, "TOP", 0, -42)
     row:SetPoint("BOTTOM", surface, "BOTTOM", 0, 25)
     local portrait, neighbours = K.Sample(main, "bar1", true), K.Sample(row, "bar1", true)
     local half = math.floor((middleWidth - 8) / 2)
@@ -254,10 +254,11 @@ function S.SpellcraftWorkshop(parent, width, w)
         triggerChoice:SetValue(choice and choice.trigger or "ready")
         effectChoice:SetEnabled(not item or (Editable() and P.CanEdit()))
         triggerChoice:SetEnabled(choice ~= nil and choice.recipe ~= "none" and Editable() and P.CanEdit())
-        play:SetEnabled(recipe and Imbuement.ByID[recipe] ~= nil and view.decorative and strength > 0 or false)
+        play:SetEnabled(recipe and Imbuement.ByID[recipe] ~= nil and view.decorative and view.illumination > 0 and strength > 0 or false)
         effectNote:SetText(item and (not choice and "Uses the bar's existing feedback." or choice.recipe == "none" and "Spell imbuement is off for this action." or "Plays on the chosen verified cue.")
             or "Select a spell to assign a recipe. The sample can play any family here.")
         policyNote:SetText(not view.decorative and "Decorative effects are off in Experience settings."
+            or view.illumination <= 0 and "Action bar illumination is off."
             or strength == 0 and "Imbuements are off at 0% intensity."
             or view.reduced and "Reduced motion simplifies the preview and live effects."
             or "Adjust intensity to replay the selected effect.")
@@ -307,6 +308,7 @@ function S.SpellcraftWorkshop(parent, width, w)
     end
 
     local function UpdateCatalog()
+        Stop()
         ReadCatalog()
         Refresh()
     end

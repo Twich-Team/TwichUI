@@ -1460,9 +1460,8 @@ end
 
 local function Done(sum)
     CloseAdventure()
-    Live.End()
-    TL.Live.Finish(sum)
-    R.Print("Adventure sweep finished. The Test Lab report is ready to copy.")
+    local run = TL.Live.End()
+    TL.Live.Finish(sum, run)
 end
 
 function S.Active() return active ~= nil end
@@ -1636,8 +1635,8 @@ function S.StartTracker()
         A.Tracker.SetAppearanceShown(false)
         if trackerSettingsOpen then R.SettingsUI.Close(); trackerSettingsOpen = nil end
         trackerRun = nil
-        Live.End()
-        if sum then TL.Live.Finish(sum); R.Print("Dungeon Tracker evidence captured.") end
+        local run = TL.Live.End()
+        if sum then TL.Live.Finish(sum, run) end
     end
     local ok = TL.Runner.Start(TL.Select({ tracker = true }), { cats = { "tracker" }, onDone = DoneTracker })
     if not ok then DoneTracker() end
@@ -1732,8 +1731,8 @@ function S.StartNavigation()
         A.Routing.ClosePopout()
         W.Hide()
         navigationRun = nil
-        Live.End()
-        if sum then TL.Live.Finish(sum); R.Print("Dungeon navigation evidence captured.") end
+        local run = TL.Live.End()
+        if sum then TL.Live.Finish(sum, run) end
     end
     local ok = TL.Runner.Start(TL.Select({ navigation = true }), { cats = { "navigation" }, onDone = DoneNavigation })
     if not ok then DoneNavigation() end
@@ -1954,8 +1953,8 @@ function S.StartDesigner()
     end
     local function Done(sum)
         CloseDesigner()
-        Live.End()
-        if sum then TL.Live.Finish(sum) end
+        local run = TL.Live.End()
+        if sum then TL.Live.Finish(sum, run) end
     end
     local cats = { ["tracker-designer"] = true }
     local ok = TL.Runner.Start(TL.Select(cats), { cats = { "tracker-designer" }, onDone = Done })

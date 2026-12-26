@@ -714,6 +714,173 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- Drive the actual shared screenshot and report paths. Only the client timer,
+-- acknowledgement and reload are stand-ins.
+do
+  local t = Setup({ noWorkshop = true })
+  local wire = WireFrames(t)
+  local c = t.c
+  c.SlashCmdList = {}
+  t.Load({ "Lab.lua", "Runner.lua", "Report.lua", "Live.lua" })
+  local TL, live, runner = t.TL, t.TL.Live, t.TL.Runner
+  local frames = wire(runner)
+  local mode, timer, combat, notified, reloads, message, second, dialog
+  local interact = assert(loadfile(ROOT .. "modules/Interact.lua"))
+  setfenv(interact, c); interact()
+  c.StaticPopupDialogs = {}
+  c.StaticPopup_Show = function(key)
+    if mode == "no-dialog" then return nil end
+    dialog = c.StaticPopupDialogs[key]
+    return dialog
+  end
+  c.StaticPopup_Hide = function() dialog = nil end
+  local command = c.SlashCmdList.TWICHUILAB
+  t.R.Print = function(_, msg) message = msg end
+  c.InCombatLockdown = function() return combat end
+  c.time = function() return 1760000000 + math.floor(t.Now()) end
+  local function Fire(event, ...)
+    for _, f in ipairs(frames) do if f.events[event] then f.scripts.OnEvent(f, event, ...) end end
+  end
+  c.C_Timer.NewTimer = function(_, fn)
+    Check(notified and not runner.Active() and c.TwichUITestLabEvidenceDB.reports[1].reportHex, "reload timers follow cleanup, export and listener")
+    timer = { fire = fn, Cancel = function(self) self.cancelled = true end }
+    return timer
+  end
+  c.ReloadUI = function()
+    Check(not combat and not runner.Active(), "safe reload")
+    for _, f in ipairs(frames) do
+      Check(not f.events.SCREENSHOT_SUCCEEDED and not f.events.SCREENSHOT_FAILED, "capture listeners removed before reload")
+    end
+    if mode == "delayed" then Fire("PLAYER_LOGOUT")
+    elseif mode == "blocked-reload" then Fire("ADDON_ACTION_BLOCKED", "TwichUI_TestLab") end
+    reloads = reloads + 1
+  end
+  c.Screenshot = function()
+    Check(not timer, "cannot reload while waiting for the client")
+    if mode == "delayed" and second then second = "waiting"; return end
+    if mode ~= "timeout" then Fire(mode == "failed" and "SCREENSHOT_FAILED" or "SCREENSHOT_SUCCEEDED") end
+  end
+  TL.Category{ id = "native-save", label = "Screenshot completion" }
+  TL.Case{ id = "native-save.capture", cat = "native-save", class = "owned", run = function(ctx)
+    ctx:Fact("capture.expected", (mode == "missing" or mode == "delayed") and 2 or 1)
+    live.Capture(ctx, 1, "native", nil, function() return true end)
+    if mode == "delayed" then
+      second = true
+      live.Capture(ctx, 2, "final", nil, function() return true end)
+    end
+    if mode ~= "incomplete" then live.Diagnostics(ctx) end
+  end }
+  local function Begin()
+    Check(live.Begin("DESIGN"))
+    live.listener = function()
+      notified = true
+      if mode == "listener" then error("history did not save") end
+    end
+    Check(runner.Start(TL.Select({ ["native-save"] = true }), { clock = t.Now, cats = {"native-save"}, onDone = function(sum)
+      local run = live.End()
+      run.cleanupFailed = mode == "cleanup"
+      live.Finish(sum, run)
+    end }))
+  end
+  TL.DesignStudio = { Capture = Begin }
+  local function Sweep(reason)
+    mode, timer, combat, notified, reloads, message = reason, nil, false, false, 0, nil
+    if reason == "internal" then Begin() else command("design capture") end
+    if reason == "combat" then Fire("PLAYER_REGEN_DISABLED") end
+    if reason == "cancel-active" then command("autoreload cancel") end
+    if reason == "delayed" then
+      local frame = runner.frameForTests()
+      for _ = 1, 100 do
+        if second == "waiting" then break end
+        t.Advance(.03)
+        frame.scripts.OnUpdate(frame, .03)
+      end
+      Check(second == "waiting" and runner.Active() and not timer and not notified, "last screenshot still awaiting acknowledgement")
+      Fire("SCREENSHOT_SUCCEEDED")
+    end
+    Drive(runner, 500, .03, t)
+    Check(not runner.callbackError, runner.callbackError)
+  end
+  Sweep("delayed")
+  Check(timer and message:find("3"), "default countdown armed")
+  for i = 1, 3 do Same(reloads, 0); timer.fire() end
+  timer.fire()
+  Same(reloads, 0, "a timer cannot authorize ReloadUI on Forever")
+  Check(dialog and dialog.button1 == "Reload UI", "one-click reload offered by default")
+  dialog.OnAccept(); dialog.OnAccept()
+  Same(reloads, 1, "stale callbacks cannot repeat a reload")
+  local function ReportText()
+    return (c.TwichUITestLabEvidenceDB.reports[1].reportHex:gsub("..", function(pair)
+      return string.char(tonumber(pair, 16))
+    end))
+  end
+  Check(ReportText():find("capture-finalized: complete", 1, true))
+  Check(ReportText():find("reload-receipt: logout-during-confirmed-call", 1, true))
+  for _, reason in ipairs({"blocked-reload", "no-reload", "async-logout"}) do
+    Sweep(reason)
+    for i = 1, 3 do timer.fire() end
+    dialog.OnAccept()
+    if reason == "no-reload" then
+      timer.fire()
+      Fire("PLAYER_LOGOUT")
+      Check(ReportText():find("reload-receipt: client-stayed-running", 1, true))
+    elseif reason == "async-logout" then
+      Fire("PLAYER_LOGOUT")
+      Check(ReportText():find("reload-receipt: logout-after-confirmed-call", 1, true))
+    else
+      Fire("PLAYER_LOGOUT")
+      Check(ReportText():find("reload-receipt: client-blocked", 1, true))
+    end
+  end
+  for _, reason in ipairs({"cancel", "combat", "changed", "decline", "no-dialog", "lockdown"}) do
+    dialog = nil
+    Sweep(reason == "no-dialog" and reason or "pass")
+    for i = 1, 3 do timer.fire() end
+    local prompt = dialog
+    if reason == "no-dialog" then Check(not prompt)
+    else
+      Check(prompt)
+      if reason == "combat" then Fire("PLAYER_REGEN_DISABLED"); Check(not dialog)
+      elseif reason == "cancel" then command("autoreload cancel"); Check(not dialog)
+      elseif reason == "changed" then c.TwichUITestLabEvidenceDB = {}
+      elseif reason == "decline" then prompt.OnCancel()
+      elseif reason == "lockdown" then combat = true end
+      prompt.OnAccept(); combat = false; prompt.OnAccept()
+    end
+    Check(reloads == 0 and message:find("/reload"), "safe manual fallback at confirmation on " .. reason)
+  end
+  for _, reason in ipairs({"internal", "failed", "missing", "incomplete", "timeout", "combat", "cleanup", "listener", "cancel-active"}) do
+    Sweep(reason)
+    Check(not timer and reloads == 0, "no countdown for " .. reason)
+  end
+  command("autoreload off"); Sweep("pass"); Check(not timer and message:find("/reload"))
+  command("autoreload on")
+  for _, reason in ipairs({"combat", "cancel", "changed", "edited", "lockdown", "leaving", "recording"}) do
+    Sweep("pass")
+    local stale = timer
+    if reason == "combat" then Fire("PLAYER_REGEN_DISABLED")
+    elseif reason == "leaving" then Fire("PLAYER_LEAVING_WORLD")
+    elseif reason == "cancel" then command("autoreload cancel")
+    elseif reason == "changed" then c.TwichUITestLabEvidenceDB = {}
+    elseif reason == "edited" then c.TwichUITestLabEvidenceDB.reports[1].reportHex = ""
+    elseif reason == "recording" then t.R.DiagnosticsKit = { State = function() return "finishing" end }
+    else combat = true end
+    stale.fire(); combat = false; stale.fire()
+    Check(stale.cancelled and reloads == 0 and message:find("/reload"), "permanent cancellation on " .. reason)
+  end
+  t.R.DiagnosticsKit = nil
+  local build = TL.Report.Build
+  TL.Report.Build = function() return "incomplete" end
+  Sweep("pass"); Check(not timer and message:find("/reload"), "incomplete report")
+  TL.Report.Build = build
+  local bytes = TL.Report.MAX_BYTES
+  TL.Report.MAX_BYTES = 200
+  Sweep("pass"); Check(not timer, "truncated report cannot reload")
+  TL.Report.MAX_BYTES = bytes
+  c.TwichUITestLabEvidenceDB = { schema = 99 }
+  Sweep("pass"); Check(not timer and c.TwichUITestLabEvidenceDB.schema == 99, "refused export cannot reload")
+end
+
 -- Native capture settling must span actual runner frames, including a changed
 -- layout and a bounded timeout that still preserves diagnostic evidence.
 ---------------------------------------------------------------------------
@@ -1213,6 +1380,11 @@ do
   local t = { Check = function(_, value, message) Check(value, message) end,
     Fact = function(_, key, value) facts[key] = value end }
   Check(not probe.CanCaptureGameplay(), "glowing iron and resting brass cannot certify Dark Iron")
+  Check(probe.CurrentButton() == brass and probe.CaptureCurrent(t, 3), "current gameplay available without swapping art")
+  Same(shots[3][1], "spellcraft-gameplay-current")
+  Same(facts["p03.material"], "brass")
+  Same(facts["p03.excluded.material"], 1)
+  Same(facts["p03.excluded.lighting"], 1)
   records[#records + 1] = iron
   Check(probe.CanCaptureGameplay() and probe.CaptureGameplay(t, 1), "the resting live Iron pair is captured")
   Same(shots[1][2], reference)
@@ -1225,6 +1397,85 @@ do
   h.TL.Live.Capture = function() return false end
   Check(not probe.CaptureGameplay(t, 1), "a failed screenshot ends the comparison")
   Same(iron.button.twichSocket.texture, iron.button.twichSocket.designArtKey, "early exit restores the socket")
+end
+
+-- Live observations are scoped to the watched record. A stopped probe leaves
+-- no presentation listeners or timer, and never synthesizes a cast.
+do
+  local h = Setup({ noWorkshop = true })
+  local R, c = h.R, h.c
+  local panel, report, cancelled, listeners = nil, nil, false, {}
+  local function Noop() end
+  local function Visible() return true end
+  local record = { id = "bar1.1", bar = "bar1", slot = 1, button = { IsVisible = Visible } }
+  local extra = { id = "bar1.3", bar = "bar1", slot = 3, button = { IsVisible = Visible } }
+  R.ActionButtons = { live = true, Get = function(id) if id == record.id then return record elseif id == extra.id then return extra end end,
+    Slot = function(r) return r.slot end, DirectSpell = function(slot) return 122 + slot end,
+    Each = function(fn) fn(extra); fn(record) end }
+  R.ActionBars = { SETTINGS = {}, Get = function() return "living" end }
+  R.ActionBarFrames = { headers = { bar1 = { GetAlpha = function() return .75 end } } }
+  R.ActionBarCharges = { Visible = function() return false end }
+  R.ActionBarLight = { ConfigureSweep = Noop, Pose = Noop, ClearPose = Noop, IsSweeping = function() return false end }
+  R.ActionBarLook = { Fit = Noop, Cell = function()
+    local cell = c.CreateFrame("Frame")
+    cell.icon, cell.twichSocket = cell:CreateTexture(), cell:CreateTexture()
+    cell.cooldown = { Hide = Noop, Clear = Noop, SetDrawBling = Noop }
+    return cell
+  end }
+  R.DesignTheme = { New = function() return {} end }
+  R.DesignComponents = { TRIM_CLEAR = .03, TrimArt = function() return "iron" end,
+    Panel = function()
+      panel = c.CreateFrame("Frame")
+      panel.RegisterUnitEvent = Noop
+      return panel
+    end,
+    Text = function() return c.CreateFrame("FontString") end }
+  R.Experience = { Events = {
+    On = function(event, fn) assert(not listeners[event]); listeners[event] = fn end,
+    Off = function(event, fn) assert(listeners[event] == fn); listeners[event] = nil end,
+  }, Effects = {
+    Each = function(fn) fn({ key = "spellcraft.button.bar1.1", recipe = "spellcraft.holy" }) end,
+    Stats = function() return { inUse = 0, free = 6, peak = 6, budget = 0, misses = 0 } end,
+  } }
+  c.GetActionInfo = function() return "spell", 123 end
+  R.Experience.Resolve = function() return { reduced = true, preset = "refined" } end
+  R.Experience.Context = { State = function() return { presentation = "battle" } end }
+  local assigned, count = false, 2
+  R.SpellcraftConfig = { Intensity = function() return .45 end, Get = function(id)
+    if assigned and id == 123 then return { recipe = "holy", trigger = "ready" } end
+  end }
+  c.GetBuildInfo = function() return "1.60", "71619", nil, 16001 end
+  c.C_ActionBar = { GetActionCharges = function(slot) if slot == 3 then return { currentCharges = count, maxCharges = 2 } end end,
+    GetActionCooldown = function() return { isActive = true, isOnGCD = false, isEnabled = true } end,
+    GetActionCooldownDuration = function() error("unexpected duration access") end }
+  c.C_Secrets = { ShouldActionCooldownBeSecret = function() return true end }
+  c.C_Timer.NewTimer = function(_, fn) return { Cancel = function() cancelled = true end } end
+  R.Print = Noop
+  h.Load({ "Lab.lua", "SpellcraftProbe.lua" })
+  h.TL.Live = { Export = function(_, text) report = text end }
+  local probe = h.TL.SpellcraftProbe
+  probe.Command("watch assigned r3")
+  Check(not probe.Active() and not next(listeners), "no silent fallback to inherited slots")
+  assigned = true
+  probe.Command("watch assigned r3")
+  Check(probe.Active())
+  listeners["context.changed"]({ presentation = "battle" })
+  count = 1
+  panel.scripts.OnEvent(panel, "SPELL_UPDATE_CHARGES")
+  count = 2
+  panel.scripts.OnEvent(panel, "SPELL_UPDATE_COOLDOWN")
+  listeners["ability.ready"]({ component = "bar1.2", charge = true }, "ability.ready")
+  listeners["ability.ready"]({ component = "bar1.1", charge = false }, "ability.ready")
+  listeners["ability.proc"]({ component = "bar1.1", on = true }, "ability.proc")
+  probe.Command("stop")
+  Check(not probe.Active() and cancelled and not next(listeners) and not next(panel.events) and not panel.scripts.OnEvent, "probe teardown")
+  Check(report:find("charges bar1.3 1/2", 1, true) and report:find("charges bar1.3 2/2", 1, true)
+    and report:find("context.changed battle", 1, true) and report:find("fade living · header alpha 0.75", 1, true)
+    and report:find("reduced true · intensity 45%", 1, true), "matched charge, context and motion observations")
+  Check(report:find("assignment holy · ready", 1, true) and report:find("restricted fallback")
+    and report:find("own cooldown · spellcraft.holy", 1, true)
+    and report:find("ability.proc began", 1, true) and not report:find("charge ·") and not report:find("SUCCEEDED")
+    and report:find("0 active, 6 free, 6 peak"), "only observed cues, active recipe, fallback and pool state")
 end
 
 print("PASSED test_testlab")

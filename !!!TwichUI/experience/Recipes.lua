@@ -357,7 +357,8 @@ function F.Play(id, opts)
     for li, l in ipairs(recipe.layers) do
         if playable[li] then
             local n = l.count or 1
-            if l.particle then n = max(1, floor(n * thin)) end
+            -- Several independent one-sprite layers can each round up to one.
+            if l.particle then n = min(left - handle.particles, max(1, floor(n * thin))) end
             for i = 1, n do
                 local texture = F.Take(art[li], l.color or color, unit, l.blend, opts.preview)
                 if not texture then break end

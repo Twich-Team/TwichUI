@@ -26,8 +26,12 @@ local function Plain(value)
 end
 local function Moves() return R.Look.Motion.Enabled() end
 
+local lit, cooling, global = {}, {}, {}
 local function Cue(record, trigger)
-    return R.Spellcraft and R.Spellcraft.Cue and R.Spellcraft.Cue(record, trigger)
+    -- The existing overlay and cooldown observers own the rim. Never ask the
+    -- game for an extra cooldown or infer a proc from the decorative effect.
+    local reserved = lit[record.button] or cooling[record.button]
+    return R.Spellcraft and R.Spellcraft.Cue and R.Spellcraft.Cue(record, trigger, reserved)
 end
 
 ---------------------------------------------------------------------------
@@ -58,10 +62,10 @@ end
 -- One voice through the shared sound service, which keeps the gap between procs.
 local function Sound(v) R.Experience.Audio.Play("proc", v.procSound, "actionbars") end
 
-local lit = {}   -- [button] = true: the game says its spell has procced
 local function Light(record, on)
     local button = record.button
     if (lit[button] or false) == on then return end
+    if on and R.Spellcraft then R.Spellcraft.Clear(record) end
     lit[button] = on or nil
     R.ActionBarLight.Proc(record, on)
     local v = Setting(record.bar)
@@ -121,7 +125,6 @@ end
 
 -- Whether a button's own cooldown runs, not the global one. The game keeps both answers readable in a fight, and vouches
 -- for the second only while it is telling us that cooldowns changed.
-local cooling, global = {}, {}
 local function Active(info)
     info = Plain(info)
     -- The table can carry restricted timing fields alongside the documented public flags.
@@ -163,6 +166,7 @@ local function OnCooldowns()
         end
         local on, shared = E.Cooling(Cooldown(record))
         local was = cooling[button]
+        if on and not was and R.Spellcraft then R.Spellcraft.Clear(record) end
         cooling[button] = on
         R.ActionBarLight.Cooling(record, on)
         -- Uncertainty must not leave the lighter GCD swipe on a possible own cooldown.
@@ -282,6 +286,7 @@ local function OnCharges()
 end
 
 local function OnRestrictions()
+    if R.Spellcraft and R.Spellcraft.Clear then R.Spellcraft.Clear() end
     B.Each(function(record)
         H.Clear(record.button)
         H.Observe(record, Setting(record.bar), false)

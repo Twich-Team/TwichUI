@@ -12,7 +12,7 @@ from PIL import Image, ImageFilter
 ROOT = Path(__file__).resolve().parents[1]
 MEDIA = Path("!!!TwichUI/media/Spellcraft/Imbuement")
 SOURCE = ROOT / "assets/originals" / MEDIA
-RUNTIME = ROOT / MEDIA
+RUNTIME = ROOT / "TwichUI_TestLab/media/Spellcraft/Before"
 
 # Allow a brighter or darker icon to sit behind the same fine line. The wider
 # body carries the shape at gameplay size and the mapped core stays luminous.

@@ -613,7 +613,7 @@ do
     motion.Cancel = function() end
     c.TwichUI.SpellcraftConfig = { Intensity = function() return 1 end }
     local choices = {}
-    for i = 1, 8 do choices[i] = { id = "school" .. i, name = "School " .. i, peak = .12 + .01 * i } end
+    for i = 1, 8 do choices[i] = { id = "school" .. i, name = "School " .. i, peak = .12 + .01 * i, duration = .5 + .02 * i } end
     c.TwichUI.Spellcraft = { Recipes = choices,
         Preview = function(cell, id, owner, intensity, opts)
             held[owner] = true
@@ -630,8 +630,11 @@ do
     c.TwichUI.ActionBarLook.Sample = function(parent)
         local cell = Frame("Frame", nil, parent)
         cell.Count = Frame("FontString", nil, cell)
-        return { cells = { cell }, Update = function(_, values, _, opts)
-            cell:SetSize(values.size, values.size)
+        return { cells = { cell }, Update = function(self, values, _, opts)
+            for i = 1, values.buttons do
+                self.cells[i] = self.cells[i] or Frame("Frame", nil, parent)
+                self.cells[i]:SetSize(values.size, values.size)
+            end
             cell.fixture = opts.iconIndex
         end }
     end
@@ -647,6 +650,45 @@ do
     Same(played[9].size, 70)
     Same(played[9].time, choices[1].peak + .16)
     fx:Hide(); Same(next(held), nil, "hiding the gallery releases every held stage")
+    local dense = gallery.Dense(D.New(), host)
+    local previous = {}
+    for _, choice in ipairs(choices) do previous[choice.id] = { peak = .1 } end
+    lab.SpellcraftBefore = previous
+    local phases, seen, denseSchools = {}, {}, {}
+    for _, pose in ipairs(lab.SpellcraftReview.elementalPoses) do
+        assert(not seen[pose.id], "each native capture has a unique name")
+        seen[pose.id] = true
+        if pose.effectSize then
+            local row = pose.spellcraft == "Dense effects"
+            local grid = row and dense or fx
+            grid:ShowGround(pose.ground)
+            grid:Show()
+            grid:SetSizePose(pose.effectSize)
+            local first = #played
+            Same(grid:HoldImbuement(pose.effectPhase, pose.schoolOffset), row and 4 or 8)
+            for j = first + 1, #played do
+                local event = played[j]
+                Same(event.size, pose.effectSize)
+                local choice = choices[j - first + (pose.schoolOffset or 0)]
+                if row then denseSchools[event.size .. event.id] = true end
+                if pose.effectPhase == "before" then
+                    Same(event.id, previous[choice.id])
+                    Same(event.time, .1)
+                else
+                    Same(event.id, choice.id)
+                    Same(event.time, choice.duration * pose.effectPhase / 100)
+                    if pose.ground == "Dark" and pose.effectSize == 40 then phases[pose.effectPhase] = true end
+                end
+            end
+            grid:Hide()
+            Same(next(held), nil, "no held poses after closing")
+        end
+    end
+    for _, percent in ipairs({ 0, 16, 32, 46, 60, 76, 91, 100 }) do assert(phases[percent]) end
+    for _, size in ipairs({ 28, 32, 40 }) do
+        for _, choice in ipairs(choices) do assert(denseSchools[size .. choice.id]) end
+    end
+    assert(seen["spellcraft-layouts-expanded"] and seen["spellcraft-layouts-hybrid-combat"])
     local charges = gallery.Embers(D.New(), host)
     charges:ShowGround("Busy"); charges:Show(); charges:StageEmbers("rekindle")
     for _, pose in ipairs(poses) do Same(pose.icon, 6, "charge comparisons keep one spell icon") end

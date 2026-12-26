@@ -11,13 +11,13 @@ function Review.Available()
     local look, light, spellcraft = R.ActionBarLook, R.ActionBarLight, R.Spellcraft
     local holy = spellcraft and spellcraft.ByID and spellcraft.ByID.holy
     return not not (Effects and Layouts and look and look.DefaultSocketVariant and light and light.Pose and light.IsNeutral
-        and R.ActionBars and R.ActionBars.ArrangementPreview and R.ActionBarCharges and holy and holy.peak)
+        and R.ActionBars and R.ActionBars.ArrangementPreview and R.ActionBarCharges and holy and holy.duration and R.TestLab.SpellcraftBefore)
 end
 
 local WEIGHTS = { "Slim", "Medium", "Broad" }
 local GROUNDS = { "Dark", "Bright", "Busy" }
 local VIEWS = { "Materials", "States", "Craftsmanship", "Awakening", "Dense rows", "Dark Iron", "Dark Iron enlarged",
-    "Imbuement", "Embers", "Layouts" }
+    "Imbuement", "Dense effects", "Embers", "Layouts" }
 local VARIANTS = { "spellcraft-refined", "spellcraft-r3" }
 local POSE_GROUNDS = { Craftsmanship = { "Dark", "Bright" }, Awakening = { "Dark", "Busy" }, ["Dense rows"] = { "Busy" },
     ["Dark Iron"] = { "Dark", "Bright" }, ["Dark Iron enlarged"] = { "Dark", "Bright" } }
@@ -63,6 +63,43 @@ for _, layoutId in ipairs({ "compact", "expanded", "stacked", "hybrid" }) do
     Pose("Layouts", "layouts-" .. layoutId, "Dark", { layoutId = layoutId, layoutContext = "exploration" })
 end
 Pose("Layouts", "layouts-hybrid-combat", "Dark", { layoutId = "hybrid", layoutContext = "combat" })
+
+-- A focused sweep fits the existing single-case capture budget. Keep the
+-- socket, Embers and layout comparison suite independently available.
+Review.elementalPoses = {}
+local function Elemental(id, ground, size, phase, view, offset)
+    table.insert(Review.elementalPoses, { page = "Spellcraft", id = "spellcraft-" .. id, ground = ground,
+        spellcraft = view or "Imbuement", effectSize = size, effectPhase = phase, schoolOffset = offset })
+end
+Elemental("before-40-dark", "Dark", 40, "before")
+for _, percent in ipairs({ 0, 16, 32, 46, 60, 76, 91, 100 }) do
+    Elemental("release-40-dark-" .. percent, "Dark", 40, percent)
+end
+for _, size in ipairs({ 28, 32, 40 }) do
+    if size ~= 40 then Elemental("release-" .. size .. "-dark", "Dark", size, 46) end
+    Elemental("release-" .. size .. "-bright", "Bright", size, 46)
+    Elemental("release-" .. size .. "-busy", "Busy", size, 46)
+    Elemental("dense-" .. size .. "-busy", "Busy", size, 46, "Dense effects", size == 32 and 4 or 0)
+end
+for _, percent in ipairs({ 16, 46, 76 }) do
+    Elemental("release-70-dark-" .. percent, "Dark", 70, percent)
+end
+for _, pose in ipairs(Review.poses) do
+    if pose.layoutId == "expanded" or pose.layoutContext == "combat" then table.insert(Review.elementalPoses, pose) end
+end
+
+-- Complement the original dense poses so all eight schools can be judged
+-- at each size without increasing the number of concurrent bursts.
+for _, size in ipairs({ 28, 32, 40 }) do
+    Elemental("dense-" .. size .. "-alternate", "Busy", size, 46, "Dense effects", size == 32 and 0 or 4)
+end
+
+-- Retest the evidence workflow with one approved dense pose. The full
+-- Elemental sweep remains the native art reference.
+Review.acceptancePoses = {}
+for _, pose in ipairs(Review.elementalPoses) do
+    if pose.id == "spellcraft-dense-40-busy" then Review.acceptancePoses[1] = pose; break end
+end
 
 local function Text(ctx, frame, label, role, x, y, width)
     local t = C.Text(ctx, frame, role, label)
@@ -346,7 +383,8 @@ function Review.Build(ctx, parent)
     local captions = {
         ["Dark Iron"] = "Previous Dark Iron on the left · recalibrated steel on the right",
         ["Dark Iron enlarged"] = "Previous Dark Iron on the left · recalibrated steel on the right",
-        Imbuement = "Eight spell schools · shared gameplay effects",
+        Imbuement = "Simulated · eight schools · shared gameplay effects",
+        ["Dense effects"] = "Simulated · two rows · simultaneous effects",
         Embers = "Same spell at three sizes · Spend and Restore animate the final column",
         Layouts = "Context preview · primary rows stay in place",
     }
@@ -356,6 +394,7 @@ function Review.Build(ctx, parent)
         local grid = grids[view]
         if not grid then
             if view == "Imbuement" then grid = Effects.Imbuement(ctx, parent)
+            elseif view == "Dense effects" then grid = Effects.Dense(ctx, parent)
             elseif view == "Embers" then grid = Effects.Embers(ctx, parent)
             elseif view == "Layouts" then grid = Layouts.Build(ctx, parent)
             else grid = BuildGrid(ctx, parent, view) end
@@ -368,7 +407,14 @@ function Review.Build(ctx, parent)
         if pose and pose.effectSize then grid:SetSizePose(pose.effectSize) end
         if pose and pose.emberPhase then grid:StageEmbers(pose.emberPhase) end
         if pose and pose.layoutId then grid:ShowArrangement(pose.layoutId, pose.layoutContext) end
-        caption:SetText(captions[view] or "Revision 2 on the left · Revision 3 on the right")
+        local detail = captions[view] or "Revision 2 on the left · Revision 3 on the right"
+        if pose and pose.effectSize then
+            local phase = pose.effectPhase
+            local label = phase == "before" and "Previous accents · peak" or
+                ("Elemental Release · " .. tostring(phase) .. (type(phase) == "number" and "%" or ""))
+            detail = ("Simulated · %s · %d logical px · %s"):format(label, pose.effectSize, ground)
+        end
+        caption:SetText(detail)
         viewChoice:SetValue(view)
         groundChoice:SetValue(ground)
         parent:SetHeight(GRID_TOP + grid:GetHeight() + 4)

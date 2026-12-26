@@ -31,8 +31,8 @@ local function New(run)
         elseif e.kind == "wants" then wants[e.owner] = true
         elseif e.kind == "leaves" then wants[e.owner] = nil
         elseif e.kind == "ready" then
-            local now = E.Cooling(e.info)
-            if cooling and not now then announced = announced + 1 end
+            local now, shared = E.Cooling(e.info)
+            if cooling and now == false and not shared then announced = announced + 1 end
             cooling = now
         elseif e.kind == "import" then
             local clean, why = SH.clean(e.data)

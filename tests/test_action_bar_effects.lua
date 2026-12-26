@@ -96,6 +96,14 @@ local cold = {}
 R.ActionBarLight = { Cooling = function(record, on) cold[record.id] = on and true or false end, Proc = function() end, Press = function(record) lit[#lit + 1] = record.id end,
   Ready = function(record, _, charge) lit[#lit + 1] = charge and "charge" or record.id end }
 assert(loadfile(ROOT .. "actionbars/Effects.lua"))()
+local signals, clears, reserved = {}, {}, {}
+R.Spellcraft = {
+  Cue = function(record, trigger, busy)
+    signals[#signals + 1] = record.id .. "." .. trigger
+    reserved[record.id] = busy
+  end,
+  Clear = function(record) if record then clears[record.id] = true end end,
+}
 local swipes = {}
 R.ActionBarLook = { Swipe = function(button, _, shared) swipes[#swipes + 1] = shared end, Quality = function() end }
 local A, D, E = R.ActionBars, R.BarGlowDraw, R.ActionBarEffects
@@ -111,9 +119,13 @@ overlayed[20] = true
 E.Start()
 Check(D.WinnerOf(two) == "procs" and D.WinnerOf(one) == nil, "a proc already there shows at once")
 A.Set("all", "procSound", "Bell")
+clears["bar1.1"] = nil
 events.SPELL_ACTIVATION_OVERLAY_GLOW_SHOW(10)
 Check(D.WinnerOf(one) == "procs" and D.WinnerOf(three) == "procs" and sounds == 1, "every button with the spell lights, with one sound")
 events.SPELL_ACTIVATION_OVERLAY_GLOW_SHOW("SECRET")
+events.SPELL_ACTIVATION_OVERLAY_GLOW_SHOW(10)
+Check(reserved["bar1.1"] and reserved["bar1.3"] and clears["bar1.1"], "proc claims its rim before a decorative cue")
+Check(#signals == 2 and signals[1] == "bar1.1.proc" and signals[2] == "bar1.3.proc", "matching proc edges only")
 events.SPELL_ACTIVATION_OVERLAY_GLOW_HIDE(20)
 Check(D.WinnerOf(two) == nil, "it goes when the game says so")
 events.SPELL_ACTIVATION_OVERLAY_GLOW_SHOW(20)
@@ -148,6 +160,7 @@ changed("content", records[1])
 Check(D.WinnerOf(one) == nil and D.WinnerOf(three) == "procs", "another spell on the button does not inherit the glow")
 
 -- cooldowns
+wipe(signals)
 local function Tick() now = now + 0.1 events.SPELL_UPDATE_COOLDOWN() end
 local function Active(gcd)
   return { isActive = true, isEnabled = true, isOnGCD = gcd, startTime = "SECRET", duration = "SECRET", hasSecretFields = true }
@@ -157,10 +170,13 @@ Tick()
 cooldowns[2] = nil
 Tick()
 Check(Beams() == 0 and #swipes == 1 and swipes[1] == true, "the global cooldown looks different and ends in silence")
+Check(#signals == 0, "no GCD imbuement")
 Check(cold["bar1.2"] == false, "the global cooldown never chills a border")
+clears["bar1.2"] = nil
 cooldowns[2] = Active(false)
 Tick()
 Check(cold["bar1.2"] == true, "its own cooldown does")
+Check(clears["bar1.2"], "a new own cooldown releases any running rim wash")
 cooldowns[2] = Active(true)
 Tick()
 Check(Beams() == 0 and swipes[#swipes] == true, "a covering global cooldown is not proof that an own cooldown ended")
@@ -198,6 +214,15 @@ changed("content", records[2])
 cooldowns[2] = nil Tick()
 Check(Beams() == 0, "a page turn is not a cooldown that ended")
 
+Check(#signals == 2 and signals[1] == "bar1.2.ready" and signals[2] == signals[1],
+  "one signal per verified own completion, none for hidden, restricted or paged actions")
+wipe(signals)
+wipe(clears)
+two.scripts.OnHide(two)
+Check(clears["bar1.2"], "hidden button clears live imbuement")
+wipe(clears)
+A.Notify("config", "bar1")
+Check(clears["bar1.2"], "bar layout resets live imbuement")
 -- Charge events and the native completion callback can describe the same increment.
 local function Charges(current, maximum) charges[2] = { currentCharges = current, maxCharges = maximum }; events.SPELL_UPDATE_CHARGES() end
 A.Set("all", "chargeEmbers", true)
@@ -211,6 +236,7 @@ Check(diamonds[1].path:find("diamond_lit", 1, true) and lit[#lit] == "charge" an
   and Beams() == 1, "one readable increment rekindles one pip and notifies ready feedback")
 local cuesBefore = #lit
 two.chargeCooldown.scripts.OnCooldownDone(two.chargeCooldown)
+Check(#signals == 1 and signals[1] == "bar1.2.charge", "only one cue for a verified charge return")
 Check(#lit == cuesBefore and rekindles == 1, "the duplicate sweep callback cannot announce the same increment")
 Still()
 Charges("SECRET", 2)
@@ -252,7 +278,9 @@ Check(not H.Pose(fixture, 1, 2, 40, nil, nil, { keyCorner = "BOTTOMLEFT" }),
 H.Clear(fixture)
 
 -- presses
+wipe(signals)
 one.scripts.PostClick(one, "LeftButton", true)
+Check(#signals == 0, "press is never an Imbuement trigger")
 Check(one.icon.groups[1].playing, "a press moves the picture")
 one.icon.groups[1]:Stop()
 A.Set("all", "press", "none")

@@ -10,20 +10,26 @@ invisible); `BLEND` pictures cover what is behind them.
 
 | Asset | State | Draw | Size | Colored by | Blend | Sheet | Used by |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `ember` | candidate (`media\living-forge\ember.tga`) | one spark or ember: a hot core with a short soft falloff | 64 x 64 | the effect | ADD | none | spark, ready.sparks, ability, coins, orb, progress, spellcraft.holy, spellcraft.fire, spellcraft.nature, spellcraft.poison |
+| `ember` | candidate (`media\living-forge\ember.tga`) | one spark or ember: a hot core with a short soft falloff | 64 x 64 | the effect | ADD | none | spark, ready.sparks, ability, coins, orb, progress |
 | `glow` | candidate (`media\living-forge\glow.tga`) | a soft round light, brightest at the middle, fading to nothing | 128 x 128 | the effect | ADD | none | highlight, spark, ready.flare, ability, coins, orb, progress |
 | `ring` | candidate (`media\living-forge\ring.tga`) | a thin ring with a soft outer edge and an empty middle | 128 x 128 | the effect | ADD | none | ready.flare, ready.sparks, ability, orb |
-| `smoke` | candidate (`media\living-forge\smoke.tga`) | a soft puff of steam or smoke, no hard edges | 128 x 128 | the effect | BLEND | none | ready.mist, spellcraft.shadow, spellcraft.poison |
+| `smoke` | candidate (`media\living-forge\smoke.tga`) | a soft puff of steam or smoke, no hard edges | 128 x 128 | the effect | BLEND | none | ready.mist |
 | `coin` | candidate (`media\living-forge\coin.tga`) | a gold coin making one full turn | 8 frames of 64 x 64 (512 x 64) | its own colors | BLEND | 8 x 1, 8 frames | coins |
 | `orb` | candidate (`media\living-forge\orb.tga`) | a bright orb with structure inside, for travelling energy | 128 x 128 | the effect | ADD | none | orb |
-| `spellcraft.accent.holy` | candidate (`media\Spellcraft\Imbuement\holy_accent.tga`) | Holy Filament socket accent | 128 x 128 | the effect | BLEND | none | spellcraft.holy |
-| `spellcraft.accent.shadow` | candidate (`media\Spellcraft\Imbuement\shadow_accent.tga`) | Shadow Wisp socket accent | 128 x 128 | the effect | BLEND | none | spellcraft.shadow |
-| `spellcraft.accent.fire` | candidate (`media\Spellcraft\Imbuement\fire_accent.tga`) | Ember Burst socket accent | 128 x 128 | the effect | BLEND | none | spellcraft.fire |
-| `spellcraft.accent.frost` | candidate (`media\Spellcraft\Imbuement\frost_accent.tga`) | Frost Glint socket accent | 128 x 128 | the effect | BLEND | none | spellcraft.frost |
-| `spellcraft.accent.nature` | candidate (`media\Spellcraft\Imbuement\nature_accent.tga`) | Verdant Curl socket accent | 128 x 128 | the effect | BLEND | none | spellcraft.nature |
-| `spellcraft.accent.arcane` | candidate (`media\Spellcraft\Imbuement\arcane_accent.tga`) | Arcane Trace socket accent | 128 x 128 | the effect | BLEND | none | spellcraft.arcane |
-| `spellcraft.accent.blood` | candidate (`media\Spellcraft\Imbuement\blood_accent.tga`) | Crimson Pulse socket accent | 128 x 128 | the effect | BLEND | none | spellcraft.blood |
-| `spellcraft.accent.poison` | candidate (`media\Spellcraft\Imbuement\poison_accent.tga`) | Venom Dissolve socket accent | 128 x 128 | the effect | BLEND | none | spellcraft.poison |
+| `spellcraft.effects.corner_bloom` | candidate (`media\Spellcraft\Imbuement\corner_bloom.tga`) | broad feathered neutral socket illumination | 64 x 64 | the effect | ADD | none | spellcraft.holy, spellcraft.shadow, spellcraft.fire, spellcraft.frost, spellcraft.nature, spellcraft.arcane, spellcraft.blood, spellcraft.poison |
+| `spellcraft.effects.light_core` | candidate (`media\Spellcraft\Imbuement\light_core.tga`) | short hot point and halo | 32 x 32 | the effect | ADD | none | spellcraft.fire, spellcraft.blood |
+| `spellcraft.effects.micro_glint` | candidate (`media\Spellcraft\Imbuement\micro_glint.tga`) | fine transient star highlight | 64 x 64 | the effect | ADD | none | spellcraft.holy, spellcraft.frost, spellcraft.arcane |
+| `spellcraft.effects.light_dust` | candidate (`media\Spellcraft\Imbuement\light_dust.tga`) | small round luminous motes | 32 x 32 | the effect | ADD | none | spellcraft.holy, spellcraft.shadow, spellcraft.frost, spellcraft.nature, spellcraft.arcane, spellcraft.blood, spellcraft.poison |
+| `spellcraft.effects.ember_head` | candidate (`media\Spellcraft\Imbuement\ember_head.tga`) | hot irregular ember and short tail | 32 x 32 | the effect | ADD | none | spellcraft.fire |
+| `spellcraft.effects.ember_streak` | candidate (`media\Spellcraft\Imbuement\ember_streak.tga`) | directional individual spark with tapered tail | 64 x 64 | the effect | ADD | none | spellcraft.fire |
+| `spellcraft.effects.flame_plume` | candidate (`media\Spellcraft\Imbuement\flame_plume.tga`) | soft irregular heat plume | 128 x 128 | the effect | ADD | none | spellcraft.fire |
+| `spellcraft.effects.smoke_wisp_a` | candidate (`media\Spellcraft\Imbuement\smoke_wisp_a.tga`) | feathered translucent advected smoke | 128 x 128 | the effect | BLEND | none | spellcraft.shadow, spellcraft.nature |
+| `spellcraft.effects.smoke_wisp_b` | candidate (`media\Spellcraft\Imbuement\smoke_wisp_b.tga`) | different density silhouette for organic motion | 128 x 128 | the effect | BLEND | none | spellcraft.shadow, spellcraft.poison |
+| `spellcraft.effects.vapor_cloud` | candidate (`media\Spellcraft\Imbuement\vapor_cloud.tga`) | diffuse broken vapor cloud | 128 x 128 | the effect | BLEND | none | spellcraft.blood, spellcraft.poison |
+| `spellcraft.effects.mist_cloud` | candidate (`media\Spellcraft\Imbuement\mist_cloud.tga`) | soft scattered magical illumination | 128 x 128 | the effect | ADD | none | spellcraft.holy, spellcraft.shadow, spellcraft.frost, spellcraft.nature, spellcraft.arcane |
+| `spellcraft.effects.frost_fleck` | candidate (`media\Spellcraft\Imbuement\frost_fleck.tga`) | tiny faceted translucent ice shard | 64 x 64 | the effect | ADD | none | spellcraft.frost |
+| `spellcraft.effects.pollen_mote` | candidate (`media\Spellcraft\Imbuement\pollen_mote.tga`) | organic softly elliptical dust mote | 32 x 32 | the effect | ADD | none | spellcraft.nature |
+| `spellcraft.effects.venom_droplet` | candidate (`media\Spellcraft\Imbuement\venom_droplet.tga`) | tiny translucent specular magical droplet | 64 x 64 | the effect | BLEND | none | spellcraft.poison |
 
 Already final and not on this list: the button trims and their lit versions (approved).
 

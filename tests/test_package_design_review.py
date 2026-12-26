@@ -409,6 +409,26 @@ class PackageDesignReviewTest(unittest.TestCase):
             pack.export_directory(self.wow, self.output)
         self.assertFalse((self.output / "spellcraft/latest.json").exists())
 
+    def test_finalization_and_reload_receipt_travel_with_the_acknowledged_run(self):
+        self.save_spellcraft()
+        previous = pack.export_directory(self.wow, self.output)
+        pointer = previous.parent / "latest.json"
+        original_pointer = pointer.read_bytes()
+        report = self.save_spellcraft(130)
+        pending = report + "\ncapture-finalized: pending"
+        saved = self.scratch.read_text()
+        self.scratch.write_text(saved.replace(report.encode().hex(), pending.encode().hex()))
+        with self.assertRaisesRegex(ValueError, "did not finish finalization"):
+            pack.export_directory(self.wow, self.output)
+        self.assertEqual(pointer.read_bytes(), original_pointer)
+        final = report + "\ncapture-finalized: complete\nreload-receipt: logout-during-confirmed-call\n"
+        self.scratch.write_text(saved.replace(report.encode().hex(), final.encode().hex()))
+        directory = pack.export_directory(self.wow, self.output)
+        manifest = json.loads((directory / "manifest.json").read_text())
+        self.assertEqual(manifest["diagnostics"]["reload_receipt"], "logout-during-confirmed-call")
+        self.assertEqual((directory / "diagnostics/Native report.txt").read_text(), final)
+        self.assertTrue(previous.is_dir())
+
     def test_watcher_exports_each_new_capture_from_the_deployed_build_once(self):
         self.assertIsNone(watcher.export_available(self.wow, self.output))
         toc = self.wow / watcher.LAB_TOC

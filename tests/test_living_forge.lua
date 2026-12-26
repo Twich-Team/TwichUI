@@ -45,6 +45,8 @@ local function Region()
   function r:SetScript(name, fn) self.scripts[name] = fn end
   function r:CreateTexture() return Region() end
   function r:SetTexture(t) self.texture = t end
+  function r:SetBlendMode(blend) self.blend = blend end
+  function r:SetPoint(_, _, _, x, y) self.drawX, self.drawY = x, y end
   return setmetatable(r, { __index = function(_, key) if key:find("^Set") or key == "ClearAllPoints" or key == "EnableMouse" then return function() end end end })
 end
 local made = {}
@@ -487,32 +489,182 @@ CreateFrame = create
 -- Imbuement previews freeze the production draw path and release the same bounded pool.
 do
   local assignment, intensity = { recipe = "fire", trigger = "ready" }, 1
+  local contentChanged, layoutChanged, settingChanged
+  R.ActionButtons.OnChange = function(fn) contentChanged = fn end
+  R.ActionBars.OnChange = function(fn) layoutChanged = fn end
   R.SpellcraftConfig = { Get = function(id) if id == 42 then return assignment end end,
-    Intensity = function() return intensity end, OnChange = function() end }
+    Intensity = function() return intensity end, OnChange = function(fn) settingChanged = fn end }
   R.ActionButtons.live = true
   R.ActionButtons.DirectSpell = function(slot) if slot == 1 then return 42 end end
   function button:GetEffectiveAlpha() return 1 end
   N.Register("actionbar.button." .. record.id, { frame = button })
   Load("experience/Spellcraft.lua")
   Load("actionbars/Imbuement.lua")
-  local W, held = R.Spellcraft, {}
+  local W, held, used = R.Spellcraft, {}, {}
+  local durations = { holy = .62, fire = .50, frost = .52, shadow = .78, nature = .72, arcane = .60, blood = .54, poison = .78 }
+  local blends = { smoke_wisp_a = "BLEND", smoke_wisp_b = "BLEND", vapor_cloud = "BLEND", venom_droplet = "BLEND" }
   for i, choice in ipairs(W.Recipes) do
     held[i] = assert(W.Preview(Region(), choice.id, i, 1, { time = choice.peak }))
     local stable = held[i].textures[1]
-    Check(stable.alpha > .5 and stable.texture:find(choice.id .. "_accent.tga", 1, true), "each primary peak draws its own mark")
+    Check(stable.alpha > .5 and stable.texture:find("corner_bloom.tga", 1, true), "the socket gathers light")
+    Check(stable.blend == "BLEND", "colored rim retains its tint on a bright background")
+    Check(choice.recipe == "spellcraft." .. choice.id and math.abs(choice.duration - durations[choice.id]) < .00001,
+      "stable assignment and authored duration")
+    local origins = {}
+    for j, sprite in ipairs(held[i].sprites) do
+      local layer, texture = sprite.layer, sprite.texture
+      local name = layer.art:match("^spellcraft%.effects%.([%w_]+)$")
+      Check(name and not name:find("accent") and texture.alpha > 0, "only independent energy textures at release")
+      local spec = X.Assets.Get(layer.art)
+      Check(spec.tint and spec.blend == (blends[name] or "ADD") and texture.blend == (layer.blend or spec.blend),
+        "source blend and per-layer overrides reach the shared pool")
+      Check((j <= 2 and not layer.moves) or (j > 2 and layer.moves), "only stationary light survives reduced motion")
+      if j <= 2 then
+        Check(name == "corner_bloom" and math.max(unpack(layer.stretch)) >= .78
+          and math.min(unpack(layer.stretch)) <= .34, "feather the lip without covering the icon")
+      end
+      if layer.particle then
+        local x, y = layer.move[1], layer.move[2]
+        Check(math.max(math.abs(x), math.abs(y)) >= .42, "particles originate near the lip")
+        origins[math.abs(x) > math.abs(y) and "side" or y > 0 and "top" or "bottom"] = true
+      end
+      if not used[name] then
+        local file = assert(io.open(ROOT .. spec.file:gsub("\\", "/"), "rb"))
+        local bytes = file:read("*a")
+        file:close()
+        local n = spec.width
+        Check((n == 32 or n == 64 or n == 128) and n == spec.height and #bytes == 18 + n * n * 4
+          and bytes:byte(3) == 2 and bytes:byte(13) == n and bytes:byte(15) == n
+          and bytes:byte(17) == 32 and bytes:byte(18) == 40, "BGRA with eight alpha bits, top origin")
+        used[name] = true
+      end
+    end
+    local first = next(origins)
+    Check(first and next(origins, first), choice.id .. " has multiple particle edges")
   end
   local sprites, firstAlpha = F.Stats().inUse, held[1].textures[1].alpha
   M.Advance(1)
-  Check(#held == 8 and sprites <= 32 and F.Particles() <= 24 and F.Stats().inUse == sprites
+  local usedCount = 0
+  for _ in pairs(used) do usedCount = usedCount + 1 end
+  Check(usedCount == 14 and sprites == 55 and F.Particles() == 22, "all supplied art fits the Refined gallery")
+  Check(#held == 8 and sprites <= X.HARD_LIMIT and F.Particles() <= 24 and F.Stats().inUse == sprites
     and M.Count() == 0 and held[1].textures[1].alpha == firstAlpha, "all eight fixed phases hold within one pool without a ticker")
   for i = 1, #held do W.StopPreview(i) end
   local reduced = assert(W.Preview(button, "arcane", button, 1, { time = .2, reduced = true }))
-  Check(#reduced.textures == 1 and reduced.particles == 0, "reduced motion keeps only the stationary geometric accent")
+  Check(#reduced.textures == 2 and reduced.particles == 0, "reduced motion keeps only the two fixed edge lights")
   F.CancelAll()
   Check(not N.Has("spellcraft.preview.9") and F.Stats().inUse == 0, "cancelling a still releases its texture and anchor")
   Check(not W.Preview(button, "blood", button, 0) and not W.Cue(record, "charge"), "zero-preview intensity and mismatched triggers stay quiet")
-  for _ = 1, 50 do Check(W.Cue(record, "ready"), "a verified cue can replay") end
-  Check(F.Running() == 1 and M.Count() == 1, "rapid events replace the previous recipe on one button")
+  -- Probe actual shared Draw output on translated and scaled cells. A common
+  -- center must preserve the independent rim coordinates of each sprite.
+  for _, size in ipairs({ 28, 32, 40, 70 }) do
+    local cell = Region()
+    cell.w, cell.h, cell.x, cell.y, cell.scale = size, size, 320, 175, size == 28 and .8 or 1.2
+    for _, choice in ipairs(W.Recipes) do
+      local sample = assert(W.Preview(cell, choice.id, cell, 1, { time = choice.peak }))
+      local left, right, low, high = 1, -1, 1, -1
+      for i, sprite in ipairs(sample.sprites) do
+        local texture, move = sprite.texture, sprite.layer.move
+        local x = (texture.drawX / cell.scale - cell.x) / size
+        local y = (texture.drawY / cell.scale - cell.y) / size
+        if i <= 2 then
+          Check(math.abs(x - move[1]) < .001 and math.abs(y - move[2]) < .001 and texture.alpha > .3,
+            "registered center preserves both physical edge offsets")
+        elseif sprite.layer.particle then
+          left, right = math.min(left, x), math.max(right, x)
+          low, high = math.min(low, y), math.max(high, y)
+        end
+      end
+      Check(math.max(right - left, high - low) > .32, choice.id .. " separates particles at actual scale")
+      W.StopPreview(cell)
+    end
+  end
+  button.twichAwakeningRest = "neutral"
+  local protected = assert(W.Preview(button, "fire", button, 1, { time = .23 }))
+  Check(protected.intensity == .5 and #protected.textures == 5, "Awakening preview preserves the rim")
+  W.StopPreview(button)
+  button.twichAwakeningRest = nil
+  R.BarGlowDraw = { WinnerOf = function(frame) if frame == button then return "procs" end end }
+  protected = assert(W.Preview(button, "fire", button, 1, { time = .23 }))
+  Check(protected.intensity == .5 and #protected.textures == 5, "proc preview reserves both edge lights")
+  W.StopPreview(button)
+  R.BarGlowDraw = nil
+  Check(W.Cue(record, "ready", true) and F.Stats().inUse == 5, "functional rim takes priority on live cues")
+  W.Clear(record)
+  local madeAtPeak = F.Stats().made
+  for _, choice in ipairs(W.Recipes) do
+    for _, percent in ipairs({ 0, 16, 32, 46, 60, 76, 91, 100 }) do
+      local handle = assert(W.Preview(button, choice.id, button, 1, { time = choice.duration * percent / 100 }))
+      local visible = 0
+      for _, t in ipairs(handle.textures) do
+        if t.alpha > .0001 then
+          visible = visible + 1
+          local dx, dy = (t.drawX - handle.from.x) / handle.unit, (t.drawY - handle.from.y) / handle.unit
+          Check(math.abs(dx) <= .56 and math.abs(dy) <= .69 and math.max(math.abs(dx), math.abs(dy)) > .35
+            and dx < .28, "sprite centers stay at the owning rim, clear of the center and right-side text")
+        end
+      end
+      Check((visible == 0) == (percent == 0 or percent == 100), "dark endpoints and visible intermediate phases")
+    end
+    W.StopPreview(button)
+    local live = assert(W.Preview(button, choice.id, button, 1))
+    M.Advance(choice.peak)
+    Check(live.textures[1].alpha > .5, "shared animation reaches release")
+    local release = {}
+    for i, texture in ipairs(live.textures) do release[i] = { texture.drawX, texture.drawY } end
+    M.Advance(.08)
+    local shifted = 0
+    for i, texture in ipairs(live.textures) do
+      if texture.alpha > 0 and (texture.drawX ~= release[i][1] or texture.drawY ~= release[i][2]) then
+        Check(i > 2, "gather light stays on the socket")
+        shifted = shifted + 1
+      end
+    end
+    Check(shifted >= 2, choice.id .. " releases multiple moving sprites on the shared clock")
+    M.Advance(1)
+    Check(F.Stats().inUse == 0 and M.Count() == 0, "animation releases everything")
+  end
+  Check(F.Stats().made == madeAtPeak, "replays reuse the pool")
+  X.Set("particles", 10)
+  local thin = assert(W.Preview(button, "fire", button, 1))
+  Check(thin.particles == 2 and F.Particles() == X.Resolve().particles, "single-particle layers respect remaining capacity")
+  Check(not W.Preview(button, "nature", record, 1), "another burst yields at capacity")
+  X.Set("particles", 100)
+  X.Set("preset", "competitive")
+  Check(not W.Cue(record, "ready") and not W.Preview(button, "fire"), "competitive leaves functional feedback alone")
+  X.Set("preset", "refined")
+  X.Set("reducedMotion", true)
+  Check(not W.Cue(record, "ready", true) and F.Stats().inUse == 0, "reduced motion leaves a busy rim alone")
+  Check(W.Cue(record, "ready") and F.Stats().inUse == 2 and F.Particles() == 0, "reduced live burst")
+  M.Advance(.13)
+  Check(F.Stats().inUse == 0, "brief reduced light ends")
+  X.Set("reducedMotion", false)
+  for _, invalidate in ipairs({
+    function() contentChanged("content", record) end, function() contentChanged("gone") end,
+    function() layoutChanged("position", record.bar) end, settingChanged,
+  }) do
+    Check(W.Cue(record, "ready"), "new signal after reset")
+    invalidate()
+    Check(F.Stats().inUse == 0 and M.Count() == 0, "invalidation clears the shared handle")
+  end
+  X.Set("preset", "cinematic")
+  for i = 1, 30 do W.Preview(Region(), "fire", i, 1) end
+  Check(F.Stats().inUse == X.HARD_LIMIT and F.Stats().misses > 0, "Cinematic reaches but never exceeds pool capacity")
+  X.Set("preset", "refined")
+  Check(F.Stats().free == X.HARD_LIMIT and F.Running() == 0, "preset change releases every handle")
+  R.TestLab = {}
+  Load("../TwichUI_TestLab/SpellcraftBefore.lua")
+  for _, choice in ipairs(W.Recipes) do
+    local old = R.TestLab.SpellcraftBefore[choice.id]
+    local reference = assert(W.Preview(button, old, button, 1, { time = old.peak }))
+    Check(reference.textures[1].texture:find("TwichUI_TestLab", 1, true) and
+      reference.textures[1].texture:find(choice.id .. "_accent.tga", 1, true), "matching before artwork lives in Test Lab")
+    W.StopPreview(button)
+  end
+  local starts = M.stats.started
+  for _ = 1, 50 do Check(W.Cue(record, "ready"), "verified notification handled") end
+  Check(M.stats.started == starts + 1, "rapid duplicates cannot continually restart a burst")
+  Check(F.Running() == 1 and M.Count() == 1, "rapid events keep one recipe on one button")
   M.Advance(1)
   intensity = 0
   Check(not W.Cue(record, "ready") and F.Stats().inUse == 0 and M.Count() == 0, "finished and disabled effects leave the pool idle")

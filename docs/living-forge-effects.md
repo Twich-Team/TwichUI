@@ -24,13 +24,13 @@ preset lights anything, and calls `onArrive`); the preset caps effects, particle
 | `coins` | Flying coins | experimental | coins flip from a source to the gold display | 15 (14) | 1.45 | coin, ember, glow | confirm at arrive |
 | `orb` | Holy orb | experimental | an orb crosses between anchors and bursts where it lands | 11 (9) | 1.34 | orb, ember, ring, glow | none |
 | `progress` | Progression energy | experimental | a stream of embers into a progress bar | 15 (14) | 1.50 | ember, glow | none |
-| `spellcraft.holy` | Holy Filament | candidate | Golden threads gather and lift into radiant motes | 4 (2) | 0.52 | spellcraft.accent.holy, ember | none |
-| `spellcraft.shadow` | Shadow Wisp | candidate | A violet curl drifts into dissolving shadow | 3 (0) | 0.58 | spellcraft.accent.shadow, smoke | none |
-| `spellcraft.fire` | Ember Burst | candidate | Orange-gold rays break upward and outward from one corner | 3 (2) | 0.43 | spellcraft.accent.fire, ember | none |
-| `spellcraft.frost` | Frost Glint | candidate | A blue-white crystalline branch splits into angular ice glints | 3 (2) | 0.46 | spellcraft.accent.frost | none |
-| `spellcraft.nature` | Verdant Curl | candidate | A green tendril unfurls into softly curving leaves | 3 (1) | 0.60 | spellcraft.accent.nature, ember | none |
-| `spellcraft.arcane` | Arcane Trace | candidate | Violet-blue geometry turns around the socket in two deliberate traces | 3 (2) | 0.48 | spellcraft.accent.arcane | none |
-| `spellcraft.blood` | Crimson Pulse | candidate | A concentrated crimson slash releases one fast outward pressure wave | 2 (0) | 0.37 | spellcraft.accent.blood | none |
-| `spellcraft.poison` | Venom Dissolve | candidate | Emerald beads separate and dissolve into rising green vapor | 4 (2) | 0.59 | spellcraft.accent.poison, smoke, ember | none |
+| `spellcraft.holy` | Holy Filament | candidate | An ivory glint releases rising gold dust | 7 (3) | 0.62 | spellcraft.effects.corner_bloom, spellcraft.effects.micro_glint, spellcraft.effects.mist_cloud, spellcraft.effects.light_dust | none |
+| `spellcraft.shadow` | Shadow Wisp | candidate | Two violet wisps drift apart at different speeds | 7 (2) | 0.78 | spellcraft.effects.corner_bloom, spellcraft.effects.smoke_wisp_a, spellcraft.effects.smoke_wisp_b, spellcraft.effects.mist_cloud, spellcraft.effects.light_dust | none |
+| `spellcraft.fire` | Ember Burst | candidate | A hot jet scatters embers above a cooling orange plume | 7 (3) | 0.50 | spellcraft.effects.corner_bloom, spellcraft.effects.flame_plume, spellcraft.effects.light_core, spellcraft.effects.ember_streak, spellcraft.effects.ember_head | none |
+| `spellcraft.frost` | Frost Glint | candidate | A split flash scatters ice above and below the rim | 7 (3) | 0.52 | spellcraft.effects.corner_bloom, spellcraft.effects.micro_glint, spellcraft.effects.frost_fleck, spellcraft.effects.light_dust, spellcraft.effects.mist_cloud | none |
+| `spellcraft.nature` | Verdant Curl | candidate | Pollen floats up through green mist | 7 (3) | 0.72 | spellcraft.effects.corner_bloom, spellcraft.effects.smoke_wisp_a, spellcraft.effects.pollen_mote, spellcraft.effects.light_dust, spellcraft.effects.mist_cloud | none |
+| `spellcraft.arcane` | Arcane Trace | candidate | Staggered violet glints arc along the top and side | 7 (3) | 0.60 | spellcraft.effects.corner_bloom, spellcraft.effects.micro_glint, spellcraft.effects.light_dust, spellcraft.effects.mist_cloud | none |
+| `spellcraft.blood` | Crimson Pulse | candidate | Opposing ruby pulses shed red mist and motes | 6 (2) | 0.54 | spellcraft.effects.corner_bloom, spellcraft.effects.light_core, spellcraft.effects.vapor_cloud, spellcraft.effects.light_dust | none |
+| `spellcraft.poison` | Venom Dissolve | candidate | Heavy yellow-green vapor sheds two descending drops | 7 (3) | 0.78 | spellcraft.effects.corner_bloom, spellcraft.effects.vapor_cloud, spellcraft.effects.smoke_wisp_b, spellcraft.effects.venom_droplet, spellcraft.effects.light_dust | none |
 
 Particle emitters a layer can take with `use`: `spark.burst`, `steam.rise`, `trail.follow`.

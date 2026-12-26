@@ -489,8 +489,17 @@ def capture_manifest(wow, evidence, staged, revision, run_id):
     else:
         diagnostics_omissions.append("No separate performance trace is linked to this capture. The native report includes runner timings.")
 
+    # Older reports have no receipt. The report hash covers this trailer
+    # together with the matching capture epochs and source revision.
+    receipt = re.search(
+        r"\nreload-receipt: (confirmation-invoked|logout-during-confirmed-call|logout-after-confirmed-call"
+        r"|client-blocked|combat-after-call|client-stayed-running)\n$",
+        evidence.report,
+    )
     report_details = {"runner_summary": next(line for line in evidence.report.splitlines() if line.startswith("run: ")),
                       "spellcraft_probe_completed_at": probe_ended, "omissions": diagnostics_omissions}
+    if receipt:
+        report_details["reload_receipt"] = receipt[1]
     if mode == "spellcraft":
         report_details["spellcraft_performance"] = performance
     return {
@@ -546,6 +555,8 @@ def export_directory(wow, output, *, mode=None, revision=None):
     if output.is_relative_to(review.ROOT):
         raise ValueError("Keep native directory exports outside the repository.")
     evidence = capture_run(wow, mode, revision)
+    if "capture-finalized: pending" in evidence.report.splitlines():
+        raise ValueError("The native capture did not finish finalization. The previous review remains current.")
     recorded = evidence.facts.get("source.revision", [])
     if len(recorded) != 1 or not re.fullmatch(r"[a-fA-F0-9]{7,64}", recorded[0]):
         raise ValueError("The matching native report does not identify a deployed source revision.")

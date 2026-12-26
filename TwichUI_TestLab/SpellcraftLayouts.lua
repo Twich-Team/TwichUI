@@ -4,7 +4,7 @@ local C = R.DesignComponents
 local Gallery = {}
 R.TestLab.SpellcraftLayouts = Gallery
 
-local WIDTH, HEIGHT, BUTTON_SIZE = 816, 414, 28
+local WIDTH, HEIGHT, BUTTON_SIZE = 816, 426, 28
 local GUTTER, LEGEND, CHANNEL_GAP = 14, 28, 8
 local GROUP_NAMES = { bar1 = "Primary core", bar4 = "Utility wing", bar5 = "Combat wing" }
 local CONTEXTS = {
@@ -165,7 +165,7 @@ function Gallery.Build(ctx, parent)
             viewport = { width = screenWidth, height = screenHeight, sceneWidth = widthNeeded, sceneHeight = heightNeeded }
         end
         scale = math.max(.1, math.min(1, (width - GUTTER * 2) / viewport.sceneWidth,
-            (HEIGHT - LEGEND - GUTTER - 1) / viewport.sceneHeight))
+            (HEIGHT - LEGEND - GUTTER * 2) / viewport.sceneHeight))
         local stacked = width < 560
         planChoice:SetWidth(stacked and width or width * .55)
         contextChoice:SetWidth(stacked and width or width * .45 - CHANNEL_GAP)
@@ -192,17 +192,26 @@ function Gallery.Build(ctx, parent)
     end
     function grid:CheckFixture(t, key)
         local bars = previews[plan]
-        local count, expected = 0, 0
+        local count, expected, outside = 0, 0, 0
         for _, bar in ipairs(bars) do
             local slot = slots[bar.id]
             local alpha = Opacity(bar, CONTEXTS[context])
             expected = expected + bar.values.buttons
-            for _, cell in ipairs(slot.sample.cells) do if cell:IsVisible() then count = count + 1 end end
+            for _, cell in ipairs(slot.sample.cells) do
+                if cell:IsVisible() then
+                    count = count + 1
+                    if not C.InScrollViewport(cell, true) or cell:GetLeft() < stage:GetLeft()
+                        or cell:GetRight() > stage:GetRight() or cell:GetBottom() < stage:GetBottom() + LEGEND
+                        or cell:GetTop() > stage:GetTop() then outside = outside + 1 end
+                end
+            end
             t:Fact(key .. "." .. bar.id, ("%.0f,%.0f %.0fx%.0f %.0f%%"):format(bar.x, bar.y, bar.width, bar.height, alpha * 100))
         end
         t:Fact(key .. ".fixture", self:ReviewDetails().caption)
         t:Fact(key .. ".button.logical", ("%.1f"):format(BUTTON_SIZE * scale))
         t:Fact(key .. ".specimens", count)
+        t:Fact(key .. ".viewport.outside", outside)
+        t:Check(outside == 0, "every core and wing button fits the capture")
         t:Check(count == expected, "shared renderer's full action button groups are visible")
     end
     return grid

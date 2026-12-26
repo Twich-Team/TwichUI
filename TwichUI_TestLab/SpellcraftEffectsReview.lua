@@ -4,7 +4,7 @@ local C = R.DesignComponents
 local Gallery = {}
 R.TestLab.SpellcraftEffectsReview = Gallery
 
-local WIDTH, CARD, GAP, CARD_HEIGHT = 664, 160, 8, 156
+local WIDTH, CARD, GAP, CARD_HEIGHT = 664, 160, 8, 196
 local LOOP_TIME = 1.1
 
 local function Label(ctx, parent, text, x, y, width, role)
@@ -36,11 +36,11 @@ local function Ground(ctx, parent)
     end
 end
 
-local function Specimen(ctx, stage, index)
+local function Specimen(ctx, stage, index, offset)
     local K, A = R.ActionBarLook, R.ActionBars
     local host = C.Frame(ctx, "Frame", stage)
     host:SetFrameLevel(stage:GetFrameLevel() + 1)
-    host:SetPoint("CENTER", stage)
+    host:SetPoint("CENTER", stage, "CENTER", 0, offset or 0)
     local sample = K.Sample(host, "bar1", true)
     local values = {}
     for key, setting in pairs(A.SETTINGS) do values[key] = setting.default end
@@ -74,15 +74,19 @@ function Gallery.Imbuement(ctx, parent)
         M.Cancel(grid, "spellcraft.review")
         StopEffects()
     end
-    local function Play(card, time)
-        return W.Preview(card.cell, card.recipe.id, card, intensity, { time = time, reduced = localReduced })
+    local function Play(card, time, before)
+        card.time = time
+        return W.Preview(card.cell, before or card.recipe.id, card, intensity, { time = time, reduced = localReduced })
     end
     local function PlayAll(stage)
         local count = 0
         for _, card in ipairs(cards) do
             local peak = card.recipe.peak
             local time = stage == "begin" and peak * .42 or stage == "peak" and peak or stage == "decay" and peak + .16 or nil
-            if Play(card, time) then count = count + 1 end
+            local before = stage == "before" and R.TestLab.SpellcraftBefore[card.recipe.id]
+            if before then time = before.peak end
+            if type(stage) == "number" then time = card.recipe.duration * stage / 100 end
+            if Play(card, time, before) then count = count + 1 end
         end
         phase, shown = stage, count
         return count
@@ -106,7 +110,9 @@ function Gallery.Imbuement(ctx, parent)
     looping:SetWidth(100)
     looping:SetPoint("TOPLEFT", 124, 0)
 
-    local zoom = C.Segmented(ctx, grid, 224, { { value = 40, label = "40 px" }, { value = 70, label = "70 px enlarged" } }, size,
+    local zoom = C.Segmented(ctx, grid, 360, {
+        { value = 28, label = "28 px" }, { value = 32, label = "32 px" },
+        { value = 40, label = "40 px" }, { value = 70, label = "70 px" } }, size,
         function(value) grid:SetSizePose(value) end)
     zoom:SetPoint("TOPRIGHT")
     local reduce = C.Check(ctx, grid, "Reduce motion", X.Reduced(), function(on)
@@ -138,7 +144,7 @@ function Gallery.Imbuement(ctx, parent)
         local stage = C.Frame(ctx, "Frame", tile)
         stage:SetPoint("TOPLEFT", 5, -24)
         stage:SetPoint("BOTTOMRIGHT", -5, 39)
-        local make = Specimen(ctx, stage, i)
+        local make = Specimen(ctx, stage, i, -12)
         local card = { recipe = recipe, ground = Ground(ctx, stage), make = make, cell = make(size) }
         cards[i] = card
         local play = PlayButton(ctx, tile, "Play", 78, function() Play(card) end)
@@ -176,10 +182,18 @@ function Gallery.Imbuement(ctx, parent)
         t:Fact(key .. ".imbuement.reduced", localReduced or view.reduced)
         t:Fact(key .. ".imbuement.intensity", intensity)
         t:Fact(key .. ".imbuement.illumination", view.illumination)
-        t:Fact(key .. ".imbuement.pool.in.use", F.Stats().inUse)
+        local stats = F.Stats()
+        t:Fact(key .. ".imbuement.pool.in.use", stats.inUse)
+        t:Fact(key .. ".imbuement.pool.peak", stats.peak)
+        t:Fact(key .. ".imbuement.pool.budget", stats.budget)
+        t:Fact(key .. ".imbuement.particles", F.Particles())
+        local times = {}
         for _, card in ipairs(cards) do
+            times[#times + 1] = ("%.1f"):format((card.time or 0) * 1000)
+            t:Check(C.InScrollViewport(card.cell, true), card.recipe.name .. " fits the gallery")
             t:Check(not card.play.text:IsTruncated(), card.recipe.name .. " Play label fits")
         end
+        t:Fact(key .. ".imbuement.ms", table.concat(times, ","))
         if phase and view.decorative and view.illumination > 0 and intensity > 0 then
             t:Check(shown == #cards, "all eight effects held at their requested recipe phases")
         end
@@ -188,6 +202,72 @@ function Gallery.Imbuement(ctx, parent)
         Stop()
         looping:SetValue(false)
     end)
+    return grid
+end
+
+-- Real two-row geometry and text, using isolated sample actions. Four
+-- simultaneous releases leave both active and resting neighbours visible.
+function Gallery.Dense(ctx, parent)
+    local A, K, W = R.ActionBars, R.ActionBarLook, R.Spellcraft
+    local grid = C.Frame(ctx, "Frame", parent)
+    grid:Hide()
+    grid:SetSize(WIDTH, 210)
+    local stage = C.Frame(ctx, "Frame", grid)
+    stage:SetPoint("TOPLEFT")
+    stage:SetPoint("BOTTOMRIGHT", 0, 50)
+    local ground = Ground(ctx, stage)
+    local host = C.Frame(ctx, "Frame", stage)
+    host:SetPoint("CENTER", stage, "CENTER", 0, -8)
+    local sample, values = K.Sample(host, "bar1", true), {}
+    for key, option in pairs(A.SETTINGS) do values[key] = option.default end
+    values.buttons, values.perLine, values.spacing = 12, 6, 2
+    values.keyShow, values.countShow, values.nameShow = true, true, false
+    local slots, shown, zoom, offset = { 2, 5, 9, 12 }, 0
+    local function Stop()
+        for _, index in ipairs(slots) do
+            if sample.cells[index] then W.StopPreview(sample.cells[index]) end
+        end
+    end
+    function grid:SetSizePose(size)
+        Stop()
+        zoom:SetValue(size)
+        values.size = size
+        host:SetSize(A.Footprint(values))
+        sample:Update(values, "idle", { isolated = true, variant = K.DefaultSocketVariant })
+    end
+    function grid:HoldImbuement(percent, schoolOffset)
+        Stop()
+        shown = 0
+        offset = schoolOffset or (values.size == 32 and 4 or 0)
+        for i, index in ipairs(slots) do
+            local cell, choice = sample.cells[index], W.Recipes[i + offset]
+            local time = percent and choice.duration * percent / 100
+            if W.Preview(cell, choice.id, cell, nil, { time = time }) then shown = shown + 1 end
+        end
+        return shown
+    end
+    function grid:ReviewDetails() return { caption = "Dense effects · " .. values.size .. " logical px" } end
+    function grid:CheckFixture(t, key)
+        local view = R.Experience.Resolve("actionbars")
+        t:Fact(key .. ".imbuement.playing", shown)
+        t:Fact(key .. ".imbuement.size", values.size)
+        local schools = {}
+        for i = 1, #slots do schools[i] = W.Recipes[i + offset].id end
+        t:Fact(key .. ".imbuement.schools", table.concat(schools, ","))
+        if view.decorative and view.illumination > 0 and R.SpellcraftConfig.Intensity() > 0 then
+            t:Check(shown == #slots, "dense row holds four simultaneous effects")
+        end
+        for _, cell in ipairs(sample.cells) do t:Check(C.InScrollViewport(cell, true), "dense button fits") end
+    end
+    function grid:Layout() end
+    function grid:ShowGround(name) ground(name) end
+    zoom = C.Segmented(ctx, grid, 240, { { value = 28, label = "28 px" }, { value = 32, label = "32 px" },
+        { value = 40, label = "40 px" } }, 32, function(value) grid:SetSizePose(value) end)
+    zoom:SetPoint("BOTTOMLEFT")
+    local replay = PlayButton(ctx, grid, "Replay row", 128, function() grid:HoldImbuement() end)
+    replay:SetPoint("BOTTOMRIGHT")
+    grid:HookScript("OnHide", Stop)
+    grid:SetSizePose(32)
     return grid
 end
 

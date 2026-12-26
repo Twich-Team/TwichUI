@@ -98,7 +98,7 @@ local function DrawDetails()
     if view.group == CAPTURES then
         page.runOne:SetShown(false)
         d.title:SetText(capture and capture.label or "Details")
-        d.body:SetText(capture and (capture.about .. "\n\nThe Lab steps aside while it runs and returns when it ends. Use /reload afterwards to save the report.\n\n/tuilab " .. capture.command)
+        d.body:SetText(capture and (capture.about .. "\n\nThe Lab steps aside while it runs and returns when it ends. After a successful automated sweep, click Reload UI when prompted. Use /tuilab autoreload off to skip the prompt.\n\n/tuilab " .. capture.command)
             or "Pick a capture to see what it needs.")
         d.content:SetHeight(math.max(1, (d.body:GetStringHeight() or 0) + 16))
         return
@@ -236,9 +236,9 @@ function T.Capture(id)
         Keep(sum.results)
         DL.History.Tests(sum)
         back()
-        page.note:SetText("Capture ended. /reload writes the report to disk.")
+        page.note:SetText("Capture ended. See chat for reload status.")
     end
-    capture.start()
+    live.Request(capture.start)
     if Lab().Runner.Active() then return true end
     live.listener = nil
     back()

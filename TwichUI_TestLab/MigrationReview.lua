@@ -1862,14 +1862,13 @@ function M.Start(group)
     if IsCleanReview(group) then cleanOriginal=R.SettingsCenter.Selected(); R.SettingsCenter.reviewPrivacy=true end
     local function Done(summary)
         local ok,why=pcall(Close);if not ok then R.Fault("migration preview cleanup",why) end
-        TL.Live.End()
         if catalogOriginal and R.SettingsUI then
             local ui=R.SettingsUI
             local restored,err=pcall(function()
                 ui.Open(catalogOriginal,nil,{readOnly=true,destination=catalogOriginalDestination,now=TL.Runner.Now,record=function() end})
                 ui.Close()
             end)
-            if not restored then R.Fault("restore settings review route",err) end
+            if not restored then ok=false; R.Fault("restore settings review route",err) end
         end
         if IsCleanReview(group) then
             R.SettingsCenter.reviewPrivacy=false
@@ -1877,8 +1876,9 @@ function M.Start(group)
             cleanOriginal=nil
         end
         selection=nil;workshopLists=nil;catalogRequested=nil;catalogOriginal=nil;catalogOriginalDestination=nil
-        if summary then TL.Live.Finish(summary) end
-        R.Print("Migration capture ended. Use /reload, then package the native review.")
+        local run = TL.Live.End()
+        if run then run.cleanupFailed = not ok end
+        if summary then TL.Live.Finish(summary, run) end
     end
     local cases={}
     for _,case in ipairs(TL.Select({["migration-review"]=true})) do

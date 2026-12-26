@@ -155,8 +155,8 @@ function Review.Start()
         if openedJournal then A.Window.Hide() end
         if openedPopout then A.Routing.ClosePopout() end
         active, openedJournal, openedPopout = nil, nil, nil
-        Live.End()
-        if summary then TL.Live.Finish(summary); R.Print("Atlas captures finished. The native images are ready for pixel verification.") end
+        local run = TL.Live.End()
+        if summary then TL.Live.Finish(summary, run) end
     end
     local ok = TL.Runner.Start(TL.Select({ atlas = true }), { cats = { "atlas" }, onDone = Done })
     if not ok then Done() end

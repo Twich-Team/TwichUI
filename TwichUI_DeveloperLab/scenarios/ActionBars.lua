@@ -35,16 +35,20 @@ DL.Scenario{ id = "bars.owners", adapter = "actionbars", title = "Three wishes f
         { at = 12, label = "Nothing left", field = "shows", equals = "nothing" },
     } }
 
-local function Cooldown(at, info) return { at = at, kind = "ready", info = info } end
+local function Cooldown(at, info)
+    if info then info.isEnabled = true end
+    return { at = at, kind = "ready", info = info }
+end
 DL.Scenario{ id = "bars.cooldowns", adapter = "actionbars", title = "A real cooldown and the global one",
     summary = "Only a spell's own cooldown is announced when it ends, also when its times are hidden.",
     events = { Cooldown(1, { isActive = true, isOnGCD = true }), Cooldown(3, { isActive = false }), Cooldown(5, { isActive = true, isOnGCD = false }),
-        Cooldown(7, { isActive = true, isOnGCD = true }), Cooldown(9, { isActive = false }), Cooldown(11, nil) },
+        Cooldown(7, { isActive = true, isOnGCD = true }), Cooldown(9, { isActive = false }),
+        Cooldown(10, { isActive = true, isOnGCD = false }), Cooldown(11, { isActive = false }), Cooldown(12, nil) },
     checks = {
         { at = 4, label = "The global cooldown ends in silence", field = "announced", equals = 0 },
         { at = 6, label = "A real one runs", field = "cooling", equals = true },
-        { at = 8, label = "Announced under the next global one", field = "announced", equals = 1 },
-        { at = 12, label = "And only once", field = "announced", equals = 1 },
+        { at = 9, label = "A covering global cooldown cannot prove completion", field = "announced", equals = 0 },
+        { at = 12, label = "One verified completion", field = "announced", equals = 1 },
     } }
 
 local function Import(at, data) return { at = at, kind = "import", data = data } end

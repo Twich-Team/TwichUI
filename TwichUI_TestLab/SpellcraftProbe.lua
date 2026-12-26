@@ -14,6 +14,7 @@ local EVENTS = { "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "ACTIONBAR_PAG
     "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "ADDON_RESTRICTION_STATE_CHANGED",
     "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }
 local panel, session, gameplayReview
+function Probe.Active() return session ~= nil end
 
 local function Plain(value, kind)
     if type(value) ~= kind or (issecretvalue and issecretvalue(value)) then return nil end
@@ -118,8 +119,78 @@ local function AssignDuration(slot)
 end
 
 local function Record(event, state)
-    if #session.rows == MAX_ROWS then table.remove(session.rows, 1) end
+    if #session.rows == MAX_ROWS then
+        table.remove(session.rows, 1)
+        session.dropped = session.dropped + 1
+    end
     session.rows[#session.rows + 1] = { event, state }
+end
+
+-- Read the actual header after the context listeners have applied their policy.
+-- The alpha is a frame readback, not a measurement of the interpolated fade.
+local function Sample(event)
+    local record = B.live and B.Get(session.target)
+    local bar = record and record.bar
+    local header = bar and R.ActionBarFrames.headers[bar]
+    local alpha = header and Read(header.GetAlpha, header, "number")
+    local config = R.Experience.Resolve("actionbars")
+    local context = R.Experience.Context.State()
+    local line = ("%s · fade %s · header alpha %s · preset %s · reduced %s · intensity %.0f%%")
+        :format(context.presentation, bar and R.ActionBars.Get(bar, "fade") or "n/a", alpha or "n/a",
+            config.preset, tostring(config.reduced), R.SpellcraftConfig.Intensity() * 100)
+    if line ~= session.settings then
+        session.settings = line
+        Record(event, line)
+    end
+end
+
+local function ContextChanged(payload)
+    if not session then return end
+    Record("context.changed", payload.presentation)
+    if session.sample then session.sample:Cancel() end
+    local current = session
+    session.sample = C_Timer.NewTimer(.2, function()
+        if session == current then Sample("context.readback") end
+    end)
+end
+
+-- An assigned cooldown and a charge action need not share a slot. Only read
+-- public counts on the second button while its direct spell still matches.
+local function Charges()
+    local target = session.charge
+    if not target then return end
+    local record = B.live and B.Get(target.id)
+    local slot = record and B.Slot(record)
+    local state = "unavailable"
+    if slot and B.DirectSpell(slot) == target.spell then
+        local info = Read(C_ActionBar.GetActionCharges, slot, "table")
+        local current = info and Plain(info.currentCharges, "number")
+        local maximum = info and Plain(info.maxCharges, "number")
+        state = ("%s/%s · Embers %s"):format(current or "?", maximum or "?",
+            R.ActionBarCharges.Visible(record.button) and "shown" or "hidden")
+    end
+    if state ~= target.state then target.state = state; Record("charges " .. target.id, state) end
+end
+
+-- Presentation events are observations only. A proc event precedes its
+-- decorative playback, while Ready is emitted after the recipe decision.
+local function Presentation(payload, event)
+    if not session or not payload then return end
+    if payload.component ~= session.target then
+        if session.charge and payload.component == session.charge.id and payload.charge then Charges() end
+        return
+    end
+    Sample("settings")
+    if event == "ability.proc" then
+        Record(event, payload.on and "began" or "ended")
+        return
+    end
+    local active, count = "no active Imbuement", 0
+    R.Experience.Effects.Each(function(handle)
+        if type(handle.key) == "string" and handle.key:match("^spellcraft%.button%.") then count = count + 1 end
+        if handle.key == "spellcraft.button." .. session.target then active = handle.recipe end
+    end)
+    Record(event, (payload.charge and "charge" or "own cooldown") .. " · " .. active .. " · live button effects " .. count)
 end
 
 local function Observe(event, eventSlot, _, castSpell)
@@ -130,6 +201,7 @@ local function Observe(event, eventSlot, _, castSpell)
         end
         return
     end
+    if event == "SPELL_UPDATE_CHARGES" or event == "started" then Charges() end
     local record = B.live and B.Get(session.target)
     local slot = session.slot or (record and B.Slot(record))
     local changedSlot = Plain(eventSlot, "number")
@@ -142,6 +214,10 @@ local function Observe(event, eventSlot, _, castSpell)
     if newContent or event == "ACTIONBAR_SLOT_CHANGED" or event == "PLAYER_ENTERING_WORLD" then
         ClearSwipe()
         session.lastSlot, session.kind, session.spell = slot, kind, spell
+        if newContent and spell then
+            local choice = R.SpellcraftConfig.Get(spell)
+            Record("assignment", choice and (choice.recipe .. " · " .. (choice.trigger or "off")) or "unassigned")
+        end
         session.cooldown, session.assignment = "awaiting event", nil
         local texture = slot and Read(C_ActionBar.GetActionTexture, slot, "number")
         panel.rim.icon:SetTexture(texture or FIXTURE_ICON)
@@ -183,23 +259,34 @@ end
 
 local function Stop()
     if not session then return end
+    if session.sample then session.sample:Cancel() end
+    R.Experience.Events.Off("context.changed", ContextChanged)
+    R.Experience.Events.Off("ability.ready", Presentation)
+    R.Experience.Events.Off("ability.proc", Presentation)
     panel:UnregisterAllEvents()
     ClearSwipe()
     panel:ClearPoses()
     panel:Hide()
     session.timer:Cancel()
+    panel:SetScript("OnEvent", nil)
+    Sample("stopped")
+    Charges()
     local rows = { "TWICHUI-TESTLAB REPORT spellcraft-probe 1", "run: spellcraft-probe",
         "Live event observation. Widget acceptance does not verify the rendered appearance." }
     local version, build, _, interface = GetBuildInfo()
     rows[#rows + 1] = ("client %s build %s interface %s"):format(version, build, interface)
     rows[#rows + 1] = "target: " .. session.target
     rows[#rows + 1] = "rim: " .. session.variant
+    rows[#rows + 1] = "older observations dropped: " .. session.dropped
     local metadata = C_AddOns and C_AddOns.GetAddOnMetadata
     rows[#rows + 1] = "revision: " .. (metadata and metadata("TwichUI_TestLab", "X-TwichUI-Revision") or "unavailable")
+    local stats = R.Experience.Effects.Stats()
+    rows[#rows + 1] = ("shared pool at stop: %d active, %d free, %d peak, %d budget refusals, %d misses")
+        :format(stats.inUse, stats.free, stats.peak, stats.budget, stats.misses)
     for _, row in ipairs(session.rows) do rows[#rows + 1] = row[1] .. " " .. row[2] end
-    TL.Live.Export({ cats = { "spellcraft-probe" } }, table.concat(rows, "\n"))
+    local saved = TL.Live.Export({ cats = { "spellcraft-probe" } }, table.concat(rows, "\n"))
     session = nil
-    R.Print("Spellcraft probe stopped. /reload saves its observations.")
+    R.Print(saved and "Spellcraft probe ready. The next successful sweep can save it with /reload." or "Spellcraft probe stopped. Report could not be saved.")
 end
 
 local function TextureIdentity(socket)
@@ -221,34 +308,74 @@ end
 local function NeutralIron(record)
     local button = record.button
     local socket = button.twichSocket
-    if record.reads or not socket or button.twichSocketVariant ~= R3 or not button:IsVisible() then return end
-    if R.ActionBars.Get(record.bar, "frame") ~= "iron" or button.twichOver or not Light.IsNeutral(button) then return end
+    if record.reads or not socket or not button:IsVisible() then return nil, "hidden" end
+    if button.twichSocketVariant ~= R3 then return nil, "variant" end
+    if R.ActionBars.Get(record.bar, "frame") ~= "iron" then return nil, "material" end
+    if button.twichOver or not Light.IsNeutral(button) then return nil, "lighting" end
     local alpha = Plain(button:GetEffectiveAlpha(), "number")
-    if not alpha or alpha <= .2 or (button.GetChecked and Plain(button:GetChecked(), "boolean") ~= false) then return end
-    if (button.twichQuality and button.twichQuality:IsShown()) or (R.BarGlowDraw and R.BarGlowDraw.IsShown(button)) then return end
+    if not alpha or alpha <= .2 then return nil, "opacity" end
+    if button.GetChecked and Plain(button:GetChecked(), "boolean") ~= false then return nil, "checked" end
+    if (button.twichQuality and button.twichQuality:IsShown()) or (R.BarGlowDraw and R.BarGlowDraw.IsShown(button)) then
+        return nil, "overlay"
+    end
     local weight = R.ActionBars.Get(record.bar, "trimWeight")
     local art = C.TrimArt("iron", weight, R3)
-    if socket.designArtKey == art and (not socket.GetBlendMode or socket:GetBlendMode() == "BLEND") then
-        return socket, art, weight
-    end
+    if not art or socket.designArtKey ~= art then return nil, "art" end
+    if socket.GetBlendMode and socket:GetBlendMode() ~= "BLEND" then return nil, "blend" end
+    return socket, art, weight
 end
 
 local function NeutralRecords()
-    local records = {}
+    local records, exclusions = {}, {}
     if B.live then
         B.Each(function(record)
             local socket, art, weight = NeutralIron(record)
             local identity = socket and TextureIdentity(socket)
             if socket and UsesTexture(identity, art) then
                 records[#records + 1] = { record = record, socket = socket, art = art, weight = weight, identity = identity }
+            else
+                local reason = socket and (identity and "texture-mismatch" or "texture-unreadable") or art
+                exclusions[reason] = (exclusions[reason] or 0) + 1
             end
         end)
     end
-    return records
+    return records, exclusions
 end
 
 function Probe.CanCaptureGameplay()
     return not session and not InCombatLockdown() and #NeutralRecords() > 0
+end
+
+-- If no neutral Dark Iron socket qualifies, the elemental sweep can still
+-- document the user's actual bar. Never label this as a before/after pair.
+function Probe.CurrentButton()
+    if session or not B.live or InCombatLockdown() then return end
+    local first
+    B.Each(function(record)
+        local button = record.button
+        if first or record.reads or not button.twichSocket or not button:IsVisible() then return end
+        local alpha = Read(button.GetEffectiveAlpha, button, "number")
+        if alpha and alpha > .2 then first = record end
+    end)
+    return first
+end
+
+function Probe.CaptureCurrent(t, number)
+    local key = ("p%02d"):format(number)
+    local function Visible() return Probe.CurrentButton() ~= nil end
+    local function SampleButton()
+        local record = Probe.CurrentButton()
+        if not record then return false end
+        t:Fact(key .. ".evidence", "live current bar only, no Dark Iron comparison")
+        t:Fact(key .. ".button", record.id)
+        t:Fact(key .. ".material", R.ActionBars.Get(record.bar, "frame"))
+        local records, excluded = NeutralRecords()
+        t:Fact(key .. ".eligible", #records)
+        for reason, count in pairs(excluded) do t:Fact(key .. ".excluded." .. reason, count) end
+        Probe.NoteSocket(t, key, record.button)
+        return true
+    end
+    return TL.Live.Capture(t, number, "spellcraft-gameplay-current", nil, Visible, true, SampleButton, key)
 end
 
 local function DressGameplay(variant)
@@ -380,10 +507,40 @@ function Probe.CaptureGameplay(t, first)
     return true
 end
 
+-- Pick a real, visible assignment. Never substitute an inherited button or
+-- infer a macro's spell. Prefer an own cooldown for the Awakening comparison.
+local function Assigned()
+    local best, charge, rank
+    local order = { ready = 1, charge = 2, proc = 3 }
+    if B.live then B.Each(function(record)
+        if record.reads or not record.button:IsVisible() then return end
+        local slot = B.Slot(record)
+        local spell = B.DirectSpell(slot)
+        if not spell then return end
+        local choice = R.SpellcraftConfig.Get(spell)
+        local score = choice and order[choice.trigger]
+        if score and (not rank or score < rank) then best, rank = record.id, score end
+        if not charge then
+            local info = Read(C_ActionBar.GetActionCharges, slot, "table")
+            local maximum = info and Plain(info.maxCharges, "number")
+            if maximum and maximum > 1 then charge = { id = record.id, spell = spell } end
+        end
+    end) end
+    return best, charge
+end
+
 function Probe.Command(input)
     local command, target, appearance = input:match("^%s*(%S+)%s*(%S*)%s*(%S*)%s*$")
     if command == "stop" then return Stop() end
-    if command == "status" then return R.Print("%s", session and session.status or "Spellcraft probe is idle.") end
+    if command == "status" then
+        if session then return R.Print("%s", session.status) end
+        if InCombatLockdown() then return R.Print("Check resting bars outside combat.") end
+        local records, excluded = NeutralRecords()
+        local reasons = {}
+        for reason, count in pairs(excluded) do reasons[#reasons + 1] = reason .. " " .. count end
+        table.sort(reasons)
+        return R.Print("Spellcraft probe idle. Resting Dark Iron buttons %d. Exclusions · %s", #records, table.concat(reasons, ", "))
+    end
     local review = TL.SpellcraftReview
     if review and not review.Available() then return R.Print(review.Unavailable) end
     if command == "style" and (STYLES[target] or target == "off") then
@@ -393,7 +550,18 @@ function Probe.Command(input)
         return R.Print("Spellcraft live art: %s", target)
     end
     if command ~= "watch" or (appearance ~= "" and not STYLES[appearance]) then
-        return R.Print("/tuilab spellcraft watch <slot or bar1.1> [r3|previous] · style <r3|previous|off> · status · stop")
+        return R.Print("/tuilab spellcraft watch <assigned, slot or bar1.1> [r3|previous] · style <r3|previous|off> · status · stop")
+    end
+    if InCombatLockdown() or (TL.Runner and TL.Runner.Active()) then
+        return R.Print("Start the Spellcraft probe outside combat and capture.")
+    end
+    local charge
+    if target == "assigned" then
+        target, charge = Assigned()
+        if not target then
+            return R.Print("No assigned direct spell on a visible TwichUI bar. Choose an effect and trigger in Action Bars → Spellcraft → On bars.")
+        end
+        if charge and charge.id == target then charge = nil end
     end
     local slot = target:match("^%d+$") and tonumber(target) or nil
     if slot and (slot < 1 or slot > 180) then slot = nil end
@@ -401,7 +569,6 @@ function Probe.Command(input)
     if not slot and not (record and not record.reads) then
         return R.Print("Choose a numeric action slot or a live TwichUI action button such as bar1.1.")
     end
-    if InCombatLockdown() then return R.Print("Start the Spellcraft probe outside combat.") end
     local variant = STYLES[appearance] or R3
     if not (C_ActionBar and C.TRIM_CLEAR and C.TrimArt("iron", "slim", variant, "warm")) then
         return R.Print("The Spellcraft artwork or action API is unavailable on this build.")
@@ -409,11 +576,19 @@ function Probe.Command(input)
     Stop()
     panel = panel or MakePanel()
     panel:Art(variant)
-    session = { target = target, slot = slot, rows = {}, cooldown = "awaiting event", variant = variant }
+    session = { target = target, slot = slot, rows = {}, dropped = 0, charge = charge, cooldown = "awaiting event", variant = variant }
     panel:SetScript("OnEvent", function(_, event, ...) Observe(event, ...) end)
     for _, event in ipairs(EVENTS) do panel:RegisterEvent(event) end
     panel:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+    R.Experience.Events.On("context.changed", ContextChanged)
+    R.Experience.Events.On("ability.ready", Presentation)
+    R.Experience.Events.On("ability.proc", Presentation)
     panel:Show()
     session.timer = C_Timer.NewTimer(SECONDS, Stop)
     Observe("started")
+    Sample("settings")
+    local choice = session.spell and R.SpellcraftConfig.Get(session.spell)
+    R.Print("Watching %s · %s. Use the action normally, then /tuilab spellcraft stop.", target,
+        choice and choice.trigger and (choice.recipe .. " · " .. choice.trigger) or "no active assignment")
+    if charge then R.Print("Also watching charges on %s.", charge.id) end
 end
