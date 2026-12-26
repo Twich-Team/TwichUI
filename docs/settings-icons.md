@@ -215,3 +215,8 @@ as `assets/execute-range-source.png`, it is prepared by
 `tools/make_execute_range_art.py` using the existing alpha-aware resampling/bleed
 pipeline into `media/icons/executeRange.tga` (64 px) and `executeRange-small.tga`
 (32 px). It replaces the borrowed Operations chart without changing that icon.
+
+## Seventh sheet
+
+`assets/settings-icons-7-source.png` (3 x 2, the owner's, real transparency): `actionBars`, `radial`, `timeflow`,
+`livingForge`, `interfaceOwnership`, `support`, each used by the page of the same key.

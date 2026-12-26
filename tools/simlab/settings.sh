@@ -10,8 +10,8 @@ pose="${SIMLAB_SETTINGS_POSE:-wide}"
 capture() {
     local key="$1" narrow=false
     [ "$pose" != narrow ] || narrow=true
-    { printf 'SIMLAB_PARAMS = { page = "%s", narrow = %s, search = %s, filled = %s, task = %s, editor = %s, categories = %s, integration = %s, data = %s, count = %s, bankReview = %s }\n' "$key" "$narrow" "${SIMLAB_SETTINGS_SEARCH:-false}" "${SIMLAB_SETTINGS_FILLED:-false}" "${SIMLAB_SETTINGS_TASK:-nil}" "${SIMLAB_SETTINGS_EDITOR:-false}" "${SIMLAB_SETTINGS_CATEGORIES:-false}" "${SIMLAB_SETTINGS_INTEGRATION:-nil}" "${SIMLAB_SETTINGS_DATA:-nil}" "${SIMLAB_SETTINGS_COUNT:-nil}" "${SIMLAB_SETTINGS_BANK_REVIEW:-nil}"; cat "$SIMLAB_DIR/scenarios/lib.lua" "$SIMLAB_DIR/scenarios/bank_review.lua" "$SIMLAB_DIR/scenarios/settings.lua"; } > "$LAB/fixtures/settings.lua"
-    timeout 280 "$SIMLAB_DIR/sim.sh" --no-saved-vars --addons-path "$ROOT" --exec-lua "@$LAB/fixtures/settings.lua" \
+    { printf 'SIMLAB_PARAMS = { page = "%s", narrow = %s, search = %s, filled = %s, task = %s, editor = %s, categories = %s, integration = %s, data = %s, count = %s, bankReview = %s }\n' "$key" "$narrow" "${SIMLAB_SETTINGS_SEARCH:-false}" "${SIMLAB_SETTINGS_FILLED:-false}" "${SIMLAB_SETTINGS_TASK:-nil}" "${SIMLAB_SETTINGS_EDITOR:-false}" "${SIMLAB_SETTINGS_CATEGORIES:-false}" "${SIMLAB_SETTINGS_INTEGRATION:-nil}" "${SIMLAB_SETTINGS_DATA:-nil}" "${SIMLAB_SETTINGS_COUNT:-nil}" "${SIMLAB_SETTINGS_BANK_REVIEW:-nil}"; cat "$SIMLAB_DIR/scenarios/lib.lua" "$SIMLAB_DIR/scenarios/bank_review.lua" "$SIMLAB_DIR/scenarios/settings.lua"; } > "$LAB/fixtures/settings-$key.lua"
+    timeout 280 "$SIMLAB_DIR/sim.sh" --no-saved-vars --addons-path "$ROOT" --exec-lua "@$LAB/fixtures/settings-$key.lua" \
         screenshot --png -o "$RUN/$key.png" --width 1600 --height 1200 \
         > "$RUN/$key.stdout" 2> "$RUN/$key.stderr"
     python3 -B - "$RUN" "$key" "$SIMLAB_DIR" <<'PY'
@@ -36,9 +36,17 @@ PY
 echo "artifacts: $RUN"
 capture overview
 if [ "$#" -eq 0 ]; then
-    mapfile -t pages < <(sed -n 's/^SIMLAB inventory \([^ ]*\) .*/\1/p' "$RUN/overview.stderr")
+    simlab_views "overview actionBars livingForge profiles sharing layoutStudio reminders tooltips cozyBag lootRolls globalAppearance support"
+    if [ -n "${SIMLAB_ONLY:-}" ]; then read -r -a pages <<< "$SIMLAB_ONLY"
+    else mapfile -t pages < <(sed -n 's/^SIMLAB inventory \([^ ]*\) .*/\1/p' "$RUN/overview.stderr"); fi
 else
     pages=("$@")
 fi
-for key in "${pages[@]}"; do [ "$key" = overview ] || capture "$key"; done
+one() {  # page
+    ( set -e; capture "$1" ) && return 0
+    : > "$RUN/$1.failed"
+}
+for key in "${pages[@]}"; do [ "$key" = overview ] || simlab_pool one "$key"; done
+simlab_drain
 simlab_disclose
+! compgen -G "$RUN/*.failed" > /dev/null

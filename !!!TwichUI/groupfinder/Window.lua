@@ -1614,7 +1614,8 @@ function W.Resize(force)
     f.live:ClearAllPoints(); f.live:SetPoint("TOPRIGHT", host and -96 or -18, -64)
     f.list.heading:SetShown(host ~= nil); f.list.columns:SetShown(host ~= nil)
     f.recruitNotice:ClearAllPoints()
-    if host then f.recruitNotice:SetPoint("LEFT", f.tabs.listing, "RIGHT", 10, 0)
+    -- Above the tabs: beside them the notice ran under the search status text.
+    if host then f.recruitNotice:SetPoint("BOTTOMRIGHT", f.tabs.listing, "TOPRIGHT", 0, 5)
     else f.recruitNotice:SetPoint("TOPRIGHT", f.bottomRule, "BOTTOMRIGHT", -2, -2) end
     f.slider:ClearAllPoints(); f.slider:SetPoint("TOPRIGHT", -4, host and -30 or -9); f.slider:SetHeight(host and height - 38 or 337)
     local rowHeight = host and EMBEDDED_ROW_H or ROW_H

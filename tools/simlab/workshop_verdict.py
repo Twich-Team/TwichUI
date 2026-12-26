@@ -3,7 +3,7 @@
 
 The scenario prints one "SIMLAB check PASS|FAIL [layer] name | expected=.. | actual=.." line per assertion, "SIMLAB step <name>" per
 step and a "SIMLAB done ..." line at its end. A clean exit proves nothing, so a pass needs all of these:
-  craft/opps/shop/design  every step ran to the end, every check passed, no Lua error outside the classified rules, every evidence layer was
+  every view        every step ran to the end (the two window audits in one launch only), every check passed, no Lua error outside the classified rules, every evidence layer was
                    exercised, and the checks before the screenshot pose are IDENTICAL in the four launches (reproducibility)
   wrong            with one expectation made wrong, exactly that check failed and every other one passed (the negative control)
   screenshots      four real images of the size asked for, with a window area that is not blank
@@ -36,6 +36,8 @@ STEPS = [
     "bank and guild bank: the guild choice, permissions and limits", "bank and guild bank: a withdrawal and a deposit never count twice", "third pass: hit test, hover, fit, tooltips, status",
     "reachability: planted overlay, hover rows, insets, clipping, tooltip", "automatic price updates on opening the auction house", "item advisor: navigation, discovery, tracking and actions", "pose for the screenshot",
 ]
+# the window audits: one launch of a selection runs them (workshop.sh picks the same one)
+AUDITS = ("third pass: hit test, hover, fit, tooltips, status", "reachability: planted overlay, hover rows, insets, clipping, tooltip")
 LAYERS = ("init", "display", "click", "direct", "event", "state")
 VIEWS = {"overview": "TwichUIWorkshop", "craft": "TwichUIWorkshop", "opps": "TwichUIWorkshop", "shop": "TwichUIWorkshop", "design": "TwichUISettings",
          "small": "TwichUIWorkshop", "smallov": "TwichUIWorkshop", "empty": "TwichUIWorkshop", "history": "TwichUIWorkshop", "craftlong": "TwichUIWorkshop",
@@ -64,7 +66,14 @@ def load(run, name):
             errors.append("addon-message refusal that does not come from npcs/Share.lua")
         if k_id == UTF8 and any("Workshop" in origin for origin in k["origins"]):
             errors.append("addon-message refusal that involves the Workshop")
-    return {"text": text, "checks": checks, "steps": steps, "done": done, "errors": errors, "cls": cls}
+    step, audited = None, []
+    for line in text.splitlines():
+        if line.startswith("SIMLAB step "):
+            step = line[len("SIMLAB step "):]
+        elif CHECK.match(line):
+            audited.append(step in AUDITS)
+    shared = [c for c, audit in zip(checks, audited) if not audit]
+    return {"text": text, "shared": shared, "checks": checks, "steps": steps, "done": done, "errors": errors, "cls": cls}
 
 
 def main():
@@ -85,13 +94,15 @@ def main():
         print(f"  {'pass' if passed else 'FAIL'}  {name}" + (f"  ({detail})" if detail else ""))
 
     runs = {n: load(run, n) for n in selected}
+    audit = "craft" if "craft" in selected else selected[0]
 
     for n in shots:
         r = runs[n]
         print(f"The scenario, ending on {n}:")
         d = r["done"]
         check(f"{n}: the scenario reached its end", d and d.group(5) == "false" and d.group(6) == "false", d.group(0) if d else "no done line")
-        check(f"{n}: every step ran, in order", r["steps"] == STEPS, ", ".join(r["steps"]))
+        steps = STEPS if n == audit else [s for s in STEPS if s not in AUDITS]
+        check(f"{n}: every step ran, in order", r["steps"] == steps, ", ".join(r["steps"]))
         failed = [c for c in r["checks"] if c[0] == "FAIL"]
         check(f"{n}: no check failed", not failed,
               f"{len(failed)} failed; first: {failed[0][2]} expected={failed[0][3]} actual={failed[0][4]}" if failed else f"{len(r['checks'])} passed")
@@ -99,22 +110,23 @@ def main():
               d and int(d.group(3)) == len(r["checks"]) - len(failed) and int(d.group(4)) == len(failed))
         layers = {c[1] for c in r["checks"]}
         check(f"{n}: every evidence layer was exercised", set(LAYERS) <= layers, ", ".join(sorted(layers)))
-        # the reachability negative control (testing roadmap M5): the same button reads reachable, then BLOCKED by the planted frame, then
-        # reachable again. A check that is missing or out of order is a failure, never a pass by omission.
-        names = [c[2] for c in r["checks"]]
-        order = ["REACH: the Add button is reachable at its hit point", "NEGATIVE CONTROL: with a mouse-enabled frame planted over it",
-                 "NEGATIVE CONTROL: with the overlay removed, the Add button is reachable again"]
-        at = [next((i for i, x in enumerate(names) if x.startswith(o)), -1) for o in order]
-        passed_neg = [c for c in r["checks"] if c[2].startswith("NEGATIVE CONTROL")]
-        check(f"{n}: the planted overlay was seen: reachable, blocked, reachable (in that order)", all(i >= 0 for i in at) and at == sorted(at),
-              f"positions {at}")
-        check(f"{n}: every negative-control check held ({len(passed_neg)} of them)", len(passed_neg) >= 7 and all(c[0] == "PASS" for c in passed_neg))
+        if n == audit:
+            # the reachability negative control (testing roadmap M5): the same button reads reachable, then BLOCKED by the planted frame, then
+            # reachable again. A check that is missing or out of order is a failure, never a pass by omission.
+            names = [c[2] for c in r["checks"]]
+            order = ["REACH: the Add button is reachable at its hit point", "NEGATIVE CONTROL: with a mouse-enabled frame planted over it",
+                     "NEGATIVE CONTROL: with the overlay removed, the Add button is reachable again"]
+            at = [next((i for i, x in enumerate(names) if x.startswith(o)), -1) for o in order]
+            passed_neg = [c for c in r["checks"] if c[2].startswith("NEGATIVE CONTROL")]
+            check(f"{n}: the planted overlay was seen: reachable, blocked, reachable (in that order)", all(i >= 0 for i in at) and at == sorted(at),
+                  f"positions {at}")
+            check(f"{n}: every negative-control check held ({len(passed_neg)} of them)", len(passed_neg) >= 7 and all(c[0] == "PASS" for c in passed_neg))
         check(f"{n}: no Lua error outside the classified rules", not r["errors"], r["errors"][0][:150] if r["errors"] else "")
 
     print("Reproducibility, from a new empty install each time:")
     def common(r):
         out = []
-        for c in r["checks"]:
+        for c in r["shared"]:
             if c[2].startswith("pose:"):
                 break
             out.append(c)
@@ -131,7 +143,7 @@ def main():
               w["done"] and w["done"].group(5) == "false" and not w["errors"], w["done"].group(0) if w["done"] else "no done line")
         check("wrong: exactly the doctored check failed", [x[2] for x in wrong_failed] == [wrong_name],
               ", ".join(x[2] for x in wrong_failed) or "nothing failed")
-        check("wrong: every other check passed", len(w["checks"]) == len(runs["craft"]["checks"]) and len(wrong_failed) == 1,
+        check("wrong: every other check passed", len(w["checks"]) == len(runs["craft"]["shared"]) and len(wrong_failed) == 1,
               f"{len(w['checks'])} checks, {len(wrong_failed)} failed")
 
     print("Screenshots (files only; whether they look right is for a person to judge):")
@@ -151,9 +163,9 @@ def main():
             check(f"{n}.png is readable", False, str(err))
 
     ok = all(results)
-    r = runs["craft"] if "craft" in runs else runs[shots[0]]
+    r = runs[audit] if audit in runs else runs[shots[0]]
     by_layer = {layer: sum(1 for x in r["checks"] if x[1] == layer) for layer in LAYERS}
-    print("Evidence from this run (one launch; the others repeat it, then end in another view):")
+    print("Evidence from this run (the one launch with the window audits; the others repeat the rest, then end in another view):")
     print(f"  Window opened by /tui workshop ... {'yes' if by_layer['init'] else 'NO'} ({by_layer['init']} init checks)")
     print(f"  Displayed text and state ......... {'yes' if by_layer['display'] else 'NO'} ({by_layer['display']} checks, read from the drawn frames)")
     print(f"  Control interaction .............. {'yes, HANDLER-LEVEL' if by_layer['click'] else 'NO'} ({by_layer['click']} checks): "

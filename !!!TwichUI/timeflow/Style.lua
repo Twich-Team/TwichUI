@@ -57,6 +57,7 @@ local function T(name, rail, now, glow, mote, particle, drift)
 end
 S.THEMES = {
     neutral = T("Quiet Forged", { .80, .62, .34 }, { 1, .90, .66 }, { 1, .80, .46 }, { .95, .82, .55 }, "mote", 0),
+    chronomancy = T("Chronomancy", { .86, .66, .39 }, { 1, .91, .70 }, { 1, .78, .43 }, { .96, .83, .54 }, "mote", 0),
     priest = T("Priest", { .94, .88, .70 }, { 1, .97, .86 }, { 1, .92, .64 }, { 1, .96, .82 }, "mote", 10),
     druid = T("Druid", { .56, .66, .30 }, { .84, 1, .58 }, { .46, .86, .44 }, { .60, .86, .34 }, "leaf", -12),
     mage = T("Mage", { .52, .50, .92 }, { .82, .88, 1 }, { .52, .60, 1 }, { .72, .60, 1 }, "mote", 6),
@@ -67,6 +68,7 @@ S.THEMES = {
     hunter = T("Hunter", { .54, .62, .38 }, { .90, .96, .70 }, { .66, .80, .40 }, { .70, .80, .44 }, "leaf", -6),
     shaman = T("Shaman", { .34, .60, .82 }, { .80, .96, 1 }, { .30, .74, .96 }, { .50, .88, 1 }, "mote", 10),
 }
+S.THEMES.painted = S.THEMES.chronomancy
 S.LANE_COLORS = { core = { .95, .76, .40 }, defensive = { .42, .66, .98 }, utility = { .62, .86, .46 } }
 
 -- setting "auto" follows the class, unless class artwork is off

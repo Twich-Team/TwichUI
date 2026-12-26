@@ -5,17 +5,32 @@ set -euo pipefail
 RUN="${SIMLAB_RUN:-$LAB/artifacts/reminders-$(date +%Y%m%d-%H%M%S)}"
 mkdir -p "$RUN"
 export SIMLAB_FORWARD="WOW_SIM_SOFTWARE_RENDER=1 WOW_SIM_NO_PARTY=1"
-if [ "$#" -eq 0 ]; then set -- editor editorTall catalog when nested drag dirty error narrow empty hover palette situation details actions menu scale wellfed conditions conditionsEditor conditionsPalette conditionsNarrow conditionsDrop conditionsDropHint appearance appearanceImage appearanceText appearanceLegacy picker pickerSearch pickerGame pickerGameApply pickerNarrow pickerEquipment pickerCharacter pickerRender glow; fi
+every="editor editorTall catalog when nested drag dirty error narrow empty hover palette situation details actions menu scale wellfed conditions conditionsEditor conditionsPalette conditionsNarrow conditionsDrop conditionsDropHint appearance appearanceImage appearanceText appearanceLegacy picker pickerSearch pickerGame pickerGameApply pickerNarrow pickerEquipment pickerCharacter pickerRender glow"
+if [ "$#" -eq 0 ]; then
+    simlab_views "editor catalog narrow conditions conditionsNarrow appearance picker pickerNarrow details dirty"
+    read -r -a views <<< "${SIMLAB_ONLY:-$every}"
+    set -- "${views[@]}"
+fi
+one() {  # view width height
+    local code=0
+    timeout 280 "$SIMLAB_DIR/sim.sh" --no-saved-vars --addons-path "$ROOT" --exec-lua "@$LAB/fixtures/reminders-$1.lua" \
+        screenshot --png -o "$RUN/$1.png" --width "$2" --height "$3" --dump-tree TwichUI \
+        > "$RUN/$1.stdout" 2> "$RUN/$1.stderr" || code=$?
+    echo "$code" > "$RUN/$1.code"
+}
+simlab_stage
 for view in "$@"; do
     { printf 'SIMLAB_PARAMS = { view = "%s" }\n' "$view"; cat "$SIMLAB_DIR/scenarios/lib.lua" "$SIMLAB_DIR/scenarios/reminders.lua"; } > "$LAB/fixtures/reminders-$view.lua"
-    simlab_stage
     width=1600; height=1200
     if [ "$view" = narrow ] || [ "$view" = conditionsNarrow ] || [ "$view" = pickerNarrow ]; then width=1280; height=800; fi
-    if [ "$view" = conditionAudit ]; then width=1600; height=1200; fi
-    timeout 280 "$SIMLAB_DIR/sim.sh" --no-saved-vars --addons-path "$ROOT" --exec-lua "@$LAB/fixtures/reminders-$view.lua" \
-        screenshot --png -o "$RUN/$view.png" --width "$width" --height "$height" --dump-tree TwichUI \
-        > "$RUN/$view.stdout" 2> "$RUN/$view.stderr"
+    simlab_pool one "$view" "$width" "$height"
 done
+simlab_drain
+failed=0
+for view in "$@"; do
+    [ "$(cat "$RUN/$view.code" 2>/dev/null || echo 1)" = 0 ] || { echo "FAIL $view: the simulator did not finish" >&2; failed=1; }
+done
+[ "$failed" = 0 ] || exit 1
 echo "artifacts: $RUN"
 simlab_disclose
 python3 -B - "$RUN" "$SIMLAB_DIR" "$@" <<'PY'

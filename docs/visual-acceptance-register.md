@@ -65,7 +65,7 @@ Owner approval is required for every row that is not `Approved`.
 | Action Bar Glows (`barGlows`, `barGlowsSpells`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Glows in combat |
 | Execute Range (`executeRange`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Threshold in combat |
 | Echoes of Faith (`echoesOfFaith`) | Standard | none | Built | Awaiting owner acceptance | None found in the native review of be5eeaec | Spell IDs not confirmed in game |
-| Auraweave (`auraweave`) | Canvas | none | Built (2.6) | Awaiting owner acceptance | Simulator renders only | Live bars, combat, target frame anchoring |
+| Auraweave (`auraweave`) | Tracking, Appearance (Canvas), Spells, Placement | none | Four-tab settings candidate | Awaiting owner acceptance | Simulator at 1920×1080 and 3440×1440. Nine review views exercised. | `/tuilab migration capture auraweave` then `/reload`. Verify spellbook drops, combat deferral and both unit-frame anchors in game. |
 
 ## Alerts
 

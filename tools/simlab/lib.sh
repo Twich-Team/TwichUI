@@ -130,6 +130,38 @@ simlab_stage() {
   _SIMLAB_STAGED_KEY="$stage_key"
 }
 
+# Launches side by side, one for each core up to four (a start is mostly one thread). Each running one has
+# its own home and settings folders (sim.sh, SIMLAB_SLOT). Stage the root once before the first: staging empties it.
+# SIMLAB_JOBS=1 runs one at a time; a runner already using two workers gets one here.
+simlab_pool() {  # command... (in the background, in a free slot)
+  if [ -z "${SIMLAB_JOBS:-}" ]; then
+    SIMLAB_JOBS="$(nproc)"
+    [ "$SIMLAB_JOBS" -le 4 ] || SIMLAB_JOBS=4
+    [ -z "${SIMLAB_WORKER:-}" ] || SIMLAB_JOBS=1
+  fi
+  local i
+  while :; do
+    for ((i = 0; i < SIMLAB_JOBS; i++)); do
+      if [ -z "${_SIMLAB_SLOTS[i]:-}" ] || ! kill -0 "${_SIMLAB_SLOTS[i]}" 2>/dev/null; then
+        ( export SIMLAB_SLOT="$i"; "$@" ) &
+        _SIMLAB_SLOTS[i]=$!
+        return 0
+      fi
+    done
+    wait -n || true
+  done
+}
+simlab_drain() { wait; _SIMLAB_SLOTS=(); }
+_SIMLAB_SLOTS=()
+
+# The slow suites run a short set of views unless SIMLAB_ALL=1 (every view; the release tier sets it) or SIMLAB_ONLY names some.
+simlab_views() {  # "short set"
+  if [ -z "${SIMLAB_ONLY:-}" ] && [ "${SIMLAB_ALL:-0}" != 1 ]; then
+    SIMLAB_ONLY="$1"
+    echo "simlab: the short set of views; SIMLAB_ALL=1 runs every one"
+  fi
+}
+
 simlab_disclose() {
   echo "Read this result with:"
   if [ "${SIMLAB_SHIM:-1}" = "1" ]; then

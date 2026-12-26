@@ -101,16 +101,43 @@ function M.CustomSpells(polarity)
     local out, letter = {}, polarity == "helpful" and "h" or "d"
     for _, entry in ipairs(C and C.CustomList(C.Get("customSpells")) or {}) do
         if entry.kind == letter or entry.kind == "a" then
-            out[#out + 1] = { ids = Ranks(entry.ids), theme = entry.theme, color = entry.color }
+            out[#out + 1] = { ids = Ranks(entry.ids), theme = entry.theme, color = entry.color, tinted = entry.tinted }
         end
     end
     return out
 end
 function M.CustomStyle(style, entry)
     local out = M.FamilyStyle(style, entry.theme)
+    out.materialTheme = "legacy" -- explicit spell art always takes precedence
     if entry.theme == "custom" then out.fillColor = entry.color end
+    local painted = R.AuraweaveConfig.PAINTED[entry.theme]
+    if painted then
+        out.painted = painted
+        out.paintTint = entry.tinted and entry.color or nil
+    elseif R.LivingInterface and R.LivingInterface.AURAS[entry.theme] then
+        out.pilotMaterial = entry.theme
+        out.pilotTint = entry.tinted and entry.color or nil
+    end
     return out
 end
+function M.BaseStyle(style, polarity)
+    local material = style.materialTheme
+    if not R.LivingInterface or style.painted or style.pilotMaterial or not material or material == "legacy"
+        or style.fillTexture ~= "auto" or style.preset == "minimal" then return style end
+    local C = R.AuraweaveConfig
+    if material == "auto" then
+        local family = style.palette
+        material = C.PAINTED["painted" .. (family or "")] and family or (polarity == "helpful" and "holy" or "shadow")
+    end
+    local colorKey = polarity == "helpful" and "helpfulColor" or "harmfulColor"
+    local tint
+    if style.palette == "custom" then tint = style.fillColor
+    elseif style[colorKey] ~= C.DEFAULTS[colorKey] then tint = style[colorKey] end
+    local resolved = M.FamilyStyle(style, style.palette)
+    resolved.painted, resolved.paintTint = material, tint
+    return resolved
+end
+
 function M.ForSpell(style, polarity, spellID)
     for _, entry in ipairs(M.CustomSpells(polarity)) do
         for _, id in ipairs(entry.ids) do

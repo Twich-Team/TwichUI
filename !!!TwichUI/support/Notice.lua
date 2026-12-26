@@ -46,7 +46,7 @@ R:On("PLAYER_LOGIN", function()
     local U = R.Unlock
     if not (U and U.Register) or U.Get("twichui.supportNotice") then return end
     U.Register({
-        id = "twichui.supportNotice", passing = true, name = "Error notice", category = "General", icon = "troubleshooting", page = "support",
+        id = "twichui.supportNotice", passing = true, name = "Error notice", category = "General", icon = "support", page = "support",
         enabled = function() return S.Get("notify") end,
         position = function() return Center() end,
         setPosition = function(x, y)

@@ -1,0 +1,2750 @@
+{
+  "version": "1.0.0",
+  "status": "Production artwork export; offline alpha/format proof; native qualification pending",
+  "install_root": "!!!TwichUI/media/living-interface-v2/",
+  "asset_count": 72,
+  "notes": [
+    "Additive package of new micro_* paths; no body/loop/detail/Timeflow replacements.",
+    "All new textures default normal BLEND with straight variable alpha; older assets retain existing semantics.",
+    "Neutral tint variants have identical alpha and geometry; shared assets are already neutral.",
+    "Bounds are exclusive right/bottom, from alpha >5; attach crest junction using anchorUV, preserve aspect ratio."
+  ],
+  "assets": [
+    {
+      "id": "auraweave/holy/micro_edge",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/holy/micro_edge.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Painted asymmetric material crest with tail to left; attach bright junction to accurate fill edge.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        0,
+        0,
+        450,
+        248
+      ],
+      "source_crop": "358x153+44+77",
+      "visible_bounds_px": [
+        26,
+        20,
+        234,
+        107
+      ],
+      "visible_bounds_uv": [
+        0.10156,
+        0.15625,
+        0.91406,
+        0.83594
+      ],
+      "anchorUV": [
+        0.7957,
+        0.5172
+      ],
+      "anchorNote": "Visual crest-junction estimate; qualify placement in native preview.",
+      "sha256": "2825167b135cd9b3f91861b6cda04060e239cd267651c1f8ded7570732cb9ecc"
+    },
+    {
+      "id": "auraweave/holy/micro_edge",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/holy/micro_edge_tint.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Painted asymmetric material crest with tail to left; attach bright junction to accurate fill edge.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        0,
+        0,
+        450,
+        248
+      ],
+      "source_crop": "358x153+44+77",
+      "visible_bounds_px": [
+        26,
+        20,
+        234,
+        107
+      ],
+      "visible_bounds_uv": [
+        0.10156,
+        0.15625,
+        0.91406,
+        0.83594
+      ],
+      "anchorUV": [
+        0.7957,
+        0.5172
+      ],
+      "anchorNote": "Visual crest-junction estimate; qualify placement in native preview.",
+      "sha256": "e5dcc7798f733f948d80df5828904bf9e91d73c7687f90887982b3cd7d40beed"
+    },
+    {
+      "id": "auraweave/holy/micro_mote_a",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/holy/micro_mote_a.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Independently pooled primary material particle; use sparse small eased motion.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        450,
+        0,
+        800,
+        248
+      ],
+      "source_crop": "180x176+507+53",
+      "visible_bounds_px": [
+        12,
+        12,
+        52,
+        51
+      ],
+      "visible_bounds_uv": [
+        0.1875,
+        0.1875,
+        0.8125,
+        0.79688
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "b71e317cf7a811c02be70740aa4a1f6cde99e281acaf2d5ba6751b9993f2a93e"
+    },
+    {
+      "id": "auraweave/holy/micro_mote_a",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/holy/micro_mote_a_tint.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Independently pooled primary material particle; use sparse small eased motion.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        450,
+        0,
+        800,
+        248
+      ],
+      "source_crop": "180x176+507+53",
+      "visible_bounds_px": [
+        12,
+        12,
+        52,
+        51
+      ],
+      "visible_bounds_uv": [
+        0.1875,
+        0.1875,
+        0.8125,
+        0.79688
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "a806f5cd94c8fb53fa0ca4f8f3ba88626d970847fda64aa9f1b158a80fa92fae"
+    },
+    {
+      "id": "auraweave/holy/micro_mote_b",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/holy/micro_mote_b.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Independently pooled secondary material particle; variation, not mandatory additional density.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        800,
+        0,
+        1120,
+        248
+      ],
+      "source_crop": "79x78+922+104",
+      "visible_bounds_px": [
+        13,
+        13,
+        50,
+        49
+      ],
+      "visible_bounds_uv": [
+        0.20312,
+        0.20312,
+        0.78125,
+        0.76562
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "4a30e813635d2f6dd1c1584117f2f0a98ecfbe6717f5e4c9e736227b7ae65cd5"
+    },
+    {
+      "id": "auraweave/holy/micro_mote_b",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/holy/micro_mote_b_tint.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Independently pooled secondary material particle; variation, not mandatory additional density.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        800,
+        0,
+        1120,
+        248
+      ],
+      "source_crop": "79x78+922+104",
+      "visible_bounds_px": [
+        13,
+        13,
+        50,
+        49
+      ],
+      "visible_bounds_uv": [
+        0.20312,
+        0.20312,
+        0.78125,
+        0.76562
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "d171b7f9bbf96cb2d1a6ee37aa7dca3c00217b35f6e02ce07552af73781ebb75"
+    },
+    {
+      "id": "auraweave/holy/micro_dissolve",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/holy/micro_dissolve.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Localized residual material wisp; event fade, not a second bar fill.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        1120,
+        0,
+        1585,
+        248
+      ],
+      "source_crop": "409x153+1150+63",
+      "visible_bounds_px": [
+        37,
+        31,
+        223,
+        97
+      ],
+      "visible_bounds_uv": [
+        0.14453,
+        0.24219,
+        0.87109,
+        0.75781
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "ad5fa14411513e208b9467694fb2e452481d9bdc4e9d267af1a2a3cf1a51cc5e"
+    },
+    {
+      "id": "auraweave/holy/micro_dissolve",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/holy/micro_dissolve_tint.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Localized residual material wisp; event fade, not a second bar fill.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        1120,
+        0,
+        1585,
+        248
+      ],
+      "source_crop": "409x153+1150+63",
+      "visible_bounds_px": [
+        37,
+        31,
+        223,
+        97
+      ],
+      "visible_bounds_uv": [
+        0.14453,
+        0.24219,
+        0.87109,
+        0.75781
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "e1cc0ef2e95ea2e0fa4ee1bf2c0250a3bfde1fdb3628ce6a9ba8f58235ea3930"
+    },
+    {
+      "id": "auraweave/shadow/micro_edge",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/shadow/micro_edge.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Painted asymmetric material crest with tail to left; attach bright junction to accurate fill edge.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        0,
+        248,
+        450,
+        496
+      ],
+      "source_crop": "405x157+27+297",
+      "visible_bounds_px": [
+        27,
+        25,
+        216,
+        98
+      ],
+      "visible_bounds_uv": [
+        0.10547,
+        0.19531,
+        0.84375,
+        0.76562
+      ],
+      "anchorUV": [
+        0.7517,
+        0.4896
+      ],
+      "anchorNote": "Visual crest-junction estimate; qualify placement in native preview.",
+      "sha256": "fd2d41c130c9a46327a6d1c0262d490f3f30ea949249161f7b505855c7252a18"
+    },
+    {
+      "id": "auraweave/shadow/micro_edge",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/shadow/micro_edge_tint.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Painted asymmetric material crest with tail to left; attach bright junction to accurate fill edge.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        0,
+        248,
+        450,
+        496
+      ],
+      "source_crop": "405x157+27+297",
+      "visible_bounds_px": [
+        27,
+        25,
+        216,
+        98
+      ],
+      "visible_bounds_uv": [
+        0.10547,
+        0.19531,
+        0.84375,
+        0.76562
+      ],
+      "anchorUV": [
+        0.7517,
+        0.4896
+      ],
+      "anchorNote": "Visual crest-junction estimate; qualify placement in native preview.",
+      "sha256": "9c5bfb3d150cdb0532f5b03f20620f80c24db912361905f966e6e46df841c5a4"
+    },
+    {
+      "id": "auraweave/shadow/micro_mote_a",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/shadow/micro_mote_a.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Independently pooled primary material particle; use sparse small eased motion.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        450,
+        248,
+        800,
+        496
+      ],
+      "source_crop": "100x97+547+327",
+      "visible_bounds_px": [
+        14,
+        13,
+        51,
+        50
+      ],
+      "visible_bounds_uv": [
+        0.21875,
+        0.20312,
+        0.79688,
+        0.78125
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "776bf667ef113964fcf02b14243d804f5fab4c7d7c2dcbebedd0545648ded7a0"
+    },
+    {
+      "id": "auraweave/shadow/micro_mote_a",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/shadow/micro_mote_a_tint.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Independently pooled primary material particle; use sparse small eased motion.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        450,
+        248,
+        800,
+        496
+      ],
+      "source_crop": "100x97+547+327",
+      "visible_bounds_px": [
+        14,
+        13,
+        51,
+        50
+      ],
+      "visible_bounds_uv": [
+        0.21875,
+        0.20312,
+        0.79688,
+        0.78125
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "b0c835e89846c961301210d73a37cbd7b0f9bbd0d61f03a28f02e3690fa9b735"
+    },
+    {
+      "id": "auraweave/shadow/micro_mote_b",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/shadow/micro_mote_b.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Independently pooled secondary material particle; variation, not mandatory additional density.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        800,
+        248,
+        1120,
+        496
+      ],
+      "source_crop": "127x113+904+309",
+      "visible_bounds_px": [
+        12,
+        14,
+        52,
+        49
+      ],
+      "visible_bounds_uv": [
+        0.1875,
+        0.21875,
+        0.8125,
+        0.76562
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "5a2535a488052a0f78e74a015c3ab1df4b002531251d3f6ee1c321dd3253c702"
+    },
+    {
+      "id": "auraweave/shadow/micro_mote_b",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/shadow/micro_mote_b_tint.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Independently pooled secondary material particle; variation, not mandatory additional density.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        800,
+        248,
+        1120,
+        496
+      ],
+      "source_crop": "127x113+904+309",
+      "visible_bounds_px": [
+        12,
+        14,
+        52,
+        49
+      ],
+      "visible_bounds_uv": [
+        0.1875,
+        0.21875,
+        0.8125,
+        0.76562
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "9ad12000025e6a84061e12975f68651186ef24f60bfdc7517d45a1f093b0b295"
+    },
+    {
+      "id": "auraweave/shadow/micro_dissolve",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/shadow/micro_dissolve.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Localized residual material wisp; event fade, not a second bar fill.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        1120,
+        248,
+        1585,
+        496
+      ],
+      "source_crop": "388x140+1167+291",
+      "visible_bounds_px": [
+        28,
+        32,
+        221,
+        94
+      ],
+      "visible_bounds_uv": [
+        0.10938,
+        0.25,
+        0.86328,
+        0.73438
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "808c02a7f4bd272f737b2b319087067f002272f04f4182a9aea1ba884616a591"
+    },
+    {
+      "id": "auraweave/shadow/micro_dissolve",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/shadow/micro_dissolve_tint.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Localized residual material wisp; event fade, not a second bar fill.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        1120,
+        248,
+        1585,
+        496
+      ],
+      "source_crop": "388x140+1167+291",
+      "visible_bounds_px": [
+        28,
+        32,
+        221,
+        94
+      ],
+      "visible_bounds_uv": [
+        0.10938,
+        0.25,
+        0.86328,
+        0.73438
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "53d7b0b78b64c9b6830c9d9c6d632f53e8ea8959948f44bb3e693fbe0dece727"
+    },
+    {
+      "id": "auraweave/fire/micro_edge",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/fire/micro_edge.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Painted asymmetric material crest with tail to left; attach bright junction to accurate fill edge.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        0,
+        496,
+        450,
+        744
+      ],
+      "source_crop": "362x155+45+537",
+      "visible_bounds_px": [
+        27,
+        22,
+        235,
+        106
+      ],
+      "visible_bounds_uv": [
+        0.10547,
+        0.17188,
+        0.91797,
+        0.82812
+      ],
+      "anchorUV": [
+        0.7997,
+        0.5169
+      ],
+      "anchorNote": "Visual crest-junction estimate; qualify placement in native preview.",
+      "sha256": "c44135cc04996ac295a05fa79d12d350b3e01a5bc2c25d53a0135ca5d3caae8c"
+    },
+    {
+      "id": "auraweave/fire/micro_edge",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/fire/micro_edge_tint.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Painted asymmetric material crest with tail to left; attach bright junction to accurate fill edge.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        0,
+        496,
+        450,
+        744
+      ],
+      "source_crop": "362x155+45+537",
+      "visible_bounds_px": [
+        27,
+        22,
+        235,
+        106
+      ],
+      "visible_bounds_uv": [
+        0.10547,
+        0.17188,
+        0.91797,
+        0.82812
+      ],
+      "anchorUV": [
+        0.7997,
+        0.5169
+      ],
+      "anchorNote": "Visual crest-junction estimate; qualify placement in native preview.",
+      "sha256": "ba23d6d8673df8da9bb27ad6a1269b3e9103f5f680dd9162f0ecf0d9b8d70df8"
+    },
+    {
+      "id": "auraweave/fire/micro_mote_a",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/fire/micro_mote_a.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Independently pooled primary material particle; use sparse small eased motion.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        450,
+        496,
+        800,
+        744
+      ],
+      "source_crop": "110x111+545+559",
+      "visible_bounds_px": [
+        13,
+        14,
+        51,
+        51
+      ],
+      "visible_bounds_uv": [
+        0.20312,
+        0.21875,
+        0.79688,
+        0.79688
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "232dd13088f98d7f8f7e8e7ef542701686e06080765072288eacdfffa2a75be6"
+    },
+    {
+      "id": "auraweave/fire/micro_mote_a",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/fire/micro_mote_a_tint.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Independently pooled primary material particle; use sparse small eased motion.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        450,
+        496,
+        800,
+        744
+      ],
+      "source_crop": "110x111+545+559",
+      "visible_bounds_px": [
+        13,
+        14,
+        51,
+        51
+      ],
+      "visible_bounds_uv": [
+        0.20312,
+        0.21875,
+        0.79688,
+        0.79688
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "e607a4a5cf4629931868be32cb12e6cd36fb0216a9a8373f86c517dc125f5679"
+    },
+    {
+      "id": "auraweave/fire/micro_mote_b",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/fire/micro_mote_b.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Independently pooled secondary material particle; variation, not mandatory additional density.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        800,
+        496,
+        1120,
+        744
+      ],
+      "source_crop": "81x78+918+575",
+      "visible_bounds_px": [
+        15,
+        16,
+        50,
+        49
+      ],
+      "visible_bounds_uv": [
+        0.23438,
+        0.25,
+        0.78125,
+        0.76562
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "afe4ee72e6c51a14765b32bcb59b3a6db21d6735d2cacf1128ad543201c4a87d"
+    },
+    {
+      "id": "auraweave/fire/micro_mote_b",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/fire/micro_mote_b_tint.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Independently pooled secondary material particle; variation, not mandatory additional density.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        800,
+        496,
+        1120,
+        744
+      ],
+      "source_crop": "81x78+918+575",
+      "visible_bounds_px": [
+        15,
+        16,
+        50,
+        49
+      ],
+      "visible_bounds_uv": [
+        0.23438,
+        0.25,
+        0.78125,
+        0.76562
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "786a76cd1726e77c2b3d20efd428bbc7c94479c270d13da9109985b7dcba4a0b"
+    },
+    {
+      "id": "auraweave/fire/micro_dissolve",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/fire/micro_dissolve.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Localized residual material wisp; event fade, not a second bar fill.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        1120,
+        496,
+        1585,
+        744
+      ],
+      "source_crop": "401x129+1162+545",
+      "visible_bounds_px": [
+        32,
+        38,
+        224,
+        92
+      ],
+      "visible_bounds_uv": [
+        0.125,
+        0.29688,
+        0.875,
+        0.71875
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "30315d0a4997d099f4a691866fcdba8691cb5c4e20d1161f03d943a91b85a65c"
+    },
+    {
+      "id": "auraweave/fire/micro_dissolve",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/fire/micro_dissolve_tint.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Localized residual material wisp; event fade, not a second bar fill.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        1120,
+        496,
+        1585,
+        744
+      ],
+      "source_crop": "401x129+1162+545",
+      "visible_bounds_px": [
+        32,
+        38,
+        224,
+        92
+      ],
+      "visible_bounds_uv": [
+        0.125,
+        0.29688,
+        0.875,
+        0.71875
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "043ccb535c4df260cba796a6fed01718b757895ffc3dafa323757562de92978a"
+    },
+    {
+      "id": "auraweave/frost/micro_edge",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/frost/micro_edge.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Painted asymmetric material crest with tail to left; attach bright junction to accurate fill edge.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        0,
+        744,
+        450,
+        992
+      ],
+      "source_crop": "349x177+57+753",
+      "visible_bounds_px": [
+        32,
+        17,
+        225,
+        107
+      ],
+      "visible_bounds_uv": [
+        0.125,
+        0.13281,
+        0.87891,
+        0.83594
+      ],
+      "anchorUV": [
+        0.7263,
+        0.6262
+      ],
+      "anchorNote": "Visual crest-junction estimate; qualify placement in native preview.",
+      "sha256": "1ac0022df848571e826ec1382a4438929c69a930edaa8d40fc5c39f348d52bb9"
+    },
+    {
+      "id": "auraweave/frost/micro_edge",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/frost/micro_edge_tint.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Painted asymmetric material crest with tail to left; attach bright junction to accurate fill edge.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        0,
+        744,
+        450,
+        992
+      ],
+      "source_crop": "349x177+57+753",
+      "visible_bounds_px": [
+        32,
+        17,
+        225,
+        107
+      ],
+      "visible_bounds_uv": [
+        0.125,
+        0.13281,
+        0.87891,
+        0.83594
+      ],
+      "anchorUV": [
+        0.7263,
+        0.6262
+      ],
+      "anchorNote": "Visual crest-junction estimate; qualify placement in native preview.",
+      "sha256": "43b02873a27a285c6a7b256b24e1b581c75e14e3f97efddf1fc7802c33665e7f"
+    },
+    {
+      "id": "auraweave/frost/micro_mote_a",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/frost/micro_mote_a.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Independently pooled primary material particle; use sparse small eased motion.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        450,
+        744,
+        800,
+        992
+      ],
+      "source_crop": "108x107+545+795",
+      "visible_bounds_px": [
+        13,
+        14,
+        51,
+        51
+      ],
+      "visible_bounds_uv": [
+        0.20312,
+        0.21875,
+        0.79688,
+        0.79688
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "385dbb7e7122f69597226f07ddebfd7490b7237e518d7986a55d04671bbf35e0"
+    },
+    {
+      "id": "auraweave/frost/micro_mote_a",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/frost/micro_mote_a_tint.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Independently pooled primary material particle; use sparse small eased motion.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        450,
+        744,
+        800,
+        992
+      ],
+      "source_crop": "108x107+545+795",
+      "visible_bounds_px": [
+        13,
+        14,
+        51,
+        51
+      ],
+      "visible_bounds_uv": [
+        0.20312,
+        0.21875,
+        0.79688,
+        0.79688
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "058251ce46e18c55aa204a4346be53458122d1611b6c0ba36c65cd81ff39583a"
+    },
+    {
+      "id": "auraweave/frost/micro_mote_b",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/frost/micro_mote_b.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Independently pooled secondary material particle; variation, not mandatory additional density.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        800,
+        744,
+        1120,
+        992
+      ],
+      "source_crop": "141x149+889+777",
+      "visible_bounds_px": [
+        12,
+        11,
+        51,
+        52
+      ],
+      "visible_bounds_uv": [
+        0.1875,
+        0.17188,
+        0.79688,
+        0.8125
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "8cc6eba7d0e598a58fde22f0d1f2e351e859cf30330077f1154960e7d726da5d"
+    },
+    {
+      "id": "auraweave/frost/micro_mote_b",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/frost/micro_mote_b_tint.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Independently pooled secondary material particle; variation, not mandatory additional density.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        800,
+        744,
+        1120,
+        992
+      ],
+      "source_crop": "141x149+889+777",
+      "visible_bounds_px": [
+        12,
+        11,
+        51,
+        52
+      ],
+      "visible_bounds_uv": [
+        0.1875,
+        0.17188,
+        0.79688,
+        0.8125
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "42a542379fd288ffb14b163743b11ee7b9b52cd0f278f01372bec5260a07fb8b"
+    },
+    {
+      "id": "auraweave/frost/micro_dissolve",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/frost/micro_dissolve.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Localized residual material wisp; event fade, not a second bar fill.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        1120,
+        744,
+        1585,
+        992
+      ],
+      "source_crop": "427x189+1132+767",
+      "visible_bounds_px": [
+        32,
+        25,
+        222,
+        87
+      ],
+      "visible_bounds_uv": [
+        0.125,
+        0.19531,
+        0.86719,
+        0.67969
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "15960e61d7756ab727c6c150ddee107b2861f20e6ebb31f3b2592792a51c5475"
+    },
+    {
+      "id": "auraweave/frost/micro_dissolve",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/frost/micro_dissolve_tint.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Localized residual material wisp; event fade, not a second bar fill.",
+      "source": "source/holy-shadow-fire-frost.png",
+      "source_cell": [
+        1120,
+        744,
+        1585,
+        992
+      ],
+      "source_crop": "427x189+1132+767",
+      "visible_bounds_px": [
+        32,
+        25,
+        222,
+        87
+      ],
+      "visible_bounds_uv": [
+        0.125,
+        0.19531,
+        0.86719,
+        0.67969
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "8b75dad16d7d6dcb48a31ae14bc503821dbc8a8de3c393d74a847bb90d48a476"
+    },
+    {
+      "id": "auraweave/nature/micro_edge",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/nature/micro_edge.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Painted asymmetric material crest with tail to left; attach bright junction to accurate fill edge.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        0,
+        0,
+        495,
+        248
+      ],
+      "source_crop": "418x167+41+57",
+      "visible_bounds_px": [
+        25,
+        24,
+        232,
+        101
+      ],
+      "visible_bounds_uv": [
+        0.09766,
+        0.1875,
+        0.90625,
+        0.78906
+      ],
+      "anchorUV": [
+        0.6968,
+        0.5232
+      ],
+      "anchorNote": "Visual crest-junction estimate; qualify placement in native preview.",
+      "sha256": "db1bbe527756fa9da60f134c8ccb83c165a51e96e6a45996e0d455061b2a8d4d"
+    },
+    {
+      "id": "auraweave/nature/micro_edge",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/nature/micro_edge_tint.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Painted asymmetric material crest with tail to left; attach bright junction to accurate fill edge.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        0,
+        0,
+        495,
+        248
+      ],
+      "source_crop": "418x167+41+57",
+      "visible_bounds_px": [
+        25,
+        24,
+        232,
+        101
+      ],
+      "visible_bounds_uv": [
+        0.09766,
+        0.1875,
+        0.90625,
+        0.78906
+      ],
+      "anchorUV": [
+        0.6968,
+        0.5232
+      ],
+      "anchorNote": "Visual crest-junction estimate; qualify placement in native preview.",
+      "sha256": "97c018b19883b918c6fac8a61a80da59a566249d7c7fa542f433a26743e27a9c"
+    },
+    {
+      "id": "auraweave/nature/micro_mote_a",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/nature/micro_mote_a.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Independently pooled primary material particle; use sparse small eased motion.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        495,
+        0,
+        800,
+        248
+      ],
+      "source_crop": "113x109+577+89",
+      "visible_bounds_px": [
+        15,
+        15,
+        50,
+        50
+      ],
+      "visible_bounds_uv": [
+        0.23438,
+        0.23438,
+        0.78125,
+        0.78125
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "ba72a5b1796c3c90de7b0d2b1593a0bf76f27067716e99ded086620865211381"
+    },
+    {
+      "id": "auraweave/nature/micro_mote_a",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/nature/micro_mote_a_tint.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Independently pooled primary material particle; use sparse small eased motion.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        495,
+        0,
+        800,
+        248
+      ],
+      "source_crop": "113x109+577+89",
+      "visible_bounds_px": [
+        15,
+        15,
+        50,
+        50
+      ],
+      "visible_bounds_uv": [
+        0.23438,
+        0.23438,
+        0.78125,
+        0.78125
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "7b8700ab8324258796e1d05849dba5079002cced45007bb11f260a1fe9cf2f70"
+    },
+    {
+      "id": "auraweave/nature/micro_mote_b",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/nature/micro_mote_b.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Independently pooled secondary material particle; variation, not mandatory additional density.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        800,
+        0,
+        1120,
+        248
+      ],
+      "source_crop": "114x112+871+90",
+      "visible_bounds_px": [
+        14,
+        13,
+        52,
+        50
+      ],
+      "visible_bounds_uv": [
+        0.21875,
+        0.20312,
+        0.8125,
+        0.78125
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "2570e8a02736c205f4892256bfb9a595e984d8c4f7c328c22d1017787fd480b2"
+    },
+    {
+      "id": "auraweave/nature/micro_mote_b",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/nature/micro_mote_b_tint.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Independently pooled secondary material particle; variation, not mandatory additional density.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        800,
+        0,
+        1120,
+        248
+      ],
+      "source_crop": "114x112+871+90",
+      "visible_bounds_px": [
+        14,
+        13,
+        52,
+        50
+      ],
+      "visible_bounds_uv": [
+        0.21875,
+        0.20312,
+        0.8125,
+        0.78125
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "df9e00802a02e490e98df091fc6351df0d9666aae6fa0c93b9db7cb100746f13"
+    },
+    {
+      "id": "auraweave/nature/micro_dissolve",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/nature/micro_dissolve.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Localized residual material wisp; event fade, not a second bar fill.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        1120,
+        0,
+        1585,
+        248
+      ],
+      "source_crop": "392x152+1132+67",
+      "visible_bounds_px": [
+        30,
+        30,
+        221,
+        99
+      ],
+      "visible_bounds_uv": [
+        0.11719,
+        0.23438,
+        0.86328,
+        0.77344
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "b26ae36aaf7c1b194c3bdbdb852e51dd8362ea28ae0c5615ade8af1f731a0b6c"
+    },
+    {
+      "id": "auraweave/nature/micro_dissolve",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/nature/micro_dissolve_tint.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Localized residual material wisp; event fade, not a second bar fill.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        1120,
+        0,
+        1585,
+        248
+      ],
+      "source_crop": "392x152+1132+67",
+      "visible_bounds_px": [
+        30,
+        30,
+        221,
+        99
+      ],
+      "visible_bounds_uv": [
+        0.11719,
+        0.23438,
+        0.86328,
+        0.77344
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "566967b68325f99a46c1b7b8e06f1f2540571c35e0283cbd8f1a417c69973b92"
+    },
+    {
+      "id": "auraweave/arcane/micro_edge",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/arcane/micro_edge.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Painted asymmetric material crest with tail to left; attach bright junction to accurate fill edge.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        0,
+        248,
+        495,
+        496
+      ],
+      "source_crop": "453x171+33+285",
+      "visible_bounds_px": [
+        29,
+        38,
+        233,
+        100
+      ],
+      "visible_bounds_uv": [
+        0.11328,
+        0.29688,
+        0.91016,
+        0.78125
+      ],
+      "anchorUV": [
+        0.754,
+        0.5175
+      ],
+      "anchorNote": "Visual crest-junction estimate; qualify placement in native preview.",
+      "sha256": "86d3a813d7442b53fff93b1eda3696f0d1fb95f20a33a91e7ceb661bd0d60567"
+    },
+    {
+      "id": "auraweave/arcane/micro_edge",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/arcane/micro_edge_tint.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Painted asymmetric material crest with tail to left; attach bright junction to accurate fill edge.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        0,
+        248,
+        495,
+        496
+      ],
+      "source_crop": "453x171+33+285",
+      "visible_bounds_px": [
+        29,
+        38,
+        233,
+        100
+      ],
+      "visible_bounds_uv": [
+        0.11328,
+        0.29688,
+        0.91016,
+        0.78125
+      ],
+      "anchorUV": [
+        0.754,
+        0.5175
+      ],
+      "anchorNote": "Visual crest-junction estimate; qualify placement in native preview.",
+      "sha256": "ad23a07a6ac9fb3c718ca7d1d31eab624c81ec72abae15df85de728597f78664"
+    },
+    {
+      "id": "auraweave/arcane/micro_mote_a",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/arcane/micro_mote_a.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Independently pooled primary material particle; use sparse small eased motion.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        495,
+        248,
+        800,
+        496
+      ],
+      "source_crop": "220x169+507+295",
+      "visible_bounds_px": [
+        23,
+        16,
+        52,
+        46
+      ],
+      "visible_bounds_uv": [
+        0.35938,
+        0.25,
+        0.8125,
+        0.71875
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "fe248b28a78dcaeb8b5f1c2925db0ed11dc38f1e8b18d73cddd1732bd5732d5f"
+    },
+    {
+      "id": "auraweave/arcane/micro_mote_a",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/arcane/micro_mote_a_tint.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Independently pooled primary material particle; use sparse small eased motion.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        495,
+        248,
+        800,
+        496
+      ],
+      "source_crop": "220x169+507+295",
+      "visible_bounds_px": [
+        23,
+        16,
+        52,
+        46
+      ],
+      "visible_bounds_uv": [
+        0.35938,
+        0.25,
+        0.8125,
+        0.71875
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "006df5ab7267a2c0738ed95e3f2a71bcf3565366cd39b3c115c8f514db049383"
+    },
+    {
+      "id": "auraweave/arcane/micro_mote_b",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/arcane/micro_mote_b.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Independently pooled secondary material particle; variation, not mandatory additional density.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        800,
+        248,
+        1120,
+        496
+      ],
+      "source_crop": "65x71+902+345",
+      "visible_bounds_px": [
+        17,
+        14,
+        49,
+        48
+      ],
+      "visible_bounds_uv": [
+        0.26562,
+        0.21875,
+        0.76562,
+        0.75
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "21e428e5e932d403e4cf9615cdf3b6eecd24aabddf4f4a2e768242c790af3bd7"
+    },
+    {
+      "id": "auraweave/arcane/micro_mote_b",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/arcane/micro_mote_b_tint.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Independently pooled secondary material particle; variation, not mandatory additional density.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        800,
+        248,
+        1120,
+        496
+      ],
+      "source_crop": "65x71+902+345",
+      "visible_bounds_px": [
+        17,
+        14,
+        49,
+        48
+      ],
+      "visible_bounds_uv": [
+        0.26562,
+        0.21875,
+        0.76562,
+        0.75
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "d8e9d1d963bf2200ae8f990aa1234f51098efe9fa26a6262cf1c15759e0fb7cf"
+    },
+    {
+      "id": "auraweave/arcane/micro_dissolve",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/arcane/micro_dissolve.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Localized residual material wisp; event fade, not a second bar fill.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        1120,
+        248,
+        1585,
+        496
+      ],
+      "source_crop": "416x188+1126+288",
+      "visible_bounds_px": [
+        30,
+        22,
+        233,
+        94
+      ],
+      "visible_bounds_uv": [
+        0.11719,
+        0.17188,
+        0.91016,
+        0.73438
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "addcb7ece2a9e93ec4943c12ef610a99e883315b8cd137100bca26dfa23a81f5"
+    },
+    {
+      "id": "auraweave/arcane/micro_dissolve",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/arcane/micro_dissolve_tint.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Localized residual material wisp; event fade, not a second bar fill.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        1120,
+        248,
+        1585,
+        496
+      ],
+      "source_crop": "416x188+1126+288",
+      "visible_bounds_px": [
+        30,
+        22,
+        233,
+        94
+      ],
+      "visible_bounds_uv": [
+        0.11719,
+        0.17188,
+        0.91016,
+        0.73438
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "ca72cf787fe9833535c441e02cf2e589aa95e7a1f633242f85b82dd55d320485"
+    },
+    {
+      "id": "auraweave/blood/micro_edge",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/blood/micro_edge.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Painted asymmetric material crest with tail to left; attach bright junction to accurate fill edge.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        0,
+        496,
+        495,
+        744
+      ],
+      "source_crop": "431x136+45+544",
+      "visible_bounds_px": [
+        30,
+        33,
+        235,
+        93
+      ],
+      "visible_bounds_uv": [
+        0.11719,
+        0.25781,
+        0.91797,
+        0.72656
+      ],
+      "anchorUV": [
+        0.769,
+        0.4961
+      ],
+      "anchorNote": "Visual crest-junction estimate; qualify placement in native preview.",
+      "sha256": "896303057bc1b85ade9e4d769ce6f2633bfbf81faf454a3b743e0909231dd598"
+    },
+    {
+      "id": "auraweave/blood/micro_edge",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/blood/micro_edge_tint.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Painted asymmetric material crest with tail to left; attach bright junction to accurate fill edge.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        0,
+        496,
+        495,
+        744
+      ],
+      "source_crop": "431x136+45+544",
+      "visible_bounds_px": [
+        30,
+        33,
+        235,
+        93
+      ],
+      "visible_bounds_uv": [
+        0.11719,
+        0.25781,
+        0.91797,
+        0.72656
+      ],
+      "anchorUV": [
+        0.769,
+        0.4961
+      ],
+      "anchorNote": "Visual crest-junction estimate; qualify placement in native preview.",
+      "sha256": "9cdfa0047016c28c93a6317748b3c7808714b9e0f4755b1af3ddc93d0347560a"
+    },
+    {
+      "id": "auraweave/blood/micro_mote_a",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/blood/micro_mote_a.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Independently pooled primary material particle; use sparse small eased motion.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        495,
+        496,
+        800,
+        744
+      ],
+      "source_crop": "99x101+596+565",
+      "visible_bounds_px": [
+        13,
+        13,
+        50,
+        51
+      ],
+      "visible_bounds_uv": [
+        0.20312,
+        0.20312,
+        0.78125,
+        0.79688
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "b6bc4d9e93945ed9de493a51d94b25c88d54e53243ea2675828bd6a2ac7366fc"
+    },
+    {
+      "id": "auraweave/blood/micro_mote_a",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/blood/micro_mote_a_tint.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Independently pooled primary material particle; use sparse small eased motion.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        495,
+        496,
+        800,
+        744
+      ],
+      "source_crop": "99x101+596+565",
+      "visible_bounds_px": [
+        13,
+        13,
+        50,
+        51
+      ],
+      "visible_bounds_uv": [
+        0.20312,
+        0.20312,
+        0.78125,
+        0.79688
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "4d72c6bcbb73b18c58feadde6ca70e473e4d1ce1b5fb8e306e22b5da08f30066"
+    },
+    {
+      "id": "auraweave/blood/micro_mote_b",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/blood/micro_mote_b.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Independently pooled secondary material particle; variation, not mandatory additional density.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        800,
+        496,
+        1120,
+        744
+      ],
+      "source_crop": "73x68+900+584",
+      "visible_bounds_px": [
+        14,
+        15,
+        50,
+        48
+      ],
+      "visible_bounds_uv": [
+        0.21875,
+        0.23438,
+        0.78125,
+        0.75
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "23116547313398e635b002db1fcf7a1d1d30104a54ba7cedb03529f3e1816320"
+    },
+    {
+      "id": "auraweave/blood/micro_mote_b",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/blood/micro_mote_b_tint.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Independently pooled secondary material particle; variation, not mandatory additional density.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        800,
+        496,
+        1120,
+        744
+      ],
+      "source_crop": "73x68+900+584",
+      "visible_bounds_px": [
+        14,
+        15,
+        50,
+        48
+      ],
+      "visible_bounds_uv": [
+        0.21875,
+        0.23438,
+        0.78125,
+        0.75
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "054b13ab23e4fd1d4f08357a5d53d8fa26cc58544eb4cd039aab60c41281c819"
+    },
+    {
+      "id": "auraweave/blood/micro_dissolve",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/blood/micro_dissolve.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Localized residual material wisp; event fade, not a second bar fill.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        1120,
+        496,
+        1585,
+        744
+      ],
+      "source_crop": "397x103+1128+557",
+      "visible_bounds_px": [
+        28,
+        42,
+        220,
+        86
+      ],
+      "visible_bounds_uv": [
+        0.10938,
+        0.32812,
+        0.85938,
+        0.67188
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "f8e97a51b607f3596537d90c8b0e7e4bc040798cd4bf4c5f73e006d6b8c3cea7"
+    },
+    {
+      "id": "auraweave/blood/micro_dissolve",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/blood/micro_dissolve_tint.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Localized residual material wisp; event fade, not a second bar fill.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        1120,
+        496,
+        1585,
+        744
+      ],
+      "source_crop": "397x103+1128+557",
+      "visible_bounds_px": [
+        28,
+        42,
+        220,
+        86
+      ],
+      "visible_bounds_uv": [
+        0.10938,
+        0.32812,
+        0.85938,
+        0.67188
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "62fc1f35d56d6e06522634fc45a2bacb129dde7f2d0beb8bc3e6fd7f01a14c96"
+    },
+    {
+      "id": "auraweave/poison/micro_edge",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/poison/micro_edge.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Painted asymmetric material crest with tail to left; attach bright junction to accurate fill edge.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        0,
+        744,
+        495,
+        992
+      ],
+      "source_crop": "387x163+65+781",
+      "visible_bounds_px": [
+        27,
+        24,
+        234,
+        103
+      ],
+      "visible_bounds_uv": [
+        0.10547,
+        0.1875,
+        0.91406,
+        0.80469
+      ],
+      "anchorUV": [
+        0.7114,
+        0.4842
+      ],
+      "anchorNote": "Visual crest-junction estimate; qualify placement in native preview.",
+      "sha256": "059e0398d54d81150f091ae8b113381dbcf2e6f4fb7c1c15296f8210d0120333"
+    },
+    {
+      "id": "auraweave/poison/micro_edge",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/poison/micro_edge_tint.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Painted asymmetric material crest with tail to left; attach bright junction to accurate fill edge.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        0,
+        744,
+        495,
+        992
+      ],
+      "source_crop": "387x163+65+781",
+      "visible_bounds_px": [
+        27,
+        24,
+        234,
+        103
+      ],
+      "visible_bounds_uv": [
+        0.10547,
+        0.1875,
+        0.91406,
+        0.80469
+      ],
+      "anchorUV": [
+        0.7114,
+        0.4842
+      ],
+      "anchorNote": "Visual crest-junction estimate; qualify placement in native preview.",
+      "sha256": "5d934bd5dd80d180a96aba41fd24479e6be71171f2abcfd0c5a83e0110bc77d3"
+    },
+    {
+      "id": "auraweave/poison/micro_mote_a",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/poison/micro_mote_a.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Independently pooled primary material particle; use sparse small eased motion.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        495,
+        744,
+        800,
+        992
+      ],
+      "source_crop": "128x122+581+794",
+      "visible_bounds_px": [
+        13,
+        13,
+        50,
+        51
+      ],
+      "visible_bounds_uv": [
+        0.20312,
+        0.20312,
+        0.78125,
+        0.79688
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "401d6790b8059b49a5701b3d775db40754776cbcdafc357704b8557b9379bb1f"
+    },
+    {
+      "id": "auraweave/poison/micro_mote_a",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/poison/micro_mote_a_tint.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Independently pooled primary material particle; use sparse small eased motion.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        495,
+        744,
+        800,
+        992
+      ],
+      "source_crop": "128x122+581+794",
+      "visible_bounds_px": [
+        13,
+        13,
+        50,
+        51
+      ],
+      "visible_bounds_uv": [
+        0.20312,
+        0.20312,
+        0.78125,
+        0.79688
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "f17b5af457c9a76e3ede4a4458c0ab7e7aae072ad18fd88341149c137063ccee"
+    },
+    {
+      "id": "auraweave/poison/micro_mote_b",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/poison/micro_mote_b.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Independently pooled secondary material particle; variation, not mandatory additional density.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        800,
+        744,
+        1120,
+        992
+      ],
+      "source_crop": "70x69+900+823",
+      "visible_bounds_px": [
+        15,
+        14,
+        50,
+        49
+      ],
+      "visible_bounds_uv": [
+        0.23438,
+        0.21875,
+        0.78125,
+        0.76562
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "6e089697f9480ff1d71f17993211dd07a252293a08ee140ff02d24e1fa3f3d67"
+    },
+    {
+      "id": "auraweave/poison/micro_mote_b",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/poison/micro_mote_b_tint.tga",
+      "width": 64,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Independently pooled secondary material particle; variation, not mandatory additional density.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        800,
+        744,
+        1120,
+        992
+      ],
+      "source_crop": "70x69+900+823",
+      "visible_bounds_px": [
+        15,
+        14,
+        50,
+        49
+      ],
+      "visible_bounds_uv": [
+        0.23438,
+        0.21875,
+        0.78125,
+        0.76562
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "1d477ee5d131388a1ced1776fc740f10320e084911501e3769428f8f8baea918"
+    },
+    {
+      "id": "auraweave/poison/micro_dissolve",
+      "variant": "native",
+      "path": "media/living-interface-v2/auraweave/poison/micro_dissolve.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": false,
+      "description": "Localized residual material wisp; event fade, not a second bar fill.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        1120,
+        744,
+        1585,
+        992
+      ],
+      "source_crop": "391x171+1136+759",
+      "visible_bounds_px": [
+        30,
+        24,
+        227,
+        103
+      ],
+      "visible_bounds_uv": [
+        0.11719,
+        0.1875,
+        0.88672,
+        0.80469
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "1c0402310b994380fb43c217c4bece82853757e82595f52c0afba65b16d0dbf0"
+    },
+    {
+      "id": "auraweave/poison/micro_dissolve",
+      "variant": "tint",
+      "path": "media/living-interface-v2/auraweave/poison/micro_dissolve_tint.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Localized residual material wisp; event fade, not a second bar fill.",
+      "source": "source/nature-arcane-blood-poison.png",
+      "source_cell": [
+        1120,
+        744,
+        1585,
+        992
+      ],
+      "source_crop": "391x171+1136+759",
+      "visible_bounds_px": [
+        30,
+        24,
+        227,
+        103
+      ],
+      "visible_bounds_uv": [
+        0.11719,
+        0.1875,
+        0.88672,
+        0.80469
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "4fba0a89cdcb8a0a1bc30796c38a8912c1ccfd69a43bc392a4db553962bc7ce7"
+    },
+    {
+      "id": "shared/micro_apply_sweep",
+      "variant": "neutral",
+      "path": "media/living-interface-v2/shared/micro_apply_sweep.tga",
+      "width": 256,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Shared neutral painted lifecycle/micro-light effect; tint with selected theme color and ease alpha.",
+      "source": "source/shared-neutral.png",
+      "source_cell": [
+        0,
+        0,
+        443,
+        443
+      ],
+      "source_crop": "407x110+26+176",
+      "visible_bounds_px": [
+        47,
+        15,
+        209,
+        51
+      ],
+      "visible_bounds_uv": [
+        0.18359,
+        0.23438,
+        0.81641,
+        0.79688
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "59fee523bd2f5139b23c1389879078757125e696c3bfed633b1eede11a450878"
+    },
+    {
+      "id": "shared/micro_refresh_wave",
+      "variant": "neutral",
+      "path": "media/living-interface-v2/shared/micro_refresh_wave.tga",
+      "width": 256,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Shared neutral painted lifecycle/micro-light effect; tint with selected theme color and ease alpha.",
+      "source": "source/shared-neutral.png",
+      "source_cell": [
+        443,
+        0,
+        887,
+        443
+      ],
+      "source_crop": "414x118+463+178",
+      "visible_bounds_px": [
+        52,
+        14,
+        207,
+        50
+      ],
+      "visible_bounds_uv": [
+        0.20312,
+        0.21875,
+        0.80859,
+        0.78125
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "8fc6252bf9a248e59ca4e541462c899dca324e8f166dfc9ebd1bbd7e35acf47e"
+    },
+    {
+      "id": "shared/micro_stack_flare",
+      "variant": "neutral",
+      "path": "media/living-interface-v2/shared/micro_stack_flare.tga",
+      "width": 128,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Shared neutral painted lifecycle/micro-light effect; tint with selected theme color and ease alpha.",
+      "source": "source/shared-neutral.png",
+      "source_cell": [
+        887,
+        0,
+        1330,
+        443
+      ],
+      "source_crop": "187x198+1014+136",
+      "visible_bounds_px": [
+        24,
+        21,
+        105,
+        105
+      ],
+      "visible_bounds_uv": [
+        0.1875,
+        0.16406,
+        0.82031,
+        0.82031
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "81540edd0568612f01c50893dc988cee0e7c7289f746dfde5e15317f636475bd"
+    },
+    {
+      "id": "shared/micro_particle_burst",
+      "variant": "neutral",
+      "path": "media/living-interface-v2/shared/micro_particle_burst.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Shared neutral painted lifecycle/micro-light effect; tint with selected theme color and ease alpha.",
+      "source": "source/shared-neutral.png",
+      "source_cell": [
+        1330,
+        0,
+        1774,
+        443
+      ],
+      "source_crop": "326x199+1390+112",
+      "visible_bounds_px": [
+        51,
+        21,
+        202,
+        110
+      ],
+      "visible_bounds_uv": [
+        0.19922,
+        0.16406,
+        0.78906,
+        0.85938
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "ca493c2af2c6277d3e6815a579151e575fffa1e8b3cacd7fa80ae1ab8c5883d0"
+    },
+    {
+      "id": "shared/micro_core_glow",
+      "variant": "neutral",
+      "path": "media/living-interface-v2/shared/micro_core_glow.tga",
+      "width": 128,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Shared neutral painted lifecycle/micro-light effect; tint with selected theme color and ease alpha.",
+      "source": "source/shared-neutral.png",
+      "source_cell": [
+        0,
+        443,
+        443,
+        887
+      ],
+      "source_crop": "303x316+74+513",
+      "visible_bounds_px": [
+        19,
+        19,
+        109,
+        109
+      ],
+      "visible_bounds_uv": [
+        0.14844,
+        0.14844,
+        0.85156,
+        0.85156
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "dcc1d871ee0ef8bd2e5ba49f437c7f2ce3e7dff256e144be657e34e489675923"
+    },
+    {
+      "id": "shared/micro_silk_filament",
+      "variant": "neutral",
+      "path": "media/living-interface-v2/shared/micro_silk_filament.tga",
+      "width": 256,
+      "height": 64,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Shared neutral painted lifecycle/micro-light effect; tint with selected theme color and ease alpha.",
+      "source": "source/shared-neutral.png",
+      "source_cell": [
+        443,
+        443,
+        887,
+        887
+      ],
+      "source_crop": "399x123+469+609",
+      "visible_bounds_px": [
+        57,
+        15,
+        198,
+        49
+      ],
+      "visible_bounds_uv": [
+        0.22266,
+        0.23438,
+        0.77344,
+        0.76562
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "ef8787c7d8d59198fcebc08167076e2e164142b60753dffc98176dca93298c72"
+    },
+    {
+      "id": "shared/micro_energy_ripple",
+      "variant": "neutral",
+      "path": "media/living-interface-v2/shared/micro_energy_ripple.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Shared neutral painted lifecycle/micro-light effect; tint with selected theme color and ease alpha.",
+      "source": "source/shared-neutral.png",
+      "source_cell": [
+        887,
+        443,
+        1330,
+        887
+      ],
+      "source_crop": "388x138+914+604",
+      "visible_bounds_px": [
+        22,
+        30,
+        235,
+        94
+      ],
+      "visible_bounds_uv": [
+        0.08594,
+        0.23438,
+        0.91797,
+        0.73438
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "74f321827d3f7c363d45a8db38c985a7b9511f173dcdf5f774efe52b7ec9db1a"
+    },
+    {
+      "id": "shared/micro_dust_cloud",
+      "variant": "neutral",
+      "path": "media/living-interface-v2/shared/micro_dust_cloud.tga",
+      "width": 256,
+      "height": 128,
+      "format": "TGA32 uncompressed BGRA top-left",
+      "blend": "BLEND",
+      "alpha": "straight/unassociated",
+      "tintable": true,
+      "description": "Shared neutral painted lifecycle/micro-light effect; tint with selected theme color and ease alpha.",
+      "source": "source/shared-neutral.png",
+      "source_cell": [
+        1330,
+        443,
+        1774,
+        887
+      ],
+      "source_crop": "394x253+1348+541",
+      "visible_bounds_px": [
+        56,
+        22,
+        196,
+        108
+      ],
+      "visible_bounds_uv": [
+        0.21875,
+        0.17188,
+        0.76562,
+        0.84375
+      ],
+      "anchorUV": [
+        0.5,
+        0.5
+      ],
+      "anchorNote": "Center pivot.",
+      "sha256": "3161d9a4ffce52ffd6fa1403be2c64010c10a05214ef3f98910737388d869ec5"
+    }
+  ]
+}

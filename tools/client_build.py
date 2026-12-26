@@ -3,7 +3,7 @@
 
   client_build.py --client forever|retail --out DIR [--repo DIR]
 
-forever  the repository's folders as they are: the release's six (tools/release.py) and TwichUI_DeveloperLab.
+forever  the repository's folders as they are: the release's six (tools/release.py), TwichUI_DeveloperLab and TwichUI_TestLab.
 retail   DEVELOPMENT ONLY. The files tools/retail/manifest.txt names, TOCs for interface 120107, the adapter in
          tools/retail/adapter and the art the included code names. Forever stays the only supported game.
 
@@ -22,8 +22,9 @@ import release  # noqa: E402  (the one list of released folders)
 REPO = Path(__file__).resolve().parent.parent
 CORE, SETTINGS = release.CORE, release.SETTINGS
 LAB = "TwichUI_DeveloperLab"
+STUDIO = "TwichUI_TestLab"   # holds the Design Studio (/tui dev design); development only, never released
 CLIENTS = ("forever", "retail")
-FOREVER_ADDONS = release.ADDONS + (LAB,)
+FOREVER_ADDONS = release.ADDONS + (LAB, STUDIO)
 RETAIL_INTERFACE = "120107"
 MANIFEST = "tools/retail/manifest.txt"
 ADAPTER = "tools/retail/adapter"

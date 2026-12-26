@@ -103,7 +103,7 @@ local function Decorate(e)
     e.countdown = countdown == nil or countdown
     -- nil: the countdown text follows the setting for all abilities
     e.outline, e.shadow = C.Rule(e.name, "outline"), C.Rule(e.name, "shadow")
-    e.sound = C.Rule(e.name, "sound") == true or e.ready == "sound"
+    e.sound = C.Rule(e.name, "sound")
 end
 
 -- Rebuilds K.all. rescan reads the spellbook and bars again (never in combat).

@@ -302,7 +302,9 @@ function C.MediaSelector(ctx, parent, width, kind, initial, changed, options)
     local function Stop()
         CancelSoundTicker()
         local stopped = true
-        if handle then
+        if options.stopSound then
+            stopped = options.stopSound(b)
+        elseif handle then
             local ok, result
             if CanStop() then ok, result = pcall(StopSound, handle) end
             stopped = ok == true and result ~= false
@@ -330,15 +332,17 @@ function C.MediaSelector(ctx, parent, width, kind, initial, changed, options)
         end
         local now = GetTime and GetTime() or 0
         if now - lastSound < .25 then return end
-        if now < untrackedSoundUntil then
+        if not options.playSound and now < untrackedSoundUntil then
             soundStatus = "Previous sound may still be playing; native stop unavailable"; SetPreview(); return
         end
-        if handle and not CanStop() then
+        if handle and not CanStop() and not options.stopSound then
             soundStatus = "Previous sound cannot be interrupted on this client"; SetPreview(); return
         end
         if not Stop() then soundStatus = "Previous sound cannot be interrupted on this client"; PaintRows(); SetPreview(); return end
         lastSound = now
-        local okay, played, soundHandle = pcall(PlaySoundFile, entry.path, "SFX")
+        local okay, played, soundHandle
+        if options.playSound then okay, played, soundHandle = pcall(options.playSound, entry.id, b)
+        else okay, played, soundHandle = pcall(PlaySoundFile, entry.path, "SFX") end
         if okay and played then
             handle = type(soundHandle) == "number" and not (issecretvalue and issecretvalue(soundHandle)) and soundHandle or nil
             audition = entry.id
@@ -348,7 +352,7 @@ function C.MediaSelector(ctx, parent, width, kind, initial, changed, options)
                 -- only a live controllable audition, and cancel immediately on hide.
                 soundTicker = C_Timer.NewTicker(.25, CheckSound)
             elseif not handle then
-                untrackedSoundUntil = now + 12
+                if not options.playSound then untrackedSoundUntil = now + 12 end
                 if C_Timer and C_Timer.NewTimer then
                     soundTicker = C_Timer.NewTimer(12, function()
                         soundTicker, audition = nil, nil

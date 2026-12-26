@@ -31,11 +31,13 @@ C.CHOICES = {
 local legacyDefaults = {}
 for key,value in pairs(C.DEFAULTS) do legacyDefaults[key]=value end
 C.LEGACY_DEFAULTS = legacyDefaults
+C.DEFAULTS.track, C.DEFAULTS.backgroundOpacity = "graphite", 63
 C.DEFAULTS.fontSize = 12 -- after the copy: 2.5's own default stays as it was
 C.COLORS, C.STRINGS = {}, {fontFamily=true,fillTexture=true}
 local additions = {
+    presentation="living",materialTheme="auto",boundaryStyle="living",edgePreset="living",crestSize=100,crestIntensity=100,edgeParticles=1,eventIntensity=75,dissolveOpacity=70,
     groupSpacing=4,fillOpacity=100,iconSize=0,iconGap=2,iconInset=7,borderThickness=1,
-    iconBorderThickness=1,motionIntensity=50,warningSeconds=3,
+    iconBorderThickness=1,motionIntensity=50,motionSpeed=100,effectOpacity=100,warningSeconds=3,
     iconBorder=false,fontShadow=true,edgeGlow=true,wisps=true,motes=true,
     assignmentFlash=true,endFlash=true,lowTimeColorEnabled=true,spellColors=true,
     backgroundColor="FFFFFFFF",fillColor="FFFFFFFF",helpfulColor="FF3CDB1C",harmfulColor="FFB11CF2",
@@ -46,10 +48,26 @@ local additions = {
 for key,value in pairs(additions) do C.DEFAULTS[key]=value end
 for _,key in ipairs({"backgroundColor","fillColor","helpfulColor","harmfulColor","borderColor",
     "iconBorderColor","fontColor","fontShadowColor","lowTimeColor"}) do C.COLORS[key]=true end
-local extraLimits={groupSpacing={0,24},fillOpacity={0,100},iconSize={0,48},iconGap={0,16},iconInset={0,20},
-    borderThickness={1,3},iconBorderThickness={1,3},motionIntensity={0,100},warningSeconds={0,10}}
+local extraLimits={
+    crestSize={65,130},crestIntensity={0,120},edgeParticles={0,2},eventIntensity={0,100},dissolveOpacity={0,100},
+    groupSpacing={0,24},fillOpacity={0,100},iconSize={0,48},iconGap={0,16},iconInset={0,20},
+    borderThickness={1,3},iconBorderThickness={1,3},motionIntensity={0,100},motionSpeed={25,200},effectOpacity={0,100},warningSeconds={0,10}}
 for key,range in pairs(extraLimits) do C.LIMITS[key]=range end
 C.LIMITS.height,C.LIMITS.fontSize,C.LIMITS.opacity={14,48},{6,32},{0,100}
+C.CHOICES.boundaryStyle={{"contained","Contained Energy"},{"living","Living Edge"},{"ethereal","Ethereal"}}
+C.CHOICES.edgePreset={{"restrained","Restrained"},{"living","Living"},{"ascendant","Ascendant"}}
+C.CHOICES.presentation=C.CHOICES.edgePreset
+C.CHOICES.materialTheme={{"legacy","Use fill texture"},{"auto","By spell and aura type"},
+    {"holy","Holy"},{"shadow","Shadow"},{"fire","Fire"},{"frost","Frost"},
+    {"nature","Nature"},{"arcane","Arcane"},{"blood","Blood"},{"poison","Poison"}}
+C.PRESENTATIONS={
+    restrained={materialTheme="auto",edgePreset="restrained",motion="subtle",wisps=false,motes=false,
+        edgeParticles=0,eventIntensity=50,dissolveOpacity=35},
+    living={materialTheme="auto",edgePreset="living",motion="enhanced",wisps=true,motes=true,
+        edgeParticles=1,eventIntensity=75,dissolveOpacity=70},
+    ascendant={materialTheme="auto",edgePreset="ascendant",motion="enhanced",wisps=true,motes=true,
+        edgeParticles=2,eventIntensity=92,dissolveOpacity=84},
+}
 C.CHOICES.motion={{"static","Static"},{"subtle","Subtle"},{"enhanced","Enhanced"}}
 C.CHOICES.palette[#C.CHOICES.palette+1]={"custom","Custom color"}
 C.CHOICES.fillDirection={{"normal","Drain toward left"},{"reverse","Drain toward right"}}
@@ -102,7 +120,19 @@ end
 C.DEFAULTS.customSpells="none"
 C.CUSTOM_LIMIT=8
 C.CUSTOM_THEMES={{"shadow","Shadow"},{"holy","Holy"},{"fire","Fire"},{"nature","Nature"},{"frost","Frost"},
-    {"arcane","Arcane"},{"physical","Physical"},{"custom","My color"}}
+    {"arcane","Arcane"},{"physical","Physical"},{"custom","My color"},
+    {"livingholy","Living Holy"},{"livingblood","Living Blood"},{"livingpoison","Living Poison"}}
+local PILOT = { livingholy = true, livingblood = true, livingpoison = true }
+function C.IsPilot(theme) return PILOT[theme] == true end
+
+-- Separate IDs keep the original inks and v0.1 overrides selectable.
+C.PAINTED = {}
+for _, name in ipairs({"Holy","Shadow","Fire","Frost","Nature","Arcane","Blood","Poison"}) do
+    local id = "painted" .. name:lower()
+    C.PAINTED[id] = name:lower()
+    C.CUSTOM_THEMES[#C.CUSTOM_THEMES+1] = {id,"Painted " .. name}
+end
+function C.CanTint(theme) return PILOT[theme] or C.PAINTED[theme] ~= nil end
 function C.CustomList(value)
     if value=="none" then return {} end
     if type(value)~="string" or #value>1200 then return nil end
@@ -110,6 +140,12 @@ function C.CustomList(value)
     for _,theme in ipairs(C.CUSTOM_THEMES) do themes[theme[1]]=true end
     for part in (value..";"):gmatch("(.-);") do
         local list,kind,theme,color=part:match("^([%d%.]+)/([hda])/(%a+)/(%x%x%x%x%x%x%x%x)$")
+        local tinted
+        if not list then
+            list,kind,theme,color=part:match("^([%d%.]+)/([hda])/(%a+)/(%x%x%x%x%x%x%x%x)/t$")
+            if not C.CanTint(theme) then return nil end
+            tinted = true
+        end
         if not list or not themes[theme] or #out>=C.CUSTOM_LIMIT then return nil end
         local ids={}
         for token in (list.."."):gmatch("(.-)%.") do
@@ -118,7 +154,7 @@ function C.CustomList(value)
             seen[id]=true
             ids[#ids+1]=id
         end
-        out[#out+1]={ids=ids,kind=kind,theme=theme,color=color}
+        out[#out+1]={ids=ids,kind=kind,theme=theme,color=color,tinted=tinted}
     end
     return out
 end
@@ -126,6 +162,7 @@ function C.SetCustomList(list)
     local parts={}
     for _,entry in ipairs(list) do
         parts[#parts+1]=table.concat(entry.ids,".").."/"..entry.kind.."/"..entry.theme.."/"..entry.color
+            .. (entry.tinted and "/t" or "")
     end
     return C.Set("customSpells",#parts>0 and table.concat(parts,";") or "none")
 end
@@ -197,7 +234,7 @@ local function Store(create)
     local saved = db.ui.auraweave
     if type(saved) ~= "table" then
         if not create then return nil end
-        saved = {version=C.VERSION}; db.ui.auraweave = saved
+        saved = {version=C.VERSION,presentation=C.DEFAULTS.presentation}; db.ui.auraweave = saved
     end
     return saved
 end
@@ -240,6 +277,11 @@ function C.Valid(key, value)
     if C.STRINGS[key] then return #value>0 and #value<=80 and value:match("%S")~=nil and not value:find("[%c=|]") end
     return C.ENUM[key] and C.ENUM[key][value] == true or false
 end
+function C.HasOverride(key,scope)
+    local saved=Store(false)
+    local group=saved and Compatible(saved.version) and Scoped(scope) and Group(saved,scope,false)
+    return group and C.Valid(key,group[key]) or false
+end
 function C.Get(key, scope)
     if not Scope(scope) then return nil end
     local saved, value = Store(false)
@@ -249,6 +291,14 @@ function C.Get(key, scope)
         if not C.Valid(key,value) then value = saved[key] end
     end
     if C.Valid(key,value) then return value end
+    if C.SCOPED[key] and saved and Compatible(saved.version) then
+        local group = Scoped(scope) and Group(saved,scope,false)
+        local preset = C.PRESENTATIONS[group and group.presentation or saved.presentation]
+        if preset and preset[key] ~= nil then return preset[key] end
+        -- Profiles saved before the appearance presets keep their old fill.
+        if key=="materialTheme" then return "legacy" end
+        if not preset and (key=="track" or key=="backgroundOpacity") then return legacyDefaults[key] end
+    end
     return C.DEFAULTS[key]
 end
 function C.Snapshot(scope)
@@ -263,7 +313,12 @@ function C.PlayerSnapshot(polarity)
     local group = saved and Compatible(saved.version) and Group(saved,"player",false)
     if group then
         for key in pairs(C.SCOPED) do
-            if C.Valid(key,group[key]) then out[key] = group[key] end
+            if C.Valid(key,group[key]) then
+                out[key] = group[key]
+            elseif group.presentation and not (C.Valid(key,saved[key]) or C.HasOverride(key,polarity)) then
+                local preset = C.PRESENTATIONS[group.presentation]
+                if preset and preset[key] ~= nil then out[key] = preset[key] end
+            end
         end
     end
     return out
@@ -278,7 +333,7 @@ end
 -- History captures only owned fields; unrelated/future keys are never traversed or erased.
 local function Capture()
     local saved, out = Store(false), {all={},helpful={},harmful={},player={}}
-    if not saved then return out end
+    if not saved then out.all.presentation=C.DEFAULTS.presentation; return out end
     for _, key in ipairs(keys) do
         if C.Valid(key,saved[key]) then out.all[key] = saved[key] end
         if C.SCOPED[key] then
@@ -314,7 +369,7 @@ function C.Set(key,value,scope)
     if C.SPELL_LISTS[key] and type(value)=="string" and value:match("^%s*$") then value="none" end
     scope = scope or "all"
     if not Scope(scope) or (Scoped(scope) and not C.SCOPED[key]) or not C.Valid(key,value) or not Writable() then return false end
-    if C.Get(key,scope) == value then return true end
+    if key ~= "presentation" and C.Get(key,scope) == value then return true end
     local before = Capture()
     local saved = Store(true)
     if not saved then return false end
@@ -323,6 +378,7 @@ function C.Set(key,value,scope)
     if Scoped(scope) then
         dest=Group(saved,scope,true)
     end
+    if dest[key] == value then return true end
     dest[key]=value
     if editDepth > 0 then editBefore=editBefore or before else Push(before) end
     C.Notify(key,scope)
@@ -352,6 +408,7 @@ local sections = {
     design = C.SCOPED,
     auras = {helpful=true,harmful=true,onlyMine=true,timedOnly=true,maxDuration=true,helpfulLimit=true,harmfulLimit=true,sort=true,descending=true,helpfulHiddenSpells=true,harmfulHiddenSpells=true,defaultsShown=true},
     position = {anchor=true,matchWidth=true,width=true,x=true,y=true,grow=true,scale=true},
+    playerPosition = {playerAnchor=true,playerMatchWidth=true,playerWidth=true,playerX=true,playerY=true,playerGrow=true,playerScale=true},
     player = {playerHelpful=true,playerHarmful=true,playerOnlyMine=true,playerTimedOnly=true,playerMaxDuration=true,
         playerHelpfulLimit=true,playerHarmfulLimit=true,playerAddedSpells=true,playerRemovedSpells=true,playerAnchor=true,playerMatchWidth=true,playerWidth=true,
         playerX=true,playerY=true,playerGrow=true,playerScale=true},
@@ -372,10 +429,27 @@ function C.Reset(section,scope)
             end
         end
     end
+    if scope=="all" and (section=="design" or section=="all") then saved.presentation=C.DEFAULTS.presentation end
     if editDepth>0 then editBefore=editBefore or before else Push(before) end
     C.Notify(nil,scope)
     return true
 end
+function C.InheritPresentation(scope)
+    scope=scope or "all"
+    if not Scope(scope) or not Writable() then return false end
+    local saved=Store(false)
+    local dest=saved and (scope=="all" and saved or Group(saved,scope,false))
+    if not dest then return true end
+    local before=Capture()
+    for _,preset in pairs(C.PRESENTATIONS) do
+        for key in pairs(preset) do dest[key]=nil end
+    end
+    if scope=="all" and not dest.presentation then dest.presentation=C.DEFAULTS.presentation end
+    Push(before)
+    C.Notify(nil,scope)
+    return true
+end
+
 local presets={
     living={preset="living",track="charcoal",fillTexture="auto",brightness=100,border=false,motion="enhanced",edgeGlow=true,wisps=true,motes=true},
     static={preset="static",track="charcoal",fillTexture="auto",brightness=100,border=false,motion="static",edgeGlow=true,wisps=true,motes=true},

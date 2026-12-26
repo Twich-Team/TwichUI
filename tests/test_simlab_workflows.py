@@ -24,7 +24,7 @@ sys.path.remove(str(SIMLAB))
 
 
 class WorkshopSelection(unittest.TestCase):
-    def sample(self, fail=False):
+    def sample(self, fail=False, audit=True):
         checks = [('PASS', layer, 'init ' + layer, 'true', 'true') for layer in verdict.LAYERS]
         checks += [('PASS', 'state', name, 'true', 'true') for name in [
             'REACH: the Add button is reachable at its hit point',
@@ -36,21 +36,23 @@ class WorkshopSelection(unittest.TestCase):
             checks[0] = ('FAIL', 'init', 'init init', 'true', 'false')
         count = len(checks)
         done = re.match(r'^(\d+) (\d+) (\d+) (\d+) (\w+) (\w+)$', f'1 1 {count - int(fail)} {int(fail)} false false')
-        return dict(checks=checks, steps=verdict.STEPS, done=done, errors=[], cls=dict(known={}, unknown=[], unexpected=[]))
+        steps = verdict.STEPS if audit else [s for s in verdict.STEPS if s not in verdict.AUDITS]
+        return dict(checks=checks, shared=checks, steps=steps, done=done, errors=[], cls=dict(known={}, unknown=[], unexpected=[]))
 
     def run_verdict(self, selected, fail=False):
         loaded = []
+        audit = 'craft' if not selected or 'craft' in selected else selected[0]
 
         def load(run, name):
             loaded.append(name)
             if name == 'wrong':
-                data = self.sample()
+                data = self.sample(audit=False)
                 checks = list(data['checks'])
                 checks[0] = ('FAIL', 'init', 'doctored', 'true', 'false')
                 data['checks'] = checks
                 data['done'] = re.match(r'^(\d+) (\d+) (\d+) (\d+) (\w+) (\w+)$', f'1 1 {len(checks)-1} 1 false false')
                 return data
-            return self.sample(fail=fail)
+            return self.sample(fail=fail, audit=name == audit)
 
         output = io.StringIO()
         with (mock.patch.object(sys, 'argv', ['verdict', '/unused', 'doctored', '1', *selected]),
@@ -68,6 +70,15 @@ class WorkshopSelection(unittest.TestCase):
         self.assertIn('FOCUSED ONLY; not complete regression coverage', output)
         self.assertIn('exactly the doctored check failed', output)
         self.assertNotIn('overview.png', output)
+
+    def test_one_launch_runs_the_window_audits(self):
+        with mock.patch.object(verdict, 'AUDITS', ()):
+            status, loaded, output = self.run_verdict(['design', 'craft'])
+        self.assertEqual(status, 0, output)
+        status, loaded, output = self.run_verdict(['design', 'craft'])
+        self.assertEqual(status, 0, output)
+        self.assertIn('craft: every step ran, in order', output)
+        self.assertEqual(output.count('the planted overlay was seen'), 1)
 
     def test_selected_failed_assertion_propagates(self):
         status, loaded, output = self.run_verdict(['design'], fail=True)

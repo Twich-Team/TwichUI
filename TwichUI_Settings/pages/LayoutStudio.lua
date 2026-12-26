@@ -16,7 +16,7 @@ K.Page({
 })
 
 K.Page({
-    key = "interfaceOwnership", icon = "diagCompare", name = "Interface ownership", order = 6, group = "interface",
+    key = "interfaceOwnership", icon = "interfaceOwnership", name = "Interface ownership", order = 6, group = "interface",
     description = "See which addon draws and places each interface piece, and choose where TwichUI offers a choice.",
     keywords = "ellesmere provider replace replacement owner position fallback suspend action bars unit frames nameplates",
     build = function()

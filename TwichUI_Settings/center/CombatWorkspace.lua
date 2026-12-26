@@ -30,6 +30,7 @@ function U.CombatWorkspace(w,spec)
     local fieldWidth=left-24
     local groupWidth=math.min(fieldWidth,spec.maxFieldWidth or (previewWidth>0 and fieldWidth or 840))
     local tabs,byRow,assigned,choices={},{},{},{}
+    local groupByRow={}
     local side -- the sample beside the tabs; a design canvas takes its room
     local active,strip,focused,focusClear
     local scroll,content=C.Scroll(ctx,w)
@@ -80,19 +81,27 @@ function U.CombatWorkspace(w,spec)
             local start=y
             group.title:SetShown(true); U.Place(group.title,tab.body,0,y,groupWidth)
             y=y+30
-            if group.description then
-                group.description:Show();U.Place(group.description,tab.body,0,y,groupWidth)
+            if group.description then group.description:SetShown(not group.closed) end
+            if group.description and not group.closed then
+                U.Place(group.description,tab.body,0,y,groupWidth)
                 y=y+math.max(18,group.description:GetStringHeight())+6
             end
-            U.Place(group.rule,tab.body,0,y,groupWidth,1);y=y+10
+            group.rule:SetShown(not group.closed)
+            if not group.closed then U.Place(group.rule,tab.body,0,y,groupWidth,1);y=y+10 end
             local show=false
             for _,cell in ipairs(group.fields) do
                 local visible=cell.row:Shown()
-                cell.frame:SetShown(visible)
-                if visible then U.Place(cell.frame,tab.body,0,y,groupWidth);y=y+cell.height+7;show=true end
+                cell.frame:SetShown(visible and not group.closed)
+                if visible then
+                    show=true
+                    if not group.closed then U.Place(cell.frame,tab.body,0,y,groupWidth);y=y+cell.height+7 end
+                end
             end
             if show then
-                if group.after then group.after:Show();U.Place(group.after,tab.body,0,y,groupWidth);y=y+group.after:GetHeight() end
+                if group.after then
+                    group.after:SetShown(not group.closed)
+                    if not group.closed then U.Place(group.after,tab.body,0,y,groupWidth);y=y+group.after:GetHeight() end
+                end
                 y=y+14
             else group.title:Hide();group.rule:Hide();if group.description then group.description:Hide() end;if group.after then group.after:Hide() end;y=start end
         end
@@ -145,13 +154,22 @@ function U.CombatWorkspace(w,spec)
         local label=(section.key=="general" or section.key=="display") and master and "Overview" or section.label
         tabs[section.key]=tab;choices[#choices+1]={value=section.key,label=label}
         for _,group in ipairs(section.groups or {}) do
-            local view={fields={},title=U.Section(tab.body,group.title,0,0,groupWidth),rule=C.Divider(ctx,tab.body)}
+            local view={fields={},closed=group.collapsed,rule=C.Divider(ctx,tab.body)}
+            if group.collapsed then
+                view.title=C.Disclosure(ctx,tab.body,groupWidth,group.title,false,function(open)
+                    view.closed=not open
+                    Layout()
+                end)
+            else
+                view.title=U.Section(tab.body,group.title,0,0,groupWidth)
+            end
             if group.description then view.description=U.Text(tab.body,group.description,"caption",0,0,groupWidth) end
             for _,entry in ipairs(Resolve(group.rows)) do
                 local field,h=U.Field(tab.body,entry.row.id,0,0,groupWidth,entry.options)
                 if field then
                     view.fields[#view.fields+1]={frame=field,height=h,row=entry.row}
                     byRow[entry.row.id]=section.key
+                    groupByRow[entry.row.id]=view
                     if entry.row.section and not byRow[entry.row.section.id] then
                         byRow[entry.row.section.id]=section.key;w.focus[entry.row.section.id]=field
                     end
@@ -195,6 +213,11 @@ function U.CombatWorkspace(w,spec)
             end
         end
         if key then
+            local group=groupByRow[id]
+            if group and group.closed then
+                group.closed=false
+                group.title:SetExpanded(true)
+            end
             Select(key)
             if w.OnPreviewSettingFocus then w:OnPreviewSettingFocus(id) end
         end
@@ -217,7 +240,7 @@ function U.CombatWorkspace(w,spec)
         focused=id;return true
     end
     local default=spec.defaultTab or choices[1].value
-    strip=C.Tabs(ctx,w,hasFull and width or left,choices,default,Select)
+    strip=C.Tabs(ctx,w,(hasFull and width or left)-(spec.tabInset or 0),choices,default,Select)
     U.Place(strip,w,0,0)
     local top=strip:GetHeight()+12
     for key,tab in pairs(tabs) do

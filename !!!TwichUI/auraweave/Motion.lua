@@ -46,7 +46,7 @@ function M.BindNative(button, regions, immutableStyle, polarity)
     if s.reducedMotion == true then result.reason = "reduced-motion"; return result end
     if mode ~= "subtle" and mode ~= "enhanced" then result.reason = "static"; return result end
     if intensity == 0 then result.reason = "zero-intensity"; return result end
-    if Number(s.opacity, 100, 0, 100) == 0 or Number(s.fillOpacity, 100, 0, 100) == 0 then
+    if Number(s.opacity, 100, 0, 100) == 0 or (Number(s.fillOpacity, 100, 0, 100) == 0 and (not s.painted or s.effectOpacity == 0)) then
         result.reason = "transparent"
         return result
     end
@@ -54,13 +54,29 @@ function M.BindNative(button, regions, immutableStyle, polarity)
     local ok, err = pcall(function()
         assert(Methods(button, "AddAuraShownAnimation"), "Native shown animation binder unavailable")
         local E = R.AuraweaveEffects
-        assert(E and regions and regions.fx, "Ink layers unavailable")
+        assert(E and regions and (E.Layers and E.Layers(regions) or regions.fx), "Ink layers unavailable")
         local groups = E.Animations(regions)
         for _, group in ipairs(groups.shown) do
             button:AddAuraShownAnimation(group)
+            if s.painted and regions.painted and regions.painted.style.loop==group then
+                local paint=regions.paint
+                regions.bar:SetStatusBarColor(paint.r,paint.g,paint.b,0)
+            end
             counts.groupsCreated, result.groups = counts.groupsCreated + 1, result.groups + 1
             counts.animationsCreated, result.animations = counts.animationsCreated + 1, result.animations + 1
             counts.shownGroups, result.shownGroups = counts.shownGroups + 1, result.shownGroups + 1
+        end
+        -- Only the native client can qualify these transitions. No synthetic
+        -- refresh, expiration clock or handler runs on an adopted button.
+        if groups.active and Methods(button,"AddPandemicRegion","AddPandemicActiveAnimation") then
+            for _,group in ipairs(groups.active) do
+                local bound, why = pcall(button.AddPandemicActiveAnimation,button,group)
+                if not bound then Fault("refresh window",why) end
+            end
+        end
+        if groups.leave and Methods(button,"AddPandemicLeaveAnimation") then
+            local bound, why = pcall(button.AddPandemicLeaveAnimation,button,groups.leave[1])
+            if not bound then Fault("window exit",why) end
         end
         if Methods(button, "AddAuraAssignedAnimation") then
             for _, group in ipairs(groups.assigned) do
@@ -71,17 +87,28 @@ function M.BindNative(button, regions, immutableStyle, polarity)
         end
     end)
     if ok then
-        result.mode, result.reason = mode, "native-shown-animation"
-        result.nativeShownAlpha = true
+        if result.shownGroups > 0 then
+            result.mode, result.reason = mode, "native-shown-animation"
+            result.nativeShownAlpha = true
+        else
+            result.reason = "decorative-motion-off"
+        end
     else
-        -- Unadopted groups are never played, so the bar stays as a still picture.
+        -- Restore the full still body if the client declined the flipbook.
+        if s.painted and regions and regions.painted and regions.painted.loop then
+            regions.painted.loop:Hide()
+            local paint=regions.paint
+            regions.bar:SetStatusBarColor(paint.r,paint.g,paint.b,paint.fillAlpha)
+        end
         counts.fallbacks = counts.fallbacks + 1
         result.sourceSupported, result.reason = false, "native-motion-unavailable"
         Fault("motion initialization", err)
     end
     -- The warm glow near the end: the game decides when (its refresh window) and shows the frame.
-    local warm = regions and regions.fx and regions.fx.warm
-    if warm and Methods(button, "AddPandemicRegion") then
+    local E = R.AuraweaveEffects
+    local layers = regions and (E and E.Layers and E.Layers(regions) or regions.fx)
+    local warm = layers and layers.warm
+    if warm and (not s.painted or layers.style.ending) and Methods(button, "AddPandemicRegion") then
         local bound, why = pcall(button.AddPandemicRegion, button, warm)
         if not bound then Fault("ending glow", why) end
     end

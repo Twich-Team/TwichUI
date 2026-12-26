@@ -531,16 +531,10 @@ function Position.ReportedFloor(sample, bindings)
     end
 end
 
-function Position.MapStatus(sample, liveFloor, reportedFloor, displayedFloor)
+-- The game gives addons no position inside dungeons, so the map says nothing about a missing one. Only a readable
+-- position on a different floor is worth a line.
+function Position.MapStatus(_, liveFloor)
     if liveFloor then return "You are on another floor" end
-    if reportedFloor then
-        return reportedFloor == displayedFloor and "Floor detected · No live position"
-            or "Minimap reports another floor · No live position"
-    end
-    if sample.restriction == "map" then
-        return sample.restrictionState == "active" and "No readable position on this map" or "Map position access unknown"
-    end
-    return "Live position unavailable"
 end
 
 function Position.FollowFloor(sample, bindings, prior, now)
@@ -610,4 +604,39 @@ function Position.AdvanceTransition(state, point, target, now)
         return nil, true
     end
     return state, false
+end
+
+-- /tui areas: while on, print each new name the game gives for where you are, so we learn which dungeon rooms it
+-- names. Nothing is saved; a reload ends it.
+local areaLog
+local function Readable(fn)
+    local value = Call(fn)
+    if issecretvalue and issecretvalue(value) then return "(hidden by the game)" end
+    return type(value) == "string" and value ~= "" and value or "-"
+end
+local function NoteArea()
+    local zone, sub, minimap = Readable(GetZoneText), Readable(GetSubZoneText), Readable(GetMinimapZoneText)
+    local line = ("zone: %s | room: %s | minimap: %s"):format(zone, sub, minimap)
+    if areaLog.seen[line] then return end
+    areaLog.seen[line] = true
+    local run = A.Runs and A.Runs.Current()
+    local kill = run and run.lastKill and run.kills[run.lastKill.key]
+    areaLog.lines[#areaLog.lines + 1] = line .. (kill and kill.name and (" (after " .. kill.name .. ")") or "")
+    R.Print("area %d, %s", #areaLog.lines, areaLog.lines[#areaLog.lines])
+end
+function Position.ToggleAreaLog()
+    if areaLog and areaLog.on then
+        areaLog.on = false
+        areaLog.frame:UnregisterAllEvents()
+        R.Print("area names, %d in the order met:", #areaLog.lines)
+        for index, line in ipairs(areaLog.lines) do R.Print("%d. %s", index, line) end
+        return false
+    end
+    local frame = areaLog and areaLog.frame or CreateFrame("Frame")
+    areaLog = { frame = frame, on = true, lines = {}, seen = {} }
+    frame:SetScript("OnEvent", NoteArea)
+    for _, event in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }) do frame:RegisterEvent(event) end
+    R.Print("recording area names. Walk the dungeon, then type /tui areas again for the list.")
+    NoteArea()
+    return true
 end

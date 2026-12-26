@@ -1382,7 +1382,7 @@ do
     "resurrection", "releaseSpirit", "declineDuels", "quickKeybind",
     "reminders", "reminderShow", "reminderWhen", "reminderPlacement", "reminderPreview", "reminderTest",
     "diagOverview", "diagTimeline", "diagMemory", "diagOperations", "diagEvents", "diagCompare", "diagErrors", "diagExport",
-    "auraweave", "timeflow" }
+    "auraweave", "timeflow", "actionBars", "radial", "livingForge", "interfaceOwnership", "support" }
   local function TgaSide(path)
     local stem = ROOT .. path:gsub("^Interface\\AddOns\\!!!TwichUI\\", ""):gsub("\\", "/"):gsub("%.tga$", "")
     local f = io.open(stem .. ".tga", "rb")
@@ -1430,7 +1430,7 @@ do
     assert(w == e.size and h == e.size / (e.aspect or 1), id .. "'s file is " .. tostring(w) .. " px, the registry says " .. e.size)
   end
   assert(center == 5 and navigation == 12 and cards == 18, "registered artwork used by V2.5 Settings Center")
-  assert(count == #SHEET and count == 50, "the original sheets, Auraweave and Timeflow: " .. count)
+  assert(count == #SHEET and count == 55, "the original sheets, Auraweave and the seventh sheet: " .. count)
   assert(own - loot == 12, "the feature paintings including Foresight, Fishing, Execute Range and Echoes of Faith: " .. (own - loot))
   assert(loot == 14, "Loot Rolls' own icons: " .. loot)
   assert(Icons.Path("home", 20):find("%-small$") and not Icons.Path("home", 40):find("%-small$"), "the 32 px file when drawn small")

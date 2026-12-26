@@ -10,6 +10,8 @@ Lab.Solo()
 R:SetEnabled("guildLocations", false)
 local pose = params.pose or "overview"
 local function Event(event, ...) A_Admin.FireEvent(event, ...); Lab.Settle(.15) end
+-- The Adventure Center is off by default; every pose but the one that checks it off needs it on from the start.
+if pose ~= "disabled" then R:SetEnabled("adventureCenter", true) end
 
 -- The populated fixture fires real encounter events. The simulator omits
 -- Blizzard's item overlay APIs used by its unrelated loot toast.
@@ -364,7 +366,7 @@ if pose == "navigation-restricted-floor" then
         Lab.Settle(1)
         Lab.Check("layout", "Dungeon Routes follows the public native floor ID", 235, pop.floor[1])
         Lab.Check("state", "floor metadata does not draw a player or heading", false, pop.player:IsShown())
-        Lab.Check("state", "Dungeon Routes explains the difference between floor and position", "Floor detected · No live position", pop.positionStatus:GetText())
+        Lab.Check("state", "Dungeon Routes says nothing about a missing position", "", pop.positionStatus:GetText() or "")
         nativeFloor = 236
         Event("ZONE_CHANGED_INDOORS")
         Lab.Settle(1)
@@ -1221,6 +1223,85 @@ if pose == "tank-assist-zulfarrak" or pose == "tank-assist-popout" then
         end
         A.Store.Set("routeMapOpacity", 75); A.Store.Set("routeMapScale", 1)
         route.ApplyAppearance()
+    end)
+    Lab.Finish(); return
+end
+
+if pose == "tank-assist-ragefire-popout" or pose == "tank-assist-compact" then
+    Lab.Step("open the standalone map over play", function()
+        local route = assert(A.Routing.ShowPopout(A.Content.Instance(389), 213))
+        W.Hide()
+        Lab.Settle(.3)
+        if pose == "tank-assist-ragefire-popout" then
+            Lab.Check("layout", "the step text leaves room for its scroll bar", true,
+                route.panel.noteScroll:GetRight() < route.panel.noteScroll.ScrollBar:GetRight())
+            return
+        end
+        local width = route:GetWidth()
+        route.collapse:Click()
+        Lab.Settle(.3)
+        Lab.Check("construct", "compact view keeps the step controls over the map", true,
+            route.compact and route.panel.next:IsVisible() and route.miniBossCard:IsVisible() and route.canvas:IsVisible())
+        Lab.Check("state", "compact view is smaller", true, route:GetWidth() < width)
+        route.panel.next:Click()
+        Lab.Check("state", "stepping works in compact view", 2, route.panel.step)
+        route.expand:Click()
+        Lab.Check("construct", "expanding restores the full window", true,
+            not route.compact and route:GetWidth() == width and route.gear:IsVisible() and route.panel.next:IsVisible())
+        route.collapse:Click()
+        Lab.Settle(.3)
+        Lab.Check("layout", "the resize grip sits above the map and its cards", true,
+            route.resize:IsVisible() and route.resize:GetFrameLevel() > route.miniSteps:GetFrameLevel()
+            and route.miniSteps:GetRight() <= route.resize:GetLeft())
+    end)
+    Lab.Finish(); return
+end
+
+if pose == "tank-assist-kills" then
+    Lab.Step("follow boss kills on the standalone map", function()
+        R:SetEnabled("adventureCenter", true)
+        A.Open("journal", { instance = 389, tab = "map" })
+        Lab.Settle(.15)
+        where.inside, where.short = true, true
+        Event("PLAYER_ENTERING_WORLD", false, false)
+        local inst = A.Content.Instance(389)
+        local route = assert(A.Routing.ShowPopout(inst, 213))
+        W.Hide()
+        Lab.Settle(.3)
+        Lab.Check("state", "no band before the first kill", nil, route.panel.stretch)
+        local run = assert(A.Runs.Current(), "no run")
+        local boss = A.Content.Boss(A.Runs.Content(run), "Oggleflint")
+        run.kills[boss.key] = { t = time() }
+        A.Tracker.Update({ kill = true })
+        Lab.Settle(.3)
+        Lab.Check("state", "the step moves to the killed boss", 3, route.panel.step)
+        Lab.Check("construct", "the stretch to the next boss is marked", true,
+            route.panel.stretch ~= nil and route.stretchText == "Roughly between Oggleflint and Taragaman the Hungerer")
+        route.panel.back:Click()
+        A.Tracker.Update({ kill = true })
+        Lab.Check("state", "a manual step holds until the next kill", 2, route.panel.step)
+        route.panel.next:Click()
+        local function BossIcon()
+            for _, marker in ipairs(route.panel.markers) do
+                local boss = marker:IsShown() and marker.point.boss and A.Content.BossByKey(route.inst, marker.point.boss)
+                if boss and boss.name == "Taragaman the Hungerer" then return marker end
+            end
+        end
+        local small = assert(BossIcon(), "no boss icon"):GetWidth()
+        route:Zoom(4)
+        Lab.Settle(.2)
+        Lab.Check("layout", "icons grow when zoomed in", true, BossIcon():GetWidth() > small * 1.4)
+        BossIcon():Click("RightButton")
+        Lab.Settle(.2)
+        Lab.Check("construct", "right-click keeps the step", 3, route.panel.step)
+        A.UI.CloseMenu()
+        route:ResetView()
+        route.panel.next:Click()
+        local from = route.panel.step
+        route.panel.play:Click()
+        Lab.Settle(4.4)
+        Lab.Check("state", "one press of Play walks one step", from + 1, route.panel.step)
+        Lab.Check("state", "and waits there", false, route.panel.playing and true or false)
     end)
     Lab.Finish(); return
 end
@@ -2844,6 +2925,16 @@ if pose == "tracker" or pose == "small-tracker" then
         Lab.Check("construct", "compact setting controls presentation height", pose == "small-tracker" and 54 or 137, frame:GetHeight())
         Lab.Check("construct", "compact and expanded both retain the portrait strip", true, frame.medals[1]:IsVisible())
         Lab.Settle(.5)
+    end)
+    Lab.Finish(); return
+end
+
+if pose == "tracker-look-compact" then
+    Lab.Step("show the compact bar with a route", function()
+        A.Store.Set("trackerCompact", true)
+        A.Tracker.Update({ settings = true })
+        Lab.Settle(.3)
+        Lab.Check("construct", "compact bar is shown", true, A.Tracker.IsShown())
     end)
     Lab.Finish(); return
 end

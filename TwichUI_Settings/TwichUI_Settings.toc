@@ -82,6 +82,7 @@ pages\TargetArt.lua
 pages\Auraweave.lua
 pages\Timeflow.lua
 pages\ActionBars.lua
+pages\LivingForge.lua
 pages\ClassPortrait.lua
 pages\ExecuteRange.lua
 pages\EchoesOfFaith.lua

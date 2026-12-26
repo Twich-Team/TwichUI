@@ -50,6 +50,41 @@ for _, group in ipairs({
     end
 end
 R.MediaFeedbackSounds = FEEDBACK
+
+-- Stable profile IDs, measured durations and baked levels from the Sonic Identity manifest.
+-- Keep one-shot ambience out of ordinary gameplay and interface-click selectors.
+local TIMEFLOW = {
+    ["timeflow.convergence.a01"] = { label = "Temporal Convergence · A01", duration = 0.83 },
+    ["timeflow.convergence.b01"] = { label = "Temporal Convergence · B01", duration = 0.845 },
+    ["timeflow.convergence.a02"] = { label = "Temporal Convergence · A02", duration = 0.87 },
+    ["timeflow.convergence.b02"] = { label = "Temporal Convergence · B02", duration = 0.855 },
+    ["timeflow.convergence.a03"] = { label = "Temporal Convergence · A03", duration = 0.905 },
+    ["timeflow.convergence.b03"] = { label = "Temporal Convergence · B03", duration = 0.995 },
+    ["timeflow.convergence.a04"] = { label = "Temporal Convergence · A04", duration = 0.92 },
+    ["timeflow.convergence.b04"] = { label = "Temporal Convergence · B04", duration = 0.885 },
+    ["timeflow.ascendant.01"] = { label = "Ascendant · 01", duration = 1.145 },
+    ["timeflow.ascendant.02"] = { label = "Ascendant · 02", duration = 1.06 },
+    ["timeflow.ascendant.03"] = { label = "Ascendant · 03", duration = 1.175 },
+    ["timeflow.ascendant.04"] = { label = "Ascendant · 04", duration = 1.165 },
+    ["timeflow.alignment.01"] = { label = "Temporal Alignment · 01", duration = 1.06 },
+    ["timeflow.alignment.02"] = { label = "Temporal Alignment · 02", duration = 1.08 },
+    ["timeflow.alignment.03"] = { label = "Temporal Alignment · 03", duration = 1.075 },
+    ["timeflow.alignment.04"] = { label = "Temporal Alignment · 04", duration = 1.075 },
+    ["timeflow.approaching_now.01"] = { label = "Approaching NOW · 01", duration = 0.8015 },
+    ["timeflow.approaching_now.02"] = { label = "Approaching NOW · 02", duration = 0.79 },
+    ["timeflow.approaching_now.03"] = { label = "Approaching NOW · 03", duration = 0.77 },
+    ["timeflow.approaching_now.04"] = { label = "Approaching NOW · 04", duration = 0.745 },
+    ["timeflow.conduit.01"] = { label = "Space-Time Conduit · 01", duration = 14.65, ambient = true },
+    ["timeflow.conduit.02"] = { label = "Space-Time Conduit · 02", duration = 14.65, ambient = true },
+    ["timeflow.conduit.03"] = { label = "Space-Time Conduit · 03", duration = 14.65, ambient = true },
+    ["timeflow.conduit.04"] = { label = "Space-Time Conduit · 04", duration = 14.65, ambient = true },
+}
+R.MediaTimeflowSounds = TIMEFLOW
+for id, spec in pairs(TIMEFLOW) do
+    local group, variant = id:match("^timeflow%.([%w_]+)%.(%w+)$")
+    local base = "timeflow\\" .. group .. "\\" .. group .. "_" .. variant
+    spec.normal, spec.quiet, spec.subtle = base .. ".ogg", base .. "_quiet.ogg", base .. "_subtle.ogg"
+end
 -- Border (edge) files: eight 32 px cells in a 256x32 image, the layout Blizzard's backdrop draws. Built from
 -- the paintings in assets/ by tools/make_border_texture.py. The name is ASCII like the rest of the
 -- UI's labels; it is also what a consumer stores in its own settings, so it must not change once released.
@@ -103,6 +138,9 @@ end
 -- What to hand PlaySoundFile for a sound name: TwichUI's own by its file (found without LibSharedMedia,
 -- and whether or not the module below registered them), then LibSharedMedia's list. nil when it isn't there.
 function R:ResolveSound(name, level)
+    if level == "off" then return end
+    local cue = TIMEFLOW[name]
+    if cue then return self:SoundPath(cue[level] or cue.normal) end
     local file = SOUNDS[name]
     if level == "soft" and FEEDBACK[name] then file = FEEDBACK[name].soft end
     if file then return R:SoundPath(file) end
@@ -116,6 +154,17 @@ end
 -- choices are not mixed into the gameplay-alert list.
 function R:SoundChoices(current, category)
     local list, seen = {}, {}
+    if category == "timeflow" or category == "conduit" then
+        for id, spec in pairs(TIMEFLOW) do
+            if (category == "conduit") == (spec.ambient == true) then
+                list[#list + 1], seen[id] = { id, spec.label }, true
+            end
+        end
+        table.sort(list, function(a,b) return a[2] < b[2] end)
+        if category == "conduit" then return list end
+        table.insert(list, 1, { "None", "Silent" })
+        seen.None = true
+    end
     local own = {}
     for name in pairs(SOUNDS) do
         if (category == "ui") == (FEEDBACK[name] ~= nil) then own[#own + 1] = name end

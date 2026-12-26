@@ -1,0 +1,1367 @@
+{
+  "version": "1.0.0",
+  "asset_count": 24,
+  "runtime_file_count": 72,
+  "status": "Offline mastered and encoded; native Forever playback and listening approval pending",
+  "install_root": "!!!TwichUI/media/sounds/timeflow/",
+  "proposed_path": "Map to the current central sound registry and actual addon folder; do not assume this path already exists.",
+  "volume_levels": [
+    {
+      "id": "off",
+      "label": "Off",
+      "gain_relative_db": null
+    },
+    {
+      "id": "subtle",
+      "label": "Subtle",
+      "gain_relative_db": -12
+    },
+    {
+      "id": "quiet",
+      "label": "Quiet",
+      "gain_relative_db": -6
+    },
+    {
+      "id": "normal",
+      "label": "Normal",
+      "gain_relative_db": 0
+    }
+  ],
+  "selection_defaults": {
+    "convergence": "timeflow.convergence.b02",
+    "ascendant": "timeflow.ascendant.04",
+    "alignment": "timeflow.alignment.02",
+    "approaching_now": "timeflow.approaching_now.04",
+    "conduit": "timeflow.conduit.01"
+  },
+  "event_defaults": {
+    "ordinary_ready": true,
+    "important_ready": true,
+    "batch_ready": true,
+    "approaching_now": false,
+    "ambient_conduit": false,
+    "level": "normal"
+  },
+  "assets": [
+    {
+      "id": "timeflow.convergence.a01",
+      "group": "convergence",
+      "variant": "a01",
+      "label": "Temporal Convergence \u00b7 A01",
+      "default": false,
+      "source_file": "Temporal Convergence/Premium_fantasy_game_#1-1798254808494.wav",
+      "source_sha256": "8a7769f5d6021964330a2c3ee04102104dbfce7d978df214cc7116f04b0a5c4c",
+      "master": "masters/convergence/convergence_a01.wav",
+      "master_sha256": "57af75b660ba211a49ad73ed6a6ff0bd3a0a7e25c2300bc2c0285503e09ea5fa",
+      "loop": false,
+      "duration_s": 0.83,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -25.46616140909569,
+        "peak_dbfs": -5.923596981486434,
+        "duration_s": 1.0
+      },
+      "edits": {
+        "highpass_hz": 55,
+        "low_shelf_db": -2.5,
+        "low_shelf_hz": 170,
+        "high_shelf_db": 0,
+        "high_shelf_hz": 5500,
+        "master_gain_db": -1.875,
+        "trim_start_s": 0.0,
+        "trim_end_s": 0.17,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -29.36,
+      "mastered_active_rms_dbfs": -27.26,
+      "mastered_peak_dbfs": -9.0,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/convergence/convergence_a01.ogg",
+          "gain_relative_db": 0,
+          "sha256": "a8d95c497e96b5df7c761ae462dd30db5228dfc43c56c5903c6cf0b7056b33a1",
+          "bytes": 22569
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/convergence/convergence_a01_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "55fe4622d7cd4dc2dab3b9bba86b01231f53ba19c36820e29c6ca4b5ee9e2589",
+          "bytes": 21796
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/convergence/convergence_a01_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "1ff2d44ae326c929f3e6ad074ee6b63d7805d92e2d07bee6db026bdb266b3071",
+          "bytes": 21091
+        }
+      }
+    },
+    {
+      "id": "timeflow.convergence.b01",
+      "group": "convergence",
+      "variant": "b01",
+      "label": "Temporal Convergence \u00b7 B01",
+      "default": false,
+      "source_file": "Temporal Convergence/Premium_fantasy_game_#1-1798254850508.wav",
+      "source_sha256": "1f0e9a44c7972fbd0bd8d92868492d45ae3795b05110e4b1d457cb2e85d1bcbd",
+      "master": "masters/convergence/convergence_b01.wav",
+      "master_sha256": "111ecc3dad8555e4e0bab6dd942a939a365d3892d55252267ac0b9582ff8523e",
+      "loop": false,
+      "duration_s": 0.845,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -33.77315871998849,
+        "peak_dbfs": -15.77282504869508,
+        "duration_s": 1.0
+      },
+      "edits": {
+        "highpass_hz": 55,
+        "low_shelf_db": -2.5,
+        "low_shelf_hz": 170,
+        "high_shelf_db": 0,
+        "high_shelf_hz": 5500,
+        "master_gain_db": 5.0,
+        "trim_start_s": 0.0,
+        "trim_end_s": 0.155,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -31.97,
+      "mastered_active_rms_dbfs": -29.71,
+      "mastered_peak_dbfs": -14.65,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/convergence/convergence_b01.ogg",
+          "gain_relative_db": 0,
+          "sha256": "bc99823bd954ca50c94eeb9fa3f7d61c6f47403197246e2e67d9b8e4abb5b5d9",
+          "bytes": 21842
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/convergence/convergence_b01_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "adc825804b920c3941143860eee6b8d107459fbbfe04a468271383763c1c0258",
+          "bytes": 21538
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/convergence/convergence_b01_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "3fce72921bb92102834c3aca3db6b13e2c89cf9c9379c819fe03920337fccad3",
+          "bytes": 21060
+        }
+      }
+    },
+    {
+      "id": "timeflow.convergence.a02",
+      "group": "convergence",
+      "variant": "a02",
+      "label": "Temporal Convergence \u00b7 A02",
+      "default": false,
+      "source_file": "Temporal Convergence/Premium_fantasy_game_#2-1798254841099.wav",
+      "source_sha256": "8b4d93c87c194ba09e0407650ae49c0a52c21b0d3bbf36fa205e1ff6589fde12",
+      "master": "masters/convergence/convergence_a02.wav",
+      "master_sha256": "dd053d2c0d30d49088bfd481eb33509e00b776860fb54c440deadb50ec94e2ed",
+      "loop": false,
+      "duration_s": 0.87,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -29.090349248714887,
+        "peak_dbfs": -9.617231624921871,
+        "duration_s": 1.0
+      },
+      "edits": {
+        "highpass_hz": 55,
+        "low_shelf_db": -2.5,
+        "low_shelf_hz": 170,
+        "high_shelf_db": 0,
+        "high_shelf_hz": 5500,
+        "master_gain_db": 0.063,
+        "trim_start_s": 0.0,
+        "trim_end_s": 0.13,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -28.43,
+      "mastered_active_rms_dbfs": -26.0,
+      "mastered_peak_dbfs": -9.57,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/convergence/convergence_a02.ogg",
+          "gain_relative_db": 0,
+          "sha256": "ae2a4e980c6b10832753c19cce145998c6ef872679e93336ce33d0cd19bc415f",
+          "bytes": 21329
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/convergence/convergence_a02_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "ae881dc589a2bd7a89140dc6f0f9f524288750c69239d5fbd7f018548f029d33",
+          "bytes": 20604
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/convergence/convergence_a02_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "7092b7e9993f3d94e9285e73d3e20dd057d25d19db8ba493777cdc2f03d3620f",
+          "bytes": 19876
+        }
+      }
+    },
+    {
+      "id": "timeflow.convergence.b02",
+      "group": "convergence",
+      "variant": "b02",
+      "label": "Temporal Convergence \u00b7 B02",
+      "default": true,
+      "source_file": "Temporal Convergence/Premium_fantasy_game_#2-1798254850508.wav",
+      "source_sha256": "1e2bc7ef9aa3a4707426a51f74e49d4657fdcd1ba3509c6c1583bde1f9472521",
+      "master": "masters/convergence/convergence_b02.wav",
+      "master_sha256": "c89fe29400666149e4315eac623a32a24fc100bf6b212bc8ddcc746e19a6e37d",
+      "loop": false,
+      "duration_s": 0.855,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -25.375036973719634,
+        "peak_dbfs": -8.097204493209379,
+        "duration_s": 1.0
+      },
+      "edits": {
+        "highpass_hz": 55,
+        "low_shelf_db": -2.5,
+        "low_shelf_hz": 170,
+        "high_shelf_db": 0,
+        "high_shelf_hz": 5500,
+        "master_gain_db": -0.65,
+        "trim_start_s": 0.0,
+        "trim_end_s": 0.145,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -28.76,
+      "mastered_active_rms_dbfs": -26.0,
+      "mastered_peak_dbfs": -11.51,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/convergence/convergence_b02.ogg",
+          "gain_relative_db": 0,
+          "sha256": "1494df23fb04ad7c5fd26d88d22f3dd24f194bab2dbbef2b650fedbaec9d09ee",
+          "bytes": 20284
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/convergence/convergence_b02_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "9e2e688b6a9d98cc6f399ee3dd839a5c07a175a82de3ce28c43156c86cdc514d",
+          "bytes": 19977
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/convergence/convergence_b02_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "a2f2ff7449c3271b22c7520c9bcf9d1710c7846158839e7837786b4a2eab72ce",
+          "bytes": 19617
+        }
+      }
+    },
+    {
+      "id": "timeflow.convergence.a03",
+      "group": "convergence",
+      "variant": "a03",
+      "label": "Temporal Convergence \u00b7 A03",
+      "default": false,
+      "source_file": "Temporal Convergence/Premium_fantasy_game_#3-1798254841099.wav",
+      "source_sha256": "0318531072e422a87b8174fc4d54b3d9cf0d62b4b8ba6effc6e7173391b1a087",
+      "master": "masters/convergence/convergence_a03.wav",
+      "master_sha256": "2a8824238f80eb56d87d743573c5713dcef39c5d90d171ec9c52de838fd28748",
+      "loop": false,
+      "duration_s": 0.905,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -36.19976311913351,
+        "peak_dbfs": -18.289540785459394,
+        "duration_s": 1.0
+      },
+      "edits": {
+        "highpass_hz": 55,
+        "low_shelf_db": -2.5,
+        "low_shelf_hz": 170,
+        "high_shelf_db": 0,
+        "high_shelf_hz": 5500,
+        "master_gain_db": 5.0,
+        "trim_start_s": 0.0,
+        "trim_end_s": 0.095,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -31.05,
+      "mastered_active_rms_dbfs": -29.49,
+      "mastered_peak_dbfs": -12.87,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/convergence/convergence_a03.ogg",
+          "gain_relative_db": 0,
+          "sha256": "ce75e8083f6fa687a42759cf87f4799e3b7d0ed3661af0087a55c286622ea4a2",
+          "bytes": 23584
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/convergence/convergence_a03_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "085399d1de16409a31bf523ef94d97526b563ad3df89414f450d9c3133ac7b93",
+          "bytes": 23067
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/convergence/convergence_a03_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "63cb85ec0ea0436742506be6d9175e92db0dbb20e5bb11f32123545c2965a415",
+          "bytes": 22468
+        }
+      }
+    },
+    {
+      "id": "timeflow.convergence.b03",
+      "group": "convergence",
+      "variant": "b03",
+      "label": "Temporal Convergence \u00b7 B03",
+      "default": false,
+      "source_file": "Temporal Convergence/Premium_fantasy_game_#3-1798254850509.wav",
+      "source_sha256": "932eda39aca3264cc8ec13550cece320fb987292ce6a16fd5d58b6a717ef7ca9",
+      "master": "masters/convergence/convergence_b03.wav",
+      "master_sha256": "fde9b27c2674b7e9ec09eae4fc1859a5480289008ba9ce7518882c1aa4366f2e",
+      "loop": false,
+      "duration_s": 0.995,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -37.20545933884385,
+        "peak_dbfs": -19.53501110834622,
+        "duration_s": 1.0
+      },
+      "edits": {
+        "highpass_hz": 55,
+        "low_shelf_db": -2.5,
+        "low_shelf_hz": 170,
+        "high_shelf_db": 0,
+        "high_shelf_hz": 5500,
+        "master_gain_db": 5.0,
+        "trim_start_s": 0.005,
+        "trim_end_s": 0.0,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -33.05,
+      "mastered_active_rms_dbfs": -30.6,
+      "mastered_peak_dbfs": -15.69,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/convergence/convergence_b03.ogg",
+          "gain_relative_db": 0,
+          "sha256": "cff3e3318f77aa631dd7da02e33345d48007b49b0b03ca932f4a2fe192249fd5",
+          "bytes": 25467
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/convergence/convergence_b03_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "3daa7949a3aacba5f4b790f05527a5f15021c81433fe59619a20a6adbcce9670",
+          "bytes": 24713
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/convergence/convergence_b03_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "f2bcfc9d07a4293d968977a37886f6fabb53acd9934f887ca4aa6da4f0c5d926",
+          "bytes": 24000
+        }
+      }
+    },
+    {
+      "id": "timeflow.convergence.a04",
+      "group": "convergence",
+      "variant": "a04",
+      "label": "Temporal Convergence \u00b7 A04",
+      "default": false,
+      "source_file": "Temporal Convergence/Premium_fantasy_game_#4-1798254841100.wav",
+      "source_sha256": "8a0a4b6bf76a34b8f7c37136dab31e07e3453a00778d3ac38eed18b8c48c6397",
+      "master": "masters/convergence/convergence_a04.wav",
+      "master_sha256": "136cf02659fba79018cfcf029c63e6703e64b049d2adfa1b6ad7fa7c94bece14",
+      "loop": false,
+      "duration_s": 0.92,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -30.67540312371377,
+        "peak_dbfs": -11.728798989315134,
+        "duration_s": 1.0
+      },
+      "edits": {
+        "highpass_hz": 55,
+        "low_shelf_db": -2.5,
+        "low_shelf_hz": 170,
+        "high_shelf_db": 0,
+        "high_shelf_hz": 5500,
+        "master_gain_db": 2.44,
+        "trim_start_s": 0.0,
+        "trim_end_s": 0.08,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -27.88,
+      "mastered_active_rms_dbfs": -26.0,
+      "mastered_peak_dbfs": -9.34,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/convergence/convergence_a04.ogg",
+          "gain_relative_db": 0,
+          "sha256": "ce687aab52a9843551b1a13aa058a6900a83e91f8feaa6c9ea1d976b6d668270",
+          "bytes": 24316
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/convergence/convergence_a04_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "5219edc7d921d6bff702c94b538d1abb7e800ece80262446314c12a439914e15",
+          "bytes": 23693
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/convergence/convergence_a04_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "b791f9885984c5ca8dbb4f71fe4b6081aa3a5c3494d244b867f51aabe20dbd9b",
+          "bytes": 22901
+        }
+      }
+    },
+    {
+      "id": "timeflow.convergence.b04",
+      "group": "convergence",
+      "variant": "b04",
+      "label": "Temporal Convergence \u00b7 B04",
+      "default": false,
+      "source_file": "Temporal Convergence/Premium_fantasy_game_#4-1798254850509.wav",
+      "source_sha256": "e343accd2e8d36c8261674347869dbca8b197978eb4868c77cfa297f2ce17fcd",
+      "master": "masters/convergence/convergence_b04.wav",
+      "master_sha256": "7aff390583015b5797e95cbbd5546e572e08baf9cd97429b935f19dbad0c9d6c",
+      "loop": false,
+      "duration_s": 0.885,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -26.189610476096703,
+        "peak_dbfs": -5.131466111751731,
+        "duration_s": 1.0
+      },
+      "edits": {
+        "highpass_hz": 55,
+        "low_shelf_db": -2.5,
+        "low_shelf_hz": 170,
+        "high_shelf_db": 0,
+        "high_shelf_hz": 5500,
+        "master_gain_db": -2.634,
+        "trim_start_s": 0.0,
+        "trim_end_s": 0.115,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -30.16,
+      "mastered_active_rms_dbfs": -27.8,
+      "mastered_peak_dbfs": -9.0,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/convergence/convergence_b04.ogg",
+          "gain_relative_db": 0,
+          "sha256": "9478c146503b8e9f3f39e4218035dd614d123742f8399a5fd9709ba8d2fbb828",
+          "bytes": 21741
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/convergence/convergence_b04_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "cd1c84c240bf374e41de8f782d32fcb59cae446f8ad7f77e079921d905d3804f",
+          "bytes": 21012
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/convergence/convergence_b04_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "12e67204726e2f76e25eebbb77b633553ee476c9f85c577f9a509b0daacbf72e",
+          "bytes": 20119
+        }
+      }
+    },
+    {
+      "id": "timeflow.ascendant.01",
+      "group": "ascendant",
+      "variant": "01",
+      "label": "Ascendant \u00b7 01",
+      "default": false,
+      "source_file": "Ascendant/An_elegant_fantasy_c_#1-1798254901171.wav",
+      "source_sha256": "efe98954a796c5623fa447352f1199b4196fe322de7bf4eddf5cc1d28719cfd3",
+      "master": "masters/ascendant/ascendant_01.wav",
+      "master_sha256": "446bb809dbdaba7e37ec805657eaf0a19df75d83f6ce7bb7f78dcbdb92c77043",
+      "loop": false,
+      "duration_s": 1.145,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -19.884995543568607,
+        "peak_dbfs": -2.178535720317376,
+        "duration_s": 1.48
+      },
+      "edits": {
+        "highpass_hz": 35,
+        "low_shelf_db": 0,
+        "low_shelf_hz": 170,
+        "high_shelf_db": 0,
+        "high_shelf_hz": 5500,
+        "master_gain_db": -7.899,
+        "trim_start_s": 0.0,
+        "trim_end_s": 0.335,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -26.75,
+      "mastered_active_rms_dbfs": -24.0,
+      "mastered_peak_dbfs": -10.2,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/ascendant/ascendant_01.ogg",
+          "gain_relative_db": 0,
+          "sha256": "83ff65e7a083d0d7da746932513ca1e5e96eace5eefbee0f8e8351758346b35a",
+          "bytes": 25495
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/ascendant/ascendant_01_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "42ae3143d255df4472c8b020120c4865781e5bb4fa09a93c818919ca84f49c98",
+          "bytes": 24413
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/ascendant/ascendant_01_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "ddae0c90f4b82f5ff49547d954eaf8891fc2264503af8c4af4f717b286441af9",
+          "bytes": 23031
+        }
+      }
+    },
+    {
+      "id": "timeflow.ascendant.02",
+      "group": "ascendant",
+      "variant": "02",
+      "label": "Ascendant \u00b7 02",
+      "default": false,
+      "source_file": "Ascendant/An_elegant_fantasy_c_#2-1798254901172.wav",
+      "source_sha256": "bc72424f8038985667d189e91f9b037bf6be9d84e152d8df67ed8e9396abb278",
+      "master": "masters/ascendant/ascendant_02.wav",
+      "master_sha256": "2025f3a6014029ebd683231d8087f542b088def3258034f3a3e87b54d1df2244",
+      "loop": false,
+      "duration_s": 1.06,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -21.707849766226403,
+        "peak_dbfs": -2.3675877000061845,
+        "duration_s": 1.48
+      },
+      "edits": {
+        "highpass_hz": 35,
+        "low_shelf_db": 0,
+        "low_shelf_hz": 170,
+        "high_shelf_db": 0,
+        "high_shelf_hz": 5500,
+        "master_gain_db": -6.172,
+        "trim_start_s": 0.0,
+        "trim_end_s": 0.42,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -26.53,
+      "mastered_active_rms_dbfs": -24.0,
+      "mastered_peak_dbfs": -8.44,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/ascendant/ascendant_02.ogg",
+          "gain_relative_db": 0,
+          "sha256": "1a4d1d5b57c1bb17982db89d117658ae103c3aa23b8a283cd242660e8d82999c",
+          "bytes": 26102
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/ascendant/ascendant_02_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "26f7284de52ea05b7e015399989d3ff1209ba790396cd52e66b354fa2068fbe5",
+          "bytes": 25071
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/ascendant/ascendant_02_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "d5c30c3c15cd43fffb8135ebd10237b7349be67c36d40c95c4bb347a5460b3d3",
+          "bytes": 23744
+        }
+      }
+    },
+    {
+      "id": "timeflow.ascendant.03",
+      "group": "ascendant",
+      "variant": "03",
+      "label": "Ascendant \u00b7 03",
+      "default": false,
+      "source_file": "Ascendant/An_elegant_fantasy_c_#3-1798254901172.wav",
+      "source_sha256": "1f71f3c824c4f7cf7afe10bc97adae5012673149827eceec06ddebc7df25a561",
+      "master": "masters/ascendant/ascendant_03.wav",
+      "master_sha256": "538a8d58fd76fdbbedac60b2bc1132795167317125d5c46b8ffca962a4f65b7c",
+      "loop": false,
+      "duration_s": 1.175,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -18.908340786836668,
+        "peak_dbfs": -1.6284847720694282,
+        "duration_s": 1.48
+      },
+      "edits": {
+        "highpass_hz": 35,
+        "low_shelf_db": 0,
+        "low_shelf_hz": 170,
+        "high_shelf_db": 0,
+        "high_shelf_hz": 5500,
+        "master_gain_db": -8.476,
+        "trim_start_s": 0.0,
+        "trim_end_s": 0.305,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -26.46,
+      "mastered_active_rms_dbfs": -24.0,
+      "mastered_peak_dbfs": -10.12,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/ascendant/ascendant_03.ogg",
+          "gain_relative_db": 0,
+          "sha256": "5eb1b03cb470b53e45410ac76659dfad418660e940cd197ac30e87096b952751",
+          "bytes": 27961
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/ascendant/ascendant_03_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "89ca8cb54a232e577886f15c7a8908b25332decb9fc6796fac73f73d3966cf06",
+          "bytes": 26471
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/ascendant/ascendant_03_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "6ff2ba40f54a86ff9b21340865ceff80e3b600e59b5f7587628a6bee010b40f0",
+          "bytes": 25211
+        }
+      }
+    },
+    {
+      "id": "timeflow.ascendant.04",
+      "group": "ascendant",
+      "variant": "04",
+      "label": "Ascendant \u00b7 04",
+      "default": true,
+      "source_file": "Ascendant/An_elegant_fantasy_c_#4-1798254901172.wav",
+      "source_sha256": "5bff1dde653ab571a051966669c46a5ec555091d2ed632e184969c12db00a9a5",
+      "master": "masters/ascendant/ascendant_04.wav",
+      "master_sha256": "76d7a3a5a27dcf6a48517c6f54f272e8cf4b6a0482e4097b020bab1ee45b23ab",
+      "loop": false,
+      "duration_s": 1.165,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -20.664041751781326,
+        "peak_dbfs": -3.719413931444567,
+        "duration_s": 1.48
+      },
+      "edits": {
+        "highpass_hz": 35,
+        "low_shelf_db": 0,
+        "low_shelf_hz": 170,
+        "high_shelf_db": 0,
+        "high_shelf_hz": 5500,
+        "master_gain_db": -7.348,
+        "trim_start_s": 0.0,
+        "trim_end_s": 0.315,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -27.08,
+      "mastered_active_rms_dbfs": -24.0,
+      "mastered_peak_dbfs": -11.09,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/ascendant/ascendant_04.ogg",
+          "gain_relative_db": 0,
+          "sha256": "8d292f050f769ef78a78b15e1e6b750dacf68ef97f3686924821b555c8b6e492",
+          "bytes": 24258
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/ascendant/ascendant_04_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "92a7067fc7934ad9eb287af9c38604b9c394d2e15d8a6ef804f14d4522b566e8",
+          "bytes": 22826
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/ascendant/ascendant_04_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "2ada2a34ccc4cfdecf3240add22babf1c2dc5d39ec02116ac5241bbad8cdc253",
+          "bytes": 21253
+        }
+      }
+    },
+    {
+      "id": "timeflow.alignment.01",
+      "group": "alignment",
+      "variant": "01",
+      "label": "Temporal Alignment \u00b7 01",
+      "default": false,
+      "source_file": "Temporal Alignment/Several_delicate_cel_#1-1798254944543.wav",
+      "source_sha256": "a7dd7d42f342c1cac6f6b978b35fb92433cfd4f67e380430d53b131564d7df3f",
+      "master": "masters/alignment/alignment_01.wav",
+      "master_sha256": "12da7b629a926c4d6aec575f59718f97bc130adc58bb410a0f158ff6c9786251",
+      "loop": false,
+      "duration_s": 1.06,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -22.957398547450474,
+        "peak_dbfs": -3.9732424671524424,
+        "duration_s": 1.2
+      },
+      "edits": {
+        "highpass_hz": 55,
+        "low_shelf_db": -2.5,
+        "low_shelf_hz": 170,
+        "high_shelf_db": 0,
+        "high_shelf_hz": 5500,
+        "master_gain_db": -2.168,
+        "trim_start_s": 0.0,
+        "trim_end_s": 0.14,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -28.71,
+      "mastered_active_rms_dbfs": -26.0,
+      "mastered_peak_dbfs": -9.96,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/alignment/alignment_01.ogg",
+          "gain_relative_db": 0,
+          "sha256": "263cf2709ed0c8f5b243131cfe35b716b65f09d7b85a557090407e7d1bb68a7d",
+          "bytes": 25435
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/alignment/alignment_01_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "1f2bb8a8b9e64cd9d3e44d0c8519dc77945d06b0de3963461d0f37468f274f6c",
+          "bytes": 24778
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/alignment/alignment_01_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "a177bdff74a65f335af93681d0cee6a97fcb630e932e6cca14c7106c4ca8d64f",
+          "bytes": 23787
+        }
+      }
+    },
+    {
+      "id": "timeflow.alignment.02",
+      "group": "alignment",
+      "variant": "02",
+      "label": "Temporal Alignment \u00b7 02",
+      "default": true,
+      "source_file": "Temporal Alignment/Several_delicate_cel_#2-1798254944543.wav",
+      "source_sha256": "ff082f4d344e63f6778d4f891be30f87f7abc1a426f016c556c02aa5441ef463",
+      "master": "masters/alignment/alignment_02.wav",
+      "master_sha256": "a93481694cbe3d4071eeefbff886330f357b12d597bf8b80ae9daffd475a1eae",
+      "loop": false,
+      "duration_s": 1.08,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -25.90359743098365,
+        "peak_dbfs": -8.044843302739658,
+        "duration_s": 1.2
+      },
+      "edits": {
+        "highpass_hz": 55,
+        "low_shelf_db": -2.5,
+        "low_shelf_hz": 170,
+        "high_shelf_db": 0,
+        "high_shelf_hz": 5500,
+        "master_gain_db": -0.194,
+        "trim_start_s": 0.0,
+        "trim_end_s": 0.12,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -27.87,
+      "mastered_active_rms_dbfs": -26.0,
+      "mastered_peak_dbfs": -9.48,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/alignment/alignment_02.ogg",
+          "gain_relative_db": 0,
+          "sha256": "3394f05f98d007f454029ba609d983ef8821fc4e91fffdf127f2509ea6594b73",
+          "bytes": 26147
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/alignment/alignment_02_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "fddd4f6c3b9dd96ce7e9677837ee71f7e7cc7b654f3fa0e9ecae48c86b88d57b",
+          "bytes": 25437
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/alignment/alignment_02_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "fea2c708cb90362691389925062168e8f717529bce215e348f37c0c852cc2d70",
+          "bytes": 24641
+        }
+      }
+    },
+    {
+      "id": "timeflow.alignment.03",
+      "group": "alignment",
+      "variant": "03",
+      "label": "Temporal Alignment \u00b7 03",
+      "default": false,
+      "source_file": "Temporal Alignment/Several_delicate_cel_#3-1798254944544.wav",
+      "source_sha256": "72b1120832f2e596a34c7cb11d7e0a158ca6fa8a08481c60090cd388387fd165",
+      "master": "masters/alignment/alignment_03.wav",
+      "master_sha256": "971185add310cc96d95d79e767501144ae953529af9af538faa023184de59f30",
+      "loop": false,
+      "duration_s": 1.075,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -25.56916025585823,
+        "peak_dbfs": -7.683684763593725,
+        "duration_s": 1.2
+      },
+      "edits": {
+        "highpass_hz": 55,
+        "low_shelf_db": -2.5,
+        "low_shelf_hz": 170,
+        "high_shelf_db": 0,
+        "high_shelf_hz": 5500,
+        "master_gain_db": -3.07,
+        "trim_start_s": 0.0,
+        "trim_end_s": 0.125,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -28.17,
+      "mastered_active_rms_dbfs": -26.0,
+      "mastered_peak_dbfs": -10.83,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/alignment/alignment_03.ogg",
+          "gain_relative_db": 0,
+          "sha256": "95c096c0dd169f54b46702d436daabb0b66d4d20f09785942d676a13fb948ff2",
+          "bytes": 27950
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/alignment/alignment_03_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "cf87dc4915af665d92b7ae0643a8f4ebdd80d2848f93afb2c481fac5b43f1504",
+          "bytes": 26933
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/alignment/alignment_03_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "0455f10fb9d9a82028cc30fc4fe6f9349de41ef3aa0738864df8ab2a1f5b5450",
+          "bytes": 26000
+        }
+      }
+    },
+    {
+      "id": "timeflow.alignment.04",
+      "group": "alignment",
+      "variant": "04",
+      "label": "Temporal Alignment \u00b7 04",
+      "default": false,
+      "source_file": "Temporal Alignment/Several_delicate_cel_#4-1798254944544.wav",
+      "source_sha256": "1f06110b9f20b940612a8234ad83cc596a0222de43fe7d5a341da7aafceac6d5",
+      "master": "masters/alignment/alignment_04.wav",
+      "master_sha256": "3e10c8119086fa5a1f7e6f8817812f0edc056fb428cd3e39fc293c2e4c93fc0a",
+      "loop": false,
+      "duration_s": 1.075,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -34.5174927696565,
+        "peak_dbfs": -15.249601398612675,
+        "duration_s": 1.2
+      },
+      "edits": {
+        "highpass_hz": 55,
+        "low_shelf_db": -2.5,
+        "low_shelf_hz": 170,
+        "high_shelf_db": 0,
+        "high_shelf_hz": 5500,
+        "master_gain_db": 5.0,
+        "trim_start_s": 0.005,
+        "trim_end_s": 0.12,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -29.05,
+      "mastered_active_rms_dbfs": -27.69,
+      "mastered_peak_dbfs": -10.28,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/alignment/alignment_04.ogg",
+          "gain_relative_db": 0,
+          "sha256": "425edba46d823612fe13fc613f6277d75bf8d504b3c63c85f551fbe13090b575",
+          "bytes": 27738
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/alignment/alignment_04_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "6760ec5d8caef64d32bbc7a719b79d1187e3d234bd98a126b751a57cb7622e4e",
+          "bytes": 26804
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/alignment/alignment_04_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "009346f15956e4cf4b519adddcdd5b8a556f91ed14fe9f94b44b91ecd04afb44",
+          "bytes": 25897
+        }
+      }
+    },
+    {
+      "id": "timeflow.approaching_now.01",
+      "group": "approaching_now",
+      "variant": "01",
+      "label": "Approaching NOW \u00b7 01",
+      "default": false,
+      "source_file": "Approaching NOW/A_quiet_anticipatory_#1-1798255001849.wav",
+      "source_sha256": "18cec6264083c03e8817991e54045b2eb402a1e1380106b4aaaa9252faa763fb",
+      "master": "masters/approaching_now/approaching_now_01.wav",
+      "master_sha256": "3935f53a067eab57b185a5d57e9a18832c508ae98b4becd4fa7a278866fc8778",
+      "loop": false,
+      "duration_s": 0.8015,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -36.18157722805926,
+        "peak_dbfs": -18.768358986673732,
+        "duration_s": 0.8065
+      },
+      "edits": {
+        "highpass_hz": 40,
+        "low_shelf_db": 0,
+        "low_shelf_hz": 170,
+        "high_shelf_db": -5,
+        "high_shelf_hz": 5500,
+        "master_gain_db": 4.325,
+        "trim_start_s": 0.005,
+        "trim_end_s": 0.0,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -35.29,
+      "mastered_active_rms_dbfs": -34.0,
+      "mastered_peak_dbfs": -17.65,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/approaching_now/approaching_now_01.ogg",
+          "gain_relative_db": 0,
+          "sha256": "8dbd5c0d65b1c01d583c088fad2f035d9d8bd0b43350ea63973e5b249b1e60e4",
+          "bytes": 21312
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/approaching_now/approaching_now_01_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "07799da60abd6e3119d7989b0e1f80e69743619cc5e788d058fa9afae3981617",
+          "bytes": 21012
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/approaching_now/approaching_now_01_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "e84992c66425189ae693218b537e19decb88fd736d4df8fca6b25c7edbc58814",
+          "bytes": 20526
+        }
+      }
+    },
+    {
+      "id": "timeflow.approaching_now.02",
+      "group": "approaching_now",
+      "variant": "02",
+      "label": "Approaching NOW \u00b7 02",
+      "default": false,
+      "source_file": "Approaching NOW/A_quiet_anticipatory_#2-1798255001850.wav",
+      "source_sha256": "5c0c7bd058567449b2290b0ce7846078f59a18a1856706bd45eb6988b7527cef",
+      "master": "masters/approaching_now/approaching_now_02.wav",
+      "master_sha256": "47ed3afb8955d424a88f747b02bfef1920592d5e4a959ba5ba77a54771c25e6e",
+      "loop": false,
+      "duration_s": 0.79,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -34.180040732813765,
+        "peak_dbfs": -15.522299495272772,
+        "duration_s": 0.8065
+      },
+      "edits": {
+        "highpass_hz": 40,
+        "low_shelf_db": 0,
+        "low_shelf_hz": 170,
+        "high_shelf_db": -5,
+        "high_shelf_hz": 5500,
+        "master_gain_db": 0.82,
+        "trim_start_s": 0.0,
+        "trim_end_s": 0.0165,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -36.51,
+      "mastered_active_rms_dbfs": -34.0,
+      "mastered_peak_dbfs": -17.58,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/approaching_now/approaching_now_02.ogg",
+          "gain_relative_db": 0,
+          "sha256": "256430494a23f854853257dd199bd97ac186fe8f4d59e9c11f77cac13acf4dc5",
+          "bytes": 20686
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/approaching_now/approaching_now_02_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "07f717f79b13aaa663c892ed568cf1901f4b6ca5faa58ea02d94bf2b031e580f",
+          "bytes": 20199
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/approaching_now/approaching_now_02_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "72267310c9754b32b6ef8ecc34d3a24290433509d40672e16ee05a0bcb17151f",
+          "bytes": 19763
+        }
+      }
+    },
+    {
+      "id": "timeflow.approaching_now.03",
+      "group": "approaching_now",
+      "variant": "03",
+      "label": "Approaching NOW \u00b7 03",
+      "default": false,
+      "source_file": "Approaching NOW/A_quiet_anticipatory_#3-1798255001850.wav",
+      "source_sha256": "2c43f1b7b4707f5581df68572a5023023f1e544760423072d640f6061f9b0f21",
+      "master": "masters/approaching_now/approaching_now_03.wav",
+      "master_sha256": "a734660a10aafe23ca0f7a88d74b1bd81f965d3e0aab61a04eeaa9f3282f93fd",
+      "loop": false,
+      "duration_s": 0.77,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -36.007744087261884,
+        "peak_dbfs": -17.69027631791053,
+        "duration_s": 0.8065
+      },
+      "edits": {
+        "highpass_hz": 40,
+        "low_shelf_db": 0,
+        "low_shelf_hz": 170,
+        "high_shelf_db": -5,
+        "high_shelf_hz": 5500,
+        "master_gain_db": 5.0,
+        "trim_start_s": 0.035,
+        "trim_end_s": 0.0015,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -35.33,
+      "mastered_active_rms_dbfs": -34.18,
+      "mastered_peak_dbfs": -17.11,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/approaching_now/approaching_now_03.ogg",
+          "gain_relative_db": 0,
+          "sha256": "851a89507f5b61ea762982330e9b3b1f748290493d23514f14c4545324665c32",
+          "bytes": 19793
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/approaching_now/approaching_now_03_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "005fef056fd4c14f46bc9dc2ad8319ae5a68e387a8514e4d8e7536ddd6153ffe",
+          "bytes": 19413
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/approaching_now/approaching_now_03_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "9396c7c139930394ad203e0996b032d67e6f87566edaff8852000cc3066de65c",
+          "bytes": 19007
+        }
+      }
+    },
+    {
+      "id": "timeflow.approaching_now.04",
+      "group": "approaching_now",
+      "variant": "04",
+      "label": "Approaching NOW \u00b7 04",
+      "default": true,
+      "source_file": "Approaching NOW/A_quiet_anticipatory_#4-1798255001850.wav",
+      "source_sha256": "5aa86a916181a3bd2558ae2078efeeff7ed23416ffcc876adba1b7ba47d8b4e0",
+      "master": "masters/approaching_now/approaching_now_04.wav",
+      "master_sha256": "582562497f03d9fb038c774356b30e3ea60cb5375738e37c0e28ca06584a56fe",
+      "loop": false,
+      "duration_s": 0.745,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -36.35594590770402,
+        "peak_dbfs": -17.50732407173195,
+        "duration_s": 0.8065
+      },
+      "edits": {
+        "highpass_hz": 40,
+        "low_shelf_db": 0,
+        "low_shelf_hz": 170,
+        "high_shelf_db": -5,
+        "high_shelf_hz": 5500,
+        "master_gain_db": 3.891,
+        "trim_start_s": 0.06,
+        "trim_end_s": 0.0015,
+        "fade_in_ms": 5.0,
+        "fade_out_ms": 25.0
+      },
+      "mastered_rms_dbfs": -35.46,
+      "mastered_active_rms_dbfs": -34.0,
+      "mastered_peak_dbfs": -17.1,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/approaching_now/approaching_now_04.ogg",
+          "gain_relative_db": 0,
+          "sha256": "edf8edbd92f17342723f6da603ed1877f8af80354b5f10a21b039ba48c5cde55",
+          "bytes": 17050
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/approaching_now/approaching_now_04_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "6fc39de037e847954d10f9be01a476e070c64d993e453f97875d2405392c428f",
+          "bytes": 16651
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/approaching_now/approaching_now_04_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "6962437789683c7339919a5ae31d0539665aa0198cea4340e47c79f061087837",
+          "bytes": 16313
+        }
+      }
+    },
+    {
+      "id": "timeflow.conduit.01",
+      "group": "conduit",
+      "variant": "01",
+      "label": "Space-Time Conduit \u00b7 01",
+      "default": true,
+      "source_file": "The Space-Time Conduit/Almost_imperceptible_#1-1798255044865.wav",
+      "source_sha256": "f4cb354595d22654ff154f33fd3919ea9f38767054250b10638ee9466e9b468e",
+      "master": "masters/conduit/conduit_01.wav",
+      "master_sha256": "937f0c719aa82239ab1a65bea522d23f0d5d4b34391f12fba896d6e270338c39",
+      "loop": true,
+      "duration_s": 14.65,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -33.64903451520409,
+        "peak_dbfs": -17.28925681152546,
+        "duration_s": 15.0
+      },
+      "edits": {
+        "highpass_hz": 35,
+        "low_shelf_db": 0,
+        "low_shelf_hz": 170,
+        "high_shelf_db": -1.5,
+        "high_shelf_hz": 5500,
+        "master_gain_db": -8.364,
+        "crossfade_ms": 350,
+        "original_seconds": 15.0,
+        "loop_seconds": 14.65,
+        "loop_blend": "equal-power tail-to-head; seamless sample-adjacent PCM wrap"
+      },
+      "mastered_rms_dbfs": -42.0,
+      "mastered_active_rms_dbfs": -42.0,
+      "mastered_peak_dbfs": -25.69,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/conduit/conduit_01.ogg",
+          "gain_relative_db": 0,
+          "sha256": "ab24aaa4a599dd8ba773d0f6c174cb26ac359630f74541b9f27c145c7f0368de",
+          "bytes": 243713
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/conduit/conduit_01_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "1fdb246dd6da8d1cef9e0efe2ef6c28daae424b1d6c4cecbf6013ac3ccba1e84",
+          "bytes": 230705
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/conduit/conduit_01_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "8deb348b2ac94a6dd41489efc125ae6941f81003bfd999286041c84c8192fc33",
+          "bytes": 204450
+        }
+      }
+    },
+    {
+      "id": "timeflow.conduit.02",
+      "group": "conduit",
+      "variant": "02",
+      "label": "Space-Time Conduit \u00b7 02",
+      "default": false,
+      "source_file": "The Space-Time Conduit/Almost_imperceptible_#2-1798255044866.wav",
+      "source_sha256": "cdd974d65e76b95543ef5a0d069f8693c840cfbd674dcb44e4f681b674eef251",
+      "master": "masters/conduit/conduit_02.wav",
+      "master_sha256": "816617b51134f74eaa1e4b1606a5041e5634594f030508da8e72a1b5fed6d8cc",
+      "loop": true,
+      "duration_s": 14.65,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -33.46204288258616,
+        "peak_dbfs": -14.056078374531982,
+        "duration_s": 15.0
+      },
+      "edits": {
+        "highpass_hz": 35,
+        "low_shelf_db": 0,
+        "low_shelf_hz": 170,
+        "high_shelf_db": -1.5,
+        "high_shelf_hz": 5500,
+        "master_gain_db": -8.903,
+        "crossfade_ms": 350,
+        "original_seconds": 15.0,
+        "loop_seconds": 14.65,
+        "loop_blend": "equal-power tail-to-head; seamless sample-adjacent PCM wrap"
+      },
+      "mastered_rms_dbfs": -42.35,
+      "mastered_active_rms_dbfs": -42.35,
+      "mastered_peak_dbfs": -23.0,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/conduit/conduit_02.ogg",
+          "gain_relative_db": 0,
+          "sha256": "698100401f8811a78294917105670ac7e448d6d7c37d1258069d9f27b798af59",
+          "bytes": 242363
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/conduit/conduit_02_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "25e1f41382915f4333d3e698b5dab4f16c2d9e8deb3f43c9e4770293ac6a8efa",
+          "bytes": 227261
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/conduit/conduit_02_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "9bbb8d782c545b2416912d5ecb4d6b5e0cb7e9ad16deab8072b404f58c836d20",
+          "bytes": 191528
+        }
+      }
+    },
+    {
+      "id": "timeflow.conduit.03",
+      "group": "conduit",
+      "variant": "03",
+      "label": "Space-Time Conduit \u00b7 03",
+      "default": false,
+      "source_file": "The Space-Time Conduit/Almost_imperceptible_#3-1798255044866.wav",
+      "source_sha256": "a92c6b496f17beed93f3bd5af7709d6412cfba44fb10c58d10c24c1a84420dc4",
+      "master": "masters/conduit/conduit_03.wav",
+      "master_sha256": "e57afb6fad1119fc7c5eaa94a98cb7dd0f1d6b6a7b8fb73dbdd36f90a08ab279",
+      "loop": true,
+      "duration_s": 14.65,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -38.41280151604592,
+        "peak_dbfs": -22.4691372540001,
+        "duration_s": 15.0
+      },
+      "edits": {
+        "highpass_hz": 35,
+        "low_shelf_db": 0,
+        "low_shelf_hz": 170,
+        "high_shelf_db": -1.5,
+        "high_shelf_hz": 5500,
+        "master_gain_db": -3.557,
+        "crossfade_ms": 350,
+        "original_seconds": 15.0,
+        "loop_seconds": 14.65,
+        "loop_blend": "equal-power tail-to-head; seamless sample-adjacent PCM wrap"
+      },
+      "mastered_rms_dbfs": -42.0,
+      "mastered_active_rms_dbfs": -42.0,
+      "mastered_peak_dbfs": -26.1,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/conduit/conduit_03.ogg",
+          "gain_relative_db": 0,
+          "sha256": "24890adf5d78c30028b713a8b67bf0f8d37c0feb227182f24f212e1e78ff9d39",
+          "bytes": 277203
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/conduit/conduit_03_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "782afc8ddf72e7daa6871ea5eefbdf3c008ee0d6e9651ce0b1642f68ae4c7bea",
+          "bytes": 264243
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/conduit/conduit_03_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "7c4c4f2028269a1d156232252f3eaec85c94a6e0d08448b089e85687807e3baa",
+          "bytes": 250650
+        }
+      }
+    },
+    {
+      "id": "timeflow.conduit.04",
+      "group": "conduit",
+      "variant": "04",
+      "label": "Space-Time Conduit \u00b7 04",
+      "default": false,
+      "source_file": "The Space-Time Conduit/Almost_imperceptible_#4-1798255044866.wav",
+      "source_sha256": "e1d4fb6715ccdbbb67b1a32de3b06c41f8d985d13d3b5797e7232576a85d374a",
+      "master": "masters/conduit/conduit_04.wav",
+      "master_sha256": "f6946842380655eb3834fbaa573af6f039b461a76e7993201a0cfcbd9907a51d",
+      "loop": true,
+      "duration_s": 14.65,
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_measurements": {
+        "rms_dbfs": -44.72323660250097,
+        "peak_dbfs": -26.033332712488274,
+        "duration_s": 15.0
+      },
+      "edits": {
+        "highpass_hz": 35,
+        "low_shelf_db": 0,
+        "low_shelf_hz": 170,
+        "high_shelf_db": -1.5,
+        "high_shelf_hz": 5500,
+        "master_gain_db": 3.427,
+        "crossfade_ms": 350,
+        "original_seconds": 15.0,
+        "loop_seconds": 14.65,
+        "loop_blend": "equal-power tail-to-head; seamless sample-adjacent PCM wrap"
+      },
+      "mastered_rms_dbfs": -42.0,
+      "mastered_active_rms_dbfs": -42.0,
+      "mastered_peak_dbfs": -23.26,
+      "runtime": {
+        "normal": {
+          "path": "media/sounds/timeflow/conduit/conduit_04.ogg",
+          "gain_relative_db": 0,
+          "sha256": "92ba9394667b987d9df271a194b10bfa1fd0c97d8e52a8211ff0c50713f64772",
+          "bytes": 297214
+        },
+        "quiet": {
+          "path": "media/sounds/timeflow/conduit/conduit_04_quiet.ogg",
+          "gain_relative_db": -6,
+          "sha256": "04b6d084c9df1bba9b8f6a60fb1a981756be5d3f079d6a2236e076976c771aa4",
+          "bytes": 287203
+        },
+        "subtle": {
+          "path": "media/sounds/timeflow/conduit/conduit_04_subtle.ogg",
+          "gain_relative_db": -12,
+          "sha256": "26b8116f3d173e5b1bdb7695c5cd816a472544e4db4215c10894e5de14ad8dc9",
+          "bytes": 276843
+        }
+      }
+    }
+  ]
+}

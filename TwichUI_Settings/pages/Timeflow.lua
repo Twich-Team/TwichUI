@@ -6,10 +6,17 @@ R.TimeflowSettings = Page
 
 local function C() return R.TimeflowConfig end
 local function Editable() return C().CanEdit() end
+function Page.CanPosition()
+    if (InCombatLockdown and InCombatLockdown()) or not Editable() then return false end
+    local u, id = R.Unlock, "twichui.timeflow"
+    local spec = u and u.Get(id)
+    return not spec or not (u.Owner(spec).locked or u.SavedAnchors()[id])
+end
 local function Id(key) return "timeflow" .. key:sub(1, 1):upper() .. key:sub(2) end
 Page.Id = Id
 
 local function StatusLabel()
+    if R.SettingsCenter and R.SettingsCenter.reviewPrivacy then return "Private preview" end
     if C() and not C().CanEdit() then return "Read-only: protected or newer profile" end
     local T = R.Timeflow
     if not R:Enabled("timeflow") then return "Off: preview still works" end
@@ -29,7 +36,7 @@ local function Row(object, key, label, kind, tip, heading)
     elseif kind == "color" then row = K.Swatch(setting, tip)
     else
         row = K.Dropdown(setting, function()
-            if key == "readySound" then return R:SoundChoices(setting:GetValue()) end
+            if kind == "sound" then return R:SoundChoices(setting:GetValue(), key == "ambientSound" and "conduit" or "timeflow") end
             if key == "font" or key == "tickFont" then
                 local out, lib = {}, LibStub and LibStub("LibSharedMedia-3.0", true)
                 if key == "tickFont" then out[1] = { "same", "Same as countdowns" } end
@@ -40,7 +47,12 @@ local function Row(object, key, label, kind, tip, heading)
         end, tip)
     end
     if not row then return end
+    if kind == "sound" then row.media = { kind = "sound", options = R.TimeflowFeedback.Selector(key) } end
     row:AddModifyPredicate(Editable)
+    if key == "x" or key == "y" then
+        row:AddModifyPredicate(Page.CanPosition)
+        row.why = "Leave combat and manage any existing anchor in Unlock & Layout."
+    end
     if object then
         Page.objects[row.id], Page.headings[row.id], Page.keys[row.id] = object, heading, key
     else
@@ -65,12 +77,20 @@ local function Build()
     local status = K.Status("Timeline", StatusLabel)
     Page.master, Page.statusRow = master.id, status.id
 
+    section = "presentation"
+    Page.usePreset = Button("Use preset tuning","Use preset","Clear custom theme and motion tuning to use your selected presentation.",function()
+        R.Interact.Confirm("TWICHUI_TIMEFLOW_USE_PRESET","Use the selected preset's theme and motion settings?",function()
+            C().InheritPresentation()
+            R.SettingsCenter.Refresh()
+        end,{accept="Use preset"})
+    end).id
     -- Design canvas: the whole display, then the parts
     local preset = K.Proxy(Id("preset"), K.STRING, "Display preset", C().DEFAULTS.preset,
         function() return C().Get("preset") end, function(v) C().ApplyPreset(v) end)
     local presetRow = K.Dropdown(preset, function() return C().CHOICES.preset end, "Sets size and detail. Your abilities and position stay.")
     presetRow:AddModifyPredicate(Editable)
     Page.objects[presetRow.id], Page.headings[presetRow.id] = "whole", "Look"
+    Row("rail","wakeIntensity","Wake intensity (%)","slider","Light left behind the moving packets and NOW.","Current")
     Row("whole", "theme", "Theme", "choice", "Colors and particles. \"Match my class\" uses your class when class artwork is on.", "Look")
     Row("whole", "width", "Width", "slider", nil, "Size")
     Row("whole", "iconSize", "Icon size", "slider", nil, "Size")
@@ -103,6 +123,7 @@ local function Build()
     Row("dock", "dockShadow", "READY shadow", "check", nil, "Ready dock")
     Row("icon", "iconOpacity", "Icon opacity (%)", "slider", nil, "Icons")
     Row("icon", "iconBorder", "Icon border", "choice", nil, "Icons")
+    Row("icon", "timerGap", "Timer separation", "slider", "Extra space between the painted current and countdowns outside the icon.", "Countdown")
     Row("icon", "countdown", "Countdown text", "check", nil, "Countdown")
     Row("icon", "font", "Font", "choice", nil, "Countdown")
     Row("icon", "fontSize", "Text size", "slider", nil, "Countdown")
@@ -129,35 +150,60 @@ local function Build()
     K.Header("Effects")
     section = "effects"
     Row(nil, "flashes", "Ready flash", "check", "A short burst at NOW when a cooldown ends.")
+    Row(nil, "ambientMotion", "Flow and orbit", "check", "Move the painted current and orbit. Completion effects have their own control.")
     Row(nil, "particles", "Particles", "check", "Motes or leaves with the flash.")
     Row(nil, "intensity", "Effect strength", "slider")
+    Row(nil, "currentSpread", "Vertical spread", "slider", "Height of the painted streams around each lane. Icons stay in place.")
+    Row(nil, "currentSpeed", "Current speed (%)", "slider", "Speed of the painted current toward NOW. Cooldowns and their icons keep their real timing.")
     Row(nil, "classArt", "Class theme", "check", "Off keeps the neutral Quiet Forged colors when the theme follows your class.")
     Row(nil, "reducedMotion", "Reduced motion", "check", "Finished abilities fade where they are: no pop, drift or particles.")
+    K.Header("Painted NOW")
+    section = "convergence"
+    Row(nil, "convergenceSize", "Convergence size (%)", "slider", "Scales the light and arcs around NOW. Cooldown positions stay fixed.")
+    Row(nil, "convergenceIntensity", "Convergence intensity (%)", "slider", "Idle light at NOW, independent of the ribbon and the ready effect.")
+    Row(nil, "orbitalMotion", "Orbital motion (%)", "slider", "Controls the slow movement of the arcs. Zero holds their shape.")
+    Row(nil, "convergenceParticles", "Spiraling particles", "slider", "Maximum motes per lane, within the shared particle budget. Zero turns them off.")
+    Row(nil, "convergenceRelease", "Completion effect (%)", "slider", "Strength of the release at NOW. Zero leaves icon readiness and sounds intact.")
+    Row(nil, "rippleIntensity", "Ripple intensity (%)", "slider", "Strength of the expanding ring during a release.")
+    Row(nil, "idleIntensity", "Empty timeline (%)", "slider", "Dim the painted current and NOW while no cooldowns are active.")
+    K.Header("Timeflow sounds")
     section = "sound"
-    Row(nil, "sounds", "Ready sounds", "check", "For abilities set to \"Sound & fade\".")
-    Row(nil, "readySound", "Sound", "choice")
-    Button("Hear the sound", "Play", nil, function() R.Timeflow.ReadySound(true) end)
+    Row(nil, "sounds", "Timeflow sounds", "check", "Use the SFX channel and the shared sound preferences. Each ability can opt out.")
+    Row(nil, "soundLevel", "Sound level", "choice", "Quiet and Subtle use softer recordings of Timeflow cues. Other sound packs retain their original level.")
+    Row(nil, "readySound", "Ordinary completion", "sound")
+    Row(nil, "importantSound", "Important completion", "sound")
+    Row(nil, "multipleSound", "Simultaneous completions", "sound", "One cue for several abilities becoming ready together.")
+    Row(nil, "advanceWarning", "Approaching NOW", "check", "Warn once when remaining time is available. Charge recovery and hidden timers stay silent.")
+    Row(nil, "warningLead", "Warning lead (seconds)", "slider")
+    Row(nil, "warningSound", "Advance warning", "sound")
+    Row(nil, "ambientSound", "Conduit preview only", "sound", "Play a single ambient passage from the sound browser. Continuous looping is unavailable.")
+    Page.stopSound = Button("Stop sound preview", "Stop", nil, function() R.TimeflowFeedback.Stop() end).id
 
     K.Header("Visibility and placement")
     section = "visibility"
-    Row(nil, "visibility", "Show", "choice")
+    Row(nil, "visibility", "Show", "choice", "Cooldowns + Temporal Linger lets the timeline close between cooldowns even in combat. A visible ready dock keeps it open.")
     Row(nil, "hideMounted", "Hide while mounted or on a flight", "check")
     Row(nil, "hideDead", "Hide while dead", "check")
     Row(nil, "instanceOnly", "Only in dungeons, raids and battlegrounds", "check")
     Row(nil, "groupOnly", "Only in a group", "check")
     Row(nil, "idleOpacity", "Opacity out of combat (%)", "slider", "Lower it to let the timeline recede until a fight starts.")
+    Row(nil, "lingerDuration", "Linger duration (seconds)", "slider", "Hold the full rail after the last cooldown ends. Zero skips the hold. Your Show choice determines when the rail can close.")
+    Row(nil, "calmEnergy", "Calm energy while idle", "check", "Slow the painted current and soften its particles while the empty rail lingers.")
     section = "place"
-    Button("Move Timeflow", "Move", "Drag it on screen, then right-click to save. Not available in combat.", function()
+    local move = Button("Move Timeflow", "Move", "Drag it on screen, then right-click to save. Not available in combat.", function()
         if not R.Timeflow.Move(true) then R.Print("Turn Timeflow on and leave combat to move it.") end
     end)
+    Page.move = move.id
+    move:AddModifyPredicate(function() return Page.CanPosition() and R:Enabled("timeflow") end)
+    move.why = "Enable Timeflow and leave combat. Manage anchored positions in Unlock & Layout."
     Row(nil, "x", "Move left or right", "slider")
     Row(nil, "y", "Move up or down", "slider")
-    Button("Restore defaults", "Restore", "Appearance and behavior. Your tracked abilities and position stay.", function()
+    Page.restore = Button("Restore defaults", "Restore", "Appearance and behavior. Your tracked abilities and position stay.", function()
         R.Interact.Confirm("TWICHUI_TIMEFLOW_RESET", "Restore Timeflow's appearance and behavior?", function()
             C().Reset()
             R.SettingsCenter.Refresh()
         end, { accept = "Restore defaults" })
-    end)
+    end).id
 
     K.Header("Tracked abilities")
     section = "abilities"
@@ -170,7 +216,7 @@ end
 K.Page({
     key = "timeflow", name = "Timeflow", nav = "Timeflow", icon = "timeflow", group = "addons", order = 99,
     description = "See when your tracked abilities will be ready.",
-    keywords = "timeflow cooldown timeline timer now rail lanes ready dock charges abilities trinket priest druid effects countdown",
+    keywords = "timeflow temporal linger calm energy visibility placement simulation motion sound presets design cooldown timeline timer now rail lanes ready dock charges abilities trinket priest druid effects countdown",
     overview = { label = "Timeflow", tip = "Your cooldowns travelling toward NOW.", status = StatusLabel },
     when = function() return C() ~= nil end,
     build = Build,

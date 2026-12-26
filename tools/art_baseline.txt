@@ -26,6 +26,39 @@
 !!!TwichUI/media/healerwatch/cup-large.tga
 !!!TwichUI/media/healerwatch/speech-large.tga
 !!!TwichUI/media/healerwatch/vessel-large.tga
+# Living Interface visual pilot. DXT1 removed 4,912–10,030 nonblack texels
+# per strip in a trial, affecting dim filaments and dust. Keep the supplied
+# 32-bit references for native visual approval.
+!!!TwichUI/media/living-interface/timeflow/chronomancy/dust.tga
+!!!TwichUI/media/living-interface/timeflow/chronomancy/dust_tint.tga
+!!!TwichUI/media/living-interface/timeflow/chronomancy/silk.tga
+!!!TwichUI/media/living-interface/timeflow/chronomancy/silk_tint.tga
+!!!TwichUI/media/living-interface/timeflow/chronomancy/veil.tga
+!!!TwichUI/media/living-interface/timeflow/chronomancy/veil_tint.tga
+# Alpha-corrected 64-frame bodies. DXT5 trials changed coverage by up
+# to 13–18/255 per sheet. Preserve exact graded alpha for native review.
+!!!TwichUI/media/living-interface-v2/auraweave/arcane/body_loop.tga
+!!!TwichUI/media/living-interface-v2/auraweave/arcane/body_loop_tint.tga
+!!!TwichUI/media/living-interface-v2/auraweave/blood/body_loop.tga
+!!!TwichUI/media/living-interface-v2/auraweave/blood/body_loop_tint.tga
+!!!TwichUI/media/living-interface-v2/auraweave/fire/body_loop.tga
+!!!TwichUI/media/living-interface-v2/auraweave/fire/body_loop_tint.tga
+!!!TwichUI/media/living-interface-v2/auraweave/frost/body_loop.tga
+!!!TwichUI/media/living-interface-v2/auraweave/frost/body_loop_tint.tga
+!!!TwichUI/media/living-interface-v2/auraweave/holy/body_loop.tga
+!!!TwichUI/media/living-interface-v2/auraweave/holy/body_loop_tint.tga
+!!!TwichUI/media/living-interface-v2/auraweave/nature/body_loop.tga
+!!!TwichUI/media/living-interface-v2/auraweave/nature/body_loop_tint.tga
+!!!TwichUI/media/living-interface-v2/auraweave/poison/body_loop.tga
+!!!TwichUI/media/living-interface-v2/auraweave/poison/body_loop_tint.tga
+!!!TwichUI/media/living-interface-v2/auraweave/shadow/body_loop.tga
+!!!TwichUI/media/living-interface-v2/auraweave/shadow/body_loop_tint.tga
+# Painted Chronomancy. DXT1 zeroed 3,266–6,964 nonblack texels per strip
+# in a trial. Keep the supplied dim strands intact for the static review.
+!!!TwichUI/media/living-interface-v2/timeflow/chronomancy/secondary_current.tga
+!!!TwichUI/media/living-interface-v2/timeflow/chronomancy/secondary_current_tint.tga
+!!!TwichUI/media/living-interface-v2/timeflow/chronomancy/woven_current.tga
+!!!TwichUI/media/living-interface-v2/timeflow/chronomancy/woven_current_tint.tga
 !!!TwichUI/media/nav/wayfarer-leather.tga
 !!!TwichUI/media/reminders/ammo.tga
 !!!TwichUI/media/reminders/custom.tga

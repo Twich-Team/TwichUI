@@ -21,7 +21,7 @@ local function Sounds()
 end
 
 K.Page({
-    key = "support", icon = "troubleshooting", name = "Support Center", order = 105, group = "config",
+    key = "support", icon = "support", name = "Support Center", order = 105, group = "config",
     description = "Errors TwichUI ran into, what they were, and sending them to someone who can fix them.",
     keywords = "support error bug report crash lua stack send recipient inbox received journal performance memory cpu",
     overview = {

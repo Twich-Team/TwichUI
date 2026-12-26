@@ -98,7 +98,8 @@ assert(not proxies.TWICHUI_showAdvanced, "there is no 'Show advanced options' se
 local IMAGE_ONLY = { ["Background tiling"] = true, ["Background tile size"] = true, ["Background inset"] = true,
   -- only while a card (not the shared look) is being edited in the notification appearance page
   ["Give this card its own look"] = true, ["Reset this card"] = true,
-  ["Position on the frame"] = true }   -- only while the party sprite sits on the frame
+  ["Position on the frame"] = true,   -- only while the party sprite sits on the frame
+  ["Opacity while resting (%)"] = true }   -- only while an action bar is "living" (the fade choices here are "mouse")
 local RECOVERY_ONLY = { ["Recover saved profile"] = true, ["EllesmereUI's layout"] = true }   -- (the second: only with EllesmereUI there)
 assert(R.TargetArt.Get("style") == "modern", "modern portrait frames are the default")
 R.TargetArt.Set("style", "legacy") -- these checks include the preserved legacy customization controls
@@ -109,6 +110,16 @@ for key, value in pairs({ fade = "mouse", perLine = 6, plate = "panel", frame = 
 end
 -- Auraweave folds away what the chosen look and switches do not use.
 R.AuraweaveConfig.Set("palette", "custom"); R.AuraweaveConfig.Set("playerEnabled", true); R.AuraweaveConfig.Set("playerHarmful", true)
+local aura = R.AuraweaveSettings
+assert(not K.rowsById.auraweaveCrestIntensity:Shown(), "individual edge tuning starts folded")
+aura.revealTuning()
+for _, key in ipairs({ "width", "playerWidth" }) do
+  local field = K.rowsById[aura.Id(key)]
+  local match = key == "width" and "matchWidth" or "playerMatchWidth"
+  assert(field:Shown() and not field:Enabled() and field.why, "matched width remains visible and disabled")
+  assert(R.AuraweaveConfig.Set(match, false) and field:Enabled(), "custom width follows its own group")
+  R.AuraweaveConfig.Set(match, true)
+end
 for _, i in ipairs(initializers) do
   local name = i:GetName()
   -- (a status line of the troubleshooting page is shown or folded away by whether its addon is there: test_status.lua)

@@ -7,7 +7,7 @@ R.TimeflowSample = Sample
 Sample.SCENARIOS = {
     { "several", "Several cooldowns" }, { "simultaneous", "Ready at the same time" }, { "overlap", "Crowded icons" },
     { "shortlong", "Short and long" }, { "reset", "A cooldown reset" }, { "charges", "Charges" },
-    { "dock", "Ready dock" }, { "held", "Waiting to start" },
+    { "linger", "Temporal Linger" }, { "dock", "Ready dock" }, { "held", "Waiting to start" },
 }
 -- icons the client ships, so a preview works for any character
 local ICONS = { "Spell_Holy_PrayerOfMendingtga", "Spell_Holy_PowerWordShield", "Spell_Holy_SearingLight",
@@ -24,10 +24,20 @@ local SETS = {   -- plain scenario data, also read by the Developer Lab
     reset = { { 24, 30 }, { 50, 60 }, { 6, 12 } },
     charges = { { 6, 10, stacks = 1 }, { 26, 30, stacks = 0 }, { 45, 60 } },
     dock = { { 1.5, 15, ready = "dock" }, { 4, 20, ready = "dock" }, { 7, 30, ready = "dock" }, { 36, 45 } },
+    linger = { { 1.45, 8 }, { 1.70, 10 }, { 1.65, 12 }, { 1.80, 14 } },
     held = { { 0, 30, held = true }, { 12, 30 }, { 44, 60 } },
 }
 
 Sample.SETS = SETS
+
+-- Same demonstration on Canvas and both Studio rails. The third cooldown
+-- bridges a short gap, the fourth catches the retracting filaments.
+function Sample.LingerTimes(seconds, close)
+    local specs = SETS.linger
+    local third = .3 + specs[2][1] + math.min(.7, seconds*.5)
+    local fourth = third + specs[3][1] + seconds + close*.49
+    return {0, .3, third, fourth}, fourth + specs[4][1] + seconds + close + .95
+end
 
 local Methods = {}
 
@@ -51,10 +61,21 @@ function Methods:Load(scenario)
     self.scenario = SETS[scenario] and scenario or "several"
     self.view:Clear()
     self.time, self.entries = 0, {}
+    self.arrivals, self.cycle = nil, nil
+    if self.scenario == "linger" then
+        local style = self.view.style
+        self.arrivals, self.cycle = Sample.LingerTimes(style and style.lingerDuration or 2, .42)
+        self.cycle = math.ceil(self.cycle)
+    end
     for i, spec in ipairs(SETS[self.scenario]) do
         local e = self:Entry(i, spec)
         self.entries[i] = e
-        if e.state == "held" then self.view:Held(e) else self.view:Ride(e) end
+        if self.arrivals then
+            e.ready = "pulse"
+            if i > 1 then e.state = "waiting" end
+        end
+        if e.state == "held" then self.view:Held(e)
+        elseif e.state == "riding" then self.view:Ride(e) end
     end
     return self
 end
@@ -64,7 +85,22 @@ function Methods:Advance(elapsed)
     self.time = self.time + elapsed
     local view = self.view
     for i, e in ipairs(self.entries) do
-        if e.state == "riding" then
+        if self.arrivals then
+            local at = self.arrivals[i]
+            if e.state == "waiting" and self.time >= at then
+                e.state, e.preview = "riding", e.start
+                view:Ride(e)
+            end
+            if e.state == "riding" then
+                e.preview = math.max(0, at + e.start - self.time)
+                if e.preview == 0 then
+                    e.state = "idle"
+                    view:Idle(e)
+                    if not self.seeking then view:Complete(e)
+                    elseif view.BeginLinger then view:BeginLinger() end
+                else view:Place(view.slots[e.key]) end
+            end
+        elseif e.state == "riding" then
             e.preview = e.preview - elapsed
             if self.scenario == "reset" and i == 1 and not e.wasReset and self.time > 3 then
                 e.wasReset, e.preview = true, 8
@@ -91,5 +127,14 @@ end
 function Methods:Seek(seconds)
     self:Load(self.scenario)
     local step = 0.05
-    for _ = 1, math.floor(seconds / step + 0.5) do self:Advance(step) end
+    local p = self.arrivals and self.view.chronomancy
+    local u = p and p.unfold
+    if self.cycle then seconds = math.min(seconds,self.cycle) end
+    self.seeking = true
+    for _ = 1, math.floor(seconds / step + 0.5) do
+        self:Advance(step)
+        if u and u.animate and (u.target==1 or u.progress>0) then R.TimeflowUnfolding.Advance(p,step) end
+    end
+    self.seeking = nil
+    if u then R.TimeflowUnfolding.Draw(p,self.view.frame,self.view.g) end
 end

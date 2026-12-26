@@ -362,7 +362,7 @@ local function Build()
         magicInventory="Magic Inventory",junkMarking="Junk marking",lootRolls="Loot rolls",restock="Vendor Restocking",workshop="Workshop",goldLedger="Gold Ledger",gear="Gear Comparison",
         adventure="Adventure Center",chronicle="Journey Chronicle",navigation="Navigation",fishing="Fishing",pins="Pins & Pings",npcs="Vendors & Trainers",guildLocations="Guild Locations",restedxp="RestedXP",
         adventureTracker="Dungeon Tracker",camping="Camping",cozyBag="Cozy Sleeping Bag",reminders="Foresight",notifications="Notifications",hazard="Hazard Alerts",
-        tooltips="Tooltips",worldMap="World Map",mapToolbar="Map Toolbar",chatClean="Chat Cleaning",targetArt="Target Portrait",classPortrait="Player Portrait",markers="Markers"}
+        tooltips="Tooltips",worldMap="World Map",mapToolbar="Map Toolbar",chatClean="Chat Cleaning",targetArt="Target Portrait",classPortrait="Player Portrait",markers="Markers",livingForge="Living Forge"}
     for groupKey,list in pairs(childLists) do
         for _,page in ipairs(K.GroupPages(groupKey)) do
             local route=page.key

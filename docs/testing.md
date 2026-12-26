@@ -165,6 +165,10 @@ bash tools/simlab/run.sh settings workshop
 bash tools/simlab/run.sh reminders editor narrow
 ```
 
+The `workshop`, `settings`, `reminders` and `auctionpreview` suites run only when their window changed and once before a
+release. By default they run a short set of views; `SIMLAB_ALL=1` or the release tier runs every one
+([simulator lab](simulator-lab.md#the-slow-suites-when-to-run-them-and-how-much)).
+
 `WOWSIM_INSTALL` selects the installed lab (default: sibling
 `wow-ui-sim-lab`). All mutable state lives in `test-output/simlab/`; the installed
 binary/dependencies are mounted read-only and the existing cache is copied once

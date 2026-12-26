@@ -21,11 +21,41 @@ local C, S, P, Sample = TwichUI.TimeflowConfig, TwichUI.TimeflowStyle, TwichUI.T
 -- configuration: reading writes nothing, bad values are refused, rules and position survive a reset
 assert(C.Get("width") == 440 and TwichUIDB.ui == nil)
 assert(not C.Set("width", 10) and not C.Set("theme", "neon") and TwichUIDB.ui == nil)
+assert(C.Get("lingerDuration")==2 and C.Get("calmEnergy")==true and TwichUIDB.ui==nil)
+assert(not C.Set("lingerDuration",-1) and not C.Set("lingerDuration",11) and not C.Set("calmEnergy",1))
+assert(C.Set("lingerDuration",0) and C.Get("lingerDuration")==0)
+assert(C.Set("lingerDuration",10) and C.Set("calmEnergy",false))
+assert(C.ApplyPreset("command") and C.Get("lingerDuration")==10 and not C.Get("calmEnergy"))
+assert(C.Reset() and C.Get("lingerDuration")==2 and C.Get("calmEnergy"))
 assert(C.Set("width", 500) and C.Get("width") == 500)
 assert(C.SetRule("Test", "lane", "utility") and not C.SetRule("Test", "lane", "sky"))
 assert(C.ApplyPreset("minimal") and C.Get("width") == 360 and C.Get("dock") == false)
 assert(C.Set("x", 40) and C.Reset() and C.Get("x") == 40 and C.Get("width") == 440 and C.Rule("Test", "lane") == "utility")
+local originalDB = TwichUIDB
+TwichUIDB = {}
+assert(C.Set("x",40) and C.SetRule("Test","lane","utility"))
+-- Display layout, motion tuning, placement and per-entry overrides have
+-- separate scopes. A reset must not drop the identity of a manual entry.
+assert(C.Set("presentation","ascendant") and C.Set("intensity",47) and C.Set("particles",false))
+assert(C.Set("currentSpeed",121) and C.Set("soundLevel","quiet"))
+assert(C.ApplyPreset("command") and C.Get("width")==520)
+assert(C.Get("intensity")==47 and not C.Get("particles") and C.Get("currentSpeed")==121)
+assert(C.Set("presentation","restrained") and C.Get("preset")=="command" and C.Get("width")==520)
+assert(C.SetRule("Test","id",123) and C.SetRule("Test","track",false))
+assert(C.SetRule("Test","shadow",false) and C.SetRule("Test","sound",false))
+assert(C.SetRule("Item","item",456) and C.SetRule("Item","removed",true) and C.SetRule("Item","ready","dock"))
+assert(C.Set("frameScale",140) and C.Set("y",144) and C.ResetPlacement())
+for _,key in ipairs({"width","frameScale","x","y"}) do assert(C.Get(key)==C.DEFAULTS[key]) end
+assert(C.Get("soundLevel")=="quiet" and C.Get("preset")=="command" and C.Get("intensity")==47)
+assert(C.Rule("Test","shadow")==false and C.Rule("Test","sound")==false)
+assert(C.ResetAbility("Test") and C.Rule("Test","lane")==nil and C.Rule("Test","shadow")==nil)
+assert(C.Rule("Test","id")==123 and C.Rule("Test","track")==false and C.Rule("Test","sound")==nil)
+assert(C.Rule("Item","ready")=="dock" and C.ResetAbility("Item") and C.Rule("Item","ready")==nil)
+assert(C.Rule("Item","item")==456 and C.Rule("Item","removed"))
 TwichUIDB.ui.timeflow.version = 99      -- written by a newer version: left alone
+assert(not C.ResetAbility("Test") and not C.ResetPlacement())
+TwichUIDB = originalDB
+TwichUIDB.ui.timeflow.version = 99
 assert(not C.Set("width", 500) and C.Get("x") == 0)
 
 -- time scale: the adaptive curve gives half the rail to the first 15 seconds, and never goes backwards
