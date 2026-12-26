@@ -5,9 +5,9 @@ local D, C = R.DesignTheme, R.DesignComponents
 local function NewStudio(NAME)
 local Studio = {}
 local review = {}
-local pages = { "Foundations", "Containers", "Controls", "Data Display", "Gameplay Samples", "Motion", "Living Forge", "Living Interface", "Interaction", "Media & Color", "Editor Patterns", "Layout Lab", "Diagnostics" }
+local pages = { "Foundations", "Containers", "Controls", "Data Display", "Gameplay Samples", "Motion", "Living Forge", "Living Interface", "Aura Comparison", "Timeflow", "Living Pilot", "Interaction", "Media & Color", "Editor Patterns", "Layout Lab", "Diagnostics" }
 local builders, built, nav, resetPaths = {}, {}, {}, {}
-local ctx, root, scroll, content, compare, navPicker, feedback, exportPanel, exportText
+local ctx, root, scroll, content, compare, navScroll, navBody, feedback, exportPanel, exportText
 local footer, lower, title, subtitle
 local current = "Foundations"
 local builds = 0
@@ -741,7 +741,33 @@ for _,page in ipairs({"Interaction","Media & Color","Editor Patterns"}) do
 end
 
 builders["Living Forge"] = function(p) return TL.LivingForge.Build(ctx, p) end
-builders["Living Interface"] = function(p) return TL.LivingInterface.Build(ctx, p) end
+local function LivingPage(p,build)
+    if not (R.Experience and R.AuraweaveAppearance and R.TimeflowView) then
+        At(Text(p,"Auraweave and Timeflow are unavailable here.","body"),p,0,0)
+        return 40
+    end
+    return build(ctx,p)
+end
+builders["Living Interface"] = function(p) return LivingPage(p,TL.LivingInterface.Review) end
+builders["Aura Comparison"] = function(p) return LivingPage(p,TL.AuraComparison.Build) end
+builders["Timeflow"] = function(p)
+    if not (R.TimeflowUnfolding and R.TimeflowView and TL.TimeflowReview) then
+        At(Text(p,"Timeflow is unavailable here.","body"),p,0,0)
+        return 40
+    end
+    return TL.TimeflowReview.Build(ctx,p)
+end
+builders["Living Pilot"] = function(p) return LivingPage(p,TL.LivingInterface.Build) end
+
+local function RevealSection()
+    local button = nav[current]
+    local top, height = navScroll:GetVerticalScroll(), navScroll:GetHeight()
+    if button.sectionY < top then
+        navScroll:SetVerticalScroll(button.sectionY)
+    elseif button.sectionY + button:GetHeight() > top + height then
+        navScroll:SetVerticalScroll(button.sectionY + button:GetHeight() - height)
+    end
+end
 
 local function Layout()
     local result = D.Layout(UIParent:GetWidth(), UIParent:GetHeight(), UIParent:GetEffectiveScale())
@@ -773,17 +799,24 @@ local function Layout()
     feedback:ClearAllPoints(); feedback:SetPoint("BOTTOMLEFT", root, "BOTTOMLEFT", separateFeedback and padding or x, 20)
     feedback:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", -padding, 20)
     lower:ClearAllPoints(); lower:SetPoint("BOTTOMLEFT", root, "BOTTOMLEFT", padding, footerHeight + 10); lower:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", -padding, footerHeight + 10)
-    local navHeight = 78 + #pages * (D.Tokens.geometry.navigationRowHeight + gap) + 20
-    local compact = result.windowWidth < navWidth + 590 or result.windowHeight < footerHeight + navHeight
+    -- Only gaps between sections count. Short windows scroll the sidebar independently.
+    local rowHeight = D.Tokens.geometry.navigationRowHeight
+    local navHeight = #pages * rowHeight + (#pages - 1) * gap
+    local viewport = math.max(1, result.windowHeight - 78 - footerHeight - 20)
+    navScroll:SetSize(navWidth, viewport)
+    navBody:SetSize(navWidth, navHeight)
     for i, name in ipairs(pages) do
         local button = nav[name]
-        button:SetShown(not compact); button:SetWidth(navWidth)
-        button:ClearAllPoints(); button:SetPoint("TOPLEFT", root, "TOPLEFT", padding, -78 - (i - 1) * (D.Tokens.geometry.navigationRowHeight + gap))
+        button.sectionY = (i - 1) * (rowHeight + gap)
+        button:SetWidth(navWidth)
+        button:ClearAllPoints(); button:SetPoint("TOPLEFT", navBody, "TOPLEFT", 0, -button.sectionY)
     end
-    navPicker:SetShown(compact)
-    local left = compact and padding or padding + navWidth + D.Tokens.spacing.lg
-    local right = padding + D.Tokens.geometry.scrollbarWidth + D.Tokens.geometry.scrollbarGap
-    scroll:ClearAllPoints(); scroll:SetPoint("TOPLEFT", root, "TOPLEFT", left, compact and -120 or -78)
+    navScroll:RefreshLayout()
+    RevealSection()
+    local gutter = D.Tokens.geometry.scrollbarWidth + D.Tokens.geometry.scrollbarGap
+    local left = padding + navWidth + D.Tokens.spacing.lg + (navHeight > viewport and gutter or 0)
+    local right = padding + gutter
+    scroll:ClearAllPoints(); scroll:SetPoint("TOPLEFT", root, "TOPLEFT", left, -78)
     scroll:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", -right, footerHeight + 20)
     local available = math.max(1, result.windowWidth - left - right)
     content:SetWidth(available)
@@ -800,7 +833,7 @@ function Studio.Page(name)
     end
     if built[current] then built[current]:Hide() end
     current = name
-    navPicker:SetValue(name)
+    RevealSection()
     for key, button in pairs(nav) do button:SetSelected(key == name) end
     local p = built[name]
     if not p then
@@ -838,10 +871,11 @@ local function Build()
     local close = C.CloseButton(ctx, root, function() root:Hide() end)
     close:SetPoint("TOPRIGHT", -20, -20);review.chromeClose=close
     local line = C.Divider(ctx, root); line:SetPoint("TOPLEFT", 24, -67); line:SetPoint("TOPRIGHT", -24, -67); line:SetAlpha(.65)
+    navScroll, navBody = C.Scroll(ctx, root, "compact")
+    navScroll:SetPoint("TOPLEFT", root, "TOPLEFT", D.Tokens.spacing.xl, -78)
     for _, name in ipairs(pages) do
-        nav[name] = C.Button(ctx, root, name, 196, "nav", function() Studio.Page(name) end, D.Tokens.geometry.navigationRowHeight)
+        nav[name] = C.Button(ctx, navBody, name, 196, "nav", function() Studio.Page(name) end, D.Tokens.geometry.navigationRowHeight)
     end
-    navPicker = At(C.Dropdown(ctx, root, 222, pages, current, Studio.Page), root, 24, 78)
     scroll, content = C.Scroll(ctx, root)
     lower = C.Divider(ctx, root); lower:SetAlpha(.65)
     local reset = C.Button(ctx, root, "Reset page", 112, "secondary", function() ctx:Reset(resetPaths[current] or {}); ctx:Stop() end)
@@ -898,7 +932,7 @@ function Studio.ChromeClips()
     local function Check(text)
         if text:IsVisible() and (text:IsTruncated() or C.TextWidth(text) > text:GetWidth() + 1) then clips[#clips + 1] = text:GetText() end
     end
-    Check(title); Check(subtitle); Check(navPicker.text)
+    Check(title); Check(subtitle)
     for _, button in pairs(nav) do Check(button.text) end
     for _, button in ipairs(footer) do Check(button.text) end
     return clips

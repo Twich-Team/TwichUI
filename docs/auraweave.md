@@ -1,10 +1,10 @@
 # Auraweave development guide
 
-Auraweave adds optional, compact target aura bars and a visual editor inside
-TwichUI's existing Settings window. The owner observed initial native tracking
-in the earlier prototype. The refinement still needs comprehensive native-client
-and visual acceptance; source support and cloud tests do not establish those.
-The owner's current in-game screenshot is missing and remains requested.
+Auraweave adds optional target and player aura bars. For the current tabs, native review steps and appearance controls, see the [Living Interface guide](living-interface-qualification.md#painted-bars).
+
+Open `/tui auraweave` and select **Appearance → Bar fill → Painted edge**. Living Edge is the default on painted bars. Contained Energy and Ethereal are also available. Older profiles that use a legacy fill can opt in by selecting **Follow appearance** for the fill texture and **By spell and aura type** for the painted material. Explicit spell overrides still take priority.
+
+The sections below describe the earlier settings layout and Living Ink renderer.
 
 ## Settings (2.6)
 

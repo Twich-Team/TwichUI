@@ -68,6 +68,7 @@ S.THEMES = {
     hunter = T("Hunter", { .54, .62, .38 }, { .90, .96, .70 }, { .66, .80, .40 }, { .70, .80, .44 }, "leaf", -6),
     shaman = T("Shaman", { .34, .60, .82 }, { .80, .96, 1 }, { .30, .74, .96 }, { .50, .88, 1 }, "mote", 10),
 }
+S.THEMES.painted = S.THEMES.chronomancy
 S.LANE_COLORS = { core = { .95, .76, .40 }, defensive = { .42, .66, .98 }, utility = { .62, .86, .46 } }
 
 -- setting "auto" follows the class, unless class artwork is off

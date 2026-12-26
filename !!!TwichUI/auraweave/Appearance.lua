@@ -26,7 +26,7 @@ function A.Style(scope) return R.AuraweaveConfig.Snapshot(scope) end
 
 function A.Layout(width, style)
     local s = style or {}
-    local w, h = Number(width,240,100,700), Number(s.height,18,14,48)
+    local w, h = Number(width,240,100,700), Number(s.height,18,s.previewLayers and 12 or 14,48)
     local nameOn, timeOn, stacksOn = s.name ~= false, s.duration ~= false, s.stacks ~= false
     -- A count that reads after the name takes no place of its own.
     local joined = (s.stackPlace == "name" or s.stackPlace == "before") and stacksOn and nameOn and s.stackPlace
@@ -81,11 +81,18 @@ function A.Resolve(style, polarity, context)
     local r,g,b,a = M.Palette(s,polarity)
     local L = R.LivingInterface
     local material = L and L.AURAS[s.pilotMaterial]
-    if material then
+    if s.painted and L then
+        fill = L.PaintedPath("auraweave/" .. s.painted .. "/body", s.paintTint)
+        fillState, fillKey = "builtin", s.painted
+        r,g,b,a = M.Color(s.paintTint,"FFFFFFFF")
+    elseif material then
         fill, track = L.Path("underlay/fill_" .. (s.preset == "minimal" and "satin" or material.fill)), L.Path("underlay/track_slate")
         fillState, trackState = "builtin", "builtin"
         r,g,b,a = M.Color(s.pilotTint,material.color)
     end
+    -- Ethereal suppresses the frame and track without overwriting their
+    -- saved settings. Legacy fills and explicit spell textures stay intact.
+    local bare = s.painted and (s.previewTreatment or s.boundaryStyle)=="ethereal"
     local br,bg,bb,ba = M.Color(s.backgroundColor,"FFFFFFFF")
     local brightness = Number(s.brightness,100,20,100)/100
     return {
@@ -93,8 +100,8 @@ function A.Resolve(style, polarity, context)
         r=r*brightness,g=g*brightness,b=b*brightness,fillAlpha=a*Number(s.fillOpacity,100,0,100)/100,
         backgroundR=br,backgroundG=bg,backgroundB=bb,backgroundAlpha=ba,
         opacity=Number(s.opacity,100,0,100)/100,
-        backgroundOpacity=Number(s.backgroundOpacity,35,0,100)/100,
-        border=s.border == true,reverse=s.fillDirection == "reverse",
+        backgroundOpacity=bare and 0 or Number(s.backgroundOpacity,35,0,100)/100,
+        border=not bare and s.border == true,reverse=s.fillDirection == "reverse",
         -- Decorative binding is exclusively Motion.BindNative, after this skin.
         motion="static",
     }
@@ -215,7 +222,7 @@ local function HugPlates(regions, g, s)
     if g.joined and A.TextStyle(s,"stacks").plate>0 then Behind(plates.stacks,regions.stacks,0,zone.h) end
 end
 function A.Apply(regions, width, style, polarity)
-    local s = style or {}
+    local s = M.BaseStyle(style or {},polarity)
     local g, paint = A.Layout(width,s), A.Resolve(s,polarity,regions.context)
     local p, bar = regions.parent, regions.bar
     p:SetSize(g.width,g.height)
@@ -225,7 +232,16 @@ function A.Apply(regions, width, style, polarity)
     bar:SetSize(g.barWidth,g.height)
     bar:SetOrientation("HORIZONTAL")
     bar:SetReverseFill(paint.reverse)
-    bar:SetStatusBarTexture(paint.fill)
+    local loaded = bar:SetStatusBarTexture(paint.fill)
+    if s.painted and loaded == false then
+        if R.Fault then R.Fault("Auraweave artwork", "Missing painted fill " .. s.painted) end
+        bar:SetStatusBarTexture(M.MEDIA .. M.FILLS.living)
+    end
+    -- The StatusBar owns the crop and value. The art carries its own full color.
+    if s.painted and loaded ~= false then
+        local body = bar:GetStatusBarTexture()
+        if body then body:SetBlendMode("BLEND") end
+    end
     -- Vertex alpha leaves the texture's own Alpha untouched for Motion binding.
     bar:SetStatusBarColor(paint.r,paint.g,paint.b,paint.fillAlpha)
     regions.track:ClearAllPoints()

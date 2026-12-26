@@ -37,17 +37,35 @@ function M.Curve(a, c, b, t)
     return u * u * a + 2 * u * t * c + t * t * b
 end
 
+-- An incoming point circles less and less far from its destination.
+-- t=0 preserves the entry point and t=1 lands exactly at the centre.
+function M.Converge(x,y,t,turns)
+    local a = t*t*turns*2*pi
+    local c,s = cos(a),sin(a)
+    return (x*c-y*s)*(1-t), (x*s+y*c)*(1-t)
+end
+
 local active, count = {}, 0
 local owners = setmetatable({}, { __mode = "k" })
 local free = {}
-local driver
-local loops = 0
+local driver, Step
+local loops, paused = 0, 0
 M.stats = { started = 0, finished = 0, cancelled = 0, replaced = 0, refused = 0, skipped = 0 }
+
+local function UpdateDriver()
+    if count==paused then
+        if driver then driver:SetScript("OnUpdate",nil) end
+    elseif count-paused==1 then
+        driver=driver or CreateFrame("Frame")
+        driver:SetScript("OnUpdate",Step)
+    end
+end
 
 local function Release(t)
     local channels = owners[t.owner]
     if channels and channels[t.channel] == t then channels[t.channel] = nil end
     if t.loop then loops = loops - 1 end
+    if t.paused then paused=paused-1 end
     for i = 1, count do
         if active[i] == t then
             active[i] = active[count]
@@ -58,7 +76,7 @@ local function Release(t)
     end
     t.owner, t.apply, t.done, t.paused, t.rate = nil, nil, nil, nil, nil
     free[#free + 1] = t
-    if count == 0 and driver then driver:SetScript("OnUpdate", nil) end
+    if count==paused then UpdateDriver() end
 end
 
 local function Call(fn, ...)
@@ -75,7 +93,7 @@ local function End(t, finished)
     Call(done, owner, finished)
 end
 
-local function Step(_, elapsed)
+Step = function(_, elapsed)
     if elapsed > M.MAX_STEP then elapsed = M.MAX_STEP end
     local pt = R.Perf.on and R.Perf.Start("experience.motion")
     -- backwards, so that one ending (or starting another) does not make us skip or repeat one
@@ -85,9 +103,15 @@ local function Step(_, elapsed)
             local owner = t.owner
             if owner.IsVisible and not owner:IsVisible() then
                 -- out of sight there is nothing to watch: a loop stops, anything else is where it was going
-                if not t.loop then Call(t.apply, owner, t.to) End(t, true) else End(t, false) end
+                if not t.clock and not t.loop then Call(t.apply, owner, t.to) End(t, true) else End(t, false) end
             elseif t.paused then
                 -- held where it is until somebody lets it go
+            elseif t.clock then
+                -- Functional preview clocks share the driver but are independent
+                -- of decorative duration, loop quotas and reduced motion.
+                local ok,keep = pcall(t.apply,owner,elapsed*(t.rate or 1))
+                if not ok then R.Fault("motion clock",keep) end
+                if (not ok or keep==false) and t.owner==owner then End(t,ok) end
             elseif t.delay > 0 then
                 t.delay = t.delay - elapsed
             else
@@ -125,6 +149,7 @@ function M.Play(owner, channel, spec)
     if Reduced() then
         if spec.moves then duration = 0 else duration = math.min(duration, 0.12) end
     end
+    if spec.clock then duration=1 end
     if duration <= 0 then
         M.stats.skipped = M.stats.skipped + 1
         Call(spec.apply, owner, to)
@@ -133,6 +158,7 @@ function M.Play(owner, channel, spec)
     end
     local t = table.remove(free) or {}
     t.owner, t.channel, t.rank = owner, channel, rank
+    t.clock = spec.clock
     t.from, t.to, t.duration, t.time, t.delay = from, to, duration, 0, spec.delay or 0
     t.ease = M.EASE[spec.ease or "out"] or M.EASE.out
     t.apply, t.done, t.loop = spec.apply, spec.done, spec.loop and true or false
@@ -143,12 +169,16 @@ function M.Play(owner, channel, spec)
     count = count + 1
     active[count] = t
     M.stats.started = M.stats.started + 1
-    Call(t.apply, owner, from)
-    if count == 1 then
-        driver = driver or CreateFrame("Frame")
-        driver:SetScript("OnUpdate", Step)
-    end
+    if not t.clock then Call(t.apply, owner, from) end
+    if count-paused==1 then UpdateDriver() end
     return true
+end
+
+-- Return false from tick to retire the clock. Callers own simulated data
+-- only. Game cooldowns and adopted aura buttons never use these ticks.
+function M.Clock(owner, channel, tick)
+    if M.Running(owner,channel) then return end
+    return M.Play(owner,channel,{clock=true,rank=M.RANK.functional,apply=tick})
 end
 
 function M.Cancel(owner, channel)
@@ -163,13 +193,16 @@ end
 function M.Finish(owner, channel)
     local t = owners[owner] and owners[owner][channel]
     if not t then return end
-    Call(t.apply, owner, t.to)
+    if not t.clock then Call(t.apply, owner, t.to) end
     End(t, true)
 end
 -- For previews: hold a tween where it is, or run it slower or faster.
 function M.Pause(owner, channel, on)
     local t = owners[owner] and owners[owner][channel]
-    if t then t.paused = on and true or nil end
+    if not t or (not not t.paused)==(not not on) then return end
+    t.paused = on and true or nil
+    paused = paused+(on and 1 or -1)
+    if paused==count or (not on and paused==count-1) then UpdateDriver() end
 end
 function M.Rate(owner, channel, rate)
     local t = owners[owner] and owners[owner][channel]
@@ -215,4 +248,115 @@ function M.Advance(seconds)
         Step(nil, dt)
         seconds = seconds - dt
     end
+end
+
+-- Only unrestricted preview groups are passed here. Play resumes a paused
+-- group, while a completed one-shot must never be replayed on resume.
+function M.PauseGroups(list, pause)
+    if not list then return end
+    for _,group in ipairs(list) do
+        if pause then
+            if group:IsPlaying() then group:Pause() end
+        elseif group:IsPaused() then group:Play() end
+    end
+end
+
+-- Native tracks are built before adoption. The client owns their clock and
+-- visibility (including restricted aura buttons). Keep handles on the caller's
+-- reusable artwork only, never in the Lua tween driver or the owner registry.
+function M.NativeTrack(cache, key, texture, spec)
+    local track = cache[key]
+    if not track then
+        local group = texture:CreateAnimationGroup()
+        track = { group=group }
+        cache[key] = track
+        group:SetLooping(spec.loop or "REPEAT")
+        group:SetToFinalAlpha(false)
+        if spec.sheet then
+            local flip = group:CreateAnimation("FlipBook")
+            flip:SetFlipBookRows(spec.sheet.rows)
+            flip:SetFlipBookColumns(spec.sheet.columns)
+            flip:SetFlipBookFrames(spec.sheet.frames)
+            flip:SetFlipBookFrameWidth(0)
+            flip:SetFlipBookFrameHeight(0)
+            assert(flip:GetFlipBookRows()==spec.sheet.rows and flip:GetFlipBookColumns()==spec.sheet.columns
+                and flip:GetFlipBookFrames()==spec.sheet.frames,"Native flipbook layout rejected")
+            track.flip = flip
+        end
+        if spec.dx then track.move = group:CreateAnimation("Translation") end
+        if spec.turn then track.turn = group:CreateAnimation("Rotation") end
+        if spec.grow then track.scale = group:CreateAnimation("Scale") end
+        if spec.from then track.alpha = group:CreateAnimation("Alpha") end
+        if spec.peak then
+            -- A delayed second Alpha in the same order can write its starting
+            -- (peak) value during the first fade, including on every wrap.
+            track.alpha:SetOrder(1)
+            track.fade = group:CreateAnimation("Alpha")
+            track.fade:SetOrder(2)
+            if track.move then track.move:SetOrder(2) end
+            if track.turn then track.turn:SetOrder(2) end
+            if track.scale then
+                track.swell = group:CreateAnimation("Scale")
+                track.swell:SetOrder(1)
+                track.scale:SetOrder(2)
+            end
+        end
+    end
+    local seconds, delay = spec.duration, spec.delay or 0
+    if spec.sheet then
+        assert(track.flip,"FlipBook unavailable")
+        track.flip:SetDuration(seconds)
+    end
+    -- Leave travel in the decay phase. Both orders together still occupy
+    -- exactly delay + duration, and the two scales meet at native size.
+    local rise = spec.rise or .24
+    local travel = track.fade and seconds*(1-rise) or seconds
+    local start = track.fade and 0 or delay
+    if track.move then
+        track.move:SetStartDelay(start)
+        track.move:SetOffset(spec.dx,spec.dy)
+        track.move:SetSmoothing(spec.smoothing or "IN_OUT")
+        track.move:SetDuration(travel)
+    end
+    if track.turn then
+        track.turn:SetStartDelay(start)
+        track.turn:SetOrigin("CENTER",spec.orbitX or 0,spec.orbitY or 0)
+        track.turn:SetDegrees(spec.turn)
+        track.turn:SetSmoothing("IN_OUT")
+        track.turn:SetDuration(travel)
+    end
+    if track.scale then
+        local seed=spec.seed or 1
+        if track.swell then
+            track.swell:SetStartDelay(delay)
+            track.swell:SetScaleFrom(seed,seed)
+            track.swell:SetScaleTo(1,1)
+            track.swell:SetDuration(seconds*rise)
+            track.swell:SetSmoothing("IN_OUT")
+            seed=1
+        end
+        if spec.grow and not track.swell and spec.orbitX then
+            track.scale:SetOrigin("CENTER",spec.orbitX,spec.orbitY or 0)
+        end
+        track.scale:SetStartDelay(start)
+        track.scale:SetScaleFrom(seed,seed)
+        track.scale:SetScaleTo(spec.grow,spec.grow)
+        track.scale:SetSmoothing(spec.smoothing or "IN_OUT")
+        track.scale:SetDuration(travel)
+    end
+    if track.alpha then
+        track.alpha:SetStartDelay(delay)
+        track.alpha:SetFromAlpha(spec.from)
+        track.alpha:SetToAlpha(spec.peak or spec.to)
+        track.alpha:SetSmoothing("IN_OUT")
+        track.alpha:SetDuration(spec.peak and seconds*rise or seconds)
+    end
+    if track.fade then
+        track.fade:SetStartDelay(0)
+        track.fade:SetFromAlpha(spec.peak)
+        track.fade:SetToAlpha(spec.to)
+        track.fade:SetSmoothing("IN_OUT")
+        track.fade:SetDuration(seconds*(1-rise))
+    end
+    return track.group
 end

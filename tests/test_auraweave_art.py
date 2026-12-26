@@ -57,6 +57,30 @@ DERIVED_DIGEST = "88a42468cab48b36ed2232ebefcb66f672c4792dc922ab6aeeceaf5c653576
 
 
 class AuraweaveArt(unittest.TestCase):
+    def test_living_edges(self):
+        kit = ROOT / "assets/living-interface-v2/edges"
+        entries = json.loads((kit / "asset-manifest.json").read_text())["assets"]
+        hashes = {a["path"]: a["sha256"] for a in json.loads((kit / "validation.json").read_text())["assets"]}
+        self.assertEqual(len(entries), 72)
+        self.assertEqual(len(set(hashes.values())), 72)
+        for entry in entries:
+            name = entry["path"]
+            with self.subTest(name=name):
+                path = ROOT / "!!!TwichUI" / name
+                data = path.read_bytes()
+                self.assertTrue(path.name.startswith("micro_"))
+                self.assertEqual(hashlib.sha256(data).hexdigest(), hashes[name])
+                self.assertEqual(entry["blend"], "BLEND")
+                self.assertEqual(data[16:18], bytes((32, 0x28)))
+                alpha = data[21::4]
+                width = entry["width"]
+                self.assertFalse(any(alpha[:4*width] + alpha[-4*width:]))
+                for column in range(4):
+                    self.assertFalse(any(alpha[column::width] + alpha[width-1-column::width]))
+                if entry["variant"] == "tint":
+                    original = path.with_name(path.name.replace("_tint.tga", ".tga"))
+                    self.assertEqual(original.read_bytes()[21::4], alpha)
+
     def test_shipped_art_is_complete_and_listed(self):
         files = {str(p.relative_to(MEDIA)): p for p in MEDIA.rglob("*") if p.is_file()}
         self.assertEqual(set(files), (set(ORIGINAL) - ARCHIVED) | DERIVED, "ship selected runtime art only")

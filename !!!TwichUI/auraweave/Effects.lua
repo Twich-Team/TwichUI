@@ -219,10 +219,98 @@ local function ApplyPilot(regions, s, material)
     return fx
 end
 
+-- The painted body is the real StatusBar texture. Keep optional native
+-- decoration independent of the duration bar and below the text.
+local function ApplyPainted(regions, style)
+    local bar, geometry = regions.bar, regions.geometry
+    local fx = regions.painted
+    if not fx then
+        local template = not Preview(regions) and "DisableUntrustedLayoutScriptsTemplate" or nil
+        local clip = CreateFrame("Frame", nil, bar, template)
+        clip:Hide()
+        clip:SetFrameLevel(bar:GetFrameLevel()+1)
+        clip:EnableMouse(false)
+        clip:SetClipsChildren(true)
+        local mask = clip:CreateMaskTexture()
+        Wrap(mask, [[ink\mask_bar.tga]])
+        mask:SetAllPoints(clip)
+        fx = { clip=clip, mask=mask, groups={}, detail=Layer(clip,1,nil,{mask}) }
+        regions.painted = fx
+    end
+    local fill = assert(bar:GetStatusBarTexture(), "Painted fill unavailable")
+    local reverse = regions.paint.reverse
+    local root = "auraweave/" .. style.painted .. "/"
+    local r,g,b,a = Color(style.paintTint, "FFFFFFFF")
+    local policy, moving = R.LivingInterface.Policy("auraweave",style)
+    local alpha = a*(style.effectOpacity or 100)/100*(style.brightness or 100)/100*math.min(1,policy.illumination)
+    local function Accent(tex, role, strength, enabled, light)
+        tex:ClearAllPoints()
+        local path = role=="mote" and R.LivingInterface.Path("shared/mote")
+            or light and R.LivingInterface.Path("shared/glow",true)
+            or R.LivingInterface.PaintedPath(root .. role, style.paintTint)
+        local loaded = tex:SetTexture(path)
+        if light then
+            local lr,lg,lb = Color(style.paintTint,light)
+            tex:SetVertexColor(lr,lg,lb)
+        else tex:SetVertexColor(r,g,b) end
+        if tex.SetSnapToPixelGrid then tex:SetSnapToPixelGrid(false); tex:SetTexelSnappingBias(0) end
+        tex:SetAlpha(strength * alpha)
+        tex:SetTexCoord(reverse and 1 or 0, reverse and 0 or 1, 0, 1)
+        tex:SetShown(enabled and loaded ~= false)
+        if loaded == false and R.Fault then R.Fault("Auraweave artwork", "Missing " .. root .. role) end
+    end
+    local visible = style.previewLayers or {}
+    Accent(fx.detail,"detail",.26,style.wisps ~= false and visible.detailArt~=false)
+    fx.clip:ClearAllPoints()
+    if Preview(regions) then
+        local start = reverse and "RIGHT" or "LEFT"
+        fx.clip:SetPoint(start,bar,start)
+        fx.clip:SetSize(geometry.barWidth,geometry.height)
+    else
+        fx.clip:SetAllPoints(fill)
+    end
+    -- Overscan the moving detail; the fill clips a single full-size painting.
+    fx.detail:SetPoint("CENTER",bar,"CENTER")
+    fx.detail:SetSize(geometry.barWidth+24,geometry.height+4)
+    -- All painted treatments share a stationary canvas. Only the native
+    -- fill (or the unrestricted sample clip) determines the visible slice.
+    local occupied = Preview(regions) and fx.clip or fill
+    fx.boundary = occupied
+    -- Optional existing user backing lives below either body, never on
+    -- the empty track. The default is transparent and allocates no texture.
+    local backing = (style.fillBackOpacity or 0)/100
+    if backing>0 then
+        if not fx.backing then
+            fx.backing=Layer(bar,1,[[ink\backing.tga]],nil,"BLEND")
+            fx.backing:SetDrawLayer("BACKGROUND",1)
+            fx.backing:SetAllPoints(occupied)
+        end
+        local br,bg,bb,ba=Color(style.fillBackColor,"FF000000")
+        fx.backing:SetVertexColor(br,bg,bb,ba*backing*.8)
+        fx.backing:Show()
+    elseif fx.backing then fx.backing:Hide() end
+    R.AuraweavePainted.Style(fx,regions,style,root,Accent,alpha,policy,moving)
+    fx.clip:Show()
+    return fx
+end
+
+local function PreviewPainted(regions, fraction)
+    local fx = regions.painted
+    if not fx or regions.paintFailed then return end
+    local width = regions.geometry.barWidth * fraction
+    R.AuraweavePainted.Crop(fx,fraction)
+    if fx.style.treatment=="living" then width=R.AuraweaveEdges.InspectWidth(fx,width) end
+    fx.clip:SetWidth(math.max(.01,width))
+    fx.clip:SetShown(width > 0)
+    if fx.living then fx.living.frame:SetShown(width > 0) end
+end
+
 -- Simulator and preview clocks supply their own plain fraction. Use it to
 -- size the sample canvas on clients where StatusBar artwork anchors stay full size.
 function E.PreviewFill(regions, fraction)
-    if not Preview(regions) or not regions.usesPilot then return end
+    if not Preview(regions) then return end
+    if regions.usesPainted then return PreviewPainted(regions, fraction) end
+    if not regions.usesPilot then return end
     local fx, g, bar = regions.pilot, regions.geometry, regions.bar
     if not fx or not fx.style then return end
     local width = math.floor(g.barWidth*fraction*2+.5)/2
@@ -255,6 +343,44 @@ end
 
 function E.Apply(regions,width,style,polarity)
     local s=style or {}
+    if s.painted then
+        if not regions.usesPainted then
+            E.Stop(regions)
+            if regions.fx then
+                regions.fx.frame:Hide()
+                regions.fx.warm:Hide()
+                regions.fx.finish:Hide()
+            end
+            if regions.pilot then regions.pilot.frame:Hide(); regions.pilot.warm:Hide() end
+            regions.usesPilot, regions.usesPainted = false, true
+        end
+        local ok, fx = pcall(ApplyPainted, regions, s)
+        if not ok then E.Stop(regions) end
+        regions.paintFailed = not ok
+        if ok then return fx end
+        if regions.painted then
+            R.AuraweaveEdges.Detach(regions.painted)
+            regions.painted.clip:Hide()
+            if regions.painted.living then regions.painted.living.frame:Hide() end
+            if regions.painted.backing then regions.painted.backing:Hide() end
+        end
+        local paint = regions.paint
+        regions.bar:SetStatusBarColor(paint.r,paint.g,paint.b,paint.fillAlpha)
+        regions.track:ClearAllPoints()
+        regions.track:SetAllPoints(regions.bar)
+        if R.Fault then pcall(R.Fault,"Auraweave painted accents",fx) end
+        return nil
+    end
+    if regions.usesPainted then
+        E.Stop(regions)
+        if regions.painted then
+            R.AuraweaveEdges.Detach(regions.painted)
+            regions.painted.clip:Hide()
+            if regions.painted.living then regions.painted.living.frame:Hide() end
+            if regions.painted.backing then regions.painted.backing:Hide() end
+        end
+        regions.usesPainted = false
+    end
     local material=R.LivingInterface and R.LivingInterface.AURAS[s.pilotMaterial]
     if material then
         if regions.fx then
@@ -475,6 +601,7 @@ local function PilotAnimations(fx, out)
 end
 
 function E.Layers(regions)
+    if regions.usesPainted then return not regions.paintFailed and regions.painted or nil end
     if regions.usesPilot then return regions.pilot and regions.pilot.style and regions.pilot end
     return regions.fx
 end
@@ -486,6 +613,7 @@ function E.Animations(regions)
     local out={shown={},assigned={}}
     if not fx or fx.style.still then return out end
     local s=fx.style
+    if s.painted then return R.AuraweavePainted.Animations(fx,out) end
     if s.material then return PilotAnimations(fx,out) end
     local fast=s.motion=="enhanced"
     local pace=(fast and 1 or 1.6)*(1.4-.8*s.strength)
@@ -524,18 +652,24 @@ function E.Play(regions)
     if not Preview(regions) or not fx then return end
     local s=fx.style
     local key
-    if s.material then
+    if s.painted then
+        key=fx.key
+    elseif s.material then
         key=table.concat({s.material.art,s.pace,s.body,s.flow,s.edge,s.gain,tostring(s.still),
             tostring(s.wisps),tostring(s.particle),tostring(s.assign)},":")
     else
         key=table.concat({s.width,s.motion,s.strength,tostring(s.reverse),tostring(s.still),tostring(s.assign),
             tostring(s.minimal),s.gain},":")
     end
-    if fx.key~=key then
+    if not fx.played or fx.key~=key then
         E.Stop(regions)
         fx.key,fx.played=key,E.Animations(regions)
     end
-    for _,group in ipairs(fx.played.shown) do if not group:IsPlaying() then group:Play() end end
+    if s.painted and regions.parent:IsVisible() then R.AuraweavePainted.Start(fx) end
+    for _,group in ipairs(fx.played.shown) do
+        if not group:IsPlaying() and not (s.painted and group:IsPaused()) then group:Play() end
+    end
+    if s.painted and fx.ambientPaused then R.Experience.Motion.PauseGroups(fx.played.shown,true) end
 end
 function E.Flash(regions)
     local fx=E.Layers(regions)
@@ -546,6 +680,10 @@ end
 function E.Ending(regions,ending)
     local fx=E.Layers(regions)
     if not Preview(regions) or not fx then return end
+    if fx.style.painted then
+        R.AuraweavePainted.Window(fx,ending)
+        return
+    end
     fx.warm:SetShown(ending==true)
     if ending and fx.style.still and not fx.style.material then fx.warm.glow:SetAlpha(fx.style.gain*.3) end
 end
@@ -553,6 +691,10 @@ function E.Stop(regions)
     -- Never touch anything on native frames, even when called accidentally.
     local fx=E.Layers(regions)
     if not Preview(regions) or not fx or not fx.played then return end
+    if regions.usesPainted then
+        R.AuraweavePainted.Stop(fx)
+        fx.window=nil
+    end
     for _,list in pairs(fx.played) do for _,group in ipairs(list) do group:Stop() end end
     if not fx.groups then fx.key,fx.played=nil,nil end
 end

@@ -110,6 +110,16 @@ for key, value in pairs({ fade = "mouse", perLine = 6, plate = "panel", frame = 
 end
 -- Auraweave folds away what the chosen look and switches do not use.
 R.AuraweaveConfig.Set("palette", "custom"); R.AuraweaveConfig.Set("playerEnabled", true); R.AuraweaveConfig.Set("playerHarmful", true)
+local aura = R.AuraweaveSettings
+assert(not K.rowsById.auraweaveCrestIntensity:Shown(), "individual edge tuning starts folded")
+aura.revealTuning()
+for _, key in ipairs({ "width", "playerWidth" }) do
+  local field = K.rowsById[aura.Id(key)]
+  local match = key == "width" and "matchWidth" or "playerMatchWidth"
+  assert(field:Shown() and not field:Enabled() and field.why, "matched width remains visible and disabled")
+  assert(R.AuraweaveConfig.Set(match, false) and field:Enabled(), "custom width follows its own group")
+  R.AuraweaveConfig.Set(match, true)
+end
 for _, i in ipairs(initializers) do
   local name = i:GetName()
   -- (a status line of the troubleshooting page is shown or folded away by whether its addon is there: test_status.lua)

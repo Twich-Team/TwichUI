@@ -58,6 +58,10 @@ LivingForge.lua
 LivingForgeStage.lua
 LivingForgeLayers.lua
 LivingInterface.lua
+LivingSimulation.lua
+PaintedInterface.lua
+AuraComparison.lua
+TimeflowReview.lua
 DesignStudio.lua
 Modernization.lua
 SettingsReviewFixtures.lua

@@ -14,7 +14,7 @@ local POLL = 0.1
 local holder, view, events, driver
 local active, rescan, moving, needPlace = false, false, false, false
 local since = 0
-local lastSound = 0
+local F = R.TimeflowFeedback
 
 local function Combat() return InCombatLockdown and InCombatLockdown() and true or false end
 
@@ -25,7 +25,7 @@ function M.Style(overrides)
     for key, value in pairs(overrides or {}) do style[key] = value end
     local class = UnitClass and select(2, UnitClass("player"))
     style.theme, style.themeKey = S.Theme(style.theme, class, style.classArt)
-    if style.themeKey == "chronomancy" and R.Experience then
+    if (style.themeKey == "chronomancy" or style.themeKey == "painted") and R.Experience then
         style.reducedMotion = style.reducedMotion or R.Experience.Reduced()
     end
     if style.preset == "command" then
@@ -40,13 +40,9 @@ function M.Style(overrides)
     return style
 end
 
-function M.ReadySound(force)
-    if not force and not C.Get("sounds") then return end
-    local now = GetTime()
-    if not force and now - lastSound < 0.5 then return end   -- several at once make one sound
-    lastSound = now
-    local path = R.ResolveSound and R:ResolveSound(C.Get("readySound"))
-    if path then PlaySoundFile(path, "SFX") end
+local function UpdateWarning()
+    P.warningLead = C.Get("sounds") and C.Get("soundLevel") ~= "off" and C.Get("advanceWarning") and C.Get("warningLead")
+    for _, e in ipairs(P.entries) do e.previousLeft = nil end
 end
 
 -- the places and moments the player has ruled out
@@ -62,30 +58,50 @@ local PLACE_EVENTS = { "PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_CONTROL_LOST", "P
 local PLACE = {}
 for _, e in ipairs(PLACE_EVENTS) do PLACE[e] = true end
 
+local Tick
 local function Visibility()
     if not holder then return end
     local mode = C.Get("visibility")
-    local show = active and (moving or mode == "always" or Combat()
-        or (mode == "busy" and (P.Busy() or #view.effects > 0 or view.chronomancyActive and view.chronomancy.cooloff > 0
-            or view.dockShown and view.dockShown > 0)))
+    local combat = Combat()
+    -- Only the opt-in cooldown mode lets the conduit rest between casts
+    -- during combat. Keep existing profiles and visible ready docks pinned.
+    local followsCooldowns = mode == "busy" or mode == "linger"
+    local pinned = moving or mode == "always" or (combat and mode ~= "linger")
+        or (followsCooldowns and view.dockShown and view.dockShown > 0)
+    local busy = P.Busy()
+    local show = active and (pinned or followsCooldowns and (busy or view:Retaining()
+        or #view.effects > 0 or view.chronomancyActive and view.chronomancy.cooloff > 0))
     if show and not moving and RuledOut() then show = false end
-    holder:SetAlpha((moving or Combat()) and 1 or C.Get("idleOpacity") / 100)
-    holder:SetShown(show and true or false)
+    holder:SetAlpha((moving or combat) and 1 or C.Get("idleOpacity") / 100)
+    view.pinned = pinned and true or false
+    if not show then
+        if view.intake then F.Cancel(view) end
+        holder:Hide()
+        view:ResetTemporal()
+        view:ClearEffects()
+        if not busy then driver:SetScript("OnUpdate", nil) end
+        return
+    end
+    holder:Show()
+    view:ChronomancyActivity()
+    -- Leaving combat can release a pinned, otherwise idle conduit.
+    if not pinned and holder:IsVisible() and view:Retaining() then driver:SetScript("OnUpdate", Tick) end
 end
 
 local function Step(elapsed)
-    local busy = view:Update(elapsed, holder.IsShown and not holder:IsShown())
+    -- A hidden HUD still observes provider changes, with no decorative work.
+    local busy = holder:IsVisible() and view:Update(elapsed)
     since = since + elapsed
     if since >= POLL then
         since = 0
-        P.Refresh(nil)
+        if P.Busy() then P.Refresh(nil) end
     end
-    if not busy and not P.Busy() then
+    if not busy and not P.Busy() and #view.effects == 0 then
         driver:SetScript("OnUpdate", nil)
         Visibility()
     end
 end
-local function Tick(_, elapsed)
+Tick = function(_, elapsed)
     local ok, err
     if R.Perf and R.Perf.Call then ok, err = pcall(R.Perf.Call, "timeflow.update", Step, elapsed)
     else ok, err = pcall(Step, elapsed) end
@@ -111,10 +127,14 @@ function sink.Wait()
 end
 function sink.Ride(e) view:Ride(e) Wake() end
 function sink.Held(e) view:Held(e) Visibility() end
-function sink.Idle(e) view:Idle(e) Visibility() end
+function sink.Idle(e)
+    view:Idle(e)
+    -- Keep a busy-only rail visible through the synchronous completion.
+    if not e.completing then Visibility() end
+end
+function sink.Approach(e) F.Approach(view, e) end
 function sink.Complete(e)
-    view:Complete(e)
-    if e.sound or e.ready == "sound" then M.ReadySound() end
+    F.Complete(view, e)
     Wake()
 end
 
@@ -139,6 +159,8 @@ end
 
 local function Restyle()
     local style = M.Style()
+    style.temporal = true
+    if style.themeKey == "painted" then style.unfolding = {} end
     local width, height = UIParent:GetWidth(), UIParent:GetHeight()
     if width and width > 0 then style.dockSide = M.FitDock(style, width, height) end
     view:SetStyle(style)
@@ -151,6 +173,7 @@ end
 -- the catalog, then the provider, then the rail
 local function Retrack(scanBook)
     if not active then return end
+    if view.intake then F.Cancel(view) end
     K.Build(scanBook)
     local list = K.Tracked()
     local keep = {}
@@ -178,7 +201,7 @@ local function OnEvent(_, event, first, _, spell)
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         P.Cast(spell)
     elseif PLACE[event] then
-        if event == "ZONE_CHANGED_NEW_AREA" then view:StopChronomancy() end
+        if event == "ZONE_CHANGED_NEW_AREA" then F.Cancel(view); view:StopChronomancy() end
         Visibility()
     elseif event == "PLAYER_REGEN_DISABLED" then
         if moving then M.Move(false) end
@@ -192,6 +215,7 @@ local function OnEvent(_, event, first, _, spell)
         if not (C_Timer and C_Timer.After) then Reread()
         elseif not queued then queued = true; C_Timer.After(0, Reread) end
     elseif event == "PLAYER_ENTERING_WORLD" or event == "UPDATE_SHAPESHIFT_FORM" then
+        F.Cancel(view)
         P.Refresh("sweep")
         Visibility()
     else
@@ -213,6 +237,18 @@ local function Build()
     holder:SetClampedToScreen(true)
     holder:Hide()
     view = V.New(holder)
+    -- A parent hide (for example, hiding the whole UI) also invalidates
+    -- the old hold. Re-evaluate visibility when the parent returns.
+    holder:HookScript("OnHide", function()
+        if holder:IsShown() then
+            view:ResetTemporal()
+            view:ClearEffects()
+            F.Cancel(view)
+        end
+    end)
+    holder:HookScript("OnShow", function()
+        if active and not view.pinned and not P.Busy() and not view:Retaining() then Visibility() end
+    end)
     driver = CreateFrame("Frame")
     events = CreateFrame("Frame")
     events:SetScript("OnEvent", OnEvent)
@@ -222,6 +258,7 @@ end
 local function Enable()
     Build()
     active = true
+    UpdateWarning()
     P.sink = sink
     for _, e in ipairs(EVENTS) do pcall(events.RegisterEvent, events, e) end
     for _, e in ipairs(PLACE_EVENTS) do pcall(events.RegisterEvent, events, e) end
@@ -237,6 +274,7 @@ local function Disable()
     active = false
     events:UnregisterAllEvents()
     driver:SetScript("OnUpdate", nil)
+    F.Cancel(view)
     P.Release()
     P.sink = nil
     view:Clear()
@@ -294,6 +332,9 @@ function M.Report()
     R.Print("Timeflow report")
     print(("client %s.%s | supported %s | renderer native-statusbar | on %s"):format(tostring(version), tostring(build),
         tostring(M.Supported()), tostring(active)))
+    print(("visibility %s | linger %d s | calm energy %s | holding %s"):format(
+        C.Get("visibility"), C.Get("lingerDuration"), tostring(C.Get("calmEnergy")),
+        tostring(view ~= nil and view.lingerLeft ~= nil)))
     print(("tracked %d | riding %d | events %d | starts %d (in combat %d, already running %d)"):format(
         #P.entries, riding, s.events, s.starts, s.combatStarts, s.adopted))
     print(("completed %d | ended silently %d | held %d | unknown reads %d | durations hidden %d, readable %d"):format(
@@ -348,8 +389,24 @@ function M.Command(arg)
     end
 end
 
+local audioSettings = { sounds=true, soundLevel=true, readySound=true, importantSound=true,
+    multipleSound=true, advanceWarning=true, warningLead=true, warningSound=true, ambientSound=true }
 C.Subscribe(function(key)
+    if key == "lingerDuration" or key == "calmEnergy" then
+        if not active then return end
+        if key == "lingerDuration" and view.lingerLeft then
+            local remaining = view.lingerLeft + C.Get(key) - view.style[key]
+            view.lingerLeft = remaining > 0 and remaining or nil
+        end
+        view.style[key] = C.Get(key)
+        Visibility()
+        return
+    end
+    if R.Experience and R.Experience.Audio then F.Stop() end
     if not active then return end
+    F.Cancel(view)
+    UpdateWarning()
+    if audioSettings[key] then return end
     if key == "items" then M.Refresh() return end
     if Combat() then needPlace = true end
     Restyle()
@@ -359,7 +416,11 @@ end)
 R:OnInit(function()
     if R.Experience then
         R.Experience.OnChange(function(key)
-            if key ~= "preview" and active and view.chronomancyActive then Restyle(); Wake() end
+            if key ~= "preview" then
+                F.Stop()
+                if active then F.Cancel(view) end
+                if active and view.chronomancyActive then Restyle(); Wake() end
+            end
         end)
     end
     if R:Enabled("timeflow") then M.Refresh() end

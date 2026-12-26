@@ -187,6 +187,8 @@ local function TimeflowRuleValue(field, v)
         for _, c in ipairs(R.TimeflowConfig.BEHAVIORS) do if c[1] == v then return true end end
     elseif field == "outline" then
         for _, c in ipairs(R.TimeflowConfig.CHOICES.textOutline) do if c[1] == v then return true end end
+    elseif field == "sound" and R.TimeflowConfig.SoundRule then
+        return R.TimeflowConfig.SoundRule(v)
     elseif field == "id" or field == "item" then
         return Whole(v) and v >= 1 and v <= L.line
     else
@@ -2379,7 +2381,8 @@ local function Define()
             end
             table.sort(keys)
         end
-        Table(g, { "ui", "timeflow" }, TF, keys, enums, { textColor = "color", readySound = "sound" })
+        Table(g, { "ui", "timeflow" }, TF, keys, enums, { textColor = "color", readySound = "sound",
+            importantSound = "sound", multipleSound = "sound", warningSound = "sound", ambientSound = "sound" })
     end
 
     g = Group("timeflowSpells", "Timeflow ability choices", { page = "timeflow",

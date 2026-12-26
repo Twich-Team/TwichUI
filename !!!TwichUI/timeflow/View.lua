@@ -141,8 +141,9 @@ end
 
 local CHRONO = "timeflow/chronomancy/"
 local WHITE = {1, 1, 1}
-local function Art(tex, role, color, alpha, neutral)
-    local loaded = tex:SetTexture(R.LivingInterface.Path(role, not neutral and color ~= WHITE))
+local function Art(tex, role, color, alpha, neutral, painted)
+    local resolve = painted and R.LivingInterface.PaintedPath or R.LivingInterface.Path
+    local loaded = tex:SetTexture(resolve(role, not neutral and color ~= WHITE))
     Tint(tex, color)
     tex:SetAlpha(alpha)
     tex:SetShown(loaded ~= false and alpha > 0)
@@ -160,7 +161,14 @@ function Methods:StopChronomancy()
     R.Experience.Motion.Cancel(self.frame, "chronomancy-ready")
     R.Experience.Motion.Cancel(self.frame, "chronomancy-presence")
     for _, tex in ipairs(p.ready) do tex:Hide() end
-    p.cooloff = 0
+    -- A cancelled ready channel has no done callback. Clear the lens
+    -- deformation before this same frame is shown again.
+    if p.painted then
+        for _,lane in ipairs(p.lanes) do
+            if lane.well then lane.well.surge=0 end
+        end
+    end
+    p.cooloff, p.busy, p.flowRefused, p.presenceTarget = 0, nil, nil, nil
 end
 
 local function ChronicleFrame(view)
@@ -169,7 +177,6 @@ local function ChronicleFrame(view)
     p.parent:SetAllPoints(f)
     p.parent:SetFrameLevel(f:GetFrameLevel())
     p.parent:EnableMouse(false)
-    for i = 1, #R.LivingInterface.READY do p.ready[i] = Additive(Tex(p.parent, "OVERLAY", nil, 2)) end
     p.orbit = Additive(Tex(p.parent, "ARTWORK", nil, 1))
     p.glow = Additive(Tex(p.parent, "ARTWORK", nil, 2))
     p.star = Additive(Tex(p.parent, "OVERLAY", nil, 0))
@@ -178,92 +185,218 @@ local function ChronicleFrame(view)
     return p
 end
 
+local Current, Now = R.TimeflowCurrent, R.TimeflowConvergence
+local function FocusTexture(p,depth)
+    local tex=Additive(Tex(p.parent,"ARTWORK",nil,depth))
+    Glide(tex)
+    return tex
+end
+
 function Methods:ChronomancyStyle()
     local L, f, g, style = R.LivingInterface, self.frame, self.g, self.style
     self:StopChronomancy()
-    if not L or style.themeKey ~= "chronomancy" then
+    local painted = style.themeKey == "painted"
+    if not L or (not painted and style.themeKey ~= "chronomancy") then
         if self.chronomancy then self.chronomancy.parent:Hide() end
         self.chronomancyActive = false
         self.history:SetTexture(ART .. "wisp.tga")
+        self.history:SetAlpha(1)
         self.beam:Show(); self.beamGlow:Show()
         return
     end
     local p = self.chronomancy or ChronicleFrame(self)
     self.chronomancy, self.chronomancyActive = p, true
-    p.parent:Show()
+    local layers = painted and Current.layers or L.RAIL
+    p.painted, p.speed = painted, (style.currentSpeed or 100)/100
     p.style, p.moving = L.Policy("timeflow",style)
+    p.visible = style.previewLayers or {}
+    p.spread = style.currentSpread or 18
+    p.flowing = p.moving and style.ambientMotion ~= false
+    p.wake = (style.wakeIntensity or 100)/100
+    p.release = painted and L.PAINTED_READY or L.READY
+    if p.moving and style.flashes and style.intensity>0 then
+        for i = #p.ready+1, #p.release do
+            p.ready[i] = Additive(Tex(p.parent, "OVERLAY", nil, 2))
+            p.ready[i]:Hide()
+        end
+    end
+    p.orbit:SetRotation(0)
+    p.presenceTarget = nil
+    p.presence = painted and 1 or nil
+    p.parent:SetAlpha(p.presence or 1)
+    p.parent:Show()
     p.strength = style.intensity / 100
     p.alpha = style.railOpacity / 100
     p.color = style.nowColor ~= "theme" and self.nowColor or WHITE
     p.now, p.y = self:X(0), (g.railY[1]+g.railY[g.count])/2
     local first, last = self:X(0), self:X(1)
     local w = math.max(1, math.abs(last-first))
-    p.center, p.direction = (first+last)/2, g.mirrored and 1 or -1
+    p.center, p.direction, p.width = (first+last)/2, g.mirrored and 1 or -1, w
 
+    if painted then Now.Configure(p,g,style) end
+    local hasFocus = true
     for i = 1, math.max(g.count, #p.lanes) do
-        local lane = p.lanes[i]
-        if not lane then
-            lane = {}
-            for n = 1, #L.RAIL do
-                lane[n] = Additive(Tex(p.parent,"BACKGROUND",nil,n))
-                Glide(lane[n])
-            end
-            p.lanes[i] = lane
-        end
-        local core = false
-        for n, row in ipairs(L.RAIL) do
-            local tex = lane[n]
-            if i > g.count then tex:Hide()
+        local lane = p.lanes[i] or {}
+        p.lanes[i] = lane
+        -- The old strand's soft alpha acts only as a shadow under the
+        -- painted current, preserving its silhouette against bright terrain.
+        if painted and i<=g.count then
+            lane.shift, lane.scale, lane.enabled = lane.shift or {}, lane.scale or {}, lane.enabled or {}
+            lane.shade = lane.shade or Tex(p.parent,"BACKGROUND","strand.tga",0)
+            lane.shade:ClearAllPoints()
+            if style.unfolding then
+                lane.shade:SetTexture(ART.."strand.tga","REPEAT","CLAMP")
+                lane.shade:SetPoint(g.mirrored and "RIGHT" or "LEFT",f,"TOPLEFT",p.now,-g.railY[i])
+                lane.shade:SetHeight(p.spread*1.7)
+                Glide(lane.shade)
             else
-                local role, height, alpha = row[1], row[2], row[3]
-                tex:SetSize(w,height)
+                if p.unfold then lane.shade:SetTexCoord(0,1,0,1) end
+                lane.shade:SetSize(w,p.spread*1.7)
+                lane.shade:SetPoint("CENTER",f,"TOPLEFT",p.center,-g.railY[i])
+            end
+            local sr,sg,sb,sa=Hex(style.textShadowColor)
+            lane.shade:SetVertexColor(sr,sg,sb,.43*p.alpha*sa)
+        end
+        local hero = false
+        for n = 1, math.max(#lane,#layers) do
+            local tex, row = lane[n], layers[n]
+            if i > g.count or not row then
+                if tex then tex:Hide() end
+            else
+                if not tex then
+                    tex = Additive(Tex(p.parent,"BACKGROUND",nil,math.min(7,n)))
+                    Glide(tex)
+                    lane[n] = tex
+                end
                 tex:ClearAllPoints()
                 tex:SetPoint("CENTER",f,"TOPLEFT",p.center,-g.railY[i])
-                tex:SetTexCoord(g.mirrored and 1 or 0,g.mirrored and 0 or 1,0,1)
-                local loaded = Art(tex, CHRONO .. role, p.color, alpha*p.alpha)
-                if role == "core" then core = loaded end
+                local left, right = g.mirrored and 1 or 0, g.mirrored and 0 or 1
+                if painted then
+                    local flip = row.height<0
+                    tex:SetSize(row.width or (style.unfolding and 1 or w),math.abs(row.height)*(row.path and not row.lift and .68 or 1))
+                    tex:SetTexCoord(left,right,flip and 1 or 0,flip and 0 or 1)
+                    if row.past then
+                        tex:SetWidth(math.min(row.width,math.max(1,g.nowX-g.gutter)*1.15))
+                        tex:SetTexCoord(right,left,0,1)
+                    end
+                    local role = row.lift and row.role or CHRONO .. row.role
+                    local enabled = p.visible[row.key]~=false
+                    if row.key=="wake" and p.wake==0 then enabled=false end
+                    if row.turns and style.ambientMotion==false and not (style.unfolding and n<=3) then enabled=false end
+                    if row.lag and p.visible.solo then enabled=false end
+                    if row.key=="focus" then enabled = enabled and p.focusOn and p.visible.feeds~=false end
+                    if row.lift then
+                        enabled = enabled and style.particles and p.style.particles >= (i-1)*2+n-7
+                            and p.moving and p.strength>0
+                    end
+                    local loaded = Art(tex,role,p.color,row.alpha*p.alpha,row.lift,not row.legacy and not row.lift)
+                    if n==1 then hero=loaded end
+                    lane.enabled[n] = enabled and loaded
+                    tex:SetShown(lane.enabled[n] and not (style.unfolding and n<=3))
+                else
+                    tex:SetSize(w,row[2])
+                    tex:SetTexCoord(left,right,0,1)
+                    local loaded = Art(tex, CHRONO .. row[1], p.color, row[3]*p.alpha)
+                    if row[1]=="core" then hero=loaded end
+                end
             end
         end
+        if lane.shade then lane.shade:SetShown(painted and hero and p.visible.woven~=false) end
+        if painted and i<=g.count then
+            if not Now.Setup(p,lane,i,f,g,FocusTexture,Art) then hasFocus=false end
+        elseif lane.well then Now.Hide(lane) end
         if i <= g.count then
-            self.lanes[i].rail:SetShown(not core)
-            self.lanes[i].line:SetAlpha(core and .18 or 1)
-            self.lanes[i].cross:SetAlpha(core and .30 or 1)
+            self.lanes[i].rail:SetShown(not hero)
+            self.lanes[i].line:SetAlpha(hero and (painted and 0 or .18) or 1)
+            self.lanes[i].cross:SetAlpha(hero and (painted and 0 or .30) or 1)
         end
     end
+    if style.unfolding or p.unfold then R.TimeflowUnfolding.Configure(self,Art) end
     if style.history > 0 then
         if Art(self.history,CHRONO .. "veil",p.color,p.alpha*.35) == false then
             self.history:SetTexture(ART .. "wisp.tga")
             self.history:Show()
         end
     end
+    if painted and p.visible.wake==false then self.history:Hide() end
     local function AtNow(tex, role, size, alpha)
         tex:SetSize(size,size)
         tex:ClearAllPoints()
         tex:SetPoint("CENTER",f,"TOPLEFT",p.now,-p.y)
         return Art(tex,role,p.color,alpha*p.alpha)
     end
-    local star = AtNow(p.star,CHRONO .. "convergence",42,.92)
-    AtNow(p.orbit,CHRONO .. "orbit",37,.34)
-    AtNow(p.glow,"shared/glow",36,.28)
-    self.beam:SetShown(not star)
-    self.beamGlow:SetShown(not star)
+    if painted then
+        p.star:Hide(); p.orbit:Hide(); p.glow:Hide()
+        Current.Draw(p,f,g,p.phase or 0)
+    else
+        hasFocus=AtNow(p.star,CHRONO .. "convergence",42,.92)
+        AtNow(p.orbit,CHRONO .. "orbit",37,.34)
+        AtNow(p.glow,"shared/glow",36,.28)
+    end
+    self.beam:SetShown(not hasFocus)
+    self.beamGlow:SetShown(not hasFocus)
     self.pulse = 0
     p.busy, p.flowRefused = nil, nil
     self:ChronomancyActivity()
 end
 
+-- One Animation Core channel, even with several lanes and staggered streams.
 function Methods:ChronomancyActivity(busy)
     if not self.chronomancyActive then return end
     local p, f, g = self.chronomancy, self.frame, self.g
     if not f:IsVisible() then return end
     if busy == nil then
-        busy = false
+        busy = self.style.previewCurrent==true
         for _, slot in pairs(self.slots) do
-            if slot.entry and slot.entry.state == "riding" then busy = true; break end
+            if slot.entry and (slot.entry.state == "riding" or self.style.temporal and slot.entry.state == "held") then busy = true; break end
         end
     end
     local Motion = R.Experience.Motion
-    if busy == p.busy and (not busy or not p.moving or Motion.Running(f,"chronomancy-flow")) then return end
+    if p.unfold then return R.TimeflowUnfolding.Activity(self,busy) end
+    if p.painted then
+        local target = (busy or p.cooloff>0) and 1 or (self.style.idleIntensity or 100)/100
+        if target~=p.presenceTarget then
+            p.presenceTarget=target
+            if p.moving and p.busy~=nil then
+                Motion.Play(f,"chronomancy-presence",{from=p.presence,to=target,duration=.45,ease="inout",
+                    rank=Motion.RANK.decorative,apply=function(_,v) p.presence=v; p.parent:SetAlpha(v) end})
+            else
+                p.presence=target
+                p.parent:SetAlpha(target)
+            end
+        end
+        -- One decorative clock even in multi-lane mode. Hold the ribbon
+        -- phase when idle. NOW has its own cadence independent of rail width.
+        local animate=p.flowing and p.strength>0 and p.alpha>0 and (busy or p.focusOn)
+        if busy==p.busy and (not animate or p.flowRefused or Motion.Running(f,"chronomancy-flow")) then return end
+        p.busy = busy
+        if animate then
+            if not p.flowRefused and not Motion.Running(f,"chronomancy-flow") then
+                local last=0
+                p.flowRefused = not Motion.Play(f,"chronomancy-flow",{
+                    duration=60, ease="linear", loop=true, moves=true,
+                    rank=Motion.RANK.decorative, apply=function(_,value)
+                        local elapsed=((value-last)%1)*60
+                        last=value
+                        p.artTime=p.artTime+elapsed
+                        p.orbitTime=p.orbitTime+elapsed*p.orbital
+                        if p.busy then
+                            p.phase=((p.phase or 0)+elapsed*27*p.speed/(4*p.width))%1
+                            Current.Draw(p,f,g,p.phase)
+                        else
+                            for i=1,g.count do Now.Draw(p,p.lanes[i],i,f) end
+                        end
+                    end,
+                })
+            end
+        else
+            Motion.Cancel(f,"chronomancy-flow")
+            p.flowRefused=nil
+        end
+        return
+    end
+    if busy == p.busy and (not busy or not p.moving or p.strength==0 or p.flowRefused
+        or Motion.Running(f,"chronomancy-flow")) then return end
     if busy ~= p.busy then
         p.busy = busy
         local from, target = p.presence or .66, busy and 1 or .66
@@ -296,39 +429,84 @@ end
 
 function Methods:ChronomancyReady(entry)
     local p = self.chronomancy
-    local f, style = self.frame, self.style
+    local f, style, g = self.frame, self.style, self.g
+    if p.unfold and p.unfold.progress==0 then return end
     if not p.moving or p.strength == 0 or p.alpha == 0 or not f:IsVisible()
-        or not style.flashes or entry.ready == "fade" or entry.ready == "sound" or p.cooloff > 0 then return end
-    local Motion, L = R.Experience.Motion, R.LivingInterface
-    p.cooloff = .53*p.style.time
-    for i, tex in ipairs(p.ready) do
+        or not style.flashes or entry.ready == "fade" or entry.ready == "sound" then return end
+    local Motion = R.Experience.Motion
+    if p.style.flash<=0 then return end
+    if p.cooloff>0 or Motion.Running(f,"chronomancy-ready") then
+        -- Promote a simultaneous important arrival without replaying the flash.
+        if p.painted then p.emphasis=math.max(p.emphasis or 1,entry.ready=="important" and 1.28 or 1.1) end
+        return
+    end
+    p.emphasis=entry.ready=="important" and 1.28 or 1
+    local displayEmphasis,lastTime=p.emphasis,0
+    if p.painted and (p.visible.ready==false or p.releaseGain==0) then return end
+    local channel = p.painted and self:LaneOf(entry) or 1
+    local y = p.painted and g.railY[channel] or p.y
+    local duration=p.painted and .60 or .52
+    local scale=p.painted and p.diameter/36 or 1
+    local gain=p.painted and p.releaseGain or 1
+    p.cooloff = (duration+.01)*p.style.time
+    for i, spec in ipairs(p.release) do
+        local tex = p.ready[i]
         tex:ClearAllPoints()
-        tex:SetPoint("CENTER",f,"TOPLEFT",p.now,-p.y)
+        tex:SetPoint("CENTER",f,"TOPLEFT",p.now,-y)
         p.ready[i]:Hide()
-        local role = L.READY[i][1]
         local particles = style.particles and p.style.particles > 0
-        local enabled = i < 3 or (particles and (i == 3 or p.style.preset == "cinematic"))
-        tex.readyArt = enabled and Art(tex,role,p.color,1,i==4)
+            and (not p.painted or style.convergenceParticles~=0)
+        local enabled = i < 3 or spec.inward or (particles and (i == 3 or p.style.preset == "cinematic"))
+        tex:SetTexCoord(spec.inward and g.mirrored and 1 or 0,spec.inward and g.mirrored and 0 or 1,0,1)
+        tex.readyArt = enabled and Art(tex,spec[1],p.color,1,i==4,spec.inward)
         tex:Hide()
     end
-    Motion.Play(f,"chronomancy-ready",{from=0,to=.52,duration=.52,ease="linear",moves=true,rank=Motion.RANK.decorative,
+    Motion.Play(f,"chronomancy-ready",{from=0,to=duration,duration=duration,ease="linear",moves=true,rank=Motion.RANK.decorative,
         apply=function(_, time)
-            for i, spec in ipairs(L.READY) do
+            -- A late important arrival promotes the current response gradually.
+            displayEmphasis=displayEmphasis+(p.emphasis-displayEmphasis)*math.min(1,(time-lastTime)/.08)
+            lastTime=time
+            if p.painted then Now.Release(p,p.lanes[channel],channel,f,time/duration) end
+            for i, spec in ipairs(p.release) do
                 local tex = p.ready[i]
-                if tex.readyArt and time < spec[4] then
-                    local t = time/spec[4]
+                local age = time-(spec.delay or 0)
+                if tex.readyArt and age>=0 and age < spec[4] then
+                    local t = age/spec[4]
                     local size = spec[2]+(spec[3]-spec[2])*Motion.EASE.out(t)
+                    if not spec.inward then size=size*displayEmphasis*scale end
                     local fade = i == 1 and Motion.EASE.there(t) or 1-t
-                    tex:SetSize(size,size)
-                    tex:SetAlpha(fade*spec[5]*p.strength*p.alpha)
+                    if spec.inward then
+                        Current.Arrival(tex,p,f,p.lanes[channel],-y,size,t)
+                        fade=Motion.EASE.there(t)
+                    elseif p.painted and i==1 then
+                        tex:SetSize(size*.77,size*1.28)
+                    elseif p.painted and i==2 then
+                        tex:SetSize(size*1.18,size*.94)
+                    else
+                        tex:SetSize(size,size)
+                    end
+                    if p.painted and i==1 then
+                        -- A quick point of light, then a longer fall into the ripple.
+                        fade = t<.36 and Motion.EASE.out(t/.36) or (1-(t-.36)/.64)^2
+                    end
+                    if p.painted and not spec.inward and i>1 then
+                        fade=math.min(1,t*6)*(1-Motion.EASE.inout(t))
+                    end
+                    if p.painted and i==2 then fade=fade*(style.rippleIntensity or 85)/100 end
+                    tex:SetAlpha(math.min(1,fade*spec[5]*p.strength*p.alpha*p.style.flash*gain))
                     tex:Show()
                 else tex:Hide() end
             end
         end,
-        done=function() for _, tex in ipairs(p.ready) do tex:Hide() end end})
+        done=function()
+            p.cooloff=0
+            if p.painted then Now.Release(p,p.lanes[channel],channel,f,1) end
+            for _, tex in ipairs(p.ready) do tex:Hide() end
+        end})
 end
 
 function Methods:SetStyle(style)
+    if self.guideAlpha then self:Guides(1) end
     self.style = style
     local f = self.frame
     local command = style.lanes and #style.lanes > 0
@@ -567,9 +745,10 @@ function Methods:PlaceText(slot)
     self:TextStyle(slot)   -- an ability's own choice can change while it rides
     local text, icon = slot.text, slot.icon
     text:ClearAllPoints()
+    local gap = self.chronomancyActive and self.chronomancy.painted and (self.style.timerGap or 2) or 0
     if g.rows > 2 then text:SetPoint("TOP", icon, "TOP", 0, -1)
-    elseif g.rows == 2 and (slot.row or 0) > 0 then text:SetPoint("BOTTOM", icon, "TOP", 0, 2)
-    else text:SetPoint("TOP", icon, "BOTTOM", 0, -5) end
+    elseif g.rows == 2 and (slot.row or 0) > 0 then text:SetPoint("BOTTOM", icon, "TOP", 0, 2+gap)
+    else text:SetPoint("TOP", icon, "BOTTOM", 0, -5-gap) end
     slot.plate:ClearAllPoints()
     slot.plate:SetPoint("TOPLEFT", icon, "TOPLEFT", 0, 0)
     slot.plate:SetPoint("TOPRIGHT", icon, "TOPRIGHT", 0, 0)
@@ -835,7 +1014,47 @@ local function Bind(view, slot)
     slot.binding:SetEnabled(true)
 end
 
+-- Only the live view and explicit linger demonstrations opt into this
+-- lifecycle. A real completion starts the hold, never a sweep or a hide.
+function Methods:Guides(alpha)
+    if self.guideAlpha == alpha then return end
+    self.guideAlpha = alpha
+    self.back:SetAlpha(alpha)
+    self.nowText:SetAlpha(alpha)
+    for _, tick in ipairs(self.ticks) do
+        tick.line:SetAlpha(alpha)
+        tick.text:SetAlpha(alpha)
+    end
+    for _, lane in ipairs(self.lanes) do
+        lane.glyph:SetAlpha(alpha)
+        lane.name:SetAlpha(alpha)
+    end
+end
+
+function Methods:ResetTemporal()
+    self.lingerLeft = nil
+    local p = self.chronomancyActive and self.chronomancy
+    local u = p and p.unfold
+    if u then
+        u.progress, u.target, u.calm, u.idle = 0, 0, 0, 0
+        p.busy = nil
+        p.parent:SetAlpha(0)
+        u.history:SetAlpha(0)
+    end
+end
+
+function Methods:Retaining()
+    local u = self.chronomancyActive and self.chronomancy.unfold
+    return self.lingerLeft ~= nil or (u and u.progress > 0)
+end
+
+local function Arrive(view)
+    view.lingerLeft = nil
+    if view.style.temporal then view:ChronomancyActivity(true) end
+end
+
 function Methods:Ride(entry)
+    Arrive(self)
     self:Undock(entry.key)
     local slot = self:Slot(entry)
     slot.bar:SetMinMaxValues(0, 1)
@@ -852,6 +1071,7 @@ function Methods:Ride(entry)
 end
 
 function Methods:Held(entry)
+    Arrive(self)
     self:Undock(entry.key)
     local slot = self:Slot(entry)
     self:Arrange()
@@ -964,24 +1184,115 @@ local function HideEffect(e)
     for _, m in ipairs(e.motes) do m.tex:Hide() end
 end
 
+-- One Animation Core clock per rail while afterimages are visible. Slots
+-- stay separated throughout the fade, including the very first frame.
+local function ExitTick(view,dt)
+    local active=false
+    for i=#view.effects,1,-1 do
+        local e=view.effects[i]
+        if e.exit then
+            e.t=e.t+dt
+            if e.t>=e.life or not view.frame:IsVisible() then
+                HideEffect(e)
+                view.freeEffects[#view.freeEffects+1]=table.remove(view.effects,i)
+            else
+                view:Draw(e)
+                active=true
+            end
+        end
+    end
+    return active
+end
+
+local function ExitSlot(view,y)
+    local g=view.g
+    local room=g.nowX-g.gutter-3
+    local size=math.min(math.floor(view.style.iconSize*.84),math.max(14,math.floor(room/3)-3))
+    local capacity=math.min(3,math.floor(room/(size+3)))
+    for slot=1,capacity do
+        local free=true
+        for _,e in ipairs(view.effects) do
+            if e.railY==y and e.exit==slot then free=false; break end
+        end
+        if free then return slot,size end
+    end
+end
+
+function Methods:BeginLinger()
+    if self.style.temporal and self.frame:IsVisible() and self.style.lingerDuration > 0 then
+        for _, slot in pairs(self.slots) do
+            if slot.entry and slot.entry.state ~= "idle" then return end
+        end
+        self.lingerLeft = self.style.lingerDuration
+    end
+end
+
 function Methods:Complete(entry)
+    self:BeginLinger()
     if Hidden(self, entry) then return end
     local style, g = self.style, self.g
+    if style.temporal and not self.frame:IsVisible() then
+        if entry.ready == "dock" and style.dock then self:Dock(entry) end
+        return
+    end
     if self.chronomancyActive then self:ChronomancyReady(entry) end
-    local e = table.remove(self.freeEffects) or MakeEffect(self)
     local i = self:LaneOf(entry)
+    local slot,size
+    local compact=self.chronomancyActive and self.chronomancy.painted
+    -- Legacy themes retain their single-icon burst. If a second finish
+    -- joins it, move the pair into the same coordinated exit as Painted.
+    if not compact and R.Experience then
+        for _,other in ipairs(self.effects) do
+            if other.railY==g.railY[i] and (other.exit or other.t<.15) then
+                compact=true
+                if not other.exit then
+                    local first,small=ExitSlot(self,other.railY)
+                    if first then
+                        HideEffect(other)
+                        other.exit,other.exitSize,other.life=first,small,.785
+                        self:Draw(other)
+                        R.Experience.Motion.Clock(self,"timeflow-exit",ExitTick)
+                    end
+                end
+                break
+            end
+        end
+    end
+    if compact then
+        slot,size=ExitSlot(self,g.railY[i])
+        if not slot and entry.ready=="important" then
+            -- A packed exit can give an ordinary afterimage's place to a
+            -- priority ability. No live slot or timeline anchor is moved.
+            for index=#self.effects,1,-1 do
+                local other=self.effects[index]
+                if other.exit and other.railY==g.railY[i] and other.accent==1 then
+                    slot,size=other.exit,other.exitSize
+                    HideEffect(other)
+                    self.freeEffects[#self.freeEffects+1]=table.remove(self.effects,index)
+                    break
+                end
+            end
+        end
+        if not slot then
+            if entry.ready=="dock" and style.dock then self:Dock(entry) end
+            return
+        end
+    end
+    local e = table.remove(self.freeEffects) or MakeEffect(self)
+    e.exit,e.exitSize=slot,size
+    e.accent = entry.ready=="important" and 1.2 or 1
     e.x, e.y = self:X(0), g.railY[i] - style.iconSize / 2 - 3
     e.railY = g.railY[i]
-    e.t, e.life = 0, 1.2
+    e.t, e.life = 0, slot and (.73+.055*slot) or 1.2
     e.pop = entry.ready ~= "fade" and entry.ready ~= "sound" and not style.reducedMotion
-    e.flare = e.pop and style.flashes and not self.chronomancyActive
+    e.flare = not slot and e.pop and style.flashes and not self.chronomancyActive
     e.slide = not style.reducedMotion
     e.art:SetTexture(entry.texture)
     Border(e.art, e.border, style.iconBorder, style.iconSize)
     Tint(e.burst, style.theme.glow)
     Tint(e.flash, style.theme.now)
     local count = 0
-    if style.particles and e.pop and not self.chronomancyActive then count = math.floor(MOTES * style.intensity / 100 + 0.5) end
+    if not slot and style.particles and e.pop and not self.chronomancyActive then count = math.floor(MOTES * style.intensity / 100 + 0.5) end
     for n, m in ipairs(e.motes) do
         m.on = n <= count
         if m.on then
@@ -995,6 +1306,7 @@ function Methods:Complete(entry)
         end
     end
     self.effects[#self.effects + 1] = e
+    if slot then R.Experience.Motion.Clock(self,"timeflow-exit",ExitTick) end
     if e.flare then self.pulse = 1 end
     self:Draw(e)
     if entry.ready == "dock" and style.dock then self:Dock(entry) end
@@ -1004,6 +1316,19 @@ local function Ease(t) return 1 - (1 - t) * (1 - t) end
 
 function Methods:Draw(e)
     local style, f, t = self.style, self.frame, e.t
+    if e.exit then
+        local ease=R.Experience.Motion.EASE
+        local fade=ease.inout(math.max(0,(t-.18)/(e.life-.18)))
+        local offset=(e.exit-.5)*(e.exitSize+3)+2
+        if e.slide then offset=offset+2*ease.out(t/e.life) end
+        e.icon:SetSize(e.exitSize,e.exitSize)
+        e.icon:ClearAllPoints()
+        e.icon:SetPoint("CENTER",f,"TOPLEFT",e.x+self:Past()*offset,-e.y)
+        e.icon:SetAlpha((1-fade)*Opacity(style))
+        if e.art.SetDesaturated then e.art:SetDesaturated(false) end
+        e.icon:Show()
+        return
+    end
     local size = style.iconSize
     local hold = e.pop and 0.22 or 0.05
     local p = math.min(1, math.max(0, (t - hold) / (e.life - hold)))
@@ -1011,7 +1336,8 @@ function Methods:Draw(e)
     if e.pop and t < hold then scale = 1 + 0.38 * Ease(t / hold)
     elseif e.pop then scale = 1 + 0.38 * math.max(0, 1 - (t - hold) / 0.2) end
     local room = math.max(0, math.min(style.history, self.g.nowX - self.g.gutter - size / 2))
-    local x = e.x + (e.slide and self:Past() * room * Ease(p) or 0)
+    if e.pop then scale=1+(scale-1)*e.accent end
+    local x = e.x + (e.slide and self:Past() * room*Ease(p) or 0)
     e.icon:SetSize(size * scale, size * scale)
     e.icon:ClearAllPoints()
     e.icon:SetPoint("CENTER", f, "TOPLEFT", x, -e.y)
@@ -1048,7 +1374,9 @@ end
 function Methods:Update(elapsed, hidden)
     local busy, riding = false, false
     for _, slot in pairs(self.slots) do
-        if slot.entry and slot.entry.state == "riding" then
+        if self.style.temporal and slot.entry and slot.entry.state == "held" then
+            riding = true
+        elseif slot.entry and slot.entry.state == "riding" then
             riding = true
             if slot.entry.dur then
                 if not hidden then self:Feed(slot) end    -- nothing to move while the rail is not shown
@@ -1056,11 +1384,16 @@ function Methods:Update(elapsed, hidden)
             end
         end
     end
+    if self.lingerLeft then
+        self.lingerLeft = self.lingerLeft - elapsed
+        if self.lingerLeft <= 1e-6 or hidden then self.lingerLeft = nil end
+        busy = busy or self.lingerLeft ~= nil
+    end
     if self.chronomancyActive then
         local p = self.chronomancy
         p.cooloff = math.max(0, p.cooloff - elapsed)
-        if not hidden then self:ChronomancyActivity(riding) end
-        busy = busy or p.cooloff > 0
+        if not hidden then self:ChronomancyActivity(riding or self.style.previewCurrent==true) end
+        busy = busy or p.cooloff > 0 or (not hidden and p.unfold and p.unfold.target == 0 and p.unfold.progress > 0)
     end
     if not hidden then
         self.sinceArrange = (self.sinceArrange or 0) + elapsed
@@ -1069,8 +1402,10 @@ function Methods:Update(elapsed, hidden)
     end
     for i = #self.effects, 1, -1 do
         local e = self.effects[i]
-        e.t = e.t + elapsed
-        if e.t >= e.life then
+        if not e.exit then e.t = e.t + elapsed end
+        if e.exit then
+            busy = true
+        elseif e.t >= e.life then
             HideEffect(e)
             table.remove(self.effects, i)
             self.freeEffects[#self.freeEffects + 1] = e
@@ -1099,15 +1434,23 @@ function Methods:Update(elapsed, hidden)
     return busy
 end
 
-function Methods:Clear()
-    self:StopChronomancy()
-    for key in pairs(self.slots) do self:Drop(key) end
+function Methods:ClearEffects()
+    if R.Experience then R.Experience.Motion.Cancel(self,"timeflow-exit") end
     for i = #self.effects, 1, -1 do
         HideEffect(self.effects[i])
         self.freeEffects[#self.freeEffects + 1] = table.remove(self.effects, i)
     end
-    wipe(self.docked)
     self.pulse = 0
+end
+
+function Methods:Clear()
+    self:ClearEffects()
+    self.lingerLeft = nil
+    if self.intake then R.TimeflowFeedback.Cancel(self) end
+    self:StopChronomancy()
+    if self.style and self.style.temporal then self:ResetTemporal() end
+    for key in pairs(self.slots) do self:Drop(key) end
+    wipe(self.docked)
     if self.g then self:LayoutDock() end
 end
 

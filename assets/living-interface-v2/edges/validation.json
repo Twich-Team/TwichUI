@@ -1,0 +1,674 @@
+{
+  "status": "PASS",
+  "textures": 72,
+  "material_native": 32,
+  "material_tint": 32,
+  "shared_neutral": 8,
+  "checks": [
+    "32-bit uncompressed BGRA TGA, exact header and byte count, top-left orientation, POT dimensions, manifest SHA-256",
+    "Variable alpha, fully transparent 4-texel guard, no solid rectangular backdrop, non-empty art bounds",
+    "Neutral RGB channels equal; material native and tint have byte-identical alpha and max-channel luminance",
+    "No duplicate IDs/paths; no nonmanifest TGAs; no collisions with supplied earlier kit trees",
+    "Native WoW Forever loading, motion and in-game visual/performance acceptance NOT tested"
+  ],
+  "base_collision_checks": [
+    {
+      "base": "TwichUI-Living-Interface-Production-v0.2",
+      "collisions": []
+    },
+    {
+      "base": "TwichUI-Living-Interface-Alpha-Correction-v0.2.1",
+      "collisions": []
+    }
+  ],
+  "assets": [
+    {
+      "path": "media/living-interface-v2/auraweave/holy/micro_edge.tga",
+      "alpha_min": 0,
+      "alpha_max": 253,
+      "transparent_fraction": 0.71063,
+      "fractional_alpha_fraction": 0.28937,
+      "transparent_guard_px": 4,
+      "sha256": "2825167b135cd9b3f91861b6cda04060e239cd267651c1f8ded7570732cb9ecc"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/holy/micro_edge_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 253,
+      "transparent_fraction": 0.71063,
+      "fractional_alpha_fraction": 0.28937,
+      "transparent_guard_px": 4,
+      "sha256": "e5dcc7798f733f948d80df5828904bf9e91d73c7687f90887982b3cd7d40beed"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/holy/micro_mote_a.tga",
+      "alpha_min": 0,
+      "alpha_max": 252,
+      "transparent_fraction": 0.78735,
+      "fractional_alpha_fraction": 0.21265,
+      "transparent_guard_px": 4,
+      "sha256": "b71e317cf7a811c02be70740aa4a1f6cde99e281acaf2d5ba6751b9993f2a93e"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/holy/micro_mote_a_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 252,
+      "transparent_fraction": 0.78735,
+      "fractional_alpha_fraction": 0.21265,
+      "transparent_guard_px": 4,
+      "sha256": "a806f5cd94c8fb53fa0ca4f8f3ba88626d970847fda64aa9f1b158a80fa92fae"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/holy/micro_mote_b.tga",
+      "alpha_min": 0,
+      "alpha_max": 243,
+      "transparent_fraction": 0.7688,
+      "fractional_alpha_fraction": 0.2312,
+      "transparent_guard_px": 4,
+      "sha256": "4a30e813635d2f6dd1c1584117f2f0a98ecfbe6717f5e4c9e736227b7ae65cd5"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/holy/micro_mote_b_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 243,
+      "transparent_fraction": 0.7688,
+      "fractional_alpha_fraction": 0.2312,
+      "transparent_guard_px": 4,
+      "sha256": "d171b7f9bbf96cb2d1a6ee37aa7dca3c00217b35f6e02ce07552af73781ebb75"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/holy/micro_dissolve.tga",
+      "alpha_min": 0,
+      "alpha_max": 243,
+      "transparent_fraction": 0.69119,
+      "fractional_alpha_fraction": 0.30881,
+      "transparent_guard_px": 4,
+      "sha256": "ad5fa14411513e208b9467694fb2e452481d9bdc4e9d267af1a2a3cf1a51cc5e"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/holy/micro_dissolve_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 243,
+      "transparent_fraction": 0.69119,
+      "fractional_alpha_fraction": 0.30881,
+      "transparent_guard_px": 4,
+      "sha256": "e1cc0ef2e95ea2e0fa4ee1bf2c0250a3bfde1fdb3628ce6a9ba8f58235ea3930"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/shadow/micro_edge.tga",
+      "alpha_min": 0,
+      "alpha_max": 252,
+      "transparent_fraction": 0.74454,
+      "fractional_alpha_fraction": 0.25546,
+      "transparent_guard_px": 4,
+      "sha256": "fd2d41c130c9a46327a6d1c0262d490f3f30ea949249161f7b505855c7252a18"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/shadow/micro_edge_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 252,
+      "transparent_fraction": 0.74454,
+      "fractional_alpha_fraction": 0.25546,
+      "transparent_guard_px": 4,
+      "sha256": "9c5bfb3d150cdb0532f5b03f20620f80c24db912361905f966e6e46df841c5a4"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/shadow/micro_mote_a.tga",
+      "alpha_min": 0,
+      "alpha_max": 252,
+      "transparent_fraction": 0.67407,
+      "fractional_alpha_fraction": 0.32593,
+      "transparent_guard_px": 4,
+      "sha256": "776bf667ef113964fcf02b14243d804f5fab4c7d7c2dcbebedd0545648ded7a0"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/shadow/micro_mote_a_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 252,
+      "transparent_fraction": 0.67407,
+      "fractional_alpha_fraction": 0.32593,
+      "transparent_guard_px": 4,
+      "sha256": "b0c835e89846c961301210d73a37cbd7b0f9bbd0d61f03a28f02e3690fa9b735"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/shadow/micro_mote_b.tga",
+      "alpha_min": 0,
+      "alpha_max": 238,
+      "transparent_fraction": 0.81055,
+      "fractional_alpha_fraction": 0.18945,
+      "transparent_guard_px": 4,
+      "sha256": "5a2535a488052a0f78e74a015c3ab1df4b002531251d3f6ee1c321dd3253c702"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/shadow/micro_mote_b_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 238,
+      "transparent_fraction": 0.81055,
+      "fractional_alpha_fraction": 0.18945,
+      "transparent_guard_px": 4,
+      "sha256": "9ad12000025e6a84061e12975f68651186ef24f60bfdc7517d45a1f093b0b295"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/shadow/micro_dissolve.tga",
+      "alpha_min": 0,
+      "alpha_max": 225,
+      "transparent_fraction": 0.7178,
+      "fractional_alpha_fraction": 0.2822,
+      "transparent_guard_px": 4,
+      "sha256": "808c02a7f4bd272f737b2b319087067f002272f04f4182a9aea1ba884616a591"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/shadow/micro_dissolve_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 225,
+      "transparent_fraction": 0.7178,
+      "fractional_alpha_fraction": 0.2822,
+      "transparent_guard_px": 4,
+      "sha256": "53d7b0b78b64c9b6830c9d9c6d632f53e8ea8959948f44bb3e693fbe0dece727"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/fire/micro_edge.tga",
+      "alpha_min": 0,
+      "alpha_max": 253,
+      "transparent_fraction": 0.69424,
+      "fractional_alpha_fraction": 0.30576,
+      "transparent_guard_px": 4,
+      "sha256": "c44135cc04996ac295a05fa79d12d350b3e01a5bc2c25d53a0135ca5d3caae8c"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/fire/micro_edge_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 253,
+      "transparent_fraction": 0.69424,
+      "fractional_alpha_fraction": 0.30576,
+      "transparent_guard_px": 4,
+      "sha256": "ba23d6d8673df8da9bb27ad6a1269b3e9103f5f680dd9162f0ecf0d9b8d70df8"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/fire/micro_mote_a.tga",
+      "alpha_min": 0,
+      "alpha_max": 252,
+      "transparent_fraction": 0.71094,
+      "fractional_alpha_fraction": 0.28906,
+      "transparent_guard_px": 4,
+      "sha256": "232dd13088f98d7f8f7e8e7ef542701686e06080765072288eacdfffa2a75be6"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/fire/micro_mote_a_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 252,
+      "transparent_fraction": 0.71094,
+      "fractional_alpha_fraction": 0.28906,
+      "transparent_guard_px": 4,
+      "sha256": "e607a4a5cf4629931868be32cb12e6cd36fb0216a9a8373f86c517dc125f5679"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/fire/micro_mote_b.tga",
+      "alpha_min": 0,
+      "alpha_max": 250,
+      "transparent_fraction": 0.72217,
+      "fractional_alpha_fraction": 0.27783,
+      "transparent_guard_px": 4,
+      "sha256": "afe4ee72e6c51a14765b32bcb59b3a6db21d6735d2cacf1128ad543201c4a87d"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/fire/micro_mote_b_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 250,
+      "transparent_fraction": 0.72217,
+      "fractional_alpha_fraction": 0.27783,
+      "transparent_guard_px": 4,
+      "sha256": "786a76cd1726e77c2b3d20efd428bbc7c94479c270d13da9109985b7dcba4a0b"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/fire/micro_dissolve.tga",
+      "alpha_min": 0,
+      "alpha_max": 217,
+      "transparent_fraction": 0.77838,
+      "fractional_alpha_fraction": 0.22162,
+      "transparent_guard_px": 4,
+      "sha256": "30315d0a4997d099f4a691866fcdba8691cb5c4e20d1161f03d943a91b85a65c"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/fire/micro_dissolve_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 217,
+      "transparent_fraction": 0.77838,
+      "fractional_alpha_fraction": 0.22162,
+      "transparent_guard_px": 4,
+      "sha256": "043ccb535c4df260cba796a6fed01718b757895ffc3dafa323757562de92978a"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/frost/micro_edge.tga",
+      "alpha_min": 0,
+      "alpha_max": 252,
+      "transparent_fraction": 0.72134,
+      "fractional_alpha_fraction": 0.27866,
+      "transparent_guard_px": 4,
+      "sha256": "1ac0022df848571e826ec1382a4438929c69a930edaa8d40fc5c39f348d52bb9"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/frost/micro_edge_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 252,
+      "transparent_fraction": 0.72134,
+      "fractional_alpha_fraction": 0.27866,
+      "transparent_guard_px": 4,
+      "sha256": "43b02873a27a285c6a7b256b24e1b581c75e14e3f97efddf1fc7802c33665e7f"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/frost/micro_mote_a.tga",
+      "alpha_min": 0,
+      "alpha_max": 251,
+      "transparent_fraction": 0.7251,
+      "fractional_alpha_fraction": 0.2749,
+      "transparent_guard_px": 4,
+      "sha256": "385dbb7e7122f69597226f07ddebfd7490b7237e518d7986a55d04671bbf35e0"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/frost/micro_mote_a_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 251,
+      "transparent_fraction": 0.7251,
+      "fractional_alpha_fraction": 0.2749,
+      "transparent_guard_px": 4,
+      "sha256": "058251ce46e18c55aa204a4346be53458122d1611b6c0ba36c65cd81ff39583a"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/frost/micro_mote_b.tga",
+      "alpha_min": 0,
+      "alpha_max": 247,
+      "transparent_fraction": 0.72949,
+      "fractional_alpha_fraction": 0.27051,
+      "transparent_guard_px": 4,
+      "sha256": "8cc6eba7d0e598a58fde22f0d1f2e351e859cf30330077f1154960e7d726da5d"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/frost/micro_mote_b_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 247,
+      "transparent_fraction": 0.72949,
+      "fractional_alpha_fraction": 0.27051,
+      "transparent_guard_px": 4,
+      "sha256": "42a542379fd288ffb14b163743b11ee7b9b52cd0f278f01372bec5260a07fb8b"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/frost/micro_dissolve.tga",
+      "alpha_min": 0,
+      "alpha_max": 218,
+      "transparent_fraction": 0.73837,
+      "fractional_alpha_fraction": 0.26163,
+      "transparent_guard_px": 4,
+      "sha256": "15960e61d7756ab727c6c150ddee107b2861f20e6ebb31f3b2592792a51c5475"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/frost/micro_dissolve_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 218,
+      "transparent_fraction": 0.73837,
+      "fractional_alpha_fraction": 0.26163,
+      "transparent_guard_px": 4,
+      "sha256": "8b75dad16d7d6dcb48a31ae14bc503821dbc8a8de3c393d74a847bb90d48a476"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/nature/micro_edge.tga",
+      "alpha_min": 0,
+      "alpha_max": 249,
+      "transparent_fraction": 0.73035,
+      "fractional_alpha_fraction": 0.26965,
+      "transparent_guard_px": 4,
+      "sha256": "db1bbe527756fa9da60f134c8ccb83c165a51e96e6a45996e0d455061b2a8d4d"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/nature/micro_edge_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 249,
+      "transparent_fraction": 0.73035,
+      "fractional_alpha_fraction": 0.26965,
+      "transparent_guard_px": 4,
+      "sha256": "97c018b19883b918c6fac8a61a80da59a566249d7c7fa542f433a26743e27a9c"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/nature/micro_mote_a.tga",
+      "alpha_min": 0,
+      "alpha_max": 252,
+      "transparent_fraction": 0.69995,
+      "fractional_alpha_fraction": 0.30005,
+      "transparent_guard_px": 4,
+      "sha256": "ba72a5b1796c3c90de7b0d2b1593a0bf76f27067716e99ded086620865211381"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/nature/micro_mote_a_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 252,
+      "transparent_fraction": 0.69995,
+      "fractional_alpha_fraction": 0.30005,
+      "transparent_guard_px": 4,
+      "sha256": "7b8700ab8324258796e1d05849dba5079002cced45007bb11f260a1fe9cf2f70"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/nature/micro_mote_b.tga",
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_fraction": 0.7666,
+      "fractional_alpha_fraction": 0.23315,
+      "transparent_guard_px": 4,
+      "sha256": "2570e8a02736c205f4892256bfb9a595e984d8c4f7c328c22d1017787fd480b2"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/nature/micro_mote_b_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_fraction": 0.7666,
+      "fractional_alpha_fraction": 0.23315,
+      "transparent_guard_px": 4,
+      "sha256": "df9e00802a02e490e98df091fc6351df0d9666aae6fa0c93b9db7cb100746f13"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/nature/micro_dissolve.tga",
+      "alpha_min": 0,
+      "alpha_max": 243,
+      "transparent_fraction": 0.65826,
+      "fractional_alpha_fraction": 0.34174,
+      "transparent_guard_px": 4,
+      "sha256": "b26ae36aaf7c1b194c3bdbdb852e51dd8362ea28ae0c5615ade8af1f731a0b6c"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/nature/micro_dissolve_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 243,
+      "transparent_fraction": 0.65826,
+      "fractional_alpha_fraction": 0.34174,
+      "transparent_guard_px": 4,
+      "sha256": "566967b68325f99a46c1b7b8e06f1f2540571c35e0283cbd8f1a417c69973b92"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/arcane/micro_edge.tga",
+      "alpha_min": 0,
+      "alpha_max": 252,
+      "transparent_fraction": 0.74655,
+      "fractional_alpha_fraction": 0.25345,
+      "transparent_guard_px": 4,
+      "sha256": "86d3a813d7442b53fff93b1eda3696f0d1fb95f20a33a91e7ceb661bd0d60567"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/arcane/micro_edge_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 252,
+      "transparent_fraction": 0.74655,
+      "fractional_alpha_fraction": 0.25345,
+      "transparent_guard_px": 4,
+      "sha256": "ad23a07a6ac9fb3c718ca7d1d31eab624c81ec72abae15df85de728597f78664"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/arcane/micro_mote_a.tga",
+      "alpha_min": 0,
+      "alpha_max": 251,
+      "transparent_fraction": 0.89111,
+      "fractional_alpha_fraction": 0.10889,
+      "transparent_guard_px": 4,
+      "sha256": "fe248b28a78dcaeb8b5f1c2925db0ed11dc38f1e8b18d73cddd1732bd5732d5f"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/arcane/micro_mote_a_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 251,
+      "transparent_fraction": 0.89111,
+      "fractional_alpha_fraction": 0.10889,
+      "transparent_guard_px": 4,
+      "sha256": "006df5ab7267a2c0738ed95e3f2a71bcf3565366cd39b3c115c8f514db049383"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/arcane/micro_mote_b.tga",
+      "alpha_min": 0,
+      "alpha_max": 249,
+      "transparent_fraction": 0.80054,
+      "fractional_alpha_fraction": 0.19946,
+      "transparent_guard_px": 4,
+      "sha256": "21e428e5e932d403e4cf9615cdf3b6eecd24aabddf4f4a2e768242c790af3bd7"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/arcane/micro_mote_b_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 249,
+      "transparent_fraction": 0.80054,
+      "fractional_alpha_fraction": 0.19946,
+      "transparent_guard_px": 4,
+      "sha256": "d8e9d1d963bf2200ae8f990aa1234f51098efe9fa26a6262cf1c15759e0fb7cf"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/arcane/micro_dissolve.tga",
+      "alpha_min": 0,
+      "alpha_max": 230,
+      "transparent_fraction": 0.65482,
+      "fractional_alpha_fraction": 0.34518,
+      "transparent_guard_px": 4,
+      "sha256": "addcb7ece2a9e93ec4943c12ef610a99e883315b8cd137100bca26dfa23a81f5"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/arcane/micro_dissolve_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 230,
+      "transparent_fraction": 0.65482,
+      "fractional_alpha_fraction": 0.34518,
+      "transparent_guard_px": 4,
+      "sha256": "ca72cf787fe9833535c441e02cf2e589aa95e7a1f633242f85b82dd55d320485"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/blood/micro_edge.tga",
+      "alpha_min": 0,
+      "alpha_max": 253,
+      "transparent_fraction": 0.80719,
+      "fractional_alpha_fraction": 0.19281,
+      "transparent_guard_px": 4,
+      "sha256": "896303057bc1b85ade9e4d769ce6f2633bfbf81faf454a3b743e0909231dd598"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/blood/micro_edge_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 253,
+      "transparent_fraction": 0.80719,
+      "fractional_alpha_fraction": 0.19281,
+      "transparent_guard_px": 4,
+      "sha256": "9cdfa0047016c28c93a6317748b3c7808714b9e0f4755b1af3ddc93d0347560a"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/blood/micro_mote_a.tga",
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_fraction": 0.68213,
+      "fractional_alpha_fraction": 0.31738,
+      "transparent_guard_px": 4,
+      "sha256": "b6bc4d9e93945ed9de493a51d94b25c88d54e53243ea2675828bd6a2ac7366fc"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/blood/micro_mote_a_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_fraction": 0.68213,
+      "fractional_alpha_fraction": 0.31738,
+      "transparent_guard_px": 4,
+      "sha256": "4d72c6bcbb73b18c58feadde6ca70e473e4d1ce1b5fb8e306e22b5da08f30066"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/blood/micro_mote_b.tga",
+      "alpha_min": 0,
+      "alpha_max": 254,
+      "transparent_fraction": 0.78101,
+      "fractional_alpha_fraction": 0.21899,
+      "transparent_guard_px": 4,
+      "sha256": "23116547313398e635b002db1fcf7a1d1d30104a54ba7cedb03529f3e1816320"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/blood/micro_mote_b_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 254,
+      "transparent_fraction": 0.78101,
+      "fractional_alpha_fraction": 0.21899,
+      "transparent_guard_px": 4,
+      "sha256": "054b13ab23e4fd1d4f08357a5d53d8fa26cc58544eb4cd039aab60c41281c819"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/blood/micro_dissolve.tga",
+      "alpha_min": 0,
+      "alpha_max": 244,
+      "transparent_fraction": 0.78995,
+      "fractional_alpha_fraction": 0.21005,
+      "transparent_guard_px": 4,
+      "sha256": "f8e97a51b607f3596537d90c8b0e7e4bc040798cd4bf4c5f73e006d6b8c3cea7"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/blood/micro_dissolve_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 244,
+      "transparent_fraction": 0.78995,
+      "fractional_alpha_fraction": 0.21005,
+      "transparent_guard_px": 4,
+      "sha256": "62fc1f35d56d6e06522634fc45a2bacb129dde7f2d0beb8bc3e6fd7f01a14c96"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/poison/micro_edge.tga",
+      "alpha_min": 0,
+      "alpha_max": 252,
+      "transparent_fraction": 0.69757,
+      "fractional_alpha_fraction": 0.30243,
+      "transparent_guard_px": 4,
+      "sha256": "059e0398d54d81150f091ae8b113381dbcf2e6f4fb7c1c15296f8210d0120333"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/poison/micro_edge_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 252,
+      "transparent_fraction": 0.69757,
+      "fractional_alpha_fraction": 0.30243,
+      "transparent_guard_px": 4,
+      "sha256": "5d934bd5dd80d180a96aba41fd24479e6be71171f2abcfd0c5a83e0110bc77d3"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/poison/micro_mote_a.tga",
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_fraction": 0.6897,
+      "fractional_alpha_fraction": 0.30981,
+      "transparent_guard_px": 4,
+      "sha256": "401d6790b8059b49a5701b3d775db40754776cbcdafc357704b8557b9379bb1f"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/poison/micro_mote_a_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_fraction": 0.6897,
+      "fractional_alpha_fraction": 0.30981,
+      "transparent_guard_px": 4,
+      "sha256": "f17b5af457c9a76e3ede4a4458c0ab7e7aae072ad18fd88341149c137063ccee"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/poison/micro_mote_b.tga",
+      "alpha_min": 0,
+      "alpha_max": 249,
+      "transparent_fraction": 0.73096,
+      "fractional_alpha_fraction": 0.26904,
+      "transparent_guard_px": 4,
+      "sha256": "6e089697f9480ff1d71f17993211dd07a252293a08ee140ff02d24e1fa3f3d67"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/poison/micro_mote_b_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 249,
+      "transparent_fraction": 0.73096,
+      "fractional_alpha_fraction": 0.26904,
+      "transparent_guard_px": 4,
+      "sha256": "1d477ee5d131388a1ced1776fc740f10320e084911501e3769428f8f8baea918"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/poison/micro_dissolve.tga",
+      "alpha_min": 0,
+      "alpha_max": 242,
+      "transparent_fraction": 0.65717,
+      "fractional_alpha_fraction": 0.34283,
+      "transparent_guard_px": 4,
+      "sha256": "1c0402310b994380fb43c217c4bece82853757e82595f52c0afba65b16d0dbf0"
+    },
+    {
+      "path": "media/living-interface-v2/auraweave/poison/micro_dissolve_tint.tga",
+      "alpha_min": 0,
+      "alpha_max": 242,
+      "transparent_fraction": 0.65717,
+      "fractional_alpha_fraction": 0.34283,
+      "transparent_guard_px": 4,
+      "sha256": "4fba0a89cdcb8a0a1bc30796c38a8912c1ccfd69a43bc392a4db553962bc7ce7"
+    },
+    {
+      "path": "media/living-interface-v2/shared/micro_apply_sweep.tga",
+      "alpha_min": 0,
+      "alpha_max": 245,
+      "transparent_fraction": 0.72888,
+      "fractional_alpha_fraction": 0.27112,
+      "transparent_guard_px": 4,
+      "sha256": "59fee523bd2f5139b23c1389879078757125e696c3bfed633b1eede11a450878"
+    },
+    {
+      "path": "media/living-interface-v2/shared/micro_refresh_wave.tga",
+      "alpha_min": 0,
+      "alpha_max": 241,
+      "transparent_fraction": 0.67993,
+      "fractional_alpha_fraction": 0.32007,
+      "transparent_guard_px": 4,
+      "sha256": "8fc6252bf9a248e59ca4e541462c899dca324e8f166dfc9ebd1bbd7e35acf47e"
+    },
+    {
+      "path": "media/living-interface-v2/shared/micro_stack_flare.tga",
+      "alpha_min": 0,
+      "alpha_max": 250,
+      "transparent_fraction": 0.80157,
+      "fractional_alpha_fraction": 0.19843,
+      "transparent_guard_px": 4,
+      "sha256": "81540edd0568612f01c50893dc988cee0e7c7289f746dfde5e15317f636475bd"
+    },
+    {
+      "path": "media/living-interface-v2/shared/micro_particle_burst.tga",
+      "alpha_min": 0,
+      "alpha_max": 236,
+      "transparent_fraction": 0.76398,
+      "fractional_alpha_fraction": 0.23602,
+      "transparent_guard_px": 4,
+      "sha256": "ca493c2af2c6277d3e6815a579151e575fffa1e8b3cacd7fa80ae1ab8c5883d0"
+    },
+    {
+      "path": "media/living-interface-v2/shared/micro_core_glow.tga",
+      "alpha_min": 0,
+      "alpha_max": 251,
+      "transparent_fraction": 0.55859,
+      "fractional_alpha_fraction": 0.44141,
+      "transparent_guard_px": 4,
+      "sha256": "dcc1d871ee0ef8bd2e5ba49f437c7f2ce3e7dff256e144be657e34e489675923"
+    },
+    {
+      "path": "media/living-interface-v2/shared/micro_silk_filament.tga",
+      "alpha_min": 0,
+      "alpha_max": 236,
+      "transparent_fraction": 0.77893,
+      "fractional_alpha_fraction": 0.22107,
+      "transparent_guard_px": 4,
+      "sha256": "ef8787c7d8d59198fcebc08167076e2e164142b60753dffc98176dca93298c72"
+    },
+    {
+      "path": "media/living-interface-v2/shared/micro_energy_ripple.tga",
+      "alpha_min": 0,
+      "alpha_max": 219,
+      "transparent_fraction": 0.70822,
+      "fractional_alpha_fraction": 0.29178,
+      "transparent_guard_px": 4,
+      "sha256": "74f321827d3f7c363d45a8db38c985a7b9511f173dcdf5f774efe52b7ec9db1a"
+    },
+    {
+      "path": "media/living-interface-v2/shared/micro_dust_cloud.tga",
+      "alpha_min": 0,
+      "alpha_max": 225,
+      "transparent_fraction": 0.72058,
+      "fractional_alpha_fraction": 0.27942,
+      "transparent_guard_px": 4,
+      "sha256": "3161d9a4ffce52ffd6fa1403be2c64010c10a05214ef3f98910737388d869ec5"
+    }
+  ]
+}

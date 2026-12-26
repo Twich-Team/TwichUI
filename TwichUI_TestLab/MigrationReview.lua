@@ -10,7 +10,7 @@ local cleanOriginal
 local BATCH=30
 local function IsAcceptance(group) return type(group)=="string" and group:match("^acceptance%d?$")~=nil end
 local function IsCleanReview(group)
-    return IsAcceptance(group) or group=="settingsclean" or group=="settingseditors" or group=="foresight" or group=="combatsettings" or group=="economysettings" or group=="adventuresettings" or group=="qolsettings" or group=="canvasrefine" or group=="finishing"
+    return IsAcceptance(group) or group=="auraweave" or group=="settingsclean" or group=="settingseditors" or group=="foresight" or group=="combatsettings" or group=="economysettings" or group=="adventuresettings" or group=="qolsettings" or group=="canvasrefine" or group=="finishing"
 end
 local function IsSettingsCatalog(group)
     return group=="settingsall" or group=="settingsreview" or group=="settingspolish" or group=="settingsexperience" or IsCleanReview(group)
@@ -1343,6 +1343,21 @@ function M.SettingsCleanPlan(focused)
         end
         return plan
     end
+    if focused=="auraweave" then
+        local function View(id,state,arg)
+            Pose("combat","auraweave-"..id,"auraweave",state,nil,nil,nil,arg)
+        end
+        View("target","auraGroup","tracking:target")
+        View("player","auraGroup","tracking:player")
+        View("appearance","designScene","mixed:fill:1")
+        View("text","designScene","helpful:name:1")
+        View("spells","auraCustom")
+        View("visibility","auraRules")
+        View("position","auraGroup","placement:target")
+        View("player-position","auraGroup","placement:player")
+        Pose("combat","auraweave-search","auraweave",nil,"Custom spell appearance",nil,R.AuraweaveSettings.customAppearance)
+        return plan
+    end
     -- Two views for visual approval of the Canvas panel surfaces: a tall library and inspector, and a full inspector.
     if focused=="canvasrefine" then
         local function Page(id,page,state,arg)
@@ -1461,9 +1476,9 @@ function M.SettingsCleanPlan(focused)
         Page("auraweave","auraweave")
         Page("auraweave-design","auraweave","design","fill:1")
         Page("auraweave-design-clean","auraweave","designClean")
-        Page("auraweave-effects","auraweave","combatTab","behavior")
+        Page("auraweave-effects","auraweave","auraRules")
         Page("auraweave-player","auraweave","combatTab","player")
-        Page("auraweave-spells","auraweave","combatTab","spells")
+        Page("auraweave-spells","auraweave","auraCustom")
         Page("auraweave-position","auraweave","combatTab","visibility")
         Page("echoes","echoesOfFaith")
         Page("echoes-design","echoesOfFaith","design","gem:1")
@@ -1807,7 +1822,7 @@ function M.Start(group)
         R.Print("Close the visible error window before starting the review. Existing error records are preserved.");return false
     end
     if group~="all" and group~="settings" and group~="windows" and group~="workshop" and group~="adventure" and group~="fishing" and group~="gameplay" and group~="stabilization" and group~="qualification" and group~="tooltip" and group~="profile" and not IsSettingsReview(group) then
-        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience|settingsclean|settingseditors|foresight|combatsettings|economysettings|adventuresettings|qolsettings|acceptance|canvasrefine|finishing], or acceptance 1 to 4 for one batch.");return false
+        R.Print("Use /tuilab migration capture [settings|windows|workshop|adventure|fishing|gameplay|stabilization|qualification|tooltip|profile|settingscenter|settingsall|settingsreview|settingspolish|settingsexperience|settingsclean|settingseditors|foresight|auraweave|combatsettings|economysettings|adventuresettings|qolsettings|acceptance|canvasrefine|finishing], or acceptance 1 to 4 for one batch.");return false
     end
     if group=="profile" and not (R.ProfileRecoveryUI and R.ProfileRecoveryUI.IsShown()) then
         R.Print("Open the profile recovery guide first.");return false

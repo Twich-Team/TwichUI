@@ -67,7 +67,7 @@ Check(r.name.template=="GameFontHighlightSmall","locale-aware game fallback temp
 Check(r.bar.calls.SetStatusBarTexture[1]:find("fill\\living_ink.tga",1,true)~=nil,"group default uses shared Living Ink")
 Check(r.bar.calls.SetOrientation[1]=="HORIZONTAL" and r.bar.calls.SetReverseFill[1]==false,"ordinary left-to-right fill; engine controls remaining time")
 Check(Near(r.bar.calls.SetStatusBarColor[1],177/255),"authored harmful tint at full brightness")
-Check(Near(r.track.calls.SetAlpha[1],.35),"track-only opacity")
+Check(Near(r.track.calls.SetAlpha[1],.63),"track-only opacity")
 Check(r.name.calls.SetTextColor[4]==1 and r.name.calls.SetFont[1]=="existing-body-font","readable independent text")
 Check(r.edges[1].calls.SetShown[1]==false,"borderless default")
 Check(r.geometry.height==18 and r.geometry.zones.icon.w==18,"18px native icon and row")

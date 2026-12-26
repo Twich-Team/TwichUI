@@ -12,11 +12,12 @@ local function Status()
 end
 Page.Status = Status
 local function StatusLabel()
-    if C() and not C().CanEdit() then return "Read-only: protected or newer profile" end
+    if C() and not C().CanEdit() then return "Read-only profile" end
     local s = Status()
-    if s.pending then return "Changes wait until combat ends" end
-    if s.reloadRequired then return "Saved: reload to apply" end
-    if not R:Enabled("auraweave") then return "Off: preview still works" end
+    local player = R.AuraweavePlayerNative and R.AuraweavePlayerNative.Status()
+    if s.pending or player and player.pending then return "Waiting for combat to end" end
+    if s.reloadRequired or player and player.reloadRequired then return "Reload to apply changes" end
+    if not R:Enabled("auraweave") then return "Off · preview available" end
     return s.available and "Running" or "Unavailable in this session"
 end
 local function StatusDetail()
@@ -97,6 +98,12 @@ local function Row(object, key, label, kind, tip, when, alias, heading, get, set
     return row
 end
 
+-- A reason also tells CombatWorkspace that configuring a disabled feature
+-- must not bypass this field's dependency.
+local function Depends(row, key, expected, reason)
+    K.Under(row, K.rowsById[Id(key)], function() return C().Get(key) == expected end, reason)
+end
+
 local function Button(label, text, tip, click)
     local row = K.Button(label, text, click, tip)
     row:AddModifyPredicate(Editable)
@@ -104,7 +111,9 @@ local function Button(label, text, tip, click)
 end
 local function Restore(section, what)
     local target = section == "design" and Page.scope or "all"
+    local generation = R.Profiles.Generation()
     R.Interact.Confirm("TWICHUI_AURAWEAVE_RESET", "Restore " .. what .. "? The enable switch stays as it is.", function()
+        if generation ~= R.Profiles.Generation() or R.SettingsCenter.reviewPrivacy or not C().CanEdit() then return end
         C().Reset(section, target)
         R.SettingsCenter.Refresh()
     end, { accept = "Restore defaults" })
@@ -122,12 +131,23 @@ local function Build()
     local presetRow = K.Dropdown(preset, function() return Choices("preset") end,
         "Changes appearance only. Filters and position stay as they are.")
     presetRow:AddModifyPredicate(Editable)
+    Page.objects[presetRow.id], Page.headings[presetRow.id] = "whole", "Base appearance"
     local scope = K.Proxy("auraweaveScope", K.STRING, "Style applies to", "all",
         function() return Page.scope end, function(v) Page.SetScope(v) end)
     K.Dropdown(scope, function() return { { "all", "All bars" }, { "helpful", "Helpful only" }, { "harmful", "Harmful only" }, { "player", "Player bars" } } end,
         "Helpful and harmful bars inherit the shared style until you change something for one of them.")
 
     -- Design canvas
+    Page.inheritPresentation=Button("Use preset tuning","Use preset tuning",
+        "Clear custom material and motion choices for the selected style scope.",function()
+            local scope, generation = Page.scope, R.Profiles.Generation()
+            local label = scope == "all" and "the shared style" or scope .. " bars"
+            R.Interact.Confirm("TWICHUI_AURAWEAVE_USE_PRESET","Clear custom material and motion tuning for " .. label .. "?",function()
+                if generation ~= R.Profiles.Generation() or R.SettingsCenter.reviewPrivacy or not C().CanEdit() then return end
+                C().InheritPresentation(scope)
+                R.SettingsCenter.Refresh()
+            end,{accept="Use preset"})
+        end).id
     local function Custom() return C().Get("palette", Page.scope) == "custom" end
     Row("whole", "height", "Bar height", "slider", "Text and icons fit inside the row.")
     Page.headings[Id("height")] = "Size and spacing"
@@ -158,6 +178,44 @@ local function Build()
 
     Row("whole", "motion", "Motion", "choice")
     Page.headings[Id("motion")] = "Motion and ink"
+    Row("fill","boundaryStyle","Painted edge","choice",
+        "Living Edge adds a school accent. Contained Energy keeps a small light. Ethereal softens the fill and hides the track and border.",nil,nil,"Material")
+    local materials = Row("fill","materialTheme","Painted material","choice",
+        "Choose the base material. Spell overrides take priority. Set Fill texture to Follow appearance to use painted materials.",nil,nil,"Material")
+    materials.media = { kind="texture", options={onlyEntries=true, default="legacy", entries=function()
+        local entries={}
+        for _,choice in ipairs(C().CHOICES.materialTheme) do
+            local id,label=choice[1],choice[2]
+            entries[#entries+1]={ id=id, name=label, path=id~="legacy" and
+                R.LivingInterface.PaintedPath("auraweave/" .. (id=="auto" and "holy" or id) .. "/body") or nil }
+        end
+        return entries
+    end} }
+    local tuning=false
+    Page.revealTuning = function() tuning = true end
+    local toggle=K.Proxy(Id("edgeTuning"),"boolean","Fine-tune living edges",false,
+        function() return tuning end,function(value)
+            tuning=value
+            C_Timer.After(0,function() R.SettingsCenter.Refresh() end)
+        end)
+    local expand=K.Checkbox(toggle,"Show the individual painted edge controls.")
+    Page.objects[expand.id]="whole"
+    Row("whole","edgePreset","Accent style","choice",
+        "Controls the strength and number of secondary accents.",function() return tuning end,nil,"Motion and ink")
+    Page.tuningRows = { [Id("edgePreset")] = true }
+    local function Edge(key,label,tip)
+        Page.tuningRows[Id(key)] = true
+        Row("whole",key,label,"slider",tip,function() return tuning end,nil,"Motion and ink")
+    end
+    Edge("crestSize","Edge light size (%)","Width of the soft light inside the remaining fill.")
+    Edge("crestIntensity","Edge light opacity (%)","Painted edge opacity, independent of the body and track.")
+    Edge("edgeParticles","Motes per edge","Maximum of two per row, within the global particle budget.")
+    Edge("eventIntensity","Event intensity (%)","Local application, renewal and stack accents. Native cues depend on the client.")
+    Edge("dissolveOpacity","Dissolve (%)","Residual wisps on expiration where a removal is known. The live client owns removal.")
+    Row("whole", "motionSpeed", "Material speed (%)", "slider", "Speed of painted artwork only. Aura durations stay the same.")
+    Page.headings[Id("motionSpeed")] = "Motion and ink"
+    Row("whole", "effectOpacity", "Magic opacity", "slider", "Light, detail and particles on painted spells. Independent of the material and empty track.")
+    Page.headings[Id("effectOpacity")] = "Motion and ink"
     Row("whole", "motionIntensity", "Motion strength", "slider")
     Page.headings[Id("motionIntensity")] = "Motion and ink"
     Row("whole", "reducedMotion", "Reduce motion", "check", "Keeps the art still: no drifting, flash or pulse.")
@@ -170,9 +228,9 @@ local function Build()
     Page.headings[Id("wisps")] = "Motion and ink"
     Row("whole", "motes", "Sparse motes", "check")
     Page.headings[Id("motes")] = "Motion and ink"
-    Row("whole", "assignmentFlash", "Flash on a new effect", "check", "A short burst when the effect lands or you change target.")
+    Row("whole", "assignmentFlash", "Flash on a new effect", "check", "Painted player auras show a brief sweep on assignment. Painted target auras stay quiet when switching targets.")
     Page.headings[Id("assignmentFlash")] = "Motion and ink"
-    Row("whole", "endFlash", "Flash when an effect runs out", "check", "A bright burst in the bar's last moments. Not on a dispel or a new target. Off with motion off.")
+    Row("whole", "endFlash", "Flash when an effect runs out", "check", "Painted spells soften into a steady glow during the client’s refresh window when available. Other styles use their usual ending effect.")
     Page.headings[Id("endFlash")] = "Motion and ink"
     Row("fill", "fillTexture", "Fill texture", "choice")
     Row("fill", "palette", "Fill color", "choice", "Helpful / harmful uses the two group colors.")
@@ -181,7 +239,8 @@ local function Build()
     Row("fill", "helpfulColor", "Helpful color", "color")
     Row("fill", "harmfulColor", "Harmful color", "color")
     Row("fill", "brightness", "Fill brightness", "slider")
-    Row("fill", "fillOpacity", "Fill opacity", "slider")
+    Row("fill", "fillOpacity", "Fill opacity", "slider", "Opacity of the painted material. Magic opacity controls the accents.")
+    Row("fill", "effectOpacity", "Magic opacity", "slider", "Detail, light and particles on painted spells.", nil, "fillEffectOpacity")
     Row("fill", "fillDirection", "Drain direction", "choice")
     Row("fill", "fillBackOpacity", "Fill background opacity", "slider", "The dark behind the glow. 0 leaves only the light.")
     Row("fill", "fillBackColor", "Fill background color", "color")
@@ -250,31 +309,34 @@ local function Build()
     Row("duration", "warningSeconds", "Warn below (seconds)", "slider")
     Row("duration", "lowTimeColor", "Warning color", "color")
     Page.restoreStyle = Button("Restore this style", "Restore style", "A group goes back to following the shared style. Filters and position stay.",
-        function() Restore("design", "this style") end).id
+        function() Restore("design", Page.scope == "all" and "the shared appearance" or "inherited styling for " .. Page.scope .. " bars") end).id
 
     -- Which effects
     K.Header("Effects to show")
     current = "show"
     Row(nil, "harmful", "Harmful effects", "check", "Damage over time, curses and debuffs.")
-    Row(nil, "harmfulLimit", "Most harmful bars", "slider")
+    Depends(Row(nil, "harmfulLimit", "Most harmful bars", "slider"), "harmful", true,
+        "Enable this group of effects to change its limit.")
     Row(nil, "helpful", "Helpful effects", "check", "Healing, shields and buffs.")
-    Row(nil, "helpfulLimit", "Most helpful bars", "slider")
+    Depends(Row(nil, "helpfulLimit", "Most helpful bars", "slider"), "helpful", true,
+        "Enable this group of effects to change its limit.")
     current = "filter"
     Row(nil, "onlyMine", "Only my effects", "check", "Yours, your pet's and your vehicle's.")
     Row(nil, "timedOnly", "Only timed effects", "check", "Off also shows permanent effects, without a timer.")
-    Row(nil, "maxDuration", "Longest duration (seconds)", "slider", "Compares the full duration, not the time left.",
-        function() return C().Get("timedOnly") end)
+    Depends(Row(nil, "maxDuration", "Longest duration (seconds)", "slider", "Compares the full duration, not the time left."), "timedOnly", true,
+        "Enable timed effects only to set a maximum duration.")
     Row(nil, "sort", "Order bars by", "choice")
     Row(nil, "descending", "Reverse the order", "check")
     Page.restoreFilters = Button("Restore filters", "Restore filters", "Effects, limits, order and hidden spells.",
-        function() Restore("auras", "the effect filters") end).id
+        function() Restore("auras", "target filters, shared ordering and hidden spell rules") end).id
 
     -- Placement
     K.Header("Placement")
     current = "place"
     Row(nil, "anchor", "Attach to", "choice", "Automatic uses a supported target frame, or your manual place.")
     Row(nil, "matchWidth", "Match the target frame's width", "check")
-    Row(nil, "width", "Width", "slider", "Used when the width is not matched.")
+    Depends(Row(nil, "width", "Width", "slider", "Used when the width is not matched."), "matchWidth", false,
+        "Turn off frame width matching to edit the width.")
     Row(nil, "grow", "Grow bars", "choice")
     Row(nil, "x", "Move left or right", "slider")
     Row(nil, "y", "Move up or down", "slider")
@@ -282,50 +344,51 @@ local function Build()
     local PLACES = { ellesmere = "Ellesmere's target frame", blizzard = "Blizzard's target frame", manual = "Your own place" }
     local anchor = K.Status("Attached to", function() return PLACES[Status().anchor] or "Not placed yet" end)
     table.insert(Page.sections.place, anchor.id)
-    local move = Button("Move on screen", "Move", "Opens TwichUI's mover. Not available in combat.", function()
-        local P = R.AuraweavePosition
-        local ok, why
-        if P and P.Edit then ok, why = P.Edit() end
-        if not ok then R.Print("Auraweave position: %s", why or "the mover is unavailable right now.") end
-    end)
-    table.insert(Page.sections.place, move.id)
+    local function Mover(id, label, position)
+        local layout = R.Unlock and R.Unlock.Get and R.Unlock.Get(id) and R.Unlock.Open
+        local move = Button(label, layout and "Unlock & Layout" or "Move", "Opens TwichUI's mover. Not available in combat.", function()
+            if InCombatLockdown() or R.SettingsCenter.reviewPrivacy or not C().CanEdit() then return end
+            local ok, why
+            if layout then ok, why = layout(id)
+            elseif position and position.Edit then ok, why = position.Edit() end
+            if not ok then R.Print("Auraweave position: %s", why or "the mover is unavailable right now.") end
+        end)
+        move:AddModifyPredicate(function() return not InCombatLockdown() end)
+        return move.id
+    end
+    table.insert(Page.sections.place, Mover("twichui.auraweaveTarget", "Move on screen", R.AuraweavePosition))
     local reset = Button("Restore position", "Restore position", nil, function() Restore("position", "the position") end)
     table.insert(Page.sections.place, reset.id)
 
     -- The bars above the player's frame
-    local function PlayerOn() return C().Get("playerEnabled") end
-    local function PlayerHelps() return PlayerOn() and C().Get("playerHelpful") end
-    local function PlayerHarms() return PlayerOn() and C().Get("playerHarmful") end
     K.Header("Player bars")
     current = "player"
     Row(nil, "playerEnabled", "Bars above my unit frame", "check", "A second set of bars for effects on you, such as your shields and heals.")
-    Row(nil, "playerHelpful", "Helpful effects on me", "check", nil, PlayerOn)
-    Row(nil, "playerHelpfulLimit", "Most helpful bars", "slider", nil, PlayerHelps)
-    Row(nil, "playerHarmful", "Harmful effects on me", "check", nil, PlayerOn)
-    Row(nil, "playerHarmfulLimit", "Most harmful bars", "slider", nil, PlayerHarms)
-    Row(nil, "playerOnlyMine", "Only my own casts", "check", "Off also shows what others cast on you.", PlayerOn)
-    Row(nil, "playerTimedOnly", "Only timed effects", "check", "Off also shows permanent effects, without a timer.", PlayerOn)
-    Row(nil, "playerMaxDuration", "Longest duration (seconds)", "slider", "Compares the full duration, not the time left.", PlayerOn)
+    Row(nil, "playerHelpful", "Helpful effects on me", "check")
+    Depends(Row(nil, "playerHelpfulLimit", "Most helpful bars", "slider"), "playerHelpful", true,
+        "Enable this group of effects to change its limit.")
+    Row(nil, "playerHarmful", "Harmful effects on me", "check")
+    Depends(Row(nil, "playerHarmfulLimit", "Most harmful bars", "slider"), "playerHarmful", true,
+        "Enable this group of effects to change its limit.")
+    Row(nil, "playerOnlyMine", "Only my own casts", "check", "Off also shows what others cast on you.")
+    Row(nil, "playerTimedOnly", "Only timed effects", "check", "Off also shows permanent effects, without a timer.")
+    Depends(Row(nil, "playerMaxDuration", "Longest duration (seconds)", "slider", "Compares the full duration, not the time left."), "playerTimedOnly", true,
+        "Enable timed effects only to set a maximum duration.")
 
     K.Header("Player bar placement")
     current = "playerPlace"
-    Row(nil, "playerAnchor", "Attach to", "choice", "Automatic uses your EllesmereUI or Blizzard player frame.", PlayerOn)
-    Row(nil, "playerMatchWidth", "Match the player frame's width", "check", nil, PlayerOn)
-    Row(nil, "playerWidth", "Width", "slider", "Used when the width is not matched.", PlayerOn)
-    Row(nil, "playerGrow", "Grow bars", "choice", nil, PlayerOn)
-    Row(nil, "playerX", "Move left or right", "slider", nil, PlayerOn)
-    Row(nil, "playerY", "Move up or down", "slider", nil, PlayerOn)
-    Row(nil, "playerScale", "Scale (%)", "slider", nil, PlayerOn)
-    local playerMove = Button("Move player bars", "Move", "Opens TwichUI's mover. Not available in combat.", function()
-        local P = R.AuraweavePlayerPosition
-        local ok, why
-        if P and P.Edit then ok, why = P.Edit() end
-        if not ok then R.Print("Auraweave position: %s", why or "the mover is unavailable right now.") end
-    end)
-    table.insert(Page.sections.playerPlace, playerMove.id)
+    Row(nil, "playerAnchor", "Attach to", "choice", "Automatic uses your EllesmereUI or Blizzard player frame.")
+    Row(nil, "playerMatchWidth", "Match the player frame's width", "check")
+    Depends(Row(nil, "playerWidth", "Width", "slider", "Used when the width is not matched."), "playerMatchWidth", false,
+        "Turn off frame width matching to edit the width.")
+    Row(nil, "playerGrow", "Grow bars", "choice")
+    Row(nil, "playerX", "Move left or right", "slider")
+    Row(nil, "playerY", "Move up or down", "slider")
+    Row(nil, "playerScale", "Scale (%)", "slider")
+    table.insert(Page.sections.playerPlace, Mover("twichui.auraweavePlayer", "Move player bars", R.AuraweavePlayerPosition))
     local playerReset = Button("Restore player bars", "Restore", "Player bar filters and position.",
-        function() Restore("player", "the player bars") end)
-    table.insert(Page.sections.playerPlace, playerReset.id)
+        function() Restore("player", "player filters, spell lists and position") end)
+    Page.restorePlayer = playerReset.id
 
     -- Hidden spells (typed lists): searchable here, edited in the workspace.
     Page.spells = {}
@@ -337,6 +400,14 @@ local function Build()
         end)
         Page.spells[#Page.spells + 1] = { key = key, id = row.id, label = entry[2] }
     end
+    -- Append the new action after the existing generated row IDs.
+    local resetPlayerPosition = Button("Restore player position", "Restore position", "Keep all player filters and spell rules.",
+        function() Restore("playerPosition", "the player bar position") end)
+    table.insert(Page.sections.playerPlace, resetPlayerPosition.id)
+    Page.customAppearance = K.Status("Custom spell appearance", function()
+        return #(C().CustomList(C().Get("customSpells")) or {}) .. " of " .. C().CUSTOM_LIMIT
+    end).id
+    Page.playerEffects = K.Status("Player buff visibility rules", function() return "Add, remove or restore buffs" end).id
 end
 
 function Page.SetScope(id)

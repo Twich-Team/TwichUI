@@ -846,4 +846,7 @@ function S.VisualEditor(w, spec)
         selected, mode = nil, "design"   -- the next visit starts clean
         if spec.onHide then spec.onHide() end
     end)
+    -- An adapter with preset cards can use this same undo history. A
+    -- moving sample can also update its hit targets without rebuilding the UI.
+    return Act, stage
 end

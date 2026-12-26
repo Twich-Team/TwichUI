@@ -1,7 +1,7 @@
 -- The cooldown provider. It decides WHICH tracked abilities are cooling down from the fields the client never
 -- hides (isActive, isEnabled, isOnGCD, maxCharges) and hands the client's own duration object to whoever draws.
--- It never reads, compares or does arithmetic on a remaining time, and never treats a failed or unknown read as
--- a finished cooldown.
+-- Only the optional warning samples verified plain remaining time. Neither
+-- that sample nor a failed read can end a ride.
 local R = TwichUI
 local P = {}
 R.TimeflowProvider = P
@@ -55,7 +55,10 @@ function P.SetTracked(list)
         local e = previous[key]
         if not e then e = { key = key, name = c.name, state = "idle" } end
         previous[key] = nil
-        if e.base ~= c.id then e.base, e.id, e.learned, e.known = c.id, c.id, nil, nil end
+        if e.base ~= c.id then
+            if e.state~="idle" then Stop(e) end
+            e.base, e.id, e.learned, e.known = c.id, c.id, nil, nil
+        end
         e.source, e.slot, e.texture = c.source, c.slot, c.icon
         e.index = #out + 1
         e.lane, e.ready, e.countdown, e.sound = c.lane, c.ready, c.countdown, c.sound
@@ -197,13 +200,30 @@ local function Fetch(e)
     return true
 end
 
-local function Finish(e)
+-- No threshold guessing for charges, inaccessible duration objects or a
+-- first sample already inside the window. Re-use the existing 10 Hz poll.
+local function Warning(e, lead)
+    local d = e.dur
+    if not lead or e.warned or e.charges or e.sound == false or not d
+        or Bool(Call(d.HasSecretValues, d)) ~= false then e.previousLeft = nil; return end
+    local left = Call(d.GetRemainingDuration, d)
+    if Secret(left) or type(left) ~= "number" then e.previousLeft = nil; return end
+    if e.previousLeft and e.previousLeft > lead and left <= lead and left > .65 then
+        e.warned = true
+        Sink("Approach", e)
+    end
+    e.previousLeft = left
+end
+
+local function Finish(e, source)
     local real = e.confirmed or (GetTime() - e.since) >= P.SETTLE
     -- how long it really took, when we saw it start: talents shorten cooldowns. A reset is not a length.
     local took = GetTime() - e.since
     if real and e.fromStart and not e.known and not e.charges and took >= (e.length or 0) * 0.5 and took > 1.5 then e.learned = took end
+    e.completing = real and source ~= "sweep" and source ~= "settled" and source ~= "cast"
     Stop(e)
-    if real then
+    if e.completing then
+        e.completing = nil
         P.stats.completed = P.stats.completed + 1
         Sink("Complete", e)
     else
@@ -216,6 +236,7 @@ end
 -- global one, so a spell another source finds active is not shown until a second look, a global cooldown later.
 function P.Refresh(source)
     local confirms = COOLDOWN_EVENTS[source]
+    local lead = not source and P.warningLead
     local waiting = false
     for _, e in ipairs(P.entries) do
         local due
@@ -223,9 +244,14 @@ function P.Refresh(source)
         else due = (source and source ~= "settled") or e.state ~= "idle" or (source == "settled" and e.wait) end
         if due then
             if source == "settled" or source == "SPELL_UPDATE_COOLDOWN" then e.wait = nil end
-            if e.source ~= "item" then e.id = Override(e.base) end
+            if e.source ~= "item" then
+                local id=Override(e.base)
+                if e.id~=id and e.state~="idle" then Stop(e) end
+                e.id=id
+            end
             local active, enabled, onGCD, charges, shared = Read(e, source)
             e.unread = (not shared and (active == nil or enabled == nil)) or nil
+            if e.unread or source == "sweep" then e.previousLeft = nil end
             if shared then
                 if e.state ~= "idle" then Stop(e) end
             elseif active == nil or enabled == nil then
@@ -246,6 +272,8 @@ function P.Refresh(source)
                     if got then
                         if e.state ~= "riding" then
                             e.state, e.since = "riding", GetTime()
+                            e.generation = (e.generation or 0) + 1
+                            e.warned, e.previousLeft = nil, nil
                             e.fromStart = source ~= "sweep" and source ~= "settled"
                             e.confirmed = confirms == true or charges == true or source == "cast"  -- a recharge is never the global cooldown
                             P.stats.starts = P.stats.starts + 1
@@ -258,15 +286,17 @@ function P.Refresh(source)
                     elseif why == "notCast" then
                         P.stats.notCast = P.stats.notCast + 1
                     elseif why == "short" then
-                        if e.state == "riding" then Finish(e) end
+                        if e.state == "riding" then Finish(e, source) end
                     elseif e.state == "riding" then
                         e.unread = true
                         P.stats.unknown = P.stats.unknown + 1
                         Stop(e)     -- no duration is not a completion
                     end
+                elseif lead and e.state == "riding" then
+                    Warning(e, lead)
                 end
             elseif e.state == "riding" then
-                Finish(e)
+                Finish(e, source)
             elseif e.state == "held" then
                 Stop(e)
             end

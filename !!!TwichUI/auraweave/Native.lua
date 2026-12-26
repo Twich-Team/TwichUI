@@ -211,7 +211,16 @@ local function Initializer(scope, family, custom, ClaimMote)
     local style, fixedWidth = styles[scope], width
     if custom then style = R.AuraweaveMedia.CustomStyle(style, custom)
     elseif family then style = R.AuraweaveMedia.FamilyStyle(style, family) end
-    local durationOptions, durationAccepted
+    -- The client also assigns every existing aura on target acquisition.
+    -- Only the player pool has a stable unit for assignment accents.
+    if R.AuraweaveMedia and R.AuraweaveMedia.BaseStyle then style = R.AuraweaveMedia.BaseStyle(style,scope) end
+    if style.painted and spec.unit=="target" then
+        local targetStyle = {}
+        for key,value in pairs(style) do targetStyle[key] = value end
+        targetStyle.assignmentFlash = false
+        style = targetStyle
+    end
+    local durationOptions, durationAccepted, hasPaintedMote
     if style.duration and R.AuraweaveMotion and R.AuraweaveMotion.DurationOptions then
         local ok,result,summary=pcall(R.AuraweaveMotion.DurationOptions,style)
         if ok then
@@ -249,7 +258,18 @@ local function Initializer(scope, family, custom, ClaimMote)
             button:SetCancelAuraButtons(nil)
             button:EnableMouse(false) -- public input setter, no scripts or private click hooks
             button:SetSize(fixedWidth, style.height)
-            local mote = style.pilotMaterial and style.motes ~= false and style.height >= 18 and ClaimMote()
+            local mote = false
+            if style.motes~=false and style.painted and not hasPaintedMote then
+                -- Reserve at most one slot per painted spell group so a deep
+                -- pool for one spell cannot consume every other material's light.
+                local count=style.edgeParticles or 1
+                if count>0 and style.edgePreset~="restrained" then
+                    mote = ClaimMote(style.painted,count>1)
+                end
+                hasPaintedMote = mote
+            elseif style.pilotMaterial and style.motes~=false and style.height>=18 then
+                mote = ClaimMote()
+            end
             local regions = R.AuraweaveAppearance.Create(button, fixedWidth, style, scope, "native", mote)
             -- Optional animation setup consumes only newly created references.
             -- Failure must not replace or disable the owner's working aura path.
@@ -318,14 +338,22 @@ end
 -- edit, or going back and forth between two looks, brings it back instead of building another.
 local retired, built = {}, nil
 local function PilotPolicy()
-    if not R.LivingInterface or not C.Get("customSpells"):find("/living", 1, true) then return "" end
+    if not R.LivingInterface then return "" end
+    local spells = C.Get("customSpells")
+    local painted = spells:find("/living", 1, true) or spells:find("/painted", 1, true)
+    if not painted then
+        for _,scope in ipairs(scopes) do
+            if R.AuraweaveMedia.BaseStyle and R.AuraweaveMedia.BaseStyle(spec.style(scope),scope).painted then painted=true; break end
+        end
+    end
+    if not painted then return "" end
     local policy = R.Experience.Resolve("auraweave")
-    return table.concat({policy.time, policy.particles, policy.illumination,
+    return table.concat({policy.time, policy.particles, policy.illumination, policy.flash,
         tostring(policy.decorative), tostring(policy.reduced)}, "/")
 end
 
 local builtPolicy
-local pilotBuilds, MAX_PILOT_BUILDS = 0, 12
+local paintedBuilds, MAX_PAINTED_BUILDS = 0, 12
 local function Signature()
     local parts = { tostring(R[spec.position].Resolve().width), CustomSignature(), PilotPolicy() }
     local keys = {}
@@ -351,7 +379,7 @@ local function Build(signature, pilotPolicy)
         return
     end
     -- One container per look. No abandoned pool per edit or toggle.
-    if pilotPolicy ~= "" then pilotBuilds = pilotBuilds + 1 end
+    if pilotPolicy ~= "" then paintedBuilds = paintedBuilds + 1 end
     holder = CreateFrame("Frame", nil, UIParent)
     holder:EnableMouse(false)
     holder:Hide()
@@ -380,18 +408,42 @@ local function Build(signature, pilotPolicy)
             groups[#groups+1] = { key = scope .. "-" .. entry[1], scope = scope, family = entry[1], ids = entry[2] }
         end
     end
-    -- One anchored micro-particle per prepared row, eight rows per native
-    -- container. Recycled buttons keep their slot; retired holders are hidden.
-    local motes = 0
-    local function ClaimMote()
-        if motes >= 8 then return false end
-        motes = motes + 1
+    -- Reserve one sprite per painted spell group before optional glints.
+    -- Neither a deep pool nor a secondary sparkle can exhaust another
+    -- material's reservation. Retired holders stay hidden.
+    local remaining, reserved = 8, 0
+    local reserve = {}
+    local L=R.LivingInterface
+    if L and R.Experience then
+        remaining=math.min(remaining,R.Experience.Resolve("auraweave").particles)
+        for _,group in ipairs(groups) do
+            local style = styles[group.scope]
+            if group.custom then style = R.AuraweaveMedia.CustomStyle(style,group.custom) end
+            if R.AuraweaveMedia.BaseStyle(style,group.scope).painted and style.motes and style.edgeParticles > 0
+                and style.edgePreset ~= "restrained" and style.motion ~= "static" and not style.reducedMotion then
+                reserve[group] = true
+                reserved = reserved + 1
+            end
+        end
+    end
+    local function ClaimMote(group,second)
+        local booked = reserve[group]
+        if remaining <= 0 or (not booked and remaining <= reserved) then return false end
+        remaining = remaining - 1
+        if booked then
+            reserve[group] = nil
+            reserved = reserved - 1
+            if remaining>reserved and second then
+                remaining=remaining-1
+                return 2
+            end
+        end
         return true
     end
     for index, group in ipairs(groups) do
         local scope = group.scope
         container:AddAuraGroup(group.key, FilterFor(group), {
-            initializeFrame = Initializer(scope, group.family, group.custom, ClaimMote), candidateFilters = Candidates(group),
+            initializeFrame = Initializer(scope, group.family, group.custom, function(_,second) return ClaimMote(group,second) end), candidateFilters = Candidates(group),
             maxFrameCount = Limit(group), sortMethod = method, sortDirection = direction,
             layout = Layout(group, index),
         })
@@ -464,8 +516,8 @@ local function Configure()
     if not initialized or (not editing and ChangedStyle()) then
         local signature, policy = Signature(), PilotPolicy()
         -- Native buttons cannot be restyled or reclaimed. Reuse old looks, but
-        -- bound the number of new pilot pools that live tuning can leave behind.
-        if initialized and policy ~= "" and pilotBuilds >= MAX_PILOT_BUILDS and not retired[signature] then
+        -- bound the number of new painted pools that live tuning can leave behind.
+        if initialized and policy ~= "" and paintedBuilds >= MAX_PAINTED_BUILDS and not retired[signature] then
             reloadRequired = true
         else
             if initialized then Retire() end
