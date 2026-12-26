@@ -1274,12 +1274,12 @@ if pose == "tank-assist-kills" then
         run.kills[boss.key] = { t = time() }
         A.Tracker.Update({ kill = true })
         Lab.Settle(.3)
-        Lab.Check("state", "the step moves past the killed boss", 4, route.panel.step)
+        Lab.Check("state", "the step moves to the killed boss", 3, route.panel.step)
         Lab.Check("construct", "the stretch to the next boss is marked", true,
             route.panel.stretch ~= nil and route.stretchText == "Roughly between Oggleflint and Taragaman the Hungerer")
         route.panel.back:Click()
         A.Tracker.Update({ kill = true })
-        Lab.Check("state", "a manual step holds until the next kill", 3, route.panel.step)
+        Lab.Check("state", "a manual step holds until the next kill", 2, route.panel.step)
         route.panel.next:Click()
         local function BossIcon()
             for _, marker in ipairs(route.panel.markers) do
@@ -1293,12 +1293,15 @@ if pose == "tank-assist-kills" then
         Lab.Check("layout", "icons grow when zoomed in", true, BossIcon():GetWidth() > small * 1.4)
         BossIcon():Click("RightButton")
         Lab.Settle(.2)
-        Lab.Check("construct", "right-click keeps the step", 4, route.panel.step)
+        Lab.Check("construct", "right-click keeps the step", 3, route.panel.step)
         A.UI.CloseMenu()
         route:ResetView()
         route.panel.next:Click()
+        local from = route.panel.step
         route.panel.play:Click()
-        Lab.Settle(1)
+        Lab.Settle(4.4)
+        Lab.Check("state", "one press of Play walks one step", from + 1, route.panel.step)
+        Lab.Check("state", "and waits there", false, route.panel.playing and true or false)
     end)
     Lab.Finish(); return
 end
