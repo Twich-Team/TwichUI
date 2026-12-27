@@ -41,6 +41,16 @@ The default packager requires one complete native report matched against every s
 
 The previous v1.1 run was recovered this way after the owner flushed the report. `test-output/design-system/Design-Studio-v1.1-native-review-20261220.zip` retains the 44 original native captures matched to all 44 acknowledged epochs. Its observed display was 3440×1440 at an effective UI scale of approximately 0.64, and the scratch report identifies the deployed v1.1 revision. Archive integrity and original screenshot bytes were verified.
 
+### Forged Instruments review
+
+Deploy the Forever development build with `python3 tools/deploy_dev.py --forever`. Start `/tuilab design capture databars` out of combat. After the eleven captures, click **Reload UI** or run `/reload` to save the report.
+
+```sh
+python3 tools/watch_spellcraft_review.py --mode databars
+```
+
+The watcher matches the saved report against the deployed core TOC's `X-Build` stamp. It stages complete native captures under `databars` in the configured Windows review root and updates `databars/latest.json`. Each completed run stays in its own directory, including separate 1080p and ultrawide passes. Leave the watcher running through reload, and give it time to export the first pass before starting the second. Use `--once` to check once, or Ctrl+C to stop a foreground watcher.
+
 ### Spellcraft effects and gameplay review
 
 For the focused Dark Iron review, close Settings and use `/tuilab design capture spellcraft iron` outside combat. Keep at least one TwichUI action bar set to **Dark Iron** and move the pointer off the bars. The six captures compare the previous and recalibrated neutral palettes at 28, 32, 40, 72 and 104 logical pixels, plus two actual gameplay shots of the same resting Dark Iron buttons. The live check verifies the effective material and texture for each sampled bar, and logs rectangle, tint, opacity and blend readback. Other materials and buttons with active rim lighting, proc glows or item-quality trim stay out of the comparison. Choose **Reload UI** to save the report for Windows export.

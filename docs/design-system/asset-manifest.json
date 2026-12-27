@@ -623,192 +623,296 @@
         "width": 128,
         "height": 64,
         "bits": 32,
-        "sha256": "ed2f138cd4a3cb6da02969b34bca0f213dd8e9480ca5a99afac23ecff445b673",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/centerpiece_body_center.png"
+        "sha256": "feef9006bb98196b213957975e11047321e73017c389dd895433d400562b941d",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/centerpiece_body_center.png"
       },
       "Gameplay/Databars/Frames/centerpiece_body_left": {
         "file": "Gameplay/Databars/Frames/centerpiece_body_left.tga",
         "width": 32,
         "height": 64,
         "bits": 32,
-        "sha256": "99c7a9600f1270330646011268ec1ef591b9b67fcacec674ce4d882e72282e82",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/centerpiece_body_left.png"
+        "sha256": "f3b27d4b8b9d4861410acf6932ad1acf8a1c7dd70b1a6957c415049f931dc931",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/centerpiece_body_left.png"
       },
       "Gameplay/Databars/Frames/centerpiece_body_right": {
         "file": "Gameplay/Databars/Frames/centerpiece_body_right.tga",
         "width": 32,
         "height": 64,
         "bits": 32,
-        "sha256": "5949ed9abe6fdcefab2032e11b34e017fa1a4dbf89b172ff4fba94519b110ce4",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/centerpiece_body_right.png"
+        "sha256": "55ef352ee3a73e40e5c40a8f5b8a55d38263ba20964d4db06c82a0cbc1e8fdad",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/centerpiece_body_right.png"
       },
       "Gameplay/Databars/Frames/centerpiece_trim_center": {
         "file": "Gameplay/Databars/Frames/centerpiece_trim_center.tga",
         "width": 128,
         "height": 64,
         "bits": 32,
-        "sha256": "7f91288f100c2f4f09a47cb5603f0f246563ad2550a09b9bf692d6c98f676e05",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/centerpiece_trim_center.png"
+        "sha256": "0d97e93ac0711d6d339fcb6f56d0c8fb0a52b461d3dbc0167442aaabc920066a",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/centerpiece_trim_center.png"
       },
       "Gameplay/Databars/Frames/centerpiece_trim_left": {
         "file": "Gameplay/Databars/Frames/centerpiece_trim_left.tga",
         "width": 32,
         "height": 64,
         "bits": 32,
-        "sha256": "41f91db4d75302fd7a8d35a29b0acdb6dcacc247abc6005ae5424a69d13a7f6d",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/centerpiece_trim_left.png"
+        "sha256": "6d83e424382edcbf84e34d109142a10cb62eb03e16466cd2a645ed50496349bd",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/centerpiece_trim_left.png"
+      },
+      "Gameplay/Databars/Frames/centerpiece_trim_neutral_center": {
+        "file": "Gameplay/Databars/Frames/centerpiece_trim_neutral_center.tga",
+        "width": 128,
+        "height": 64,
+        "bits": 32,
+        "sha256": "37703a82887a70817dcdee2f927d6d36057dae90e6a8491e1c5ff1dc610f5fea",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/centerpiece_trim_neutral_center.png"
+      },
+      "Gameplay/Databars/Frames/centerpiece_trim_neutral_left": {
+        "file": "Gameplay/Databars/Frames/centerpiece_trim_neutral_left.tga",
+        "width": 32,
+        "height": 64,
+        "bits": 32,
+        "sha256": "db7a8b5f80143c11405be2d94cfdf58c28384507f6700ff32b51345831fae346",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/centerpiece_trim_neutral_left.png"
+      },
+      "Gameplay/Databars/Frames/centerpiece_trim_neutral_right": {
+        "file": "Gameplay/Databars/Frames/centerpiece_trim_neutral_right.tga",
+        "width": 32,
+        "height": 64,
+        "bits": 32,
+        "sha256": "eefda34c0a40d0a3b1d69d332bea8f227436e6c5afd091e5c9648d5238b81355",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/centerpiece_trim_neutral_right.png"
       },
       "Gameplay/Databars/Frames/centerpiece_trim_right": {
         "file": "Gameplay/Databars/Frames/centerpiece_trim_right.tga",
         "width": 32,
         "height": 64,
         "bits": 32,
-        "sha256": "aa094bf6ae07398f2446c535cf75ffb7119f87a4b80fe17ef68b8e300b24a8e6",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/centerpiece_trim_right.png"
+        "sha256": "e124a7c35e47c04eee3adac093531c4e5874bff4e0057844101a44dd5e33fab8",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/centerpiece_trim_right.png"
       },
       "Gameplay/Databars/Frames/instrument_body_center": {
         "file": "Gameplay/Databars/Frames/instrument_body_center.tga",
         "width": 64,
         "height": 32,
         "bits": 32,
-        "sha256": "d60e28b26b7cb3b730b13d310fc3e9455ff8091cd0df0635c7116d978261f310",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/instrument_body_center.png"
+        "sha256": "4cd91c292f18aefc99494efa0225c6acee96bd20a032d1dcd8632896608da44b",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/instrument_body_center.png"
       },
       "Gameplay/Databars/Frames/instrument_body_left": {
         "file": "Gameplay/Databars/Frames/instrument_body_left.tga",
         "width": 16,
         "height": 32,
         "bits": 32,
-        "sha256": "080b93a55ecd6a8dff11008b18543d18c1c17ca089afb7de07e8b13320a523aa",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/instrument_body_left.png"
+        "sha256": "23ff3b2ad5f29eb1709248c97cb1491db0f32c518619bf239c8f43374c527e49",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/instrument_body_left.png"
       },
       "Gameplay/Databars/Frames/instrument_body_right": {
         "file": "Gameplay/Databars/Frames/instrument_body_right.tga",
         "width": 16,
         "height": 32,
         "bits": 32,
-        "sha256": "149e829a122c60aa9cf449f1df49a1b6822db62884e88bd08923361a8079fac1",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/instrument_body_right.png"
+        "sha256": "dd349da1784c4210d1bf2a3467998e616776e23d7c8c02571a9313cdd36db825",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/instrument_body_right.png"
       },
       "Gameplay/Databars/Frames/instrument_trim_center": {
         "file": "Gameplay/Databars/Frames/instrument_trim_center.tga",
         "width": 64,
         "height": 32,
         "bits": 32,
-        "sha256": "1d89357f9ae7617fdbd8892d0f299b1bf1fe9bd319e3815c31576f6638965a45",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/instrument_trim_center.png"
+        "sha256": "1bb6d89d1c070dba6c5d7e0ab2dc0dc7c2c56c9b1a45a157b22306dd45208828",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/instrument_trim_center.png"
       },
       "Gameplay/Databars/Frames/instrument_trim_left": {
         "file": "Gameplay/Databars/Frames/instrument_trim_left.tga",
         "width": 16,
         "height": 32,
         "bits": 32,
-        "sha256": "d1fb784dff1f2759f31daa47e3b89f2a200df1cda5564f3ff8956e19120ff3ac",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/instrument_trim_left.png"
+        "sha256": "55173620395c095adf92323ec0a4a41017b8ea4da9df0f6bb7a79a4de92af02a",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/instrument_trim_left.png"
+      },
+      "Gameplay/Databars/Frames/instrument_trim_neutral_center": {
+        "file": "Gameplay/Databars/Frames/instrument_trim_neutral_center.tga",
+        "width": 64,
+        "height": 32,
+        "bits": 32,
+        "sha256": "72b16862f167cdf17d73ee8545f0ee3405b4eaed5099efbbe450d0879390b19a",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/instrument_trim_neutral_center.png"
+      },
+      "Gameplay/Databars/Frames/instrument_trim_neutral_left": {
+        "file": "Gameplay/Databars/Frames/instrument_trim_neutral_left.tga",
+        "width": 16,
+        "height": 32,
+        "bits": 32,
+        "sha256": "99c4b9af5906df7e9a8cd765072d55e03b2a8011e1719a7b96ece0a50874a04c",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/instrument_trim_neutral_left.png"
+      },
+      "Gameplay/Databars/Frames/instrument_trim_neutral_right": {
+        "file": "Gameplay/Databars/Frames/instrument_trim_neutral_right.tga",
+        "width": 16,
+        "height": 32,
+        "bits": 32,
+        "sha256": "653507d43d58e0bb14c91220d963d538e014963a3d3cb49221e50022b567a455",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/instrument_trim_neutral_right.png"
       },
       "Gameplay/Databars/Frames/instrument_trim_right": {
         "file": "Gameplay/Databars/Frames/instrument_trim_right.tga",
         "width": 16,
         "height": 32,
         "bits": 32,
-        "sha256": "fef325c70995b802c5a0357b41d35e34e1ae3f3d195ded3a17a18cd0c8e57b1e",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/instrument_trim_right.png"
+        "sha256": "f93c9b104a1afa827a6c925ca59be23b087e0d11888936955406ce3ebf57edd9",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/instrument_trim_right.png"
+      },
+      "Gameplay/Databars/Frames/progress_fill_neutral": {
+        "file": "Gameplay/Databars/Frames/progress_fill_neutral.tga",
+        "width": 64,
+        "height": 16,
+        "bits": 32,
+        "sha256": "cc83d46030955c761f573f4d126d43a6326c88ca5c4830010de22a874ecfabaf",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/progress_fill_neutral.png"
       },
       "Gameplay/Databars/Frames/rail_body_center": {
         "file": "Gameplay/Databars/Frames/rail_body_center.tga",
         "width": 64,
         "height": 32,
         "bits": 32,
-        "sha256": "be244babd9eb1bce9d48b7600c3743aaa255d87fbce0f9484838a488fa23bcf8",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/rail_body_center.png"
+        "sha256": "85730af05478208d42302cc4b53dd1d61bc6ee10b5326fbb838cafa7ffecfc52",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/rail_body_center.png"
       },
       "Gameplay/Databars/Frames/rail_body_left": {
         "file": "Gameplay/Databars/Frames/rail_body_left.tga",
         "width": 16,
         "height": 32,
         "bits": 32,
-        "sha256": "8826479e436b5a0b0f17f633ff2cf2d64a305ab3b6427735a7f0b644355b098e",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/rail_body_left.png"
+        "sha256": "e3f047d0949f5fff0391d2d2f85486e6db16c67b970500fea91b904666ad29bd",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/rail_body_left.png"
       },
       "Gameplay/Databars/Frames/rail_body_right": {
         "file": "Gameplay/Databars/Frames/rail_body_right.tga",
         "width": 16,
         "height": 32,
         "bits": 32,
-        "sha256": "64a7a447e7271a07873d12de950e638202d84c2e6dd05d2b66e06d582bbfe02b",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/rail_body_right.png"
+        "sha256": "fb23b93eeda5665670bd3f3833e5e43e9ee109b936bb940106ffc90c656679d3",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/rail_body_right.png"
       },
       "Gameplay/Databars/Frames/rail_trim_center": {
         "file": "Gameplay/Databars/Frames/rail_trim_center.tga",
         "width": 64,
         "height": 32,
         "bits": 32,
-        "sha256": "0c0a84920b1fe8d336c33096b12ffb4b4af7939ea53bb4b9a91b819ca385636a",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/rail_trim_center.png"
+        "sha256": "1000b19e9dabf6fe30e6b93897d2bee8a29994edf7298a637cf60813c804910f",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/rail_trim_center.png"
       },
       "Gameplay/Databars/Frames/rail_trim_left": {
         "file": "Gameplay/Databars/Frames/rail_trim_left.tga",
         "width": 16,
         "height": 32,
         "bits": 32,
-        "sha256": "4f4654c0b17b648917c90b46c930e5b34d7504341af538213a76cd08b666bdc3",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/rail_trim_left.png"
+        "sha256": "5f61853a3f126188ffc6d630776e499a50e0104580836780f4a0af172cf856e2",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/rail_trim_left.png"
+      },
+      "Gameplay/Databars/Frames/rail_trim_neutral_center": {
+        "file": "Gameplay/Databars/Frames/rail_trim_neutral_center.tga",
+        "width": 64,
+        "height": 32,
+        "bits": 32,
+        "sha256": "5fd3d2235957be43132922a29742ddd7db6e23a67c798b451235977da4fada2a",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/rail_trim_neutral_center.png"
+      },
+      "Gameplay/Databars/Frames/rail_trim_neutral_left": {
+        "file": "Gameplay/Databars/Frames/rail_trim_neutral_left.tga",
+        "width": 16,
+        "height": 32,
+        "bits": 32,
+        "sha256": "b5c21ff756550110e10236c4e5e78795896bd4d43cbefaa642a1a052f246c15e",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/rail_trim_neutral_left.png"
+      },
+      "Gameplay/Databars/Frames/rail_trim_neutral_right": {
+        "file": "Gameplay/Databars/Frames/rail_trim_neutral_right.tga",
+        "width": 16,
+        "height": 32,
+        "bits": 32,
+        "sha256": "b246cdae7064a1c66b13f88fde9776e2a3ab57b0be7a4a4623edf2c2b051c6c6",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/rail_trim_neutral_right.png"
       },
       "Gameplay/Databars/Frames/rail_trim_right": {
         "file": "Gameplay/Databars/Frames/rail_trim_right.tga",
         "width": 16,
         "height": 32,
         "bits": 32,
-        "sha256": "93716658792eda371101924836d0923e9635f0d886bc08cf05f7907235bc8b43",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/rail_trim_right.png"
+        "sha256": "5a461ec35a217be032e8169b23143321368fefacbb22550b8f4f9713e94769b1",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/rail_trim_right.png"
       },
       "Gameplay/Databars/Frames/ribbon_body_center": {
         "file": "Gameplay/Databars/Frames/ribbon_body_center.tga",
         "width": 64,
         "height": 32,
         "bits": 32,
-        "sha256": "80f66d9c91e380816ee622221b6bb340107a41f408d3bfc0e75c8afa924d336e",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/ribbon_body_center.png"
+        "sha256": "90ac9146ca843f64e0813586274ab1c3e2d3b42ad094ffd77e3f738030760584",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/ribbon_body_center.png"
       },
       "Gameplay/Databars/Frames/ribbon_body_left": {
         "file": "Gameplay/Databars/Frames/ribbon_body_left.tga",
         "width": 16,
         "height": 32,
         "bits": 32,
-        "sha256": "ea2cfd04c1838b8afe5d037465ea5ec4c0dbdc430fd06bcbc8d9566d62eb4c9f",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/ribbon_body_left.png"
+        "sha256": "44dada863a5eaea7fccfc5c5b7f606a0c530ac6c36ccb91f32ec9d68d6c1f784",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/ribbon_body_left.png"
       },
       "Gameplay/Databars/Frames/ribbon_body_right": {
         "file": "Gameplay/Databars/Frames/ribbon_body_right.tga",
         "width": 16,
         "height": 32,
         "bits": 32,
-        "sha256": "aaec6159689ca196f5a86e91be1d4b478fc4bd621ae7b14a385b5cb18a5c8484",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/ribbon_body_right.png"
+        "sha256": "02e6756a8274b2d124468362a6e572ef4ef26bd6ce7c2b0d4c8a3301f50972ef",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/ribbon_body_right.png"
       },
       "Gameplay/Databars/Frames/ribbon_trim_center": {
         "file": "Gameplay/Databars/Frames/ribbon_trim_center.tga",
         "width": 64,
         "height": 32,
         "bits": 32,
-        "sha256": "081410486f49b66ed5da93bf29435f7c76367cc558b70807c0e662af3f8c732d",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/ribbon_trim_center.png"
+        "sha256": "629056db46b9dcc30ab7f9e194c13cb0bc03df7fe0beac71e898ce412e7a90ea",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/ribbon_trim_center.png"
       },
       "Gameplay/Databars/Frames/ribbon_trim_left": {
         "file": "Gameplay/Databars/Frames/ribbon_trim_left.tga",
         "width": 16,
         "height": 32,
         "bits": 32,
-        "sha256": "a72936b48404ce454518b143abc345f8deb92cc92f99d30a5453c3a1a5903841",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/ribbon_trim_left.png"
+        "sha256": "bf644cc47f0fd79347844561b8a7154c93f4d457dd634773aaca45eadfab00d7",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/ribbon_trim_left.png"
+      },
+      "Gameplay/Databars/Frames/ribbon_trim_neutral_center": {
+        "file": "Gameplay/Databars/Frames/ribbon_trim_neutral_center.tga",
+        "width": 64,
+        "height": 32,
+        "bits": 32,
+        "sha256": "82109e830c28876fd98a6fc8ab5dca00b34dcc9a559c667f25f8400c0ee0801b",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/ribbon_trim_neutral_center.png"
+      },
+      "Gameplay/Databars/Frames/ribbon_trim_neutral_left": {
+        "file": "Gameplay/Databars/Frames/ribbon_trim_neutral_left.tga",
+        "width": 16,
+        "height": 32,
+        "bits": 32,
+        "sha256": "b2dbe1186e5787c09032de77ddf034664317e285d9d7c445b0f4e986473c3245",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/ribbon_trim_neutral_left.png"
+      },
+      "Gameplay/Databars/Frames/ribbon_trim_neutral_right": {
+        "file": "Gameplay/Databars/Frames/ribbon_trim_neutral_right.tga",
+        "width": 16,
+        "height": 32,
+        "bits": 32,
+        "sha256": "8d33a2a8935002b7f61aa2fe2d3bb3aab6b78a060597b870c2e83a77367a5acb",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/ribbon_trim_neutral_right.png"
       },
       "Gameplay/Databars/Frames/ribbon_trim_right": {
         "file": "Gameplay/Databars/Frames/ribbon_trim_right.tga",
         "width": 16,
         "height": 32,
         "bits": 32,
-        "sha256": "4164371eb03d8fc7542a0bb5e2c8c13e2103fa071e5c341a3b965cb292d818d6",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/ribbon_trim_right.png"
+        "sha256": "c06a28c9777f6f611cac00dcd0e630c8a0d2cc2e909a1f5e0eaa15937a92d23c",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/ribbon_trim_right.png"
       },
       "Gameplay/Databars/Frames/separator_trim": {
         "file": "Gameplay/Databars/Frames/separator_trim.tga",
@@ -816,15 +920,7 @@
         "height": 32,
         "bits": 32,
         "sha256": "0ef3c3ecd9117fef186747977615b8345b9c4e98d7ab6bb5d4e1a55639301a5c",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Frames/separator_trim.png"
-      },
-      "Gameplay/Databars/Glyphs/clock_neutral_32": {
-        "file": "Gameplay/Databars/Glyphs/clock_neutral_32.tga",
-        "width": 32,
-        "height": 32,
-        "bits": 32,
-        "sha256": "deaad618425a7d3d7ffcd8bf17f0bd49f33a67acb3b59b4bf0526c49e018de84",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Glyphs/clock_neutral_32.png"
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/separator_trim.png"
       },
       "Gameplay/Databars/Glyphs/clock_neutral": {
         "file": "Gameplay/Databars/Glyphs/clock_neutral_64.tga",
@@ -832,15 +928,15 @@
         "height": 64,
         "bits": 32,
         "sha256": "1be40a40a92d0a70d299e67e802cfc05770b93aa18140854b88fa67b9976ca4a",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Glyphs/clock_neutral_64.png"
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Glyphs/clock_neutral_64.png"
       },
-      "Gameplay/Databars/Glyphs/coins_neutral_32": {
-        "file": "Gameplay/Databars/Glyphs/coins_neutral_32.tga",
+      "Gameplay/Databars/Glyphs/clock_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/clock_neutral_32.tga",
         "width": 32,
         "height": 32,
         "bits": 32,
-        "sha256": "f580262da70c4969a702f5eb9aa9896335f51343af15874f013851a871858759",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Glyphs/coins_neutral_32.png"
+        "sha256": "deaad618425a7d3d7ffcd8bf17f0bd49f33a67acb3b59b4bf0526c49e018de84",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Glyphs/clock_neutral_32.png"
       },
       "Gameplay/Databars/Glyphs/coins_neutral": {
         "file": "Gameplay/Databars/Glyphs/coins_neutral_64.tga",
@@ -848,15 +944,15 @@
         "height": 64,
         "bits": 32,
         "sha256": "8035091c9c9e7dc22c5ec94730dd575e5447aa52031ab57d51ed39a9c8c6efea",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Glyphs/coins_neutral_64.png"
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Glyphs/coins_neutral_64.png"
       },
-      "Gameplay/Databars/Glyphs/currency_neutral_32": {
-        "file": "Gameplay/Databars/Glyphs/currency_neutral_32.tga",
+      "Gameplay/Databars/Glyphs/coins_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/coins_neutral_32.tga",
         "width": 32,
         "height": 32,
         "bits": 32,
-        "sha256": "542d8cd7fd702d34d00ed0b1e71f4481b032947cf3905940d017a987464e09bc",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Glyphs/currency_neutral_32.png"
+        "sha256": "f580262da70c4969a702f5eb9aa9896335f51343af15874f013851a871858759",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Glyphs/coins_neutral_32.png"
       },
       "Gameplay/Databars/Glyphs/currency_neutral": {
         "file": "Gameplay/Databars/Glyphs/currency_neutral_64.tga",
@@ -864,15 +960,15 @@
         "height": 64,
         "bits": 32,
         "sha256": "635ab8ed72b4450d8c6eccce204db754d76e3a2d4b00e08320d83b241a7491d7",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Glyphs/currency_neutral_64.png"
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Glyphs/currency_neutral_64.png"
       },
-      "Gameplay/Databars/Glyphs/fps_neutral_32": {
-        "file": "Gameplay/Databars/Glyphs/fps_neutral_32.tga",
+      "Gameplay/Databars/Glyphs/currency_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/currency_neutral_32.tga",
         "width": 32,
         "height": 32,
         "bits": 32,
-        "sha256": "5b788f567e610a034579a663680965f43fcaec8f016e66ff1cb56b0819b4ed35",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Glyphs/fps_neutral_32.png"
+        "sha256": "542d8cd7fd702d34d00ed0b1e71f4481b032947cf3905940d017a987464e09bc",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Glyphs/currency_neutral_32.png"
       },
       "Gameplay/Databars/Glyphs/fps_neutral": {
         "file": "Gameplay/Databars/Glyphs/fps_neutral_64.tga",
@@ -880,15 +976,31 @@
         "height": 64,
         "bits": 32,
         "sha256": "a3c2ca1a3725887701f579ac5e80e2e84462cc853076e185919951481cd743fa",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Glyphs/fps_neutral_64.png"
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Glyphs/fps_neutral_64.png"
       },
-      "Gameplay/Databars/Glyphs/latency_neutral_32": {
-        "file": "Gameplay/Databars/Glyphs/latency_neutral_32.tga",
+      "Gameplay/Databars/Glyphs/fps_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/fps_neutral_32.tga",
         "width": 32,
         "height": 32,
         "bits": 32,
-        "sha256": "8fe94f1f85d9fa070a68626be18faa350dc5c5f491affbd269882bc4dc004fc1",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Glyphs/latency_neutral_32.png"
+        "sha256": "5b788f567e610a034579a663680965f43fcaec8f016e66ff1cb56b0819b4ed35",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Glyphs/fps_neutral_32.png"
+      },
+      "Gameplay/Databars/Glyphs/hearth_neutral": {
+        "file": "Gameplay/Databars/Glyphs/hearth_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "e8eb535118b2ec5416eb950c5f8a9cddf7e4895407d10accb78f88572dad604e",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Glyphs/hearth_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/hearth_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/hearth_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "5592e2c77e90d7ac1e92feaf4409a75b981d942199777f73987134866417aa0b",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Glyphs/hearth_neutral_32.png"
       },
       "Gameplay/Databars/Glyphs/latency_neutral": {
         "file": "Gameplay/Databars/Glyphs/latency_neutral_64.tga",
@@ -896,15 +1008,15 @@
         "height": 64,
         "bits": 32,
         "sha256": "356dfece873de22f2096404ddf443067b976169ac6a176d2f08c27a9bb899e8f",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Glyphs/latency_neutral_64.png"
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Glyphs/latency_neutral_64.png"
       },
-      "Gameplay/Databars/Glyphs/xp_neutral_32": {
-        "file": "Gameplay/Databars/Glyphs/xp_neutral_32.tga",
+      "Gameplay/Databars/Glyphs/latency_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/latency_neutral_32.tga",
         "width": 32,
         "height": 32,
         "bits": 32,
-        "sha256": "3c4c4a2ab9bc951c46509657db7fa67ce19958e23268d04c750ded14a42ebdd7",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Glyphs/xp_neutral_32.png"
+        "sha256": "8fe94f1f85d9fa070a68626be18faa350dc5c5f491affbd269882bc4dc004fc1",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Glyphs/latency_neutral_32.png"
       },
       "Gameplay/Databars/Glyphs/xp_neutral": {
         "file": "Gameplay/Databars/Glyphs/xp_neutral_64.tga",
@@ -912,7 +1024,15 @@
         "height": 64,
         "bits": 32,
         "sha256": "b051a0cd06141f68338fac28e104975b22b77e4ecfd86296e5428df9df106828",
-        "source": "Forged Instruments kit v1.0/Source/PNG/Glyphs/xp_neutral_64.png"
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Glyphs/xp_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/xp_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/xp_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "3c4c4a2ab9bc951c46509657db7fa67ce19958e23268d04c750ded14a42ebdd7",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Glyphs/xp_neutral_32.png"
       }
     }
   }

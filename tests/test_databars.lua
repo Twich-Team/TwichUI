@@ -400,4 +400,17 @@ groupBar.arrangement = "continuous"
 plan = L.Plan(groupBar, 180, L.Height(groupBar), defaults)
 assert(plan.shells[1].vertical and plan.nodes["instrument-10"].y < plan.nodes["instrument-11"].y)
 
+assert(#plan.shells == 3, "vertical groups stack three independent horizontal housings")
+for _, shell in ipairs(plan.shells) do
+    assert(shell.w == 180 and shell.h == 29 and shell.kind == "instrument")
+end
+local narrow = L.Plan(groupBar, 24, L.Height(groupBar), defaults)
+assert(#narrow.shells == 0, "insufficient width cannot stretch or invert caps")
+local tint = { .2, .4, .6 }
+local inherited = D.Config.Style(defaults, { trimColor = tint }, { fillColor = tint }, { textColor = tint })
+tint[1] = 1
+assert(inherited.trimColor[1] == .2 and inherited.fillColor[1] == .2 and inherited.textColor[1] == .2)
+assert(D.Config.Style(defaults, inherited, nil, { trimColor = false }).trimColor == false)
+assert(not D.Config.Style(defaults, { trimColor = { hidden, 1, 2 } }).trimColor)
+assert(combat.instances[4].dungeon and combat.instances[4].coordinates)
 print("PASSED: databar snapshots, event batching, safe reads, cleanup and stable layout IDs")

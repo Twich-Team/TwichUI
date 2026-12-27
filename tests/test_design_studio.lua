@@ -80,7 +80,7 @@ for key in pairs(tokens.assets) do
     local f = assert(io.open(path, "rb"), path); local h = f:read(18); f:close()
     Same(h:byte(3), 2, "TGA uncompressed truecolor"); Same(h:byte(17), 32, "TGA 32 bit")
 end
-Same(count, 361, "approved assets, Spellcraft sockets, Settings Kit and Forged Instruments")
+Same(count, 376, "approved assets, Spellcraft sockets, Settings Kit and Forged Instruments")
 do
     local ctx = D.New()
     local keycap = C.Keycap(ctx, c.UIParent, 96, 30)
@@ -744,6 +744,37 @@ do
     view:SetSamples({ money = { status = "ready", data = { copper = 1234567890 } } })
     Same(gold.frame:GetWidth(), dimensions, "larger money values retain the authored width")
     Same(gold:ReviewDetails().value, "123456g 78s")
+    view.frame:SetWidth(655)
+    view:SetSamples({ world_latency = { status = "restricted" }, fps = { status = "ready", data = { amount = 162 } },
+        money = { status = "ready", data = { copper = 1234567890 } },
+        dungeon = { name = "Ragefire Chasm", killed = 2, required = 8, time = "04:23" } })
+    local fps = view:Find("instrument-4"):ReviewDetails()
+    assert(fps.value:match("^162%s*fps$") and not fps.truncated)
+    local latency = view:Find("instrument-3"):ReviewDetails()
+    assert((latency.value == "Locked" or latency.value == "Restricted") and not latency.truncated)
+    assert(gold:ReviewDetails().value:find("123") and not gold:ReviewDetails().truncated)
+    assert(view:Find("instrument-5"):ReviewDetails().dungeon)
+    view:SetSamples({ zone = { status = "ready", data = { zone = "Durotar" } } })
+    Same(view:Find("instrument-5"):ReviewDetails().value, "Durotar")
+    local instrument = databars.Config.Normalize({bars={{arrangement="floating",height=36,presentation="instrument",
+        instances={{provider="durability",id="instrument-12",width=154}}}}}).bars[1]
+    view:SetBar(instrument)
+    local condition = view:Find("instrument-12")
+    for _, pair in ipairs({{82,"rest"},{28,"warning"},{8,"critical"},{82,"rest"}}) do
+        view:SetSamples({durability={status="ready",data={lowest=pair[1],amount=pair[1],total=100}}})
+        local detail = condition:ReviewDetails()
+        Same(detail.trim,"Gameplay/Databars/Frames/instrument_trim")
+        Same(detail.state,pair[2])
+        Same(detail.marker,pair[1] < 30)
+        Same(detail.cap,18)
+        Same(detail.rightCap,18)
+    end
+    instrument.style.trimColor = {.4,.5,.6}
+    view:SetBar(instrument)
+    Same(condition:ReviewDetails().trim, "Gameplay/Databars/Frames/instrument_trim_neutral")
+    instrument.style.trimColor = false
+    view:SetBar(instrument)
+    Same(condition:ReviewDetails().trim, "Gameplay/Databars/Frames/instrument_trim")
     view:Presence({ mode = "mouse", full = 1, rest = .4 }, {}, true)
     Same(view.frame:GetAlpha(), .4)
     view.frame:Hide()
@@ -753,6 +784,12 @@ do
         subscriptions = subscriptions + 1
         return function() removals = removals + 1 end
     end
+    local trackerSubscribers = 0
+    c.TwichUI.Adventure = { Broker = { ObserveTracker = function(callback)
+        trackerSubscribers = trackerSubscribers + 1
+        callback({ name="Dungeon", killed=1, required=3, time="2:54" })
+        return function() trackerSubscribers = trackerSubscribers - 1 end
+    end } }
     local live = databars.CreateView(parent, D.New())
     live.frame:SetSize(960, 36)
     live:SetBar(databars.CombatLens().bars[1])
@@ -761,7 +798,10 @@ do
     Same(subscriptions, 8, "seven instruments and one shared coordinate readout")
     live.frame:SetWidth(1200)
     Same(subscriptions, 8, "resizing retains the live subscriptions")
+    Same(trackerSubscribers, 1)
+    assert(live:Find("instrument-5"):ReviewDetails().dungeon)
     live.frame:Hide()
+    Same(trackerSubscribers, 0)
     Same(removals, 8, "hiding releases the live subscriptions")
 end
 print("PASSED: Design Studio theme, assets, layouts, control states, expansion pages and reuse")

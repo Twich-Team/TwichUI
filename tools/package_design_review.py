@@ -25,6 +25,7 @@ import live_review as review
 DEFAULT_WOW = Path("/mnt/c/Program Files (x86)/World of Warcraft/_forever_")
 DEFAULT_OUTPUT = review.ROOT / "test-output/design-system"
 SUITES = ("design-studio", "visual-modernization", "migration-review")
+FEATURE_SERIES = {"spellcraft", "databars"}
 DEFAULT_SCALE = 85
 JPEG_QUALITY = 85
 SPELLCRAFT_REVIEW_SECONDS = 600
@@ -101,6 +102,10 @@ def latest_report(wow, selected_suites=SUITES, *, missing_ok=False):
 
 def report_id(report):
     return hashlib.sha256(report.encode("utf-8")).hexdigest()[:12]
+
+
+def review_series(mode, suite):
+    return mode if mode in FEATURE_SERIES else suite
 
 
 def run_status(report, finished, expected, first):
@@ -566,7 +571,8 @@ def export_directory(wow, output, *, mode=None, revision=None):
     recorded_revision = recorded[0].lower()
     run_id = report_id(evidence.report)
     timestamp = datetime.fromtimestamp(evidence.first, timezone.utc).strftime("%Y%m%d-%H%M%S")
-    series = output / ("spellcraft" if evidence.facts.get("capture.mode") == ["spellcraft"] else evidence.suite)
+    capture_mode = evidence.facts.get("capture.mode", [])
+    series = output / review_series(capture_mode[0] if len(capture_mode) == 1 else None, evidence.suite)
     if series.is_symlink():
         raise ValueError(f"Review series directory is a link: {series}")
     series.mkdir(parents=True, exist_ok=True)

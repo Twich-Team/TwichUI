@@ -7,7 +7,7 @@ D.Layout = L
 local sides = { "left", "center", "right" }
 local reserve = {
     money = 105, currency = 140, item_quantity = 150, bags = 69, durability = 57,
-    local_clock = 76, server_clock = 76, fps = 58, home_latency = 55, world_latency = 55,
+    local_clock = 85, server_clock = 85, fps = 78, home_latency = 76, world_latency = 76,
     zone = 156, subzone = 156, coordinates = 109, xp = 208, watched_reputation = 235,
 }
 local essentialText = { money = 39, bags = 45, durability = 43, local_clock = 51,
@@ -80,7 +80,18 @@ function L.Plan(bar, width, height, defaults)
         list[#list + 1] = { instance = node, style = style, kind = kind, width = preferred,
             minimum = minimum, priority = override }
     end
-    local joined = arrangement ~= "floating" and bar.presentation ~= "bare"
+    -- Vertical bars stack upright, individually capped rows. Never rotate the
+    -- artwork or derive cap length from the width of the entire column.
+    local framed = arrangement ~= "floating" and bar.presentation ~= "bare"
+    if vertical then
+        -- A column follows authored group order without requiring symmetric
+        -- empty space above and below a center row.
+        for _, side in ipairs({ "center", "right" }) do
+            for _, entry in ipairs(groups[side]) do groups.left[#groups.left + 1] = entry end
+            groups[side] = {}
+        end
+    end
+    local joined = framed and not vertical
     local gap = math.max(bar.spacing, bar.dividers and 8 or 0)
     local outer = joined and math.min(boundedThickness / 2 + defaults.padding, length / 4) or 0
     local usable = math.max(0, length - 2 * outer)
@@ -124,8 +135,19 @@ function L.Plan(bar, width, height, defaults)
             local thickness = entry.kind == "centerpiece" and math.min(cross, boundedThickness + 12) or boundedThickness
             local start = starts[side] + entry.offset
             entry.x, entry.y, entry.w, entry.h = Box(start, entry.length, thickness)
+            if vertical and framed and not entry.instance.presentation and entry.instance.provider ~= "separator"
+                and entry.instance.provider ~= "spacer" then
+                entry.kind = bar.presentation == "rail" and "instrument" or bar.presentation
+            end
+            if vertical and entry.kind ~= "bare" then
+                if entry.w >= entry.h + 2 * entry.style.padding + 2 then
+                    shells[#shells + 1] = { x = entry.x, y = entry.y, w = entry.w, h = entry.h,
+                        kind = entry.kind, style = entry.style, vertical = true }
+                    entry.housed = true
+                else entry.kind = "bare" end
+            end
             byID[entry.instance.id] = entry
-            if bar.dividers and i > 1 and entry.instance.provider ~= "separator"
+            if not vertical and bar.dividers and i > 1 and entry.instance.provider ~= "separator"
                 and groups[side][i - 1].instance.provider ~= "separator" then
                 local x, y, w, h = Box(start - gap / 2 - 2, 4, boundedThickness)
                 dividers[#dividers + 1] = { x = x, y = y, w = w, h = h, vertical = vertical }
@@ -138,8 +160,11 @@ end
 function L.Height(bar)
     if bar.orientation == "vertical" then
         local count = math.max(1, #bar.instances)
-        local caps = bar.arrangement == "floating" and 0 or (bar.width or 180)
-        return caps + 16 + count * bar.height + (count - 1) * math.max(bar.spacing, bar.dividers and 8 or 0)
+        local height = count * bar.height + (count - 1) * math.max(bar.spacing, bar.dividers and 8 or 0)
+        for _, node in ipairs(bar.instances) do
+            if node.presentation == "centerpiece" then height = height + 12 end
+        end
+        return height
     end
     for _, node in ipairs(bar.instances) do
         if node.presentation == "centerpiece" then return bar.height + 12 end

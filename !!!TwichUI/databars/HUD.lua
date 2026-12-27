@@ -67,9 +67,35 @@ local function RegisterAnchors()
     end
 end
 
-local function Default(bar, index)
+-- Read the occupied top edge without moving or hiding another addon's controls.
+-- A saved Unlock position still takes precedence over this default.
+function D.DefaultTop()
     local margin = R.DesignTheme.Tokens.spacing.sm
-    return 0, margin + (index - 1) * R.DesignTheme.Tokens.spacing.xxl, bar.fullWidth and "wide" or nil
+    local top = D.Number(UIParent:GetTop()) or UIParent:GetHeight()
+    local inset = margin
+    for id = 1, 32 do
+        local frame = _G["EllesmereUIDataBarsBar" .. id]
+        if frame and frame:IsVisible() then
+            local y, bottom = D.Number(frame:GetTop()), D.Number(frame:GetBottom())
+            local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+            if y and bottom and top - y * scale <= margin and top - bottom * scale < UIParent:GetHeight() / 6 then
+                inset = math.max(inset, top - bottom * scale + margin)
+            end
+        end
+    end
+    return inset
+end
+
+function D.VisibleHUD()
+    if host and host:IsVisible() then
+        for _, view in ipairs(views) do
+            if view.frame:IsVisible() then return view end
+        end
+    end
+end
+
+local function Default(bar, index)
+    return 0, D.DefaultTop() + (index - 1) * R.DesignTheme.Tokens.spacing.xxl, bar.fullWidth and "wide" or nil
 end
 
 local function InsetFor(frame, top, bottom, width, margin)

@@ -56,7 +56,7 @@ end
 function B.Refresh()
     if not obj then
         local LDB = LibStub and LibStub:GetLibrary("LibDataBroker-1.1", true)
-        if not LDB then return end
+        if not LDB then B.UpdateTracker(); return end
         obj = LDB:NewDataObject(NAME, {
             type = "data source", label = "Readiness", icon = R.PATH .. [[media\adventure\broker-readiness.tga]], text = "Readiness",
             OnClick = function() A.Toggle("readiness") end,
@@ -203,8 +203,31 @@ end
 
 local function TrackerTick() B.UpdateTracker(true) end
 
+-- Native consumers share the broker snapshot and its single elapsed-time ticker,
+-- even when no external LibDataBroker host is installed.
+local observers = {}
+local function Tick(enabled)
+    if enabled and not trackerTicker and C_Timer and C_Timer.NewTicker then
+        trackerTicker = C_Timer.NewTicker(1, TrackerTick)
+    elseif not enabled and trackerTicker then
+        trackerTicker:Cancel()
+        trackerTicker = nil
+    end
+end
+
+function B.ObserveTracker(listener)
+    observers[listener] = true
+    B.UpdateTracker()
+    return function()
+        if not observers[listener] then return end
+        observers[listener] = nil
+        if not next(observers) then B.UpdateTracker() end
+    end
+end
+
 function B.UpdateTracker(timerOnly)
-    if not tracker then return end
+    local observing = next(observers) ~= nil
+    if not tracker and not observing then Tick(false); painted = nil; return end
     local state, run = B.TrackerState()
     timerOnly = timerOnly == true and run ~= nil and run.state == "active"
         and painted and painted.run == run and painted.state == state
@@ -214,6 +237,14 @@ function B.UpdateTracker(timerOnly)
         painted = TrackerFrame(state, run)
     end
     for host in pairs(trackerViews) do PaintTrackerHost(host, painted, timerOnly) end
+    local _, timer
+    if run then _, timer = L.Index(painted.layout, "time") end
+    Tick(run and run.state == "active" and (observing or (timer and timer.visible)))
+    for listener in pairs(observers) do
+        local ok, err = pcall(listener, painted.data)
+        if not ok then R.Fault("Adventure tracker observer", err) end
+    end
+    if not tracker then return end
     local oldState, oldText, oldRich = tracker.trackerState, tracker.text, tracker.richText
     tracker.trackerState = state
     tracker.hidden = state == "hidden"
@@ -221,16 +252,9 @@ function B.UpdateTracker(timerOnly)
         local layout, data = painted.layout, painted.data
         tracker.text = B.TrackerText(layout, data)
         tracker.richText = S.Get("trackerBrokerRich") and B.TrackerText(layout, data, true) or tracker.text
-        local _, timer = L.Index(layout, "time")
-        if timer and timer.visible and run.state == "active" and not trackerTicker and C_Timer and C_Timer.NewTicker then
-            trackerTicker = C_Timer.NewTicker(1, TrackerTick)
-        elseif (not timer or not timer.visible or run.state ~= "active") and trackerTicker then
-            trackerTicker:Cancel(); trackerTicker = nil
-        end
     else
         tracker.text = state == "idle" and "No active dungeon" or ""
         tracker.richText = tracker.text
-        if trackerTicker then trackerTicker:Cancel(); trackerTicker = nil end
     end
     -- LDB only notifies hosts when an attribute changes. A painted view can change
     -- its layout, appearance or encounter portraits while its published text stays the same.

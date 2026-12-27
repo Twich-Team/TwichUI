@@ -1478,7 +1478,7 @@ local function RunPoses(t, first, last)
             local version, build = GetBuildInfo()
             t:Fact("client.version", version); t:Fact("client.build", build)
             t:Fact("capture.fixture", "Combat Lens with isolated sample data")
-            t:Fact("capture.gameplay", "production renderer on the current gameplay scene")
+            t:Fact("capture.gameplay", "live provider subscriptions on the current gameplay scene")
         end
         if session.mode == "spellcraft" then
             local version, build = GetBuildInfo()
@@ -1703,13 +1703,15 @@ local function RunPoses(t, first, last)
         end
         for role,spec in pairs(D.Tokens.typography) do if type(spec)=="table" then t:Fact("token.font."..role,spec.font); t:Fact("token.size."..role,ctx:Get("typography."..role..".size")) end end
         t:Fact("texture.status.legend","assigned=texture path set; visual check pending")
-        local assignedInputs, assignedGlyphs=0,{}
+        local assignedInputs, assignedGlyphs, assignedInstruments=0,{},0
         local assignedSockets = { previous = 0, refined = 0, r3 = 0 }
         for key,value in pairs(ctx.assets) do
             local glyph,nominal=key:match("^Editor/(.-)_(%d+)$")
             local socket = key:match("^Light/Spellcraft/(.+)$")
             if key:match("^Controls/text_field") and value=="assigned; visual check pending" then
                 assignedInputs=assignedInputs+1
+            elseif key:match("^Gameplay/Databars/") and value=="assigned; visual check pending" then
+                assignedInstruments = assignedInstruments + 1
             elseif glyph and value=="assigned; visual check pending" then
                 assignedGlyphs[glyph]=assignedGlyphs[glyph] or {}
                 assignedGlyphs[glyph][#assignedGlyphs[glyph]+1]=tonumber(nominal)
@@ -1720,6 +1722,7 @@ local function RunPoses(t, first, last)
                 t:Fact("texture."..key,value=="assigned; visual check pending" and "assigned" or ShortAsset(value))
             end
         end
+        if assignedInstruments > 0 then t:Fact("texture.databars.assigned.count", assignedInstruments) end
         t:Fact("texture.input.assigned.count",assignedInputs)
         for glyph,sizes in pairs(assignedGlyphs) do
             table.sort(sizes)

@@ -452,6 +452,38 @@ class PackageDesignReviewTest(unittest.TestCase):
         self.assertTrue(first.is_dir())
         self.assertEqual(json.loads((second.parent / "latest.json").read_text())["path"], second.name)
 
+    def test_databar_watcher_uses_the_core_build_and_its_own_series(self):
+        core = self.wow / watcher.CORE_TOC
+        core.parent.mkdir(parents=True)
+        core.write_text("## X-Build: 1234567890ab\n")
+        self.capture(110)
+        self.capture(112)
+        self.save_reports((110, "fedcba987654", "databars"))
+        self.assertIsNone(watcher.export_available(self.wow, self.output, "databars"))
+        self.assertFalse(self.output.exists())
+
+        self.save_reports((110, "1234567890ab", "databars"))
+        self.assertIsNone(watcher.export_available(self.wow, self.output))
+        first = watcher.export_available(self.wow, self.output, "databars")
+        self.assertEqual(first.parent, self.output / "databars")
+        manifest = json.loads((first / "manifest.json").read_text())
+        self.assertEqual(manifest["mode"], "databars")
+        self.assertEqual(manifest["revision"], "1234567890ab")
+        self.assertEqual(manifest["capture"]["actual"], 2)
+        self.assertEqual((first / manifest["screenshots"][0]["path"]).read_bytes(), b"original-110")
+        self.assertFalse((self.output / "spellcraft").exists())
+        with patch.object(pack, "export_directory", side_effect=AssertionError("duplicate export")):
+            self.assertIsNone(watcher.export_available(self.wow, self.output, "databars"))
+
+        core.write_text("## X-Build: fedcba987654\n")
+        self.assertIsNone(watcher.export_available(self.wow, self.output, "databars"))
+        self.capture(120)
+        self.capture(122)
+        self.save_reports((120, "fedcba987654", "databars"))
+        second = watcher.export_available(self.wow, self.output, "databars")
+        self.assertTrue(first.is_dir())
+        self.assertEqual(json.loads((second.parent / "latest.json").read_text())["path"], second.name)
+
     def test_interrupted_copy_keeps_latest_complete_run_and_removes_stage(self):
         self.save_spellcraft()
         previous = pack.export_directory(self.wow, self.output)

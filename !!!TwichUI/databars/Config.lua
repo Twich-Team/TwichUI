@@ -50,6 +50,20 @@ local function Flag(value)
     if D.Readable(value) and type(value) == "boolean" then return value end
 end
 
+-- Use the shared color picker's normalized RGB channels. False restores authored art.
+local function Tint(value)
+    if not D.Readable(value) then return end
+    if value == false then return false end
+    if not D.PlainTable(value) then return end
+    local rgb = {}
+    for i = 1, 3 do
+        local channel = D.Number(value[i])
+        if not channel or channel < 0 or channel > 1 then return end
+        rgb[i] = channel
+    end
+    return rgb
+end
+
 local function Style(raw)
     local style = List(raw)
     local opacity = D.Whole(style.opacity, 0, 100)
@@ -60,7 +74,8 @@ local function Style(raw)
         alignment = Choice(style.alignment, alignments), material = Choice(style.material, materials),
         border = Choice(style.border, borders), gradient = Choice(style.gradient, gradients),
         opacity = opacity and opacity / 100, shadow = Flag(style.shadow),
-        fill = Text(style.fill, 80),
+        fill = Text(style.fill, 80), trimColor = Tint(style.trimColor),
+        textColor = Tint(style.textColor), fillColor = Tint(style.fillColor),
     }
     return out
 end
@@ -107,7 +122,7 @@ local function NormalizeInstance(row, provider, id)
         display = Choice(row.display, display), tooltip = Choice(row.tooltip, tooltip),
         format = Choice(row.format, formats),
         width = D.Whole(row.width, 1, 4096),
-        priority = D.Whole(row.priority, 1, 100), coordinates = Flag(row.coordinates),
+        priority = D.Whole(row.priority, 1, 100), coordinates = Flag(row.coordinates), dungeon = Flag(row.dungeon),
         style = NormalizeStyle(row.style),
         currencyID = D.Whole(row.currencyID, 1, 2147483647), itemID = D.Whole(row.itemID, 1, 2147483647),
         text = Text(row.text, 160),

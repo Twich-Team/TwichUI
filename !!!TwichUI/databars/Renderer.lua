@@ -11,7 +11,34 @@ local fallbackIcons = {
     coordinates = "navigation", xp = "xp", watched_reputation = "workspaceAdventure",
 }
 local coordinateProvider = { provider = "coordinates" }
-local condensedGold = { provider = "money", format = "whole_gold" }
+local function Compact(provider, data, validity, text)
+    if validity ~= "ready" then
+        if validity == "restricted" then return "Locked" end
+        return validity == "loading" and "Wait" or "N/A"
+    end
+    if not data then return end
+    if provider == "money" then
+        local gold = math.floor(data.copper / 10000)
+        if gold >= 1000000 then return ("%.1fM g"):format(math.floor(gold / 100000) / 10) end
+        if gold >= 10000 then return ("%dk g"):format(math.floor(gold / 1000)) end
+        if gold > 0 then return gold .. "g" end
+        return data.copper .. "c"
+    end
+    if provider == "fps" then return ("%.0ffps"):format(data.amount) end
+    if provider == "world_latency" or provider == "home_latency" then return (text:gsub(" ms", "ms")) end
+    if provider == "local_clock" or provider == "server_clock" then return ("%02d:%02d"):format(data.hour, data.minute) end
+    if provider == "bags" then return ("%d/%d"):format(data.amount, data.total) end
+    if provider == "item_quantity" or provider == "currency" then return tostring(data.amount) end
+    if provider == "xp" or provider == "watched_reputation" then
+        return data.capped and "Max" or ("%d%%"):format(math.floor(100 * data.amount / data.total))
+    end
+end
+
+local function DungeonText(data)
+    if not data then return end
+    local progress = data.required > 0 and ("%d / %d  ·  "):format(data.killed, data.required) or ""
+    return data.name .. "  ·  " .. progress .. data.time, progress .. data.time
+end
 local condensedBags = { provider = "bags", format = "compact" }
 
 local function Locked() return InCombatLockdown and InCombatLockdown() end
@@ -38,12 +65,13 @@ local function Severity(provider, data)
 end
 
 local function Details(cell)
+    if cell.dungeon then return DungeonText(cell.dungeon) end
     local sample = cell.sample
     local data = sample and sample.data
     if not data then
         if sample and sample.reason == "no-watched-faction" then return "No watched faction." end
         if sample and sample.reason == "no-durable-equipment" then return "No durable equipment." end
-        return cell.value
+        return cell.fullValue
     end
     local p = cell.instance.provider
     if p == "money" then return D.Present({ provider = p }, sample) end
@@ -64,7 +92,7 @@ local function Details(cell)
     if p == "watched_reputation" and data.total then
         return ("%s\n%d / %d"):format(data.rank or data.name, data.amount, data.total)
     end
-    return cell.value
+    return cell.fullValue
 end
 
 local function OpenGold(review)
@@ -79,7 +107,7 @@ local function Cell(ctx, root, review)
     local icon = frame:CreateTexture(nil, "ARTWORK", nil, 2)
     local alert = C.StatusIcon(ctx, frame, "warning", 11)
     alert:Hide()
-    local light, divider, progress
+    local light, statusLight, divider, progress
     local state, tooltip, menu, art, artSize, artTint, faceState
 
     local function Inset()
@@ -90,23 +118,26 @@ local function Cell(ctx, root, review)
     local function PositionContent(showIcon, showAlert, showProgress)
         local style = cell.rect.style
         local inset = Inset()
-        local y = showProgress and 3 or 0
+        local y = showProgress and progress:GetHeight() / 2 or 0
         local offset = inset
         icon:ClearAllPoints(); alert:ClearAllPoints(); value:ClearAllPoints()
         if showIcon then
             icon:SetSize(style.iconSize, style.iconSize)
             if cell.instance.display == "icon" then icon:SetPoint("CENTER", frame, "CENTER", 0, y)
-            else icon:SetPoint("LEFT", frame, "LEFT", inset, y) end
+            elseif cell.rect.kind == "centerpiece" and style.alignment == "CENTER" then
+                icon:SetPoint("LEFT", frame, "LEFT", inset + cell.extra, 0)
+            else icon:SetPoint("LEFT", frame, "LEFT", inset, 0) end
             offset = offset + style.iconSize + style.spacing
         end
         local alertWidth = showAlert and alert:GetWidth() + style.spacing or 0
         if showAlert then alert:SetPoint("RIGHT", frame, "RIGHT", -inset, y) end
         value:SetPoint("LEFT", frame, "LEFT", offset, y)
-        value:SetPoint("RIGHT", frame, "RIGHT", -math.min(inset + alertWidth, math.max(1, frame:GetWidth() - offset - 1)), y)
-        if progress then
+        value:SetWidth(math.max(1, frame:GetWidth() - offset - inset - alertWidth))
+        if showProgress then
             progress:ClearAllPoints()
-            progress:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", inset, 4)
-            progress:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, 4)
+            local bottom = math.floor((frame:GetHeight() - progress:GetHeight() - cell.fontHeight) / 2)
+            progress:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", offset, bottom)
+            progress:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, bottom)
         end
     end
 
@@ -115,13 +146,18 @@ local function Cell(ctx, root, review)
         if not instance or not rect or instance.provider == "separator" or instance.provider == "spacer" then return end
         local style, data = rect.style, sample and sample.data
         local rawState = Severity(instance.provider, sample and sample.status == "ready" and data)
-        local display = rawState and instance.provider == "bags" and not instance.format and condensedBags or self.displayInstance
+        local display = rawState and instance.provider == "bags" and not instance.format and condensedBags
         local text, validity, nativeIcon = D.Present(display or instance, sample)
-        if rect.w >= 192 and self.coordinates and self.coordinates.status == "ready" and validity == "ready" then
-            text = text .. "  ·  " .. D.Present(coordinateProvider, self.coordinates)
+        local base, short = text or ""
+        if self.dungeon then
+            text, short = DungeonText(self.dungeon)
+            base, validity, nativeIcon = self.dungeon.name, "ready", "workspaceAdventure"
+        elseif self.coordinates and self.coordinates.status == "ready" and validity == "ready" then
+            text = base .. "  ·  " .. D.Present(coordinateProvider, self.coordinates)
         end
+        self.fullValue = text or base
         local nextArt = instance.display ~= "text" and (style.icon or nativeIcon or fallbackIcons[instance.provider]) or nil
-        local nextState = validity == "ready" and rawState or nil
+        local nextState = validity == "ready" and (rawState or (review and sample and sample.cue)) or nil
         local color = nextState == "critical" and "error" or nextState == "warning" and "warning"
             or validity ~= "ready" and "supportText" or "bodyText"
         local showText = instance.display ~= "icon" or not nextArt or nextArt == "off" or validity ~= "ready"
@@ -130,29 +166,66 @@ local function Cell(ctx, root, review)
         if nextArt ~= art or style.iconSize ~= artSize or style.iconTint ~= artTint then
             C.PaintInstrumentIcon(ctx, frame, icon, nextArt, style.iconSize, style.iconTint)
             art, artSize, artTint = nextArt, style.iconSize, style.iconTint
+            self.hasArt = icon:IsShown()
         end
-        local iconShown = icon:IsShown()
-        local alertShown = nextState ~= nil
+        local iconShown = self.hasArt == true
+        showText = showText or not iconShown
+        local alertShown = nextState == "critical" or nextState == "warning"
         if alertShown and nextState ~= faceState then alert:SetStatus(nextState == "critical" and "failure" or "warning") end
-        if percent then
-            if not progress then progress = C.InstrumentProgress(ctx, frame) end
-            progress:Paint(math.min(100, math.max(0, percent)), style.fill, instance.provider)
-        end
-        if progress then progress:SetShown(percent ~= nil and percent ~= false) end
         alert:SetShown(alertShown)
-        self.face:SetState(nextState)
-        faceState = nextState
         if style ~= self.textStyle or color ~= self.textColor then
             formatText(style, color)
             self.textStyle, self.textColor = style, color
         end
-        if self.value ~= text then self.value = text; value:SetText(Plain(text) or "") end
+        -- Fit whole strings using the assigned native font, including user-selected
+        -- fonts and locale fallback. No live reading changes the width of another cell.
+        local budget = rect.w - 2 * Inset() - (alertShown and alert:GetWidth() + style.spacing or 0) - 2
+        local iconWidth = iconShown and style.iconSize + style.spacing or 0
+        local function Fits(candidate, width)
+            if not candidate or candidate == "" then return false end
+            value:SetWidth(math.max(1, width + 2))
+            value:SetText(Plain(candidate))
+            return C.TextWidth(value) <= width and not value:IsTruncated()
+        end
+        if showText then
+            local available = budget - iconWidth
+            if not Fits(text, available) and not (base ~= text and Fits(base, available)) then
+                short = short or Compact(instance.provider, data, validity, base)
+                if not Fits(short, available) then
+                    iconShown = false
+                    if not Fits(text, budget) and not Fits(base, budget) and not Fits(short, budget) then
+                        local marker = validity == "restricted" and "Lock" or "—"
+                        if not Fits(marker, budget) then value:SetText("") end
+                    end
+                end
+            end
+        end
+        self.value = showText and value:GetText() or self.fullValue
+        icon:SetShown(iconShown)
+        if icon.SetDesaturated then icon:SetDesaturated(validity ~= "ready") end
         value:SetShown(showText)
-        local geometry = self.geometry
-        local hasProgress = type(percent) == "number"
-        if geometry ~= rect or self.iconShown ~= iconShown or self.alertShown ~= alertShown or self.hasProgress ~= hasProgress then
+        self.fontHeight = style.fontSize or ctx:Get("typography.gameplayValue.size")
+        local hasProgress = type(percent) == "number" and rect.h >= self.fontHeight + 26
+            and budget - (iconShown and iconWidth or 0) >= 24
+        if hasProgress then
+            if not progress then progress = C.InstrumentProgress(ctx, frame) end
+            progress:Paint(math.min(100, math.max(0, percent)), style.fill, instance.provider, style.fillColor)
+        end
+        if progress then progress:SetShown(hasProgress) end
+        local changed = self.geometry ~= rect or self.iconShown ~= iconShown or self.alertShown ~= alertShown
+            or self.hasProgress ~= hasProgress
+        if rect.kind == "centerpiece" and iconShown and showText then
+            local extra = math.max(0, math.floor((budget - iconWidth - C.TextWidth(value)) / 2))
+            if extra ~= self.extra then self.extra, changed = extra, true end
+        else self.extra = 0 end
+        if changed then
             PositionContent(iconShown, alertShown, hasProgress)
             self.geometry, self.iconShown, self.alertShown, self.hasProgress = rect, iconShown, alertShown, hasProgress
+        end
+        if faceState ~= nextState or changed then
+            if nextState and not statusLight then statusLight = C.InstrumentIllumination(ctx, frame, icon, alert) end
+            if statusLight then statusLight(nextState or "dormant", review or not frame:IsVisible()) end
+            faceState = nextState
         end
         if tooltip and tooltip:IsShown() then
             if Locked() then tooltip:Close() else tooltip:Open() end
@@ -180,7 +253,8 @@ local function Cell(ctx, root, review)
     end
 
     local function Hover(phase, still)
-        if not light then light = C.InstrumentIllumination(ctx, frame, review) end
+        if not light and phase == "rest" then state = phase; return end
+        if not light then light = C.InstrumentIllumination(ctx, frame) end
         state = phase
         light(phase, still)
     end
@@ -189,15 +263,16 @@ local function Cell(ctx, root, review)
         if not tooltip then
             tooltip = C.Tooltip(ctx, frame, {
                 width = 218, canOpen = function()
-                    return CanInteract() and cell.instance.tooltip ~= "off" and (not menu or not menu:IsMenuOpen())
+                    return not Locked() and CanInteract() and cell.instance.tooltip ~= "off" and (not menu or not menu:IsMenuOpen())
                 end,
                 title = function()
+                    if cell.dungeon then return "Dungeon Tracker" end
                     local provider = D.providers[cell.instance.provider]
                     return provider and provider.label or "Instrument"
                 end,
                 text = function() return Plain(cell.instance.tooltip == "compact" and cell.value or Details(cell)) end,
                 secondary = function()
-                    if cell.instance.provider == "money" then return "Click to open Gold Ledger." end
+                    if cell.instance.provider == "money" then return review and "Gold Ledger · Preview" or "Click to open Gold Ledger." end
                 end,
             })
         end
@@ -227,28 +302,24 @@ local function Cell(ctx, root, review)
     end)
     frame:HookScript("OnHide", function()
         if light then Hover("rest", true) end
+        if statusLight then statusLight("dormant", true); faceState = nil end
         if tooltip then tooltip:Close() end
         if menu then menu:CloseMenu() end
     end)
 
     function cell:Layout(instance, rect)
         self.instance, self.rect = instance, rect
-        local scale = (rect.style.fontSize or 13) / 13
-        self.displayInstance = nil
-        if instance.provider == "money" and instance.format == "compact" and rect.w < 95 * scale then
-            self.displayInstance = condensedGold
-        elseif instance.provider == "bags" and not instance.format and rect.w < 75 * scale then
-            self.displayInstance = condensedBags
-        end
+        if self.pointer and light then Hover("rest", true) end
         Place(frame, root, rect)
-        self.face:Set(rect.kind, rect.style, rect.h, false)
+        self.face:Set(rect.housed and "bare" or rect.kind, rect.style, rect.h)
         local separator = instance.provider == "separator"
         if separator and not divider then divider = C.InstrumentDivider(ctx, frame) end
         if divider then divider:SetShown(separator) end
         if separator or instance.provider == "spacer" then
             value:Hide(); alert:Hide(); icon:Hide()
             if progress then progress:Hide() end
-            art, artSize = nil, nil
+            art, artSize, self.hasArt = nil, nil, false
+            if statusLight then statusLight("dormant", true); faceState = nil end
         else self:Paint() end
         frame:Show()
     end
@@ -257,12 +328,17 @@ local function Cell(ctx, root, review)
         if stateWanted == "tooltip" then Hover("hover", true); return Tooltip() end
         if stateWanted == "menu" then Hover("hover", true); return Menu() end
         Hover(stateWanted, true)
+        return state == stateWanted
     end
     function cell:ReviewDetails()
         local left, center, right = self.face:Cap()
         return { width = frame:GetWidth(), height = frame:GetHeight(), value = self.value, state = faceState or state or "rest",
             cap = left and left:GetWidth(), center = center and center:GetWidth(), rightCap = right and right:GetWidth(),
             progress = progress and progress:IsShown() and progress.value, icon = icon:IsShown(),
+            truncated = value:IsShown() and value:IsTruncated(), trim = self.face:Trim(), marker = alert:IsShown(),
+            pressed = state == "pressed", hover = state == "hover", dungeon = self.dungeon ~= nil,
+            tooltipStrata = tooltip and tooltip:GetFrameStrata(),
+            menuStrata = menu and menu:IsMenuOpen() and menu:ReviewDetails().menuStrata,
             tooltip = tooltip and tooltip:IsShown(), menu = menu and menu:IsMenuOpen() }
     end
     return cell
@@ -279,7 +355,8 @@ function D.CreateView(parent, ctx, options)
     local function Stop(cell)
         if cell.stop then cell.stop(); cell.stop = nil end
         if cell.stopCoordinates then cell.stopCoordinates(); cell.stopCoordinates = nil end
-        cell.sample, cell.coordinates = nil, nil
+        if cell.stopDungeon then cell.stopDungeon(); cell.stopDungeon = nil end
+        cell.sample, cell.coordinates, cell.dungeon = nil, nil, nil
     end
     local function Start(cell)
         local node = cell.instance
@@ -287,10 +364,15 @@ function D.CreateView(parent, ctx, options)
         if options.review then
             cell.sample = samples and (samples[node.id] or samples[node.provider])
             cell.coordinates = node.coordinates and samples and samples.coordinates
+            cell.dungeon = node.dungeon and samples and samples.dungeon
         elseif not cell.stop then
             local function Changed(sample) cell.sample = sample; cell:Paint() end
             cell.stop, cell.sample = D.Subscribe(node, Changed)
-            if node.coordinates then
+            local broker = R.Adventure and R.Adventure.Broker
+            if node.dungeon and not cell.stopDungeon and broker and broker.ObserveTracker then
+                cell.stopDungeon = broker.ObserveTracker(function(data) cell.dungeon = data; cell:Paint() end)
+            end
+            if node.coordinates and not cell.stopCoordinates then
                 local function ChangedCoordinates(sample) cell.coordinates = sample; cell:Paint() end
                 cell.stopCoordinates, cell.coordinates = D.Subscribe(coordinateProvider, ChangedCoordinates)
             end
@@ -310,7 +392,7 @@ function D.CreateView(parent, ctx, options)
             end
             Place(frame, root, rect)
             frame:SetFrameLevel(root:GetFrameLevel())
-            frame.face:Set(rect.kind, rect.style, rect.vertical and rect.w or rect.h, rect.vertical)
+            frame.face:Set(rect.kind, rect.style, rect.h)
             frame:Show()
         end
         for index = #layout.shells + 1, #surfaces do surfaces[index]:Hide() end
@@ -322,8 +404,6 @@ function D.CreateView(parent, ctx, options)
                 dividers[index] = frame
             end
             Place(frame, root, rect)
-            if rect.vertical then frame.art:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0)
-            else frame.art:SetTexCoord(0, 1, 0, 1) end
             frame:Show()
         end
         for index = #layout.dividers + 1, #dividers do dividers[index]:Hide() end

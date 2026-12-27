@@ -32,7 +32,7 @@ class DatabarArtwork(unittest.TestCase):
                 pixels = data[18:]
                 assets[key] = [pixels[start:start + width * 4] for start in range(0, len(pixels), width * 4)]
         for family in ("rail", "instrument", "centerpiece", "ribbon"):
-            for layer in ("body", "trim"):
+            for layer in ("body", "trim", "trim_neutral"):
                 key = f"Gameplay/Databars/Frames/{family}_{layer}"
                 with self.subTest(family=family, layer=layer):
                     left, middle, right = (assets[f"{key}_{side}"] for side in ("left", "center", "right"))

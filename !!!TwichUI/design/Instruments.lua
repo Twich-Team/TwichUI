@@ -6,8 +6,8 @@ local FRAME = "Gameplay/Databars/Frames/"
 local GLYPH = "Gameplay/Databars/Glyphs/"
 
 C.InstrumentStyle = {
-    font = "bodyRegular", spacing = D.Tokens.spacing.xxs, padding = D.Tokens.spacing.sm, iconSize = 16,
-    alignment = "CENTER", border = "forged", opacity = .94,
+    font = "bodyRegular", spacing = D.Tokens.spacing.xxs, padding = D.Tokens.spacing.sm, iconSize = G.iconSmall,
+    alignment = "CENTER", border = "forged", opacity = 1,
 }
 
 local function Color(ctx, role)
@@ -18,7 +18,7 @@ end
 -- corners stay the supplied three-slice artwork at every length.
 function C.InstrumentSurface(ctx, host)
     local body, trim, veneer, wash
-    local kind, style, thickness, vertical, state
+    local kind, style, thickness, trimKey
     local function Paint()
         if not kind or kind == "bare" then
             if body then body:SetShown(false); trim:SetShown(false); veneer:Hide(); wash:Hide() end
@@ -27,8 +27,8 @@ function C.InstrumentSurface(ctx, host)
         body:SetShown(true)
         body:Tint(1, style.opacity)
         trim:SetShown(style.border ~= "off")
-        local role = state == "critical" and "error" or state == "warning" and "warning" or "frameAccent"
-        trim:Tint(1, style.border == "quiet" and .64 or .96, Color(ctx, role))
+        -- Bronze is authored in color. Only explicit custom colors use the neutral mask.
+        trim:Tint(1, style.border == "quiet" and .64 or 1, style.trimColor)
         local material = D.Materials[style.material] and D.Asset("Materials/" .. style.material)
         veneer:SetShown(material ~= nil)
         if material then
@@ -48,51 +48,64 @@ function C.InstrumentSurface(ctx, host)
     end
     ctx:Bind(host, Paint)
     local face = {}
-    function face:Set(nextKind, nextStyle, crossSize, nextVertical)
-        style, thickness, vertical = nextStyle, crossSize, nextVertical == true
+    function face:Set(nextKind, nextStyle, crossSize)
+        style, thickness = nextStyle, crossSize
         if nextKind == "bare" then kind = nextKind; Paint(); return end
+        local nextTrim = FRAME .. nextKind .. (style.trimColor and "_trim_neutral" or "_trim")
         if not body then
             body = C.Slice(ctx, host, FRAME .. nextKind .. "_body", thickness, "BACKGROUND", { snap = true })
-            trim = C.Slice(ctx, host, FRAME .. nextKind .. "_trim", thickness, "BACKGROUND", { snap = true, sub = 3 })
+            trim = C.Slice(ctx, host, nextTrim, thickness, "BACKGROUND", { snap = true, sub = 3 })
             veneer = host:CreateTexture(nil, "BACKGROUND", nil, 1)
             wash = host:CreateTexture(nil, "BACKGROUND", nil, 2)
-        elseif kind ~= nextKind then
-            body:SetArt(FRAME .. nextKind .. "_body")
-            trim:SetArt(FRAME .. nextKind .. "_trim")
+        else
+            if kind ~= nextKind then body:SetArt(FRAME .. nextKind .. "_body") end
+            if trimKey ~= nextTrim then trim:SetArt(nextTrim) end
         end
-        kind = nextKind
-        body:SetAxis(vertical); trim:SetAxis(vertical)
+        kind, trimKey = nextKind, nextTrim
         body:SetHeight(thickness); trim:SetHeight(thickness)
         local inset = math.max(G.borderPixel, thickness / 8)
-        local x, y = vertical and inset or thickness / 2, vertical and thickness / 2 or inset
+        local x, y = thickness / 2, math.max(inset, thickness * .23)
         veneer:ClearAllPoints()
         veneer:SetPoint("TOPLEFT", host, "TOPLEFT", x, -y)
         veneer:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -x, y)
         wash:SetAllPoints(veneer)
         Paint()
     end
-    function face:SetState(nextState)
-        if state ~= nextState then state = nextState; Paint() end
-    end
+    function face:Trim() return kind ~= "bare" and trimKey, style.trimColor end
     function face:Cap()
         if body then return body[1], body[2], body[3] end
     end
     return face
 end
 
-function C.InstrumentIllumination(ctx, host, review)
-    local wash = C.Fill(ctx, host, "frameAccent", 1, "ARTWORK")
-    local inset = D.Tokens.spacing.xxs
-    wash:ClearAllPoints()
-    wash:SetPoint("TOPLEFT", host, "TOPLEFT", inset, -inset)
-    wash:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -inset, inset)
-    wash:SetAlpha(0); wash:Hide()
+local function LightColor(name)
+    local hex = D.Tokens.light[name]
+    return tonumber(hex:sub(2, 3), 16) / 255, tonumber(hex:sub(4, 5), 16) / 255, tonumber(hex:sub(6, 7), 16) / 255
+end
+
+-- Reuse the Living Forge falloff. The light follows the icon or the action area,
+-- independently of both slices of the housing.
+function C.InstrumentIllumination(ctx, host, anchor, marker)
+    local assets = R.Experience.Assets
+    local spec = assets and assets.Get("glow")
+    local wash = host:CreateTexture(nil, "ARTWORK", nil, -1)
+    if spec then wash:SetTexture(assets.Path(spec)); wash:SetBlendMode(spec.blend) end
+    wash:Hide()
     local fader = ctx:Fader(host, function(alpha) wash:SetAlpha(alpha); wash:SetShown(alpha > 0) end, 0)
     return function(state, snap)
         local light = C.LIGHT_STATES[state] or C.LIGHT_STATES.dormant
-        local experience = not review and R.Experience and R.Experience.Resolve and R.Experience.Resolve()
-        local strength = experience and experience.illumination or 1
-        local alpha = light.mix * (state == "pressed" and .24 or .17) * strength
+        local settings = R.Experience.Resolve and R.Experience.Resolve()
+        local strength = settings and settings.illumination or 1
+        local point = anchor and anchor:IsShown() and anchor or marker and marker:IsShown() and marker or host
+        local h = host:GetHeight()
+        wash:ClearAllPoints()
+        wash:SetPoint("CENTER", point)
+        wash:SetSize(math.min(host:GetWidth(), h * (anchor and 1.55 or 3.5)), h)
+        if state == "warning" then wash:SetVertexColor(ctx:Color("warning"))
+        elseif state == "critical" then wash:SetVertexColor(LightColor("ember"))
+        else wash:SetVertexColor(LightColor("champagne")) end
+        local alpha = light.mix * (anchor and .52 or state == "pressed" and .42 or .21) * strength
+        if anchor and point == host then alpha = 0 end
         if snap then fader:Set(alpha) else ctx:Motion(fader, alpha, "hover") end
     end
 end
@@ -106,6 +119,7 @@ function C.InstrumentText(ctx, parent)
     local function Paint()
         if not style then return end
         ctx:Font(text, "gameplayValue", role, style.fontSize, style.font)
+        if role == "bodyText" and style.textColor then text:SetTextColor(unpack(style.textColor)) end
         text:SetJustifyH(style.alignment)
         local shadow = style.shadow ~= false
         text:SetShadowColor(0, 0, 0, shadow and 1 or 0)
@@ -144,19 +158,19 @@ function C.PaintInstrumentIcon(ctx, host, texture, icon, size, tint)
 end
 
 function C.InstrumentProgress(ctx, host)
-    local track, bar = C.Progress(ctx, host, 1, 6, Color(ctx, "frameAccent"), 0, false)
-    function track:Paint(value, fill, provider)
+    local track, bar = C.Progress(ctx, host, 1, D.Tokens.spacing.md, Color(ctx, "frameAccent"), 0, false)
+    function track:Paint(value, fill, provider, tint)
         local key = fill == "Blizzard" and [[Interface\TargetingFrame\UI-StatusBar]]
             or fill == "Gameplay/status_fill_neutral" and D.Asset(fill)
-            or D.Asset("Gameplay/status_fill_neutral")
+            or D.Asset(FRAME .. "progress_fill_neutral")
         if self.fillPath ~= key then bar:SetStatusBarTexture(key); self.fillPath = key end
         if self.value ~= value then bar:SetValue(value); self.value = value end
-        if self.provider ~= provider then
-            local hex = D.Tokens.light[provider == "xp" and "violet" or "jade"]
-            bar:SetStatusBarColor(tonumber(hex:sub(2, 3), 16) / 255, tonumber(hex:sub(4, 5), 16) / 255,
-                tonumber(hex:sub(6, 7), 16) / 255)
-            self.provider = provider
+        if self.provider ~= provider or self.tint ~= tint then
+            if tint then bar:SetStatusBarColor(unpack(tint))
+            else bar:SetStatusBarColor(LightColor(provider == "xp" and "violet" or "jade")) end
+            self.provider, self.tint = provider, tint
         end
+        bar:SetShown(value > 0)
     end
     return track
 end
@@ -164,6 +178,6 @@ end
 function C.InstrumentDivider(ctx, host)
     local art = C.Art(ctx, host, FRAME .. "separator_trim", "ARTWORK")
     art:SetAllPoints()
-    ctx:Bind(host, function() art:SetVertexColor(ctx:Color("frameAccent")); art:SetAlpha(.68) end)
+    ctx:Bind(host, function() art:SetVertexColor(1, 1, 1); art:SetAlpha(.75) end)
     return art
 end
