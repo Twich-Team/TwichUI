@@ -282,7 +282,7 @@ local function Cell(ctx, root, review)
         if Locked() then return false end
         if tooltip then tooltip:Close() end
         if not menu then
-            menu = C.ContextMenu(ctx, frame, 190, {
+            menu = C.ContextMenu(ctx, frame, 232, {
                 { label = "Open Gold Ledger", action = function() OpenGold(review) end },
             })
         end
@@ -332,13 +332,14 @@ local function Cell(ctx, root, review)
     end
     function cell:ReviewDetails()
         local left, center, right = self.face:Cap()
+        local popup = menu and menu:IsMenuOpen() and menu:ReviewDetails()
         return { width = frame:GetWidth(), height = frame:GetHeight(), value = self.value, state = faceState or state or "rest",
             cap = left and left:GetWidth(), center = center and center:GetWidth(), rightCap = right and right:GetWidth(),
             progress = progress and progress:IsShown() and progress.value, icon = icon:IsShown(),
             truncated = value:IsShown() and value:IsTruncated(), trim = self.face:Trim(), marker = alert:IsShown(),
             pressed = state == "pressed", hover = state == "hover", dungeon = self.dungeon ~= nil,
             tooltipStrata = tooltip and tooltip:GetFrameStrata(),
-            menuStrata = menu and menu:IsMenuOpen() and menu:ReviewDetails().menuStrata,
+            menuStrata = popup and popup.menuStrata, menuClips = popup and popup.truncatedRows,
             tooltip = tooltip and tooltip:IsShown(), menu = menu and menu:IsMenuOpen() }
     end
     return cell

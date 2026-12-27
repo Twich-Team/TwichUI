@@ -232,7 +232,10 @@ function Review.Build(ctx, parent)
             local details = gold and gold:ReviewDetails()
             t:Check(details and details[interact], "shared interaction stays active")
             if interact == "tooltip" then t:Check(details.tooltipStrata == "TOOLTIP", "tooltip above the gallery") end
-            if interact == "menu" then t:Check(details.menuStrata == "FULLSCREEN_DIALOG", "menu above the gallery") end
+            if interact == "menu" then
+                t:Check(details.menuStrata == "FULLSCREEN_DIALOG", "menu above the gallery")
+                t:Check(details.menuClips == 0, "action labels fit the menu")
+            end
         end
         t:Fact(prefix .. ".specimen.width", first.frame:GetWidth())
     end
