@@ -12,7 +12,7 @@ local tooltip = { normal = true, compact = true, off = true }
 local formats = { compact = true, free = true, weighted = true, ["24h"] = true }
 local arrangements = { continuous = true, groups = true, floating = true }
 local alignments = { LEFT = true, CENTER = true, RIGHT = true }
-local materials = { charcoal_panel = true, charcoal_leather = true, worked_iron = true, warm_charcoal_bronze = true, forged = true }
+local materials = { off = true, charcoal_panel = true, charcoal_leather = true, worked_iron = true, warm_charcoal_bronze = true, forged = true }
 local borders = { forged = true, quiet = true, off = true }
 local gradients = { warm = true, cool = true, off = true }
 local iconTints = { accentText = true, bodyText = true, frameAccent = true }
@@ -69,7 +69,7 @@ local function Style(raw)
     local opacity = D.Whole(style.opacity, 0, 100)
     local out = {
         font = Text(style.font, 64), fontSize = D.Whole(style.fontSize, 8, 28),
-        iconSize = D.Whole(style.iconSize, 8, 48), icon = Text(style.icon, 80), iconTint = Choice(style.iconTint, iconTints),
+        iconSize = D.Whole(style.iconSize, 8, 48), icon = D.Whole(style.icon, 1, 2147483647) or Text(style.icon, 128), iconTint = Choice(style.iconTint, iconTints),
         padding = D.Whole(style.padding, 0, 32), spacing = D.Whole(style.spacing, 0, 32),
         alignment = Choice(style.alignment, alignments), material = Choice(style.material, materials),
         border = Choice(style.border, borders), gradient = Choice(style.gradient, gradients),

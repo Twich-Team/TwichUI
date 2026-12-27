@@ -11,7 +11,7 @@ local reserve = {
     zone = 156, subzone = 156, coordinates = 109, xp = 208, watched_reputation = 235,
 }
 local essentialText = { money = 39, bags = 45, durability = 43, local_clock = 51,
-    server_clock = 51, fps = 36, home_latency = 34, world_latency = 34 }
+    server_clock = 51, fps = 47, home_latency = 39, world_latency = 39 }
 
 local function Size(node, style, kind, bar)
     if node.provider == "separator" then return 6, 6 end
@@ -62,7 +62,7 @@ local function CenterSpace(groups, gap)
     return Length(groups.center, gap, "width")
 end
 
-function L.Plan(bar, width, height, defaults)
+function L.Plan(bar, width, height, defaults, ppu, railWidth)
     local vertical = bar.orientation == "vertical"
     local length = vertical and height or width
     local cross = vertical and width or height
@@ -74,6 +74,11 @@ function L.Plan(bar, width, height, defaults)
     for _, node in ipairs(bar.instances) do
         local kind = node.presentation or (arrangement == "floating" and bar.presentation or "bare")
         local style = D.Config.Style(widthStyle, bar.style, bar.groups[node.group], node.style)
+        -- Default glyphs have transparent padding. Keep the actual artwork
+        -- legible at different UI scales. Authored overrides remain logical.
+        if ppu and not (node.style.iconSize or bar.groups[node.group].iconSize or bar.style.iconSize) then
+            style.iconSize = math.min(bar.height - 2, 18 / ppu)
+        end
         local preferred, minimum = Size(node, style, kind, bar)
         local override = node.priority or 50
         local list = groups[node.group]
@@ -93,7 +98,8 @@ function L.Plan(bar, width, height, defaults)
     end
     local joined = framed and not vertical
     local gap = math.max(bar.spacing, bar.dividers and 8 or 0)
-    local outer = joined and math.min(boundedThickness / 2 + defaults.padding, length / 4) or 0
+    local ends = bar.presentation == "rail" and 0 or boundedThickness / 2
+    local outer = joined and math.min(ends + defaults.padding, length / 4) or 0
     local usable = math.max(0, length - 2 * outer)
     local wingGap = math.max(gap, arrangement == "groups" and 2 * outer + defaults.padding or defaults.padding)
     local hasWings = #groups.left > 0 or #groups.right > 0
@@ -123,7 +129,10 @@ function L.Plan(bar, width, height, defaults)
         shells[#shells + 1] = { x = x, y = y, w = w, h = h, kind = kind, style = style, vertical = vertical }
     end
     if joined and arrangement == "continuous" then
-        Shell(0, length, bar.presentation, D.Config.Style(defaults, bar.style))
+        -- Only the passive background reaches the screen edges. Hit regions
+        -- and readouts stay within the safe span calculated by the HUD.
+        local span = bar.fullWidth and bar.presentation == "rail" and railWidth or length
+        Shell((length - span) / 2, span, bar.presentation, D.Config.Style(defaults, bar.style))
     end
     for _, side in ipairs(sides) do
         if joined and arrangement == "groups" and sizes[side] > 0 then

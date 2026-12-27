@@ -240,7 +240,7 @@ function D.Refresh()
     end
     local ctx = R.QuietForged.Context(host)
     for index, bar in ipairs(authored.bars) do
-        local view = views[index] or D.CreateView(host, ctx)
+        local view = views[index] or D.CreateView(host, ctx, { hud = true })
         views[index], byID[bar.id] = view, view
         view:SetBar(bar)
         view:Presence(defaultPolicy, {}, true)

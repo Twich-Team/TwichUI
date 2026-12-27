@@ -5,10 +5,12 @@ local D = R.Databars
 local C, Theme = R.DesignComponents, R.DesignTheme
 local DEFAULT = C.InstrumentStyle
 local fallbackIcons = {
-    money = "coins", currency = "currency", item_quantity = "magicInventory", bags = "magicInventory",
-    durability = "gearComparison", fps = "fps", home_latency = "latency", world_latency = "latency",
-    local_clock = "clock", server_clock = "clock", zone = "navigation", subzone = "navigation",
-    coordinates = "navigation", xp = "xp", watched_reputation = "workspaceAdventure",
+    money = "coins", currency = "currency", item_quantity = "currency", bags = "bags",
+    durability = "durability", fps = "fps", home_latency = "latency", world_latency = "latency",
+    local_clock = "clock", server_clock = "clock", zone = "location", subzone = "location",
+    coordinates = "location", xp = "xp", watched_reputation = "reputation", hearthstone = "hearth",
+    mail = "mail", social = "social", friends = "social", guild = "social", micromenu = "micromenu",
+    launcher = "launcher", module_launcher = "launcher", micro_menu = "micromenu", dungeon = "dungeon",
 }
 local coordinateProvider = { provider = "coordinates" }
 local function Compact(provider, data, validity, text)
@@ -112,7 +114,7 @@ local function Cell(ctx, root, review)
 
     local function Inset()
         local kind, style = cell.rect.kind, cell.rect.style
-        local caps = kind == "bare" and 0 or frame:GetHeight() / 2
+        local caps = (kind == "bare" or kind == "rail") and 0 or math.min(frame:GetHeight() / 2, Theme.Tokens.spacing.sm)
         return caps + style.padding
     end
     local function PositionContent(showIcon, showAlert, showProgress)
@@ -120,17 +122,16 @@ local function Cell(ctx, root, review)
         local inset = Inset()
         local y = showProgress and progress:GetHeight() / 2 or 0
         local offset = inset
+        local shift = showProgress and 0 or cell.extra
         icon:ClearAllPoints(); alert:ClearAllPoints(); value:ClearAllPoints()
         if showIcon then
             icon:SetSize(style.iconSize, style.iconSize)
             if cell.instance.display == "icon" then icon:SetPoint("CENTER", frame, "CENTER", 0, y)
-            elseif cell.rect.kind == "centerpiece" and style.alignment == "CENTER" then
-                icon:SetPoint("LEFT", frame, "LEFT", inset + cell.extra, 0)
-            else icon:SetPoint("LEFT", frame, "LEFT", inset, 0) end
+            else icon:SetPoint("LEFT", frame, "LEFT", inset + shift, 0) end
             offset = offset + style.iconSize + style.spacing
         end
         local alertWidth = showAlert and alert:GetWidth() + style.spacing or 0
-        if showAlert then alert:SetPoint("RIGHT", frame, "RIGHT", -inset, y) end
+        if showAlert then alert:SetPoint("RIGHT", frame, "RIGHT", -inset - (style.alignment == "CENTER" and shift or 0), y) end
         value:SetPoint("LEFT", frame, "LEFT", offset, y)
         value:SetWidth(math.max(1, frame:GetWidth() - offset - inset - alertWidth))
         if showProgress then
@@ -151,20 +152,25 @@ local function Cell(ctx, root, review)
         local base, short = text or ""
         if self.dungeon then
             text, short = DungeonText(self.dungeon)
-            base, validity, nativeIcon = self.dungeon.name, "ready", "workspaceAdventure"
+            base, validity, nativeIcon = self.dungeon.name, "ready", "dungeon"
         elseif self.coordinates and self.coordinates.status == "ready" and validity == "ready" then
             text = base .. "  ·  " .. D.Present(coordinateProvider, self.coordinates)
         end
         self.fullValue = text or base
-        local nextArt = instance.display ~= "text" and (style.icon or nativeIcon or fallbackIcons[instance.provider]) or nil
+        local fallback = self.dungeon and "dungeon" or fallbackIcons[instance.provider]
+        if instance.provider == "hearthstone" and not nativeIcon and C_Item and C_Item.GetItemIconByID then
+            nativeIcon = D.Whole(C_Item.GetItemIconByID(6948), 1, 2147483647)
+        end
+        local nextArt = instance.display ~= "text" and (style.icon or nativeIcon or fallback) or nil
         local nextState = validity == "ready" and (rawState or (review and sample and sample.cue)) or nil
         local color = nextState == "critical" and "error" or nextState == "warning" and "warning"
             or validity ~= "ready" and "supportText" or "bodyText"
         local showText = instance.display ~= "icon" or not nextArt or nextArt == "off" or validity ~= "ready"
         local percent = data and validity == "ready" and rect.kind == "ribbon"
             and (data.capped and 100 or data.total and data.total > 0 and data.amount and 100 * data.amount / data.total)
-        if nextArt ~= art or style.iconSize ~= artSize or style.iconTint ~= artTint then
-            C.PaintInstrumentIcon(ctx, frame, icon, nextArt, style.iconSize, style.iconTint)
+        if nextArt ~= art or style.iconSize ~= artSize or style.iconTint ~= artTint or self.geometry ~= rect then
+            self.iconKey, self.iconVariant = C.PaintInstrumentIcon(ctx, frame, icon, nextArt, style.iconSize,
+                style.iconTint, nextArt and fallback)
             art, artSize, artTint = nextArt, style.iconSize, style.iconTint
             self.hasArt = icon:IsShown()
         end
@@ -205,7 +211,7 @@ local function Cell(ctx, root, review)
         if icon.SetDesaturated then icon:SetDesaturated(validity ~= "ready") end
         value:SetShown(showText)
         self.fontHeight = style.fontSize or ctx:Get("typography.gameplayValue.size")
-        local hasProgress = type(percent) == "number" and rect.h >= self.fontHeight + 26
+        local hasProgress = type(percent) == "number" and rect.h >= self.fontHeight + 25
             and budget - (iconShown and iconWidth or 0) >= 24
         if hasProgress then
             if not progress then progress = C.InstrumentProgress(ctx, frame) end
@@ -214,8 +220,10 @@ local function Cell(ctx, root, review)
         if progress then progress:SetShown(hasProgress) end
         local changed = self.geometry ~= rect or self.iconShown ~= iconShown or self.alertShown ~= alertShown
             or self.hasProgress ~= hasProgress
-        if rect.kind == "centerpiece" and iconShown and showText then
-            local extra = math.max(0, math.floor((budget - iconWidth - C.TextWidth(value)) / 2))
+        if (iconShown or alertShown) and showText and not hasProgress then
+            local free = math.max(0, budget - (iconShown and iconWidth or 0) - C.TextWidth(value))
+            local extra = style.alignment == "LEFT" and 0 or style.alignment == "RIGHT" and free or free / 2
+            extra = Theme.SnapLength(extra, Theme.PixelsPerUnit(frame))
             if extra ~= self.extra then self.extra, changed = extra, true end
         else self.extra = 0 end
         if changed then
@@ -311,7 +319,7 @@ local function Cell(ctx, root, review)
         self.instance, self.rect = instance, rect
         if self.pointer and light then Hover("rest", true) end
         Place(frame, root, rect)
-        self.face:Set(rect.housed and "bare" or rect.kind, rect.style, rect.h)
+        self.face:Set(rect.housed and "bare" or rect.kind, rect.style)
         local separator = instance.provider == "separator"
         if separator and not divider then divider = C.InstrumentDivider(ctx, frame) end
         if divider then divider:SetShown(separator) end
@@ -331,12 +339,16 @@ local function Cell(ctx, root, review)
         return state == stateWanted
     end
     function cell:ReviewDetails()
-        local left, center, right = self.face:Cap()
+        local surface = self.face:Details()
+        local amount, fillPath, filled
+        if progress and progress:IsShown() then amount, fillPath, filled = progress:Reading() end
+        local reason = self.instance.display == "text" and "text-only" or self.hasArt and "width" or self.iconVariant
         local popup = menu and menu:IsMenuOpen() and menu:ReviewDetails()
         return { width = frame:GetWidth(), height = frame:GetHeight(), value = self.value, state = faceState or state or "rest",
-            cap = left and left:GetWidth(), center = center and center:GetWidth(), rightCap = right and right:GetWidth(),
-            progress = progress and progress:IsShown() and progress.value, icon = icon:IsShown(),
-            truncated = value:IsShown() and value:IsTruncated(), trim = self.face:Trim(), marker = alert:IsShown(),
+            cap = surface.cap, center = surface.center, rightCap = surface.rightCap, surface = surface,
+            glyph = C.InstrumentIconDetails(frame, icon, self.iconKey, self.iconVariant, reason),
+            progress = amount, fillPath = fillPath, filled = filled, icon = icon:IsShown(),
+            truncated = value:IsShown() and value:IsTruncated(), trim = surface.trim, marker = alert:IsShown(),
             pressed = state == "pressed", hover = state == "hover", dungeon = self.dungeon ~= nil,
             tooltipStrata = tooltip and tooltip:GetFrameStrata(),
             menuStrata = popup and popup.menuStrata, menuClips = popup and popup.truncatedRows,
@@ -382,7 +394,8 @@ function D.CreateView(parent, ctx, options)
     end
     local function Layout()
         if Locked() or not bar or root:GetWidth() <= 0 or root:GetHeight() <= 0 then return end
-        local layout = D.Layout.Plan(bar, root:GetWidth(), root:GetHeight(), DEFAULT)
+        local layout = D.Layout.Plan(bar, root:GetWidth(), root:GetHeight(), DEFAULT, Theme.PixelsPerUnit(root),
+            options.hud and UIParent:GetWidth())
         view.layout = layout
         for index, rect in ipairs(layout.shells) do
             local frame = surfaces[index]
@@ -392,8 +405,9 @@ function D.CreateView(parent, ctx, options)
                 surfaces[index] = frame
             end
             Place(frame, root, rect)
+            if options.hud then frame:SetFrameStrata("BACKGROUND") end
             frame:SetFrameLevel(root:GetFrameLevel())
-            frame.face:Set(rect.kind, rect.style, rect.h)
+            frame.face:Set(rect.kind, rect.style)
             frame:Show()
         end
         for index = #layout.shells + 1, #surfaces do surfaces[index]:Hide() end
@@ -461,5 +475,9 @@ function D.CreateView(parent, ctx, options)
         if still then fade:Set(alpha) else ctx:Motion(fade, alpha, "hover") end
     end
     function view:Geometry() return view.layout end
+    function view:Surface(index)
+        local shell = surfaces[index]
+        if shell and shell:IsShown() then return shell.face:Details() end
+    end
     return view
 end

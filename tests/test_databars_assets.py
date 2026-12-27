@@ -1,4 +1,4 @@
-"""Check the packaged Forged Instruments registration and authored slice seams."""
+"""Check the packaged Forged Instruments registration and tile, rim and glyph invariants."""
 import hashlib
 import json
 import re
@@ -12,7 +12,7 @@ CORE = ROOT / "!!!TwichUI"
 
 
 class DatabarArtwork(unittest.TestCase):
-    def test_manifest_registry_and_slice_seams(self):
+    def test_manifest_registry_and_artwork(self):
         manifest = json.loads((ROOT / "docs/design-system/asset-manifest.json").read_text())
         kit = manifest["forgedInstruments"]
         media = ROOT / kit["runtimeRoot"]
@@ -31,15 +31,30 @@ class DatabarArtwork(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(data).hexdigest(), row["sha256"])
                 pixels = data[18:]
                 assets[key] = [pixels[start:start + width * 4] for start in range(0, len(pixels), width * 4)]
-        for family in ("rail", "instrument", "centerpiece", "ribbon"):
-            for layer in ("body", "trim", "trim_neutral"):
-                key = f"Gameplay/Databars/Frames/{family}_{layer}"
-                with self.subTest(family=family, layer=layer):
-                    left, middle, right = (assets[f"{key}_{side}"] for side in ("left", "center", "right"))
-                    self.assertEqual(len(left), len(middle))
-                    self.assertEqual(len(right), len(middle))
-                    for l_row, m_row, r_row in zip(left, middle, right):
-                        self.assertEqual(l_row[-4:], m_row[:4])
-                        self.assertEqual(r_row[:4], m_row[-4:])
-                        self.assertEqual(len(l_row) // 4, len(left) // 2)
-                        self.assertEqual(len(r_row), len(l_row))
+        self.assertEqual(len(assets), 72)
+        frames = "Gameplay/Databars/Frames/"
+        for part, height in (("shade", 32), ("lip", 8)):
+            rows = assets[frames + "quiet_rail_" + part]
+            self.assertEqual(len(rows), height)
+            for row in rows:
+                self.assertEqual(row, row[:4] * 16, "stretched profile must be x-invariant")
+        for rim in ("floating_rim", "raised_rim"):
+            rows = assets[frames + rim]
+            self.assertEqual((len(rows), len(rows[0])), (64, 64 * 4))
+            for row in rows[12:52]:
+                self.assertFalse(any(row[3::4][12:52]), "rim must leave the tiled center open")
+            self.assertEqual(b"".join(rows)[3::4], b"".join(assets[frames + rim + "_neutral"])[3::4])
+        for name in ("clock", "latency", "fps", "coins", "bags", "durability", "location", "dungeon",
+                     "reputation", "hearth", "xp", "currency", "mail", "social", "micromenu", "launcher"):
+            for size in (32, 64):
+                suffix = "_32" if size == 32 else ""
+                masks = []
+                for variant in ("brass", "neutral"):
+                    key = f"Gameplay/Databars/Glyphs/{name}_{variant}{suffix}"
+                    rows = assets[key]
+                    self.assertEqual((len(rows), len(rows[0])), (size, size * 4))
+                    alpha = b"".join(rows)[3::4]
+                    self.assertGreaterEqual(max(alpha), 180)
+                    self.assertFalse(any(alpha[:size] + alpha[-size:] + alpha[::size] + alpha[size-1::size]))
+                    masks.append(alpha)
+                self.assertEqual(*masks, "custom tint must preserve the authored silhouette")

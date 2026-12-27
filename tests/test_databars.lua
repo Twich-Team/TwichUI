@@ -362,6 +362,15 @@ Inactive()
 local defaults = { spacing = 2, padding = 8, iconSize = 16, alignment = "CENTER", border = "forged", opacity = .94 }
 local combat = D.CombatLens().bars[1]
 local L = D.Layout
+do
+    local bar = D.CombatLens().bars[1]
+    bar.instances[1].style.iconSize = 20
+    local hud = L.Plan(bar, 1280, L.Height(bar), defaults, 1.5, 1920)
+    assert(hud.shells[1].x == -320 and hud.shells[1].w == 1920)
+    assert(hud.nodes["instrument-2"].style.iconSize == 20)
+    assert(hud.nodes["instrument-3"].style.iconSize * 1.5 == 18)
+    for _, bounds in pairs(hud.nodes) do assert(bounds.x >= 0 and bounds.x + bounds.w <= 1280) end
+end
 for _, width in ipairs({ 655, 1280, 1920, 3440 }) do
     local plan = L.Plan(combat, width, L.Height(combat), defaults)
     assert(#plan.shells == 1 and plan.shells[1].w == width and plan.shells[1].x == 0)

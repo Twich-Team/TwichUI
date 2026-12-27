@@ -453,6 +453,8 @@ function C.Nine(ctx, parent, key, corner, layer, sub, slice)
             Point("TOPLEFT", x, y); Point("BOTTOMRIGHT", x + 1, y + 1)
         end
     end
+    -- A scale or art change can alter physical corner sizes without resizing the host.
+    s.RefreshGeometry = Layout
     function s:SetArt(nextKey) for _, p in ipairs(self.pieces) do SetArt(ctx, p.art, nextKey) end end
     function s:SetShown(on) for _, p in ipairs(self.pieces) do p.art:SetShown(on) end end
     function s:Color(r, g, b, a) for _, p in ipairs(self.pieces) do p.art:SetVertexColor(r, g, b, a or 1) end end

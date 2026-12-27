@@ -22,6 +22,8 @@ local function Frame(kind, name, parent)
     f.SetThumbTexture = function(self, texture) self.thumb = texture end
     f.GetThumbTexture = function(self) return self.thumb end
     f.GetTexture = function(self) return self.texture end
+    f.SetVertexColor = function(self, ...) self.vertex = { ... } end
+    f.GetVertexColor = function(self) return unpack(self.vertex or { 1, 1, 1, 1 }) end
     f.CreateAnimationGroup = function(self)
         local rotation = {}
         function rotation:SetDegrees(degrees) self.degrees = degrees end
@@ -80,7 +82,7 @@ for key in pairs(tokens.assets) do
     local f = assert(io.open(path, "rb"), path); local h = f:read(18); f:close()
     Same(h:byte(3), 2, "TGA uncompressed truecolor"); Same(h:byte(17), 32, "TGA 32 bit")
 end
-Same(count, 376, "approved assets, Spellcraft sockets, Settings Kit and Forged Instruments")
+Same(count, 396, "approved assets, Spellcraft sockets, Settings Kit and Forged Instruments")
 do
     local ctx = D.New()
     local keycap = C.Keycap(ctx, c.UIParent, 96, 30)
@@ -723,10 +725,33 @@ do
     Load(c, base .. "DatabarReview.lua")
     local databars = c.TwichUI.Databars
     local parent = Frame("Frame", nil, c.UIParent); parent:SetSize(1000, 400)
+    local ctx, icon = D.New(), parent:CreateTexture()
+    local function Glyph(source, size, tint, fallback)
+        local key, variant = C.PaintInstrumentIcon(ctx, parent, icon, source, size or 12, tint, fallback)
+        return C.InstrumentIconDetails(parent, icon, key, variant)
+    end
+    Same(Glyph("bags").key, "Gameplay/Databars/Glyphs/bags_brass_32")
+    Same(Glyph("fps", 24).key, "Gameplay/Databars/Glyphs/fps_brass")
+    Same(Glyph("location", 12, "warning").key, "Gameplay/Databars/Glyphs/location_neutral_32")
+    Same(Glyph("coins").tint, "1.00,1.00,1.00")
+    Same(Glyph(134414).path, 134414)
+    c.GetFileIDFromPath = function(path)
+        Same(path, [[Interface\Icons\INV_Misc_Rune_01]])
+        return 134414
+    end
+    Same(Glyph("Interface/Icons/INV_Misc_Rune_01").path, 134414)
+    Same(Glyph("Interface/AddOns/Other/art").reason, "unresolved")
+    Same(Glyph("off", 12, nil, "coins").reason, "off")
+    Same(Glyph(-1, 12, nil, "currency").key, "Gameplay/Databars/Glyphs/currency_brass_32")
+    c.GetFileIDFromPath = nil
+    local registry = c.TwichUI.Icons
+    c.TwichUI.Icons = { Get = function(key) return key == "myOverride" end,
+        Apply = function(texture, key) texture:SetTexture(key) end }
+    Same(Glyph("myOverride").variant, "registry")
+    c.TwichUI.Icons = registry
     local review = c.TwichUI.TestLab.DatabarReview.Build(D.New(), parent)
     local checks = { Check = function(_, value, label)
-        -- The fake client reports no stretched texture widths or screen rectangles.
-        if label ~= "raised center has equal non-stretched caps and a positive center" then assert(value, label) end
+        assert(value, label)
     end, Fact = function() end }
     for _, pose in ipairs(c.TwichUI.TestLab.DatabarReview.poses) do
         local fixture = review(pose.databar, pose.overlay)
@@ -740,6 +765,11 @@ do
     view.frame:Show()
     local gold = assert(view:Find("instrument-8"))
     local dimensions = gold.frame:GetWidth()
+    local rail = view:Surface(1)
+    Same(rail.cap, 0)
+    Same(rail.lip * rail.ppu, 3)
+    Same(rail.repeatsX * 128, 960 * rail.ppu)
+    Same(gold:ReviewDetails().glyph.key, "Gameplay/Databars/Glyphs/coins_brass_32")
     Same(gold:ReviewDetails().value, "0g 07s 50c")
     view:SetSamples({ money = { status = "ready", data = { copper = 1234567890 } } })
     Same(gold.frame:GetWidth(), dimensions, "larger money values retain the authored width")
@@ -753,9 +783,14 @@ do
     local latency = view:Find("instrument-3"):ReviewDetails()
     assert((latency.value == "Locked" or latency.value == "Restricted") and not latency.truncated)
     assert(gold:ReviewDetails().value:find("123") and not gold:ReviewDetails().truncated)
-    assert(view:Find("instrument-5"):ReviewDetails().dungeon)
+    Same(view:Surface(1).repeatsX * 128, 655 * rail.ppu)
+    local center = view:Find("instrument-5"):ReviewDetails()
+    assert(center.dungeon)
+    Same(center.glyph.key, "Gameplay/Databars/Glyphs/dungeon_brass_32")
+    Same(center.trim, "Gameplay/Databars/Frames/raised_rim")
     view:SetSamples({ zone = { status = "ready", data = { zone = "Durotar" } } })
     Same(view:Find("instrument-5"):ReviewDetails().value, "Durotar")
+    Same(view:Find("instrument-5"):ReviewDetails().glyph.key, "Gameplay/Databars/Glyphs/location_brass_32")
     local instrument = databars.Config.Normalize({bars={{arrangement="floating",height=36,presentation="instrument",
         instances={{provider="durability",id="instrument-12",width=154}}}}}).bars[1]
     view:SetBar(instrument)
@@ -763,18 +798,18 @@ do
     for _, pair in ipairs({{82,"rest"},{28,"warning"},{8,"critical"},{82,"rest"}}) do
         view:SetSamples({durability={status="ready",data={lowest=pair[1],amount=pair[1],total=100}}})
         local detail = condition:ReviewDetails()
-        Same(detail.trim,"Gameplay/Databars/Frames/instrument_trim")
+        Same(detail.trim,"Gameplay/Databars/Frames/floating_rim")
         Same(detail.state,pair[2])
         Same(detail.marker,pair[1] < 30)
-        Same(detail.cap,18)
-        Same(detail.rightCap,18)
+        Same(detail.cap,6)
+        Same(detail.rightCap,6)
     end
     instrument.style.trimColor = {.4,.5,.6}
     view:SetBar(instrument)
-    Same(condition:ReviewDetails().trim, "Gameplay/Databars/Frames/instrument_trim_neutral")
+    Same(condition:ReviewDetails().trim, "Gameplay/Databars/Frames/floating_rim_neutral")
     instrument.style.trimColor = false
     view:SetBar(instrument)
-    Same(condition:ReviewDetails().trim, "Gameplay/Databars/Frames/instrument_trim")
+    Same(condition:ReviewDetails().trim, "Gameplay/Databars/Frames/floating_rim")
     view:Presence({ mode = "mouse", full = 1, rest = .4 }, {}, true)
     Same(view.frame:GetAlpha(), .4)
     view.frame:Hide()

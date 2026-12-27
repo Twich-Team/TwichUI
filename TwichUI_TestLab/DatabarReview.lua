@@ -38,18 +38,104 @@ local function Row(position, provider, kind, options)
         text = options.text, width = options.width, format = options.format, style = options.style, display = options.display }
 end
 
-local modeRows = {
-    { "Continuous Combat Lens", "dark" }, { "Bright contrast", "bright" }, { "Presentation styles", "styles" },
-    { "Progress ribbons", "ribbons" }, { "Warning and unavailable", "states" },
-}
+local tabs = { {"Dark", "dark"}, {"Bright", "bright"}, {"Compact", "compact"},
+    {"Progress", "ribbons"}, {"Glyphs", "glyphs"} }
+local glyphs = { "clock", "latency", "fps", "coins", "bags", "durability", "location", "dungeon",
+    "reputation", "hearth", "xp", "currency", "mail", "social", "micromenu", "launcher" }
+local sizes = { 14, 16, 20, 24 }
 Review.poses = {}
-for _, preset in ipairs({
-    { "combat-lens-dark", "dark" }, { "combat-lens-bright", "bright" }, { "combat-lens-compact", "compact" },
-    { "instrument-presentations", "styles" }, { "progress-ribbons", "ribbons" }, { "instrument-states", "states" },
-    { "instrument-reset", "reset" }, { "instrument-press", "dark", "pressed" },
-    { "instrument-hover-tooltip", "dark", "tooltip" }, { "instrument-action-menu", "dark", "menu" },
-}) do
-    Review.poses[#Review.poses + 1] = { page = "Instruments", id = preset[1], databar = preset[2], overlay = preset[3] }
+for _, mode in ipairs(tabs) do
+    Review.poses[#Review.poses + 1] = { page = "Instruments", id = "material-lab-" .. mode[2], databar = mode[2] }
+end
+
+local function GlyphFact(t, key, provider, info)
+    t:Fact(key .. ".provider", provider)
+    t:Fact(key .. ".asset", info.key or "none")
+    t:Fact(key .. ".texture", tostring(info.path):sub(-60))
+    t:Fact(key .. ".draw", ("%s %.2fpx %s %s"):format(info.variant or "none", info.pixels, info.reason or "none", info.tint))
+end
+
+local function SurfaceFacts(t, key, frame, info)
+    if not info or not info.material then return end
+    local w = (frame.w - 2 * info.inset) * info.ppu
+    local h = (frame.h - 2 * info.inset) * info.ppu
+    t:Fact(key .. ".material", info.material)
+    t:Fact(key .. ".materialPath", tostring(info.materialPath):sub(-60))
+    t:Fact(key .. ".rim", info.trim)
+    t:Fact(key .. ".rimPath", tostring(info.path):sub(-60))
+    t:Fact(key .. ".tint", info.tint)
+    if info.shadePath then t:Fact(key .. ".shadePath", tostring(info.shadePath):sub(-60)) end
+    t:Fact(key .. ".uv.source", info.uvSource)
+    t:Fact(key .. ".px.uv", ("%.2fx%.2f %.5fx%.5f"):format(w,h,info.repeatsX,info.repeatsY))
+    t:Fact(key .. ".cap.lip.px", ("%.2f %.2f"):format(info.cap * info.ppu, (info.lip or 0) * info.ppu))
+    t:Check(math.abs(info.repeatsX * 128 - w) < .1 and math.abs(info.repeatsY * 128 - h) < .1,
+        "constant material density across both axes")
+    if not info.trim then return end
+    if info.lip then
+        t:Check(info.cap == 0 and info.lip * info.ppu <= 3.01, "flat rail with thin lower lip")
+    else
+        t:Check(info.cap * info.ppu >= 5.99 and info.cap * info.ppu <= 9.01
+            and math.abs(info.cap - info.rightCap) * info.ppu < .05 and info.center > 0, "fixed nine-slice corners")
+    end
+end
+
+local function Sheet(ctx, stage)
+    local sheet = C.Frame(ctx, "Frame", stage)
+    sheet:SetAllPoints(stage)
+    local cells = {}
+    for i, name in ipairs(glyphs) do
+        local label = C.Text(ctx, sheet, "supporting", name, "bodyText")
+        local row = { label = label }
+        cells[i] = row
+        for j in ipairs(sizes) do row[j] = sheet:CreateTexture(nil, "ARTWORK") end
+    end
+    function sheet:Layout()
+        local ppu, width = R.DesignTheme.PixelsPerUnit(stage), stage:GetWidth() / 4
+        for i, row in ipairs(cells) do
+            local x, y = ((i-1)%4 + .5) * width, 44 + math.floor((i-1)/4)*59
+            row.label:ClearAllPoints()
+            row.label:SetPoint("CENTER", stage, "TOPLEFT", x, -y)
+            for j, px in ipairs(sizes) do
+                local icon = row[j]
+                icon:ClearAllPoints()
+                icon:SetPoint("CENTER", stage, "TOPLEFT", x + (j-2.5)*math.min(width/4, 33/ppu), -y-24)
+                icon.key, icon.variant = C.PaintInstrumentIcon(ctx, sheet, icon, glyphs[i], px/ppu)
+            end
+        end
+    end
+    function sheet:Check(t, prefix)
+        for i, row in ipairs(cells) do
+            for j, px in ipairs(sizes) do
+                local icon = row[j]
+                local info = C.InstrumentIconDetails(self, icon, icon.key, icon.variant)
+                t:Check(info.variant == "brass" and info.reason == "shown" and math.abs(info.pixels - px) < .1,
+                    "brass glyph at target physical size")
+                GlyphFact(t, prefix .. "." .. i .. "." .. px, glyphs[i], info)
+            end
+        end
+    end
+    return sheet
+end
+
+local function Ribbon(provider, amount, y, width)
+    local data = { name = "Argent Dawn", rank = "Friendly", level = 24, total = 100, amount = amount }
+    return { y = y, width = width, samples = SampleSet({ [provider] = Ready(data) }),
+        bar = Bar({ arrangement = "floating", height = 42, presentation = "ribbon",
+            instances = { Row(60, provider, "ribbon", {side="center", width=width}) } }) }
+end
+
+local function States(y)
+    return { y = y, samples = SampleSet({
+        ["instrument-71"] = Ready({ lowest = 28, amount = 85, total = 100 }),
+        ["instrument-72"] = Ready({ lowest = 8, amount = 73, total = 100 }),
+        custom_text = { cue = "ready" },
+    }), bar = Bar({ arrangement = "floating", spacing = 14, height = 30, presentation = "instrument",
+        instances = {
+            Row(70,"durability","instrument",{side="center",width=128}),
+            Row(71,"durability","instrument",{side="center",width=128}),
+            Row(72,"durability","instrument",{side="center",width=128}),
+            Row(73,"custom_text","instrument",{side="center",width=205,text="Hearthstone ready",style={icon="hearth"}}),
+        } }) }
 end
 
 function Review.Build(ctx, parent)
@@ -58,186 +144,112 @@ function Review.Build(ctx, parent)
     stage:SetSize(parent:GetWidth(), 278)
     local backdrop = C.Fill(ctx, stage, "warmIvory", 1, "BORDER")
     C.Material(ctx, stage, "charcoal_panel")
-    local title = C.Text(ctx, parent, "sectionTitle", "Forged Instruments", "titleText")
+    local title = C.Text(ctx, parent, "sectionTitle", "Forged Instruments  ·  Material Lab", "titleText")
     title:SetPoint("TOPLEFT", parent, "TOPLEFT")
     local hint = C.Text(ctx, stage, "supporting", "", "supportText")
-    hint:SetPoint("TOPLEFT", 12, -10)
-    local views = {}
-    local tabs = {}
-    local layouts, scene, interact, label, layoutMs
-    local function View(index)
-        if not views[index] then views[index] = D.CreateView(stage, ctx, { review = true }) end
-        return views[index]
-    end
+    hint:SetPoint("TOPLEFT", 12, -9)
+    local views, buttons = {}, {}
+    local layouts, scene, sheet, layoutMs
     local function Layout()
         if not layouts then return end
         local start = debugprofilestop and debugprofilestop()
-        local available = math.max(1, stage:GetWidth() - 24)
-        for index, spec in ipairs(layouts) do
-            local view = View(index)
+        if sheet then sheet:SetShown(scene == "glyphs"); if sheet:IsShown() then sheet:Layout() end end
+        for i, spec in ipairs(layouts) do
+            local view = views[i] or D.CreateView(stage, ctx, { review = true })
+            views[i] = view
             view.frame:ClearAllPoints()
-            view.frame:SetPoint(spec.point or "TOP", stage, spec.point or "TOP", spec.x or 0, -spec.y)
-            view.frame:SetSize(math.min(available * (spec.fraction or 1), spec.width or available), D.Layout.Height(spec.bar))
+            view.frame:SetPoint("TOP", stage, "TOP", 0, -spec.y)
+            view.frame:SetSize(math.min(stage:GetWidth(), spec.width or stage:GetWidth()), D.Layout.Height(spec.bar))
             view:SetBar(spec.bar)
             view:SetSamples(spec.samples or resting)
             view.frame:Show()
         end
-        for index = #layouts + 1, #views do views[index].frame:Hide() end
+        for i = #layouts + 1, #views do views[i].frame:Hide() end
         if start then layoutMs = debugprofilestop() - start end
     end
-    local function Use(mode, overlay)
+    local function Use(mode)
         ctx:ClosePopovers()
-        for _, view in ipairs(views) do
-            local gold = view:Find("instrument-8")
-            if gold then gold:Review("rest") end
-        end
-        interact, scene, label = overlay, mode, nil
+        scene = mode
         local bright = mode == "bright"
         backdrop:SetShown(bright)
         hint:SetTextColor(ctx:Color(bright and "windowBackground" or "supportText"))
-        local danger = SampleSet({ bags = Ready({ amount = 79, total = 80, free = 1 }),
-            durability = Ready({ lowest = 28, amount = 61, total = 100 }), world_latency = { status = "restricted" } })
-        if mode == "styles" then
-            label = "Connected segments, floating instruments, unframed text, and a vertical group"
-            layouts = {
-                { y = 42, bar = Bar({ arrangement = "groups", dividers = true, style = { gradient = "warm" },
-                    instances = { Row(10,"local_clock","bare"), Row(11,"world_latency","bare"),
-                        Row(12,"zone","bare",{side="center"}), Row(13,"money","bare",{side="right",format="compact"}) } }) },
-                { y = 94, x = 18, point = "TOPLEFT", fraction = .68, bar = Bar({ arrangement = "floating",
-                    presentation = "instrument", height = 36, spacing = 16,
-                    instances = { Row(20,"zone","instrument",{width=148}),
-                        Row(21,"money","instrument",{width=164,format="compact"}) } }) },
-                { y = 146, x = 18, point = "TOPLEFT", fraction = .68, bar = Bar({ arrangement = "floating",
-                    presentation = "instrument", height = 36, spacing = 16,
-                    instances = { Row(30,"custom_text","instrument",{width=222,text="Hearthstone  ·  Ready",style={icon="hearth"}}),
-                        Row(31,"bags","instrument",{width=154,style={material="worked_iron",trimColor={.58,.78,.91}}}) } }),
-                    samples = SampleSet({ custom_text = { cue = "ready" } }) },
-                { y = 210, x = 18, point = "TOPLEFT", fraction = .68, bar = Bar({ arrangement = "floating", presentation = "bare",
-                    spacing = 7, instances = { Row(40,"local_clock","bare"), Row(41,"fps","bare"), Row(42,"world_latency","bare") } }) },
-                { y = 94, x = -18, point = "TOPRIGHT", width = 162, fraction = .28,
-                    bar = Bar({ orientation = "vertical", width = 162, height = 34, spacing = 2,
-                    instances = { Row(50,"bags"), Row(51,"durability"), Row(52,"money",nil,{format="compact"}) } }) },
-            }
-        elseif mode == "ribbons" then
-            label = "Experience and watched reputation  ·  Current, empty and complete"
+        if mode == "glyphs" then
+            hint:SetText("Brass glyphs  ·  14, 16, 20 and 24 physical pixels")
+            sheet = sheet or Sheet(ctx, stage)
             layouts = {}
-            for i, provider in ipairs({ "xp", "watched_reputation" }) do
-                local function Ribbon(y, width, sample, point, x)
-                    layouts[#layouts + 1] = { y = y, width = width, point = point, x = x,
-                        fraction = point and .46 or 1, samples = sample,
-                        bar = Bar({ arrangement = "floating", height = 52, presentation = "ribbon",
-                            instances = { Row(59+i,provider,"ribbon",{side="center",width=width}) } }) }
-                end
-                Ribbon(32 + (i-1)*59, 490)
-                local function Endpoint(amount)
-                    return SampleSet({ [provider] = Ready({ name = "Argent Dawn", rank = "Friendly",
-                        level = 24, total = 100, amount = amount }) })
-                end
-                Ribbon(151 + (i-1)*59, 360, Endpoint(0), "TOPLEFT", 14)
-                Ribbon(151 + (i-1)*59, 360, Endpoint(100), "TOPRIGHT", -14)
-            end
-        elseif mode == "states" or mode == "reset" then
-            local reset = mode == "reset"
-            label = reset and "Recovered  ·  Same instruments after clearing warnings and restrictions"
-                or "Resting, attention, critical and restricted"
+        elseif mode == "ribbons" then
+            hint:SetText("Inlaid track  ·  Empty, partial and complete")
+            layouts = { Ribbon("xp",0,40,420), Ribbon("xp",68,96,554),
+                Ribbon("watched_reputation",42,152,554), Ribbon("watched_reputation",100,208,420) }
+        elseif mode == "compact" then
+            hint:SetText("Combat Lens  ·  Constrained width, changing values and restricted readings")
             layouts = {
-                { y = 47, bar = D.CombatLens().bars[1], samples = reset and resting or danger },
-                { y = 118, width = 570, bar = Bar({ arrangement = "floating", spacing = 12, height = 38, presentation = "instrument",
-                    instances = { Row(70,"durability","instrument",{width=142}), Row(71,"durability","instrument",{width=142}),
-                        Row(72,"durability","instrument",{width=142}) } }),
-                    samples = reset and resting or SampleSet({ ["instrument-71"] = Ready({ lowest = 28, amount = 85, total = 100 }),
-                        ["instrument-72"] = Ready({ lowest = 8, amount = 73, total = 100 }) }) },
+                { y = 43, width = 655, bar = D.CombatLens().bars[1] },
+                { y = 109, width = 655, bar = D.CombatLens().bars[1], samples = SampleSet({
+                    money = Ready({copper=1234567891}), fps = Ready({amount=60}) }) },
+                { y = 175, width = 655, bar = D.CombatLens().bars[1], samples = SampleSet({
+                    world_latency = {status="restricted"}, durability = Ready({lowest=8,amount=73,total=100}) }) },
             }
         else
-            label = mode == "compact" and "Same Combat Lens layout at a constrained width" or "Combat Lens · Continuous top rail"
+            hint:SetText("Combat Lens  ·  Floating instruments  ·  Progress ribbon")
+            local dungeon = { name="Ragefire Chasm", killed=2, required=8, time="04:23" }
             layouts = {
-                { y = 58, width = mode == "compact" and 655 or nil, bar = D.CombatLens().bars[1],
-                    samples = mode ~= "compact" and SampleSet({ dungeon = {
-                        name = "Ragefire Chasm", killed = 2, required = 8, time = "04:23" } }) or resting },
-                { y = 133, width = mode == "compact" and 655 or nil, bar = D.CombatLens().bars[1],
-                    samples = SampleSet({ money = Ready({ copper = 1234567891 }), fps = Ready({ amount = 60 }) }) },
+                { y = 45, bar = D.CombatLens().bars[1], samples = not bright and SampleSet({dungeon=dungeon}) or resting },
+                States(121), Ribbon(bright and "watched_reputation" or "xp", bright and 42 or 68, 194, 540),
             }
-            if mode == "compact" then layouts[3] = { y = 208, width = 655, bar = D.CombatLens().bars[1], samples = danger } end
-            if overlay then layouts[2] = nil end
         end
-        hint:SetText(label)
         Layout()
-        for index, tab in ipairs(tabs) do
-            tab:SetSelected(mode == modeRows[index][2] or (mode == "compact" and index == 1))
-        end
+        for i, tab in ipairs(tabs) do buttons[i]:SetSelected(mode == tab[2]) end
         return stage
     end
-    for index, row in ipairs(modeRows) do
-        local mode = row[2]
-        local short = ({ "Combat Lens", "Bright", "Styles", "Ribbons", "States" })[index]
-        local button = C.Button(ctx, parent, short, index == 1 and 132 or 88, "nav", function() Use(mode) end)
-        button:SetPoint("TOPLEFT", index == 1 and 0 or 136 + 93 * (index - 2), -34)
-        tabs[index] = button
+    for i, tab in ipairs(tabs) do
+        local mode = tab[2]
+        local button = C.Button(ctx, parent, tab[1], 100, "nav", function() Use(mode) end)
+        button:SetPoint("TOPLEFT", (i-1)*106, -34)
+        buttons[i] = button
     end
     parent:HookScript("OnSizeChanged", function(_, width) stage:SetWidth(width); Layout() end)
-    function stage:ShowOverlay()
-        local cell = views[1] and views[1]:Find("instrument-8")
-        return cell and interact and cell:Review(interact)
-    end
     function stage:CheckFixture(t, prefix)
-        local first = views[1]
-        local geometry = first and first:Geometry()
-        t:Check(geometry and next(geometry.nodes) ~= nil, "production renderer laid out instruments")
-        if not geometry then return end
+        t:Fact(prefix .. ".effective.scale", stage:GetEffectiveScale())
+        t:Fact(prefix .. ".ppu", R.DesignTheme.PixelsPerUnit(stage))
         if layoutMs then t:Fact(prefix .. ".renderer.layout.wall.ms", ("%.2f"):format(layoutMs)) end
+        if scene == "glyphs" then sheet:Check(t, prefix); return end
         local clips = 0
         for i, spec in ipairs(layouts) do
+            local view, key = views[i], prefix .. "." .. i
+            local plan = view:Geometry()
+            t:Check(plan and next(plan.nodes) ~= nil, "production instruments visible")
+            if plan.shells[1] then SurfaceFacts(t, key, plan.shells[1], view:Surface(1)) end
             for _, node in ipairs(spec.bar.instances) do
-                local cell = views[i]:Find(node.id)
-                if cell and cell:ReviewDetails().truncated then
-                    clips = clips + 1
-                    t:Fact(prefix .. ".clip." .. i .. "." .. node.id, cell:ReviewDetails().value)
+                local cell, rect = view:Find(node.id), plan.nodes[node.id]
+                t:Check(cell ~= nil, "specimen retained " .. node.provider)
+                if cell then
+                    local detail = cell:ReviewDetails()
+                    local id = key .. "." .. node.id
+                    GlyphFact(t, id, detail.dungeon and "dungeon" or node.provider, detail.glyph)
+                    SurfaceFacts(t, id, rect, detail.surface)
+                    if scene == "dark" or scene == "bright" then
+                        t:Check(detail.icon and detail.glyph.variant == "brass", "default brass glyph visible " .. node.provider)
+                    end
+                    if detail.truncated then clips = clips + 1 end
+                    if node.presentation == "centerpiece" then
+                        t:Check(math.abs(rect.x + rect.w/2 - view.frame:GetWidth()/2) < .5, "raised chamber centered")
+                        t:Check(detail.dungeon == (scene == "dark"), "dungeon or location follows the supplied data")
+                    elseif node.presentation == "ribbon" then
+                        local amount = spec.samples[node.provider].data.amount
+                        t:Check(detail.progress == amount and detail.filled == (amount > 0), "authoritative progress fraction")
+                        t:Fact(id .. ".progress", detail.progress)
+                        t:Fact(id .. ".fillPath", tostring(detail.fillPath):sub(-60))
+                    elseif node.provider == "durability" then
+                        t:Check(detail.marker == (node.id == "instrument-71" or node.id == "instrument-72"
+                            or scene == "compact" and i == 3), "warning marker follows condition")
+                    end
                 end
             end
         end
-        t:Check(clips == 0, "no instrument text is truncated")
+        t:Check(clips == 0, "no clipped values")
         t:Fact(prefix .. ".instrument.clips", clips)
-        if scene == "dark" or scene == "bright" then
-            t:Check(first:Find("instrument-5"):ReviewDetails().dungeon, "dungeon summary in the center")
-            if not interact then t:Check(not views[2]:Find("instrument-5"):ReviewDetails().dungeon, "location fallback") end
-        elseif scene == "states" or scene == "reset" then
-            local critical = views[2]:Find("instrument-72"):ReviewDetails()
-            t:Check(critical.marker == (scene == "states"), "critical marker follows the reading")
-            t:Check(critical.trim == views[2]:Find("instrument-70"):ReviewDetails().trim, "stable bronze perimeter")
-        end
-        if scene == "dark" or scene == "bright" or scene == "compact" or scene == "states" then
-            local center = geometry.nodes["instrument-5"]
-            t:Check(center and math.abs(center.x + center.w / 2 - first.frame:GetWidth() / 2) < .5,
-                "raised center stays centered")
-            local cell = first:Find("instrument-5")
-            local detail = cell and cell:ReviewDetails()
-            t:Check(detail and detail.center and detail.center > 0 and math.abs(detail.cap - detail.rightCap) < .01,
-                "raised center has equal non-stretched caps and a positive center")
-            if detail and detail.cap and detail.center and detail.rightCap then
-                t:Fact(prefix .. ".center.widths", ("%g,%g,%g"):format(detail.cap, detail.center, detail.rightCap))
-            end
-        end
-        if scene == "ribbons" then
-            local xp, reputation = views[1]:Find("instrument-60"), views[4]:Find("instrument-61")
-            for i, id in ipairs({ "instrument-60", "instrument-61" }) do
-                local offset = (i-1)*3
-                t:Check(views[offset+2]:Find(id):ReviewDetails().progress == 0
-                    and views[offset+3]:Find(id):ReviewDetails().progress == 100, "empty and full " .. id)
-            end
-            t:Check(xp and xp:ReviewDetails().progress == 68 and reputation and reputation:ReviewDetails().progress == 42,
-                "both ribbons use their supplied progress")
-        end
-        if interact then
-            local gold = first:Find("instrument-8")
-            local details = gold and gold:ReviewDetails()
-            t:Check(details and details[interact], "shared interaction stays active")
-            if interact == "tooltip" then t:Check(details.tooltipStrata == "TOOLTIP", "tooltip above the gallery") end
-            if interact == "menu" then
-                t:Check(details.menuStrata == "FULLSCREEN_DIALOG", "menu above the gallery")
-                t:Check(details.menuClips == 0, "action labels fit the menu")
-            end
-        end
-        t:Fact(prefix .. ".specimen.width", first.frame:GetWidth())
+        t:Fact(prefix .. ".specimen.width", views[1].frame:GetWidth())
     end
     Use("dark")
     return Use, 360
@@ -248,7 +260,7 @@ function Review.Gameplay(t, index, keep)
     local start = TL.Runner.Now()
     t:Fact("databar.scene.source", view and "existing live HUD" or "temporary live subscriptions")
     if not view then
-        gameplayView = gameplayView or D.CreateView(UIParent)
+        gameplayView = gameplayView or D.CreateView(UIParent, nil, { hud = true })
         view = gameplayView
         keep(function() view.frame:Hide() end)
         local bar = D.CombatLens().bars[1]
@@ -264,9 +276,19 @@ function Review.Gameplay(t, index, keep)
     local function Visible() return view.frame:IsVisible() and not InCombatLockdown() end
     local function Check()
         local clips, ready = 0, 0
-        for id in pairs(view:Geometry().nodes) do
+        local plan = view:Geometry()
+        t:Fact("databar.scene.effective.scale", view.frame:GetEffectiveScale())
+        t:Fact("databar.scene.ppu", R.DesignTheme.PixelsPerUnit(view.frame))
+        if plan.shells[1] then
+            t:Fact("databar.scene.rail.width", plan.shells[1].w)
+            SurfaceFacts(t, "databar.scene", plan.shells[1], view:Surface(1))
+        end
+        for id in pairs(plan.nodes) do
             local cell = view:Find(id)
-            if cell:ReviewDetails().truncated then clips = clips + 1 end
+            local details = cell:ReviewDetails()
+            GlyphFact(t, "databar." .. id, cell.dungeon and "dungeon" or cell.instance.provider, details.glyph)
+            SurfaceFacts(t, "databar." .. id, plan.nodes[id], details.surface)
+            if details.truncated then clips = clips + 1 end
             if cell.sample and cell.sample.status == "ready" then ready = ready + 1 end
             if cell.instance.dungeon then t:Fact("databar.scene.center", cell.dungeon and "tracker" or "area") end
         end
