@@ -62,7 +62,8 @@ function C.InstrumentSurface(ctx, host)
             if tileKey ~= key then
                 local accepted = grain:SetTexture(D.Asset(key), "REPEAT", "REPEAT")
                 ctx.assets[key] = accepted == false and "rejected" or "assigned; visual check pending"
-                grain:SetHorizTile(true); grain:SetVertTile(true)
+                -- REPEAT wraps explicit UVs. Forever's automatic tile flags
+                -- replace them with logical size / source size on layout.
                 tileKey = key
             end
             grain:ClearAllPoints()

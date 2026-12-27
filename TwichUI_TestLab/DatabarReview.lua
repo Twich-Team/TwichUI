@@ -272,6 +272,7 @@ function Review.Gameplay(t, index, keep)
         view.frame:Show()
         t:Fact("databar.scene.inset", margin)
     end
+    t:Fact("databar.scene.readouts.width", view.frame:GetWidth())
     t:Fact("databar.scene.setup.wall.ms", ("%.2f"):format((TL.Runner.Now() - start) * 1000))
     local function Visible() return view.frame:IsVisible() and not InCombatLockdown() end
     local function Check()

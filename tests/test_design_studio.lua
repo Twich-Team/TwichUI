@@ -725,6 +725,25 @@ do
     Load(c, base .. "DatabarReview.lua")
     local databars = c.TwichUI.Databars
     local parent = Frame("Frame", nil, c.UIParent); parent:SetSize(1000, 400)
+    -- Forever recomputes UVs at the source texture's logical size when
+    -- automatic tiling is enabled, even after an explicit SetTexCoord.
+    local surfaceHost = Frame("Frame", nil, parent)
+    surfaceHost:SetSize(812, 22)
+    surfaceHost.CreateTexture = function(self)
+        local texture = Frame("Texture", nil, self)
+        function texture:SetHorizTile(on) self.autoX = on end
+        function texture:SetVertTile(on) self.autoY = on end
+        function texture:GetTexCoord()
+            local right = self.autoX and surfaceHost:GetWidth() / 256 or self.coords[2]
+            local bottom = self.autoY and surfaceHost:GetHeight() / 256 or self.coords[4]
+            return 0, 0, 0, bottom, right, 0, right, bottom
+        end
+        return texture
+    end
+    local surface = C.InstrumentSurface(D.New(), surfaceHost)
+    surface:Set("rail", C.InstrumentStyle)
+    Same(surface:Details().repeatsX * 128, 812 * 1.5)
+    Same(surface:Details().repeatsY * 128, 22 * 1.5)
     local ctx, icon = D.New(), parent:CreateTexture()
     local function Glyph(source, size, tint, fallback)
         local key, variant = C.PaintInstrumentIcon(ctx, parent, icon, source, size or 12, tint, fallback)
@@ -838,6 +857,21 @@ do
     live.frame:Hide()
     Same(trackerSubscribers, 0)
     Same(removals, 8, "hiding releases the live subscriptions")
+    c.TwichUI.Ownership = { Register = function() end }
+    c.TwichUI.Profiles = { OnApply = function() end }
+    Load(c, ROOT .. "databars/HUD.lua")
+    local auras = Frame("Frame", nil, c.UIParent)
+    c.EllesmereUIPlayerAuraBars_Buffs = auras
+    function auras:GetTop() return 700 end
+    function auras:GetBottom() return 652 end
+    function auras:GetLeft() return 1020 end
+    function auras:GetRight() return 1160 end
+    local bar = databars.CombatLens().bars[1]
+    local span = databars.HUDSize(bar, 33)
+    assert((1280 + span) / 2 < auras:GetLeft(), "live Gold clears the replacement buff row")
+    assert(databars.HUDSize(bar, 100) > span, "only overlapping rows reserve space")
+    auras:Hide()
+    assert(databars.HUDSize(bar, 33) > span, "hidden replacement releases the inset")
 end
 print("PASSED: Design Studio theme, assets, layouts, control states, expansion pages and reuse")
 

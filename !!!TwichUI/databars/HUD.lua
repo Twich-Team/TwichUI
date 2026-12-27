@@ -122,7 +122,10 @@ function D.HUDSize(bar, topInset)
         local top = (D.Number(UIParent:GetTop()) or screenHeight) - (topInset or margin)
         local bottom = top - height
         inset = math.max(InsetFor(MinimapCluster, top, bottom, screenWidth, margin),
-            InsetFor(BuffFrame, top, bottom, screenWidth, margin), InsetFor(DebuffFrame, top, bottom, screenWidth, margin))
+            InsetFor(BuffFrame, top, bottom, screenWidth, margin), InsetFor(DebuffFrame, top, bottom, screenWidth, margin),
+            -- Ellesmere can replace both hidden Blizzard containers.
+            InsetFor(_G.EllesmereUIPlayerAuraBars_Buffs, top, bottom, screenWidth, margin),
+            InsetFor(_G.EllesmereUIPlayerAuraBars_Debuffs, top, bottom, screenWidth, margin))
         inset = math.min(inset, math.max(margin, screenWidth * .29))
     end
     local maxWidth = screenWidth - 2 * inset
