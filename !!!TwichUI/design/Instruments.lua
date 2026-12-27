@@ -6,7 +6,7 @@ local FRAME = "Gameplay/Databars/Frames/"
 local GLYPH = "Gameplay/Databars/Glyphs/"
 
 C.InstrumentStyle = {
-    font = "bodyRegular", spacing = D.Tokens.spacing.xxs, padding = D.Tokens.spacing.sm, iconSize = G.iconSmall,
+    font = "bodySemibold", spacing = D.Tokens.spacing.xxs, padding = D.Tokens.spacing.sm, iconSize = G.iconSmall,
     alignment = "CENTER", border = "forged", opacity = 1,
 }
 
@@ -14,17 +14,14 @@ local function Color(ctx, role)
     return { ctx:Color(role) }
 end
 
--- The 256px material repeats every 128 physical pixels. Only the uniform
--- shade/lip profiles and the straight spans of the nine-slice rim stretch.
+-- Each full-height canvas shares a bottom baseline with its neighbors. Only
+-- the invariant spans can grow. UVs continue through every seam in physical px.
 local TILE = 128
-local cuts = { 0, 12/64, 52/64, 1 }
-local rimSlice = { x = cuts, y = cuts }
-local function Corner(host)
-    local ppu = D.PixelsPerUnit(host)
-    local height = host:GetHeight() * ppu
-    local limit = math.floor(math.min(host:GetWidth() * ppu, height) / 2)
-    return math.min(limit, math.max(6, math.min(9, math.floor(height * .24 + .5)))) / ppu
-end
+local ART = "Gameplay/Databars/Refinement/Frames/"
+local connected = { "connected_left", "connected_wing", "connected_shoulder_left", "connected_center",
+    "connected_shoulder_right", "connected_wing", "connected_right" }
+local floating = { "floating_left", "floating_span", "floating_right" }
+local ribbon = { "ribbon_left", "ribbon_span", "ribbon_right" }
 
 local function TintOf(texture)
     if texture and texture.GetVertexColor then
@@ -34,113 +31,152 @@ local function TintOf(texture)
     return "unavailable"
 end
 
+local function Geometry(kind, width, height, ppu, center)
+    if kind == "rail" then return { "rail" }, { width } end
+    if kind == "connected" then
+        local cap = D.SnapLength(height * .75, ppu)
+        local left, right = D.SnapLength(height * 187/140, ppu), D.SnapLength(height * 184/140, ppu)
+        local wing = D.SnapLength((width - center) / 2, ppu) - cap
+        local flat = D.SnapLength(center - left - right, ppu)
+        return connected, { cap, wing, left, flat, right, width - 2 * cap - wing - flat - left - right, cap }
+    end
+    local cap = C.SliceCap(width, height, kind == "ribbon" and .82 or .72, ppu)
+    return kind == "ribbon" and ribbon or floating, { cap, width - 2 * cap, cap }
+end
+
+local function Assign(ctx, texture, key, repeatUV)
+    local path = assert(D.Asset(key), key)
+    local accepted
+    if repeatUV then
+        -- Automatic tile flags replace explicit UVs with logical dimensions in Forever.
+        accepted = texture:SetTexture(path, "REPEAT", "REPEAT")
+    else accepted = texture:SetTexture(path) end
+    ctx.assets[key] = accepted == false and "rejected" or "assigned; visual check pending"
+end
+
+local function Layer(host, sub)
+    local art = host:CreateTexture(nil, "BACKGROUND", nil, sub)
+    if art.SetTexelSnappingBias then art:SetTexelSnappingBias(0) end
+    if art.SetSnapToPixelGrid then art:SetSnapToPixelGrid(true) end
+    return art
+end
+
+local function Shape(ctx, host, part, name)
+    if part.name == name then return end
+    part.name = name
+    if part.masked then part.grain:RemoveMaskTexture(part.mask); part.masked = false end
+    local rail = name == "rail"
+    Assign(ctx, part.body, rail and FRAME .. "quiet_rail_shade" or ART .. name .. "_body")
+    if rail or not host.CreateMaskTexture or not part.grain.AddMaskTexture then return end
+    local mask = part.mask or host:CreateMaskTexture()
+    if not mask then return end
+    part.mask = mask
+    local key = ART .. name .. "_mask"
+    local ok = mask:SetTexture(D.Asset(key), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    ctx.assets[key] = ok == false and "rejected" or "assigned; visual check pending"
+    if ok == false then return end
+    mask:ClearAllPoints()
+    mask:SetAllPoints(part.body)
+    part.grain:AddMaskTexture(mask)
+    part.masked = true
+end
+
 function C.InstrumentSurface(ctx, host)
-    local face = {}
-    local kind, style, rim, rimKey, shade, lip, grain, wash
-    local tileKey, u, v, inset, rimCorner
+    local face, parts = {}, {}
+    local kind, style, center, widths, count, tileKey
     local function Paint()
-        local rail = kind == "rail"
         local framed = kind and kind ~= "bare"
-        if not framed and not grain then return end
-        local border = framed and style.border ~= "off"
-        local material = framed and style.material ~= "off"
-        if not grain then
-            grain = host:CreateTexture(nil, "BACKGROUND", nil, 0)
-            wash = host:CreateTexture(nil, "BACKGROUND", nil, 1)
+        if not framed and not parts[1] then count = 0; return end
+        local w, h, ppu = host:GetWidth(), host:GetHeight(), D.PixelsPerUnit(host)
+        local names
+        if framed then names, widths = Geometry(kind, w, h, ppu, center) end
+        count = names and #names or 0
+        for i = count + 1, #parts do
+            local p = parts[i]
+            p.body:Hide(); p.grain:Hide(); p.rim:Hide()
         end
-        local ppu = D.PixelsPerUnit(host)
-        local corner = rail and 0 or Corner(host)
-        -- At the chamfer the inner rectangle starts under opaque rim texels.
-        inset = math.ceil(corner * ppu * .44) / ppu
-        local width, height = host:GetWidth() - 2 * inset, host:GetHeight() - 2 * inset
-        material = material and width > 0 and height > 0
-        grain:SetShown(material)
-        wash:SetShown(material and style.gradient ~= "off" and (not rail or style.gradient ~= nil))
-        if material then
-            local name = D.Materials[style.material] and style.material or "warm_charcoal_bronze"
-            local key = "Materials/" .. name
-            if tileKey ~= key then
-                local accepted = grain:SetTexture(D.Asset(key), "REPEAT", "REPEAT")
-                ctx.assets[key] = accepted == false and "rejected" or "assigned; visual check pending"
-                -- REPEAT wraps explicit UVs. Forever's automatic tile flags
-                -- replace them with logical size / source size on layout.
-                tileKey = key
+        if not framed then return end
+        local rail = kind == "rail"
+        local material, border = style.material ~= "off", style.border ~= "off"
+        tileKey = "Materials/" .. (D.Materials[style.material] and style.material or "warm_charcoal_bronze")
+        local x = 0
+        for i, name in ipairs(names) do
+            local p = parts[i]
+            if not p then
+                p = { body = Layer(host, 0), grain = Layer(host, 1), rim = Layer(host, 2) }
+                parts[i] = p
             end
-            grain:ClearAllPoints()
-            grain:SetPoint("TOPLEFT", host, "TOPLEFT", inset, -inset)
-            grain:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -inset, inset)
-            u, v = width * ppu / TILE, height * ppu / TILE
-            grain:SetTexCoord(0, u, 0, v)
-            grain:SetAlpha(style.opacity)
-            if wash:IsShown() then
-                wash:SetAllPoints(grain)
-                local r,g,b = ctx:Color(style.gradient == "cool" and "focus" or "primaryActionBackground")
-                local dr,dg,db = ctx:Color("inputBackground")
-                if CreateColor and wash.SetGradient then
-                    wash:SetColorTexture(1, 1, 1, 1)
-                    wash:SetGradient("VERTICAL", CreateColor(dr,dg,db,.34 * style.opacity),
-                        CreateColor(r,g,b,.46 * style.opacity))
-                else wash:SetColorTexture(r,g,b,.12 * style.opacity) end
+            Shape(ctx, host, p, name)
+            local width = widths[i]
+            local visible = width > 0 and h > 0
+            local function Place(texture, below, height)
+                texture:ClearAllPoints()
+                texture:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", x, below)
+                texture:SetSize(math.max(.001, width), math.max(.001, height))
             end
-        end
-        local alpha = border and (style.border == "quiet" and .58 or 1) or 0
-        if rail and not shade then
-            shade = C.Art(ctx, host, FRAME .. "quiet_rail_shade", "BACKGROUND", 2)
-            shade:SetAllPoints(host)
-            lip = C.Art(ctx, host, FRAME .. "quiet_rail_lip", "BACKGROUND", 3)
-            lip:SetPoint("BOTTOMLEFT"); lip:SetPoint("BOTTOMRIGHT")
-        end
-        if shade then
-            shade:SetShown(rail and material)
-            lip:SetShown(rail and border)
-            if rail then
-                shade:SetAlpha(style.opacity)
-                lip:SetHeight(math.min(host:GetHeight(), 3 / ppu))
-                lip:SetAlpha(alpha)
+            Place(p.body, 0, h)
+            p.body:SetShown(visible and material)
+            p.body:SetAlpha(style.opacity)
+            local tint = not rail and style.trimColor
+            local key = rail and FRAME .. "quiet_rail_lip" or ART .. name .. (tint and "_rim_neutral" or "_rim")
+            if key ~= p.key then Assign(ctx, p.rim, key); p.key = key end
+            Place(p.rim, 0, rail and math.min(h, 3 / ppu) or h)
+            p.rim:SetShown(visible and border)
+            local alpha = style.border == "quiet" and .58 or 1
+            if tint then p.rim:SetVertexColor(tint[1], tint[2], tint[3], alpha)
+            else p.rim:SetVertexColor(1, 1, 1, alpha) end
+
+            -- A client without masks still gets the authored body through
+            -- the chamfers. Restrict grain to the flat interior in that case.
+            local inset = not rail and not p.masked
+            local span = name == "connected_wing" or name == "connected_center" or name:find("_span$")
+            local bottom = inset and D.SnapLength(h * .16, ppu) or 0
+            local height = inset and (name == "connected_wing" and h * .27 or h * .64) or h
+            local draw = visible and material and (not inset or span ~= nil)
+            p.grain:SetShown(draw)
+            if draw then
+                if p.tile ~= tileKey then Assign(ctx, p.grain, tileKey, true); p.tile = tileKey end
+                Place(p.grain, bottom, height)
+                local u = (x * ppu / TILE) % 1
+                p.u, p.v = width * ppu / TILE, height * ppu / TILE
+                p.grain:SetTexCoord(u, u + p.u, 0, p.v)
+                p.grain:SetAlpha(style.opacity * (style.gradient == "off" and 1 or rail and .28 or .32))
+                if style.gradient == "cool" then p.grain:SetVertexColor(ctx:Color("focus"))
+                else p.grain:SetVertexColor(1, 1, 1) end
             end
+            x = x + width
         end
-        if border and not rail then
-            local key = FRAME .. (kind == "centerpiece" and "raised_rim" or "floating_rim")
-                .. (style.trimColor and "_neutral" or "")
-            if not rim then rim = C.Nine(ctx, host, key, Corner, "BACKGROUND", 3, rimSlice)
-            else
-                if rimKey ~= key then rim:SetArt(key) end
-                if rimCorner ~= corner then rim:RefreshGeometry() end
-            end
-            rimKey, rimCorner = key, corner
-            local tint = style.trimColor
-            if tint then rim:Color(tint[1], tint[2], tint[3], alpha) else rim:Color(1, 1, 1, alpha) end
-        end
-        if rim then rim:SetShown(border and not rail) end
     end
     ctx:Bind(host, Paint)
-    function face:Set(nextKind, nextStyle)
-        kind, style = nextKind, nextStyle
+    function face:Set(nextKind, nextStyle, centerWidth)
+        kind, style, center = nextKind, nextStyle, centerWidth
         Paint()
     end
     function face:Details()
-        if not kind or kind == "bare" then return {} end
-        local rail = kind == "rail"
-        local key = style.border ~= "off" and (rail and FRAME .. "quiet_rail_lip" or rimKey)
-        local edge = key and (rail and lip or rim.pieces[1].art)
-        local function Cap(index)
-            if rail or not key then return 0 end
-            local width = rim.pieces[index].art:GetWidth()
-            return width and width > 0 and width or Corner(host)
+        if not count or count == 0 then return {} end
+        local first, ppu = parts[1], D.PixelsPerUnit(host)
+        local info = { kind = kind, pieces = {}, ppu = ppu, material = style.material ~= "off" and tileKey,
+            materialPath = first.grain:GetTexture(), trim = style.border ~= "off" and first.key,
+            path = first.rim:GetTexture(), tint = TintOf(first.rim), repeatsX = 0, cap = 0, rightCap = 0 }
+        for i = 1, count do
+            local p = parts[i]
+            local piece = { name = p.name, width = p.body:GetWidth(), height = p.body:GetHeight(),
+                rim = p.key, path = p.rim:GetTexture(), tint = TintOf(p.rim), masked = p.masked == true,
+                maskCount = p.grain.GetNumMaskTextures and p.grain:GetNumMaskTextures() }
+            if p.grain:IsShown() then
+                local left, top, _, _, right, _, _, bottom = p.grain:GetTexCoord()
+                piece.readback = right ~= nil and bottom ~= nil
+                piece.u, piece.v = right and right - left or p.u, bottom and bottom - top or p.v
+                piece.grainHeight = p.grain:GetHeight()
+                info.repeatsX, info.repeatsY = info.repeatsX + piece.u, piece.v
+            end
+            info.pieces[i] = piece
         end
-        local cap, rightCap = Cap(1), Cap(3)
-        local actualU, actualV
-        if grain.GetTexCoord then
-            local _, _, _, _, right, _, _, bottom = grain:GetTexCoord()
-            actualU, actualV = right, bottom
-        end
-        return { trim = key, tint = TintOf(edge), material = grain:IsShown() and tileKey,
-            uvSource = actualU and actualV and "readback" or "requested",
-            shadePath = rail and shade:GetTexture(),
-            path = edge and edge:GetTexture(), materialPath = grain:GetTexture(),
-            cap = cap, center = host:GetWidth() - cap - rightCap, rightCap = rightCap,
-            inset = inset, repeatsX = actualU or u, repeatsY = actualV or v,
-            lip = rail and lip:GetHeight(), ppu = D.PixelsPerUnit(host) }
+        if count > 1 then
+            info.cap, info.rightCap = info.pieces[1].width, info.pieces[count].width
+            info.center = info.pieces[(count + 1) / 2].width
+        else info.lip = first.rim:GetHeight() end
+        return info
     end
     return face
 end
@@ -159,22 +195,24 @@ function C.InstrumentIllumination(ctx, host, anchor, marker)
     if spec then wash:SetTexture(assets.Path(spec)); wash:SetBlendMode(spec.blend) end
     wash:Hide()
     local fader = ctx:Fader(host, function(alpha) wash:SetAlpha(alpha); wash:SetShown(alpha > 0) end, 0)
-    return function(state, snap)
+    local function Illuminate(state, snap)
         local light = C.LIGHT_STATES[state] or C.LIGHT_STATES.dormant
         local settings = R.Experience.Resolve and R.Experience.Resolve()
         local strength = settings and settings.illumination or 1
         local point = anchor and anchor:IsShown() and anchor or marker and marker:IsShown() and marker or host
-        local h = host:GetHeight()
+        local extent = math.min(host:GetHeight(), host:GetWidth(),
+            D.SnapLength(point:GetHeight() * 1.28, D.PixelsPerUnit(host)))
         wash:ClearAllPoints()
         wash:SetPoint("CENTER", point)
-        wash:SetSize(math.min(host:GetWidth(), h * (anchor and 1.55 or 3.5)), h)
+        wash:SetSize(extent, extent)
         if state == "warning" then wash:SetVertexColor(ctx:Color("warning"))
         elseif state == "critical" then wash:SetVertexColor(LightColor("ember"))
         else wash:SetVertexColor(LightColor("champagne")) end
-        local alpha = light.mix * (anchor and .52 or state == "pressed" and .42 or .21) * strength
+        local alpha = light.mix * (state == "hover" and .14 or .21) * strength
         if anchor and point == host then alpha = 0 end
         if snap then fader:Set(alpha) else ctx:Motion(fader, alpha, "hover") end
     end
+    return Illuminate, wash
 end
 
 function C.InstrumentText(ctx, parent)
@@ -212,14 +250,15 @@ local function NativeFile(icon)
     end
 end
 
-function C.PaintInstrumentIcon(ctx, host, texture, icon, size, tint, fallback)
+function C.PaintInstrumentIcon(ctx, host, texture, icon, size, tint, fallback, finish)
     local px = size * D.PixelsPerUnit(host)
     texture:SetSize(size, size)
     texture:SetVertexColor(1, 1, 1, 1)
     if icon == "off" then texture:Hide(); return nil, "off" end
     if type(icon) == "string" and icon:match("^[a-z_]+$") then
-        local variant = tint and "neutral" or "brass"
-        local key = D.SizedAsset(GLYPH .. icon .. "_" .. variant, px)
+        local variant = tint and "neutral" or finish == "brass" and "brass" or "gold"
+        local prefix = variant == "gold" and "Gameplay/Databars/Refinement/Glyphs/" or GLYPH
+        local key = D.SizedAsset(prefix .. icon .. "_" .. variant, px)
         local path = D.Asset(key)
         if path then
             local ok = texture:SetTexture(path)
@@ -244,7 +283,7 @@ function C.PaintInstrumentIcon(ctx, host, texture, icon, size, tint, fallback)
         return file, "native"
     end
     if fallback and fallback ~= icon then
-        return C.PaintInstrumentIcon(ctx, host, texture, fallback, size, tint)
+        return C.PaintInstrumentIcon(ctx, host, texture, fallback, size, tint, nil, finish)
     end
     texture:Hide()
     return nil, icon and "unresolved" or "none"
@@ -255,24 +294,28 @@ function C.InstrumentIconDetails(host, icon, key, variant, reason)
         pixels = (icon:GetWidth() or 0) * D.PixelsPerUnit(host), reason = icon:IsShown() and "shown" or reason or variant }
 end
 
-function C.InstrumentProgress(ctx, host)
-    local track, bar = C.Progress(ctx, host, 1, G.iconSmall, Color(ctx, "frameAccent"), 0, false)
+function C.InstrumentProgress(ctx, host, custom)
+    local track, bar = C.Progress(ctx, host, 1, G.iconSmall, Color(ctx, "frameAccent"), 0, false,
+        not custom and ART .. "satin" or nil)
     function track:Paint(value, fill, provider, tint)
-        local key = fill == "Blizzard" and [[Interface\TargetingFrame\UI-StatusBar]]
-            or fill == "Gameplay/status_fill_neutral" and D.Asset(fill)
-            or D.Asset(FRAME .. "progress_fill_neutral")
-        if self.fillPath ~= key then bar:SetStatusBarTexture(key); self.fillPath = key end
-        if self.value ~= value then bar:SetValue(value); self.value = value end
+        if custom and self.fillPath ~= fill then
+            bar:SetStatusBarTexture(fill == "Blizzard" and [[Interface\TargetingFrame\UI-StatusBar]] or D.Asset(fill))
+            self.fillPath = fill
+        end
+        if bar:GetValue() ~= value then bar:SetValue(value) end
         if self.provider ~= provider or self.tint ~= tint then
-            if tint then bar:SetStatusBarColor(unpack(tint))
-            else bar:SetStatusBarColor(LightColor(provider == "xp" and "violet" or "jade")) end
+            local function PaintColor(...)
+                if custom then bar:SetStatusBarColor(...) else self:TintFill(...) end
+            end
+            if tint then PaintColor(unpack(tint))
+            else PaintColor(LightColor(provider == "xp" and "satinViolet" or "satinJade")) end
             self.provider, self.tint = provider, tint
         end
         bar:SetShown(value > 0)
     end
     function track:Reading()
-        local fill = bar:GetStatusBarTexture()
-        return bar:GetValue(), fill and fill:GetTexture() or self.fillPath, bar:IsShown()
+        local details = self:ReviewDetails()
+        return bar:GetValue(), details.fill, bar:IsShown(), details
     end
     return track
 end

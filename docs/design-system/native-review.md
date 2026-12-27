@@ -43,7 +43,7 @@ The previous v1.1 run was recovered this way after the owner flushed the report.
 
 ### Forged Instruments review
 
-Deploy the Forever development build with `python3 tools/deploy_dev.py --forever`. Start `/tuilab design capture databars` out of combat. The first five poses cover the three Material Lab specimens, compact values, ribbon endpoints and glyph sizes. The last captures the gameplay HUD with other addons left in place. After the six captures, click **Reload UI** or run `/reload` to save the report.
+Deploy the Forever development build with `python3 tools/deploy_dev.py --forever`. Start `/tuilab design capture databars` out of combat. The first six poses cover the three Material Lab specimens, compact values, ribbon endpoints, gold glyph sizes, font comparison and interaction states. The last captures the gameplay HUD with other addons left in place. After the seven captures, click **Reload UI** or run `/reload` to save the report.
 
 ```sh
 python3 tools/watch_spellcraft_review.py --mode databars

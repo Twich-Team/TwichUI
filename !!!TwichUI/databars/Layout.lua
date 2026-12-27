@@ -74,10 +74,16 @@ function L.Plan(bar, width, height, defaults, ppu, railWidth)
     for _, node in ipairs(bar.instances) do
         local kind = node.presentation or (arrangement == "floating" and bar.presentation or "bare")
         local style = D.Config.Style(widthStyle, bar.style, bar.groups[node.group], node.style)
+        if kind ~= "bare" and kind ~= "rail"
+            and not (bar.style.font or bar.groups[node.group].font or node.style.font) then
+            style.font = "headingSemibold"
+            style.fontSize = style.fontSize or 15
+        end
         -- Default glyphs have transparent padding. Keep the actual artwork
         -- legible at different UI scales. Authored overrides remain logical.
         if ppu and not (node.style.iconSize or bar.groups[node.group].iconSize or bar.style.iconSize) then
-            style.iconSize = math.min(bar.height - 2, 18 / ppu)
+            local pixels = kind == "ribbon" and 24 or kind == "bare" and 18 or 21
+            style.iconSize = math.min(bar.height - 2, pixels / ppu)
         end
         local preferred, minimum = Size(node, style, kind, bar)
         local override = node.priority or 50
@@ -98,7 +104,19 @@ function L.Plan(bar, width, height, defaults, ppu, railWidth)
     end
     local joined = framed and not vertical
     local gap = math.max(bar.spacing, bar.dividers and 8 or 0)
-    local ends = bar.presentation == "rail" and 0 or boundedThickness / 2
+    local raised = math.min(cross, boundedThickness + 12)
+    local connected = joined and arrangement == "continuous" and bar.presentation == "rail"
+        and #groups.center == 1 and groups.center[1].kind == "centerpiece"
+        and length > raised * 5
+    if connected then
+        -- The flat part is centered. Neither text nor hit targets from the
+        -- wings may occupy the two sloped transitions into it.
+        local cell = groups.center[1]
+        cell.shoulder = math.ceil(raised * 187/140 * (ppu or 1)) / (ppu or 1)
+        cell.minimum = math.max(cell.minimum, cell.shoulder * 2 + 86)
+        cell.width = math.max(cell.minimum, cell.width)
+    end
+    local ends = connected and raised * .22 or bar.presentation == "rail" and 0 or boundedThickness / 2
     local outer = joined and math.min(ends + defaults.padding, length / 4) or 0
     local usable = math.max(0, length - 2 * outer)
     local wingGap = math.max(gap, arrangement == "groups" and 2 * outer + defaults.padding or defaults.padding)
@@ -112,6 +130,17 @@ function L.Plan(bar, width, height, defaults, ppu, railWidth)
     local wingSpace = math.max(0, (usable - center) / 2 - (center > 0 and wingGap or 0))
     if center == 0 and #groups.left > 0 and #groups.right > 0 and arrangement == "groups" then
         wingSpace = math.max(0, wingSpace - outer)
+    end
+    if connected and center > 0 and wingSpace < wingMinimum then
+        -- On a constrained rail allow compact text to take precedence over
+        -- glyphs before dropping any entire provider.
+        for _, side in ipairs({ "left", "right" }) do
+            for _, entry in ipairs(groups[side]) do
+                if entry.instance.display ~= "icon" and entry.kind == "bare" then
+                    entry.minimum = math.max(1, entry.minimum - entry.style.iconSize)
+                end
+            end
+        end
     end
     local left = Allocate(groups.left, (#groups.right == 0 and center == 0) and usable or wingSpace, gap)
     local rightBudget = (#groups.left == 0 and center == 0) and usable - left or wingSpace
@@ -132,7 +161,14 @@ function L.Plan(bar, width, height, defaults, ppu, railWidth)
         -- Only the passive background reaches the screen edges. Hit regions
         -- and readouts stay within the safe span calculated by the HUD.
         local span = bar.fullWidth and bar.presentation == "rail" and railWidth or length
-        Shell((length - span) / 2, span, bar.presentation, D.Config.Style(defaults, bar.style))
+        if connected and center > 0 and span - center > raised * 1.5 then
+            shells[1] = { x = (length - span) / 2, y = (cross - raised) / 2, w = span, h = raised,
+                kind = "connected", centerWidth = center, style = D.Config.Style(defaults, bar.style) }
+            groups.center[1].housed = true
+        else
+            connected = false
+            Shell((length - span) / 2, span, bar.presentation, D.Config.Style(defaults, bar.style))
+        end
     end
     for _, side in ipairs(sides) do
         if joined and arrangement == "groups" and sizes[side] > 0 then
@@ -144,6 +180,10 @@ function L.Plan(bar, width, height, defaults, ppu, railWidth)
             local thickness = entry.kind == "centerpiece" and math.min(cross, boundedThickness + 12) or boundedThickness
             local start = starts[side] + entry.offset
             entry.x, entry.y, entry.w, entry.h = Box(start, entry.length, thickness)
+            if connected and side ~= "center" then
+                entry.h = raised * .62
+                entry.y = (cross + raised) / 2 - entry.h
+            end
             if vertical and framed and not entry.instance.presentation and entry.instance.provider ~= "separator"
                 and entry.instance.provider ~= "spacer" then
                 entry.kind = bar.presentation == "rail" and "instrument" or bar.presentation
@@ -159,6 +199,7 @@ function L.Plan(bar, width, height, defaults, ppu, railWidth)
             if not vertical and bar.dividers and i > 1 and entry.instance.provider ~= "separator"
                 and groups[side][i - 1].instance.provider ~= "separator" then
                 local x, y, w, h = Box(start - gap / 2 - 2, 4, boundedThickness)
+                if connected then y, h = entry.y, entry.h end
                 dividers[#dividers + 1] = { x = x, y = y, w = w, h = h, vertical = vertical }
             end
         end

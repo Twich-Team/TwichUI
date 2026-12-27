@@ -377,10 +377,17 @@ function C.Divider(ctx, parent)
     return f
 end
 
+-- Round the authored cap before clamping. Subpixel progress never gains width.
+function C.SliceCap(width, height, ratio, ppu)
+    local cap = D.SnapLength(height * ratio, ppu)
+    return math.min(cap, width / 2)
+end
+
 -- Three native textures, height-derived caps. Never stretch caps to fit the available horizontal space.
 function C.Slice(ctx, parent, key, height, layer, options)
     local left = C.Art(ctx, parent, key .. "_left", layer or "BACKGROUND", options and options.sub)
-    local center = C.Art(ctx, parent, key .. "_center", layer or "BACKGROUND", options and options.sub)
+    local middle = options and options.span or "center"
+    local center = C.Art(ctx, parent, key .. "_" .. middle, layer or "BACKGROUND", options and options.sub)
     local right = C.Art(ctx, parent, key .. "_right", layer or "BACKGROUND", options and options.sub)
     local s = { left, center, right }
     local vertical
@@ -401,15 +408,15 @@ function C.Slice(ctx, parent, key, height, layer, options)
         end
         self:SetHeight(height)
     end
-    function s:SetHeight(h)
+    function s:SetHeight(h, capWidth)
         height = h
-        local cap = h / 2
-        if options and options.snap then cap = D.SnapLength(cap, D.PixelsPerUnit(parent)) end
+        local cap = capWidth or h / 2
+        if not capWidth and options and options.snap then cap = D.SnapLength(cap, D.PixelsPerUnit(parent)) end
         if vertical then left:SetSize(h, cap); right:SetSize(h, cap)
         else left:SetSize(cap, h); right:SetSize(cap, h) end
     end
     function s:SetArt(nextKey)
-        for i, suffix in ipairs({ "left", "center", "right" }) do SetArt(ctx, self[i], nextKey .. "_" .. suffix) end
+        for i, suffix in ipairs({ "left", middle, "right" }) do SetArt(ctx, self[i], nextKey .. "_" .. suffix) end
     end
     function s:SetShown(on) for _, t in ipairs(self) do t:SetShown(on) end end
     function s:Tint(brightness, alpha, tint)
@@ -1611,23 +1618,66 @@ function C.Loading(ctx, parent, size, style)
     return f
 end
 
-function C.Progress(ctx, parent, width, height, color, value, label)
+-- Optional capped media follows the native StatusBar's value and interior
+-- bounds. The fractional tip never rounds up to a complete pair of caps.
+local function CappedProgress(ctx, frame, bar, key)
+    local fill = C.Frame(ctx, "Frame", bar)
+    fill:SetPoint("LEFT", bar)
+    local art = C.Slice(ctx, fill, key .. "_fill", frame:GetHeight(), "ARTWORK", { snap = true, span = "span" })
+    local function Update()
+        local lo, hi = bar:GetMinMaxValues()
+        local amount = hi > lo and (bar:GetValue() - lo) / (hi - lo) or 0
+        local w, h = bar:GetWidth() * amount, bar:GetHeight()
+        fill:SetShown(w > 0 and h > 0)
+        if w <= 0 or h <= 0 then return end
+        local cap = C.SliceCap(w, h, 1, D.PixelsPerUnit(frame))
+        fill:SetSize(w, h)
+        art:SetHeight(h, cap)
+        art[2]:SetShown(w > 2 * cap)
+    end
+    bar:HookScript("OnValueChanged", Update)
+    bar:HookScript("OnSizeChanged", Update)
+    function frame:TintFill(r, g, b) art:Tint(1, 1, { r, g, b }) end
+    frame.fillFrame, frame.fillSlices = fill, art
+    Update()
+end
+
+function C.Progress(ctx, parent, width, height, color, value, label, cappedKey)
     local f = C.Frame(ctx, "Frame", parent); f:SetSize(width, height)
-    local track = C.Slice(ctx, f, "Gameplay/status_track", height)
+    local track = C.Slice(ctx, f, cappedKey and cappedKey .. "_track" or "Gameplay/status_track", height,
+        "BACKGROUND", cappedKey and { snap = true, span = "span" })
     local bar = C.Frame(ctx, "StatusBar", f)
     -- The border comes from a 32-pixel source with a six-pixel interior inset. Use a
     -- proportional inset for thin bars as well. The separately sliced edge covers
     -- the fill corners without placing the opaque original track above the fill.
-    local inset = height * 6 / 32
+    local inset = height * (cappedKey and .10 or 6 / 32)
     bar:SetPoint("TOPLEFT", f, "TOPLEFT", inset, -inset); bar:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -inset, inset)
-    local assigned = bar:SetStatusBarTexture(D.Asset("Gameplay/status_fill_neutral"))
-    ctx.assets["Gameplay/status_fill_neutral"] = assigned == false and "rejected" or (assigned == true and "accepted" or "assigned; visual check pending")
-    bar:SetStatusBarColor(unpack(color))
-    local fill = bar:GetStatusBarTexture()
-    if fill then Sample(fill, true) end
+    local fill, overlay, edge
     bar:SetMinMaxValues(0, 100); bar:SetValue(value)
-    local overlay = C.Frame(ctx, "Frame", f); overlay:SetAllPoints(f); overlay:SetFrameLevel(bar:GetFrameLevel() + 1)
-    local edge = C.Slice(ctx, overlay, "Gameplay/status_edge", height, "OVERLAY")
+    if cappedKey then
+        CappedProgress(ctx, f, bar, cappedKey)
+        f:TintFill(unpack(color))
+        local function ResizeTrack()
+            local w, h = f:GetWidth(), f:GetHeight()
+            local cap = C.SliceCap(w, h, 1, D.PixelsPerUnit(f))
+            track:SetHeight(h, cap)
+            track[2]:SetShown(w > 2 * cap)
+            inset = D.SnapLength(h * .10, D.PixelsPerUnit(f))
+            bar:ClearAllPoints()
+            bar:SetPoint("TOPLEFT", f, "TOPLEFT", inset, -inset)
+            bar:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -inset, inset)
+        end
+        f:HookScript("OnSizeChanged", ResizeTrack)
+        ResizeTrack()
+    else
+        local assigned = bar:SetStatusBarTexture(D.Asset("Gameplay/status_fill_neutral"))
+        ctx.assets["Gameplay/status_fill_neutral"] = assigned == false and "rejected" or (assigned == true and "accepted" or "assigned; visual check pending")
+        bar:SetStatusBarColor(unpack(color))
+        fill = bar:GetStatusBarTexture()
+        if fill then Sample(fill, true) end
+        overlay = C.Frame(ctx, "Frame", f); overlay:SetAllPoints(f); overlay:SetFrameLevel(bar:GetFrameLevel() + 1)
+        edge = C.Slice(ctx, overlay, "Gameplay/status_edge", height, "OVERLAY")
+    end
     f.track, f.edge = track, edge
     local text
     if label ~= false then
@@ -1635,6 +1685,7 @@ function C.Progress(ctx, parent, width, height, color, value, label)
         text:SetPoint("CENTER"); text:SetJustifyH("CENTER")
     end
     f:HookScript("OnSizeChanged", function()
+        if cappedKey then return end
         local h = f:GetHeight()
         track:SetHeight(h); edge:SetHeight(h)
         inset = h * 6 / 32
@@ -1643,6 +1694,11 @@ function C.Progress(ctx, parent, width, height, color, value, label)
         bar:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -inset, inset)
     end)
     function f:ReviewDetails()
+        if cappedKey then
+            return { interiorWidth = bar:GetWidth(), interiorHeight = bar:GetHeight(), value = bar:GetValue(),
+                fillEndpoint = f.fillFrame:IsShown() and f.fillFrame:GetWidth() or 0,
+                fill = f.fillSlices[2]:GetTexture(), track = track[2]:GetTexture() }
+        end
         local r, g, b = bar:GetStatusBarColor()
         if type(r) ~= "number" then r, g, b = unpack(color) end
         local right, left = fill and fill:GetRight(), bar:GetLeft()

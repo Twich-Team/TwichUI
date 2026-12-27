@@ -39,7 +39,7 @@ local function Row(position, provider, kind, options)
 end
 
 local tabs = { {"Dark", "dark"}, {"Bright", "bright"}, {"Compact", "compact"},
-    {"Progress", "ribbons"}, {"Glyphs", "glyphs"} }
+    {"Progress", "ribbons"}, {"Glyphs", "glyphs"}, {"Fonts", "fonts"} }
 local glyphs = { "clock", "latency", "fps", "coins", "bags", "durability", "location", "dungeon",
     "reputation", "hearth", "xp", "currency", "mail", "social", "micromenu", "launcher" }
 local sizes = { 14, 16, 20, 24 }
@@ -57,25 +57,39 @@ end
 
 local function SurfaceFacts(t, key, frame, info)
     if not info or not info.material then return end
-    local w = (frame.w - 2 * info.inset) * info.ppu
-    local h = (frame.h - 2 * info.inset) * info.ppu
+    local ppu, sum = info.ppu, 0
     t:Fact(key .. ".material", info.material)
     t:Fact(key .. ".materialPath", tostring(info.materialPath):sub(-60))
-    t:Fact(key .. ".rim", info.trim)
-    t:Fact(key .. ".rimPath", tostring(info.path):sub(-60))
+    t:Fact(key .. ".shape", info.kind)
     t:Fact(key .. ".tint", info.tint)
-    if info.shadePath then t:Fact(key .. ".shadePath", tostring(info.shadePath):sub(-60)) end
-    t:Fact(key .. ".uv.source", info.uvSource)
-    t:Fact(key .. ".px.uv", ("%.2fx%.2f %.5fx%.5f"):format(w,h,info.repeatsX,info.repeatsY))
-    t:Fact(key .. ".cap.lip.px", ("%.2f %.2f"):format(info.cap * info.ppu, (info.lip or 0) * info.ppu))
-    t:Check(math.abs(info.repeatsX * 128 - w) < .1 and math.abs(info.repeatsY * 128 - h) < .1,
-        "constant material density across both axes")
-    if not info.trim then return end
-    if info.lip then
-        t:Check(info.cap == 0 and info.lip * info.ppu <= 3.01, "flat rail with thin lower lip")
-    else
-        t:Check(info.cap * info.ppu >= 5.99 and info.cap * info.ppu <= 9.01
-            and math.abs(info.cap - info.rightCap) * info.ppu < .05 and info.center > 0, "fixed nine-slice corners")
+    for i, piece in ipairs(info.pieces) do
+        local id = key .. ".part" .. i
+        local w, h = piece.width * ppu, piece.height * ppu
+        sum = sum + w
+        t:Fact(id .. ".rim", piece.rim:match("([^/]+)$"))
+        t:Fact(id .. ".tint", piece.tint)
+        t:Fact(id .. ".texture", tostring(piece.path):sub(-60))
+        t:Fact(id .. ".mask", piece.masked and ("attached " .. tostring(piece.maskCount or "unreported")) or "body fallback")
+        t:Fact(id .. ".px", ("%.2fx%.2f"):format(w,h))
+        if piece.masked and piece.maskCount then t:Check(piece.maskCount == 1, "one material mask per part") end
+        if piece.u then
+            t:Fact(id .. ".uv", ("%.5fx%.5f %s"):format(piece.u,piece.v,piece.readback and "readback" or "requested"))
+            t:Check(math.abs(piece.u * 128 - w) < .1 and math.abs(piece.v * 128 - piece.grainHeight * ppu) < .1,
+                "constant material density across both axes")
+        end
+        if piece.tint ~= "unavailable" and not piece.rim:find("neutral") then
+            t:Check(piece.tint == "1.00,1.00,1.00", "authored metal receives white")
+        end
+        t:Check(math.abs(piece.height - frame.h) * ppu < .1, "common baseline height")
+    end
+    t:Check(math.abs(sum - frame.w * ppu) < .1, "complete housing width")
+    if info.kind == "rail" then return end
+    local ratio = info.kind == "connected" and .75 or info.kind == "ribbon" and .82 or .72
+    t:Check(math.abs(info.cap * ppu - frame.h * ppu * ratio) <= .51
+        and math.abs(info.cap - info.rightCap) * ppu < .1 and info.center > 0, "fixed authored terminals")
+    if info.kind == "connected" then
+        t:Check(#info.pieces == 7 and math.abs((info.pieces[3].width - frame.h * 187/140) * ppu) <= .51
+            and math.abs((info.pieces[5].width - frame.h * 184/140) * ppu) <= .51, "integrated shoulders")
     end
 end
 
@@ -108,8 +122,8 @@ local function Sheet(ctx, stage)
             for j, px in ipairs(sizes) do
                 local icon = row[j]
                 local info = C.InstrumentIconDetails(self, icon, icon.key, icon.variant)
-                t:Check(info.variant == "brass" and info.reason == "shown" and math.abs(info.pixels - px) < .1,
-                    "brass glyph at target physical size")
+                t:Check(info.variant == "gold" and info.reason == "shown" and math.abs(info.pixels - px) < .1,
+                    "gold glyph at target physical size")
                 GlyphFact(t, prefix .. "." .. i .. "." .. px, glyphs[i], info)
             end
         end
@@ -120,7 +134,7 @@ end
 local function Ribbon(provider, amount, y, width)
     local data = { name = "Argent Dawn", rank = "Friendly", level = 24, total = 100, amount = amount }
     return { y = y, width = width, samples = SampleSet({ [provider] = Ready(data) }),
-        bar = Bar({ arrangement = "floating", height = 42, presentation = "ribbon",
+        bar = Bar({ arrangement = "floating", height = 46, presentation = "ribbon",
             instances = { Row(60, provider, "ribbon", {side="center", width=width}) } }) }
 end
 
@@ -129,13 +143,22 @@ local function States(y)
         ["instrument-71"] = Ready({ lowest = 28, amount = 85, total = 100 }),
         ["instrument-72"] = Ready({ lowest = 8, amount = 73, total = 100 }),
         custom_text = { cue = "ready" },
-    }), bar = Bar({ arrangement = "floating", spacing = 14, height = 30, presentation = "instrument",
+    }), bar = Bar({ arrangement = "floating", spacing = 14, height = 34, presentation = "instrument",
         instances = {
             Row(70,"durability","instrument",{side="center",width=128}),
             Row(71,"durability","instrument",{side="center",width=128}),
             Row(72,"durability","instrument",{side="center",width=128}),
-            Row(73,"custom_text","instrument",{side="center",width=205,text="Hearthstone ready",style={icon="hearth"}}),
+            Row(73,"custom_text","instrument",{side="center",width=205,text="Ready preview",style={icon="hearth"}}),
         } }) }
+end
+
+local function CompareFont(id, font, y)
+    local items = {}
+    for i, provider in ipairs({ "money", "zone", "durability" }) do
+        items[i] = Row(id+i, provider, "instrument", {side="center", width=174})
+    end
+    return { y=y, samples=resting, bar=Bar({arrangement="floating", height=34, spacing=14,
+        style={font=font, fontSize=15}, instances=items}) }
 end
 
 function Review.Build(ctx, parent)
@@ -148,6 +171,8 @@ function Review.Build(ctx, parent)
     title:SetPoint("TOPLEFT", parent, "TOPLEFT")
     local hint = C.Text(ctx, stage, "supporting", "", "supportText")
     hint:SetPoint("TOPLEFT", 12, -9)
+    local states = C.Text(ctx, stage, "supporting", "Gold interaction  ·  Hover, pressed and reset", "supportText")
+    states:SetPoint("TOPLEFT", 12, -155)
     local views, buttons = {}, {}
     local layouts, scene, sheet, layoutMs
     local function Layout()
@@ -170,13 +195,25 @@ function Review.Build(ctx, parent)
     local function Use(mode)
         ctx:ClosePopovers()
         scene = mode
+        states:SetShown(mode == "fonts")
         local bright = mode == "bright"
         backdrop:SetShown(bright)
         hint:SetTextColor(ctx:Color(bright and "windowBackground" or "supportText"))
         if mode == "glyphs" then
-            hint:SetText("Brass glyphs  ·  14, 16, 20 and 24 physical pixels")
+            hint:SetText("Gold glyphs  ·  14, 16, 20 and 24 physical pixels")
             sheet = sheet or Sheet(ctx, stage)
             layouts = {}
+        elseif mode == "fonts" then
+            hint:SetText("Source Sans 3 Semibold above  ·  Alegreya Semibold below  ·  Both at 15")
+            local interactions = {}
+            for i, state in ipairs({ "hover", "pressed", "rest" }) do
+                interactions["instrument-" .. (100+i)] = {status="ready", data=resting.money.data, interaction=state}
+            end
+            layouts = { CompareFont(80, "bodySemibold", 48), CompareFont(90, "headingSemibold", 104),
+                { y=186, samples=interactions, bar=Bar({arrangement="floating", height=34, spacing=14,
+                    instances={Row(101,"money","instrument",{side="center",width=174}),
+                        Row(102,"money","instrument",{side="center",width=174}),
+                        Row(103,"money","instrument",{side="center",width=174})}}) } }
         elseif mode == "ribbons" then
             hint:SetText("Inlaid track  ·  Empty, partial and complete")
             layouts = { Ribbon("xp",0,40,420), Ribbon("xp",68,96,554),
@@ -228,8 +265,15 @@ function Review.Build(ctx, parent)
                     local id = key .. "." .. node.id
                     GlyphFact(t, id, detail.dungeon and "dungeon" or node.provider, detail.glyph)
                     SurfaceFacts(t, id, rect, detail.surface)
+                    t:Fact(id .. ".light", ("%.2fpx %.3f"):format(detail.glowPixels, detail.glow))
+                    t:Fact(id .. ".font", tostring(detail.font):sub(-60))
+                    t:Fact(id .. ".font.px", ("%.2f"):format(detail.fontSize * R.DesignTheme.PixelsPerUnit(stage)))
+                    if scene == "fonts" and i == 3 then
+                        t:Check(detail.hover == (node.id == "instrument-101") and detail.pressed == (node.id == "instrument-102"),
+                            "hover, press and reset follow the production interaction")
+                    end
                     if scene == "dark" or scene == "bright" then
-                        t:Check(detail.icon and detail.glyph.variant == "brass", "default brass glyph visible " .. node.provider)
+                        t:Check(detail.icon and detail.glyph.variant == "gold", "default gold glyph visible " .. node.provider)
                     end
                     if detail.truncated then clips = clips + 1 end
                     if node.presentation == "centerpiece" then
@@ -238,6 +282,12 @@ function Review.Build(ctx, parent)
                     elseif node.presentation == "ribbon" then
                         local amount = spec.samples[node.provider].data.amount
                         t:Check(detail.progress == amount and detail.filled == (amount > 0), "authoritative progress fraction")
+                        if detail.track then
+                            local track = detail.track
+                            t:Fact(id .. ".fill", ("%.3f of %.3f"):format(track.fillEndpoint, track.interiorWidth))
+                            t:Check(math.abs(track.fillEndpoint - track.interiorWidth * amount / 100) < .1,
+                                "satin fill follows the native value")
+                        end
                         t:Fact(id .. ".progress", detail.progress)
                         t:Fact(id .. ".fillPath", tostring(detail.fillPath):sub(-60))
                     elseif node.provider == "durability" then

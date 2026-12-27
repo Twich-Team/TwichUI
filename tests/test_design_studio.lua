@@ -13,6 +13,7 @@ local function Frame(kind, name, parent)
     f.SetFrameStrata = function(self, strata) self.strata = strata end
     f.IsEventRegistered = function(self, event) return self.events[event] == true end
     f.UnregisterAllEvents = function(self) self.events = {} end
+    f.GetMinMaxValues = function(self) return self.min, self.max end
     f.SetMinMaxValues = function(self, lo, hi) self.min, self.max = lo, hi end
     f.SetValue = function(self, v)
         if self.min then v = math.max(self.min, math.min(self.max, v)) end
@@ -54,6 +55,10 @@ local function Frame(kind, name, parent)
     f.Disable = function(self) self:SetEnabled(false) end
     f.Enable = function(self) self:SetEnabled(true) end
     f.CreateTexture = function(self) return Frame("Texture", nil, self) end
+    f.CreateMaskTexture = function(self) return Frame("MaskTexture", nil, self) end
+    f.AddMaskTexture = function(self, mask) assert(not self.mask); self.mask = mask end
+    f.RemoveMaskTexture = function(self, mask) Same(self.mask, mask); self.mask = nil end
+    f.GetNumMaskTextures = function(self) return self.mask and 1 or 0 end
     f.CreateFontString = function(self) return Frame("FontString", nil, self) end
     f.SetSize = function(self, w, h) local changed = self.w ~= w or self.h ~= h; self.w, self.h = w, h; if changed then self:Fire("OnSizeChanged", w, h) end end
     f.SetWidth = function(self, w) self:SetSize(w, self.h) end
@@ -82,7 +87,7 @@ for key in pairs(tokens.assets) do
     local f = assert(io.open(path, "rb"), path); local h = f:read(18); f:close()
     Same(h:byte(3), 2, "TGA uncompressed truecolor"); Same(h:byte(17), 32, "TGA 32 bit")
 end
-Same(count, 396, "approved assets, Spellcraft sockets, Settings Kit and Forged Instruments")
+Same(count, 477, "approved assets, Spellcraft sockets, Settings Kit and Forged Instruments")
 do
     local ctx = D.New()
     local keycap = C.Keycap(ctx, c.UIParent, 96, 30)
@@ -749,8 +754,8 @@ do
         local key, variant = C.PaintInstrumentIcon(ctx, parent, icon, source, size or 12, tint, fallback)
         return C.InstrumentIconDetails(parent, icon, key, variant)
     end
-    Same(Glyph("bags").key, "Gameplay/Databars/Glyphs/bags_brass_32")
-    Same(Glyph("fps", 24).key, "Gameplay/Databars/Glyphs/fps_brass")
+    Same(Glyph("bags").key, "Gameplay/Databars/Refinement/Glyphs/bags_gold_32")
+    Same(Glyph("fps", 24).key, "Gameplay/Databars/Refinement/Glyphs/fps_gold")
     Same(Glyph("location", 12, "warning").key, "Gameplay/Databars/Glyphs/location_neutral_32")
     Same(Glyph("coins").tint, "1.00,1.00,1.00")
     Same(Glyph(134414).path, 134414)
@@ -761,8 +766,24 @@ do
     Same(Glyph("Interface/Icons/INV_Misc_Rune_01").path, 134414)
     Same(Glyph("Interface/AddOns/Other/art").reason, "unresolved")
     Same(Glyph("off", 12, nil, "coins").reason, "off")
-    Same(Glyph(-1, 12, nil, "currency").key, "Gameplay/Databars/Glyphs/currency_brass_32")
+    Same(Glyph(-1, 12, nil, "currency").key, "Gameplay/Databars/Refinement/Glyphs/currency_gold_32")
     c.GetFileIDFromPath = nil
+    local brass, finish = C.PaintInstrumentIcon(ctx, parent, icon, "bags", 12, nil, nil, "brass")
+    Same(brass, "Gameplay/Databars/Glyphs/bags_brass_32")
+    Same(finish, "brass")
+    local track, status = C.Progress(ctx, parent, 400, 16, {1,1,1}, 0, false,
+        "Gameplay/Databars/Refinement/Frames/satin")
+    status:SetSize(396,12)
+    for _, amount in ipairs({0, .1, 68, 100, 0}) do
+        status:SetValue(amount)
+        local reading = track:ReviewDetails()
+        assert(math.abs(reading.fillEndpoint - 396 * amount / 100) < .001)
+        Same(track.fillFrame:IsShown(), amount > 0)
+        if amount == .1 then
+            assert(not track.fillSlices[2]:IsShown())
+            assert(math.abs(track.fillSlices[1]:GetWidth() * 2 - reading.fillEndpoint) < .001)
+        end
+    end
     local registry = c.TwichUI.Icons
     c.TwichUI.Icons = { Get = function(key) return key == "myOverride" end,
         Apply = function(texture, key) texture:SetTexture(key) end }
@@ -785,10 +806,14 @@ do
     local gold = assert(view:Find("instrument-8"))
     local dimensions = gold.frame:GetWidth()
     local rail = view:Surface(1)
-    Same(rail.cap, 0)
-    Same(rail.lip * rail.ppu, 3)
+    Same(rail.kind, "connected")
+    Same(#rail.pieces, 7)
+    Same(rail.cap * rail.ppu, 41)
+    Same(rail.pieces[3].width * rail.ppu, 72)
+    Same(rail.pieces[5].width * rail.ppu, 71)
+    Same(rail.tint, "1.00,1.00,1.00")
     Same(rail.repeatsX * 128, 960 * rail.ppu)
-    Same(gold:ReviewDetails().glyph.key, "Gameplay/Databars/Glyphs/coins_brass_32")
+    Same(gold:ReviewDetails().glyph.key, "Gameplay/Databars/Refinement/Glyphs/coins_gold_32")
     Same(gold:ReviewDetails().value, "0g 07s 50c")
     view:SetSamples({ money = { status = "ready", data = { copper = 1234567890 } } })
     Same(gold.frame:GetWidth(), dimensions, "larger money values retain the authored width")
@@ -802,14 +827,14 @@ do
     local latency = view:Find("instrument-3"):ReviewDetails()
     assert((latency.value == "Locked" or latency.value == "Restricted") and not latency.truncated)
     assert(gold:ReviewDetails().value:find("123") and not gold:ReviewDetails().truncated)
-    Same(view:Surface(1).repeatsX * 128, 655 * rail.ppu)
+    assert(math.abs(view:Surface(1).repeatsX * 128 - 655 * rail.ppu) < .001)
     local center = view:Find("instrument-5"):ReviewDetails()
     assert(center.dungeon)
-    Same(center.glyph.key, "Gameplay/Databars/Glyphs/dungeon_brass_32")
-    Same(center.trim, "Gameplay/Databars/Frames/raised_rim")
+    Same(center.glyph.key, "Gameplay/Databars/Refinement/Glyphs/dungeon_gold_32")
+    Same(center.trim, nil, "connected center uses only the shared rail")
     view:SetSamples({ zone = { status = "ready", data = { zone = "Durotar" } } })
     Same(view:Find("instrument-5"):ReviewDetails().value, "Durotar")
-    Same(view:Find("instrument-5"):ReviewDetails().glyph.key, "Gameplay/Databars/Glyphs/location_brass_32")
+    Same(view:Find("instrument-5"):ReviewDetails().glyph.key, "Gameplay/Databars/Refinement/Glyphs/location_gold_32")
     local instrument = databars.Config.Normalize({bars={{arrangement="floating",height=36,presentation="instrument",
         instances={{provider="durability",id="instrument-12",width=154}}}}}).bars[1]
     view:SetBar(instrument)
@@ -817,18 +842,18 @@ do
     for _, pair in ipairs({{82,"rest"},{28,"warning"},{8,"critical"},{82,"rest"}}) do
         view:SetSamples({durability={status="ready",data={lowest=pair[1],amount=pair[1],total=100}}})
         local detail = condition:ReviewDetails()
-        Same(detail.trim,"Gameplay/Databars/Frames/floating_rim")
+        Same(detail.trim,"Gameplay/Databars/Refinement/Frames/floating_left_rim")
         Same(detail.state,pair[2])
         Same(detail.marker,pair[1] < 30)
-        Same(detail.cap,6)
-        Same(detail.rightCap,6)
+        Same(detail.cap,26)
+        Same(detail.rightCap,26)
     end
     instrument.style.trimColor = {.4,.5,.6}
     view:SetBar(instrument)
-    Same(condition:ReviewDetails().trim, "Gameplay/Databars/Frames/floating_rim_neutral")
+    Same(condition:ReviewDetails().trim, "Gameplay/Databars/Refinement/Frames/floating_left_rim_neutral")
     instrument.style.trimColor = false
     view:SetBar(instrument)
-    Same(condition:ReviewDetails().trim, "Gameplay/Databars/Frames/floating_rim")
+    Same(condition:ReviewDetails().trim, "Gameplay/Databars/Refinement/Frames/floating_left_rim")
     view:Presence({ mode = "mouse", full = 1, rest = .4 }, {}, true)
     Same(view.frame:GetAlpha(), .4)
     view.frame:Hide()

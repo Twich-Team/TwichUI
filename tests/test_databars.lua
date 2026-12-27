@@ -375,7 +375,11 @@ for _, width in ipairs({ 655, 1280, 1920, 3440 }) do
     local plan = L.Plan(combat, width, L.Height(combat), defaults)
     assert(#plan.shells == 1 and plan.shells[1].w == width and plan.shells[1].x == 0)
     local center = assert(plan.nodes["instrument-5"])
-    assert(center.x + center.w / 2 == width / 2 and center.h > plan.shells[1].h)
+    assert(center.x + center.w / 2 == width / 2 and center.h == plan.shells[1].h)
+    assert(center.housed and center.shoulder and plan.shells[1].kind == "connected")
+    assert(plan.shells[1].centerWidth == center.w and center.w - 2 * center.shoulder >= 77.99)
+    local clock = plan.nodes["instrument-2"]
+    assert(math.abs(clock.y + clock.h - center.h) < .001 and clock.h < center.h)
     local nodes = {}
     for _, node in pairs(plan.nodes) do nodes[#nodes + 1] = node end
     table.sort(nodes, function(a, b) return a.x < b.x end)
@@ -384,6 +388,12 @@ for _, width in ipairs({ 655, 1280, 1920, 3440 }) do
         if index > 1 then assert(node.x + .001 >= nodes[index - 1].x + nodes[index - 1].w) end
     end
     assert(#nodes == 7, "baseline compact layout retains all seven readouts")
+end
+do
+    local plain = D.CombatLens().bars[1]
+    table.remove(plain.instances, 4)
+    local rail = L.Plan(plain, 900, L.Height(plain), defaults)
+    assert(rail.shells[1].kind == "rail" and not rail.shells[1].centerWidth)
 end
 local config = D.Config.Normalize({ bars = { {
     arrangement = "groups", height = 29, style = { font = "bodyRegular", opacity = 85, border = "quiet" },
