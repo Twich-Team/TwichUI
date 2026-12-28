@@ -948,7 +948,7 @@ do
         fps = { amount = 162 }, world_latency = { home = 38, world = 46 },
         local_clock = { hour = 8, minute = 55 }, server_clock = { hour = 9, minute = 55 },
         bags = { amount = 64, total = 80, free = 16 }, xp = { level = 24, amount = 68, total = 100, rested = 12 },
-        watched_reputation = { name = "Argent Dawn", rank = "Friendly", amount = 42, total = 100 },
+        watched_reputation = { name = "Durotar Supply and Logistics", rank = "Honored", amount = 900, total = 12000 },
         zone = { zone = "Durotar" }, item_quantity = { name = "Hearthstone", amount = 1 },
         hearthstone = { name = "Hearthstone", remaining = 0 }, friends = { amount = 0 }, mail = { pending = false },
     }
@@ -962,7 +962,7 @@ do
     c.ToggleAllBags = function() end
     c.ToggleWorldMap = function() end
     c.ToggleFriendsFrame = function() end
-    lab.Live.Capture = function(_, i, name, _, visible, _, _, _, options)
+    lab.Live.Capture = function(_, i, name, _, visible, _, beforeCapture, _, options)
         assert(visible(), "the HUD is visible before its first sample")
         if not name:find("quick-access", 1, true) and not name:find("launcher-popover", 1, true) then
             local ready, reason = options.ready()
@@ -972,6 +972,7 @@ do
         for deliver, sample in pairs(queued) do queued[deliver] = nil; deliver(sample) end
         assert(options.ready(), "the real renderer opens the panel once the live sample arrives: " .. name)
         assert(options.ready(), "the panel stays open across readiness samples: " .. name)
+        if name:find("reputation-tooltip", 1, true) then assert(beforeCapture()) end
         capturedPanels[i] = name
         return true
     end
@@ -994,6 +995,7 @@ do
     Same(#capturedPanels, reviewPanels.GameplayCount("providers"))
     Same(capturedPanels[1], "combat-lens-native-bottom-bags-popover")
     Same(capturedPanels[9], "combat-lens-native-floating-launcher-popover")
+    Same(captureFacts["db.reputation-tooltip.panel.clips"], "0", "report identifies the panel checked for clipping")
     Same(next(queued), nil, "provider capture teardown releases pending samples")
 end
 print("PASSED: Design Studio theme, assets, layouts, control states, expansion pages and reuse")

@@ -222,7 +222,25 @@ function C.ReadoutPanel(ctx, anchor, config)
             row.label:SetText(entry.label or "")
             if kind == "primary" then
                 if entry.coins ~= nil then row.label:SetText(C.CoinText(entry.coins, ctx:Get("typography.controlLabel.size"))) end
-                PlaceText(row.label, row, 0, 0)
+                local wrap = entry.wrap == true and entry.unit == nil
+                row.label:SetWordWrap(wrap)
+                row.label:SetHeight(0)
+                if wrap then
+                    row.label:ClearAllPoints()
+                    row.label:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -gap)
+                    row.label:SetWidth(width)
+                    if row.label.SetNonSpaceWrap then row.label:SetNonSpaceWrap(true) end
+                    if row.label.SetMaxLines then row.label:SetMaxLines(0) end
+                    local textHeight = math.ceil(row.label:GetStringHeight() or 0)
+                    local wrappedHeight = math.max(height, textHeight + 2 * gap)
+                    row.label:SetHeight(textHeight)
+                    row:SetHeight(wrappedHeight)
+                    row.wrappedHeight = textHeight
+                    y = y + wrappedHeight - height
+                else
+                    PlaceText(row.label, row, 0, 0)
+                    row.wrappedHeight = nil
+                end
                 row.unit:SetText(entry.unit or "")
                 row.unit:SetShown(entry.unit ~= nil)
                 row.unit:SetPoint("BOTTOMLEFT", row, "LEFT", C.TextWidth(row.label) + S.sm, -S.sm)
@@ -245,7 +263,9 @@ function C.ReadoutPanel(ctx, anchor, config)
                 ctx:Font(row.value, "gameplayValue", row.tone)
                 local valueWidth = entry.value and math.min(width * .48, math.ceil(C.TextWidth(row.value)) + gap) or 0
                 if kind == "condition" then
-                    valueWidth = math.min(width * .42, S.xxl + S.xxl + S.lg + S.sm)
+                    if not entry.compactProgress then
+                        valueWidth = math.min(width * .42, S.xxl + S.xxl + S.lg + S.sm)
+                    end
                     local trackWidth = math.min(104, width * .34)
                     row.track:SetWidth(trackWidth)
                     row.track:ClearAllPoints(); row.track:SetPoint("RIGHT", -valueWidth - gap, 0)
@@ -260,7 +280,8 @@ function C.ReadoutPanel(ctx, anchor, config)
             end
         end
         if model.primary then
-            Add("primary", { label = model.primary, unit = model.primaryUnit, coins = model.primaryCoins }, typeScale.windowTitle.lineHeight)
+            Add("primary", { label = model.primary, unit = model.primaryUnit, coins = model.primaryCoins,
+                wrap = model.wrapPrimary }, typeScale.windowTitle.lineHeight)
         end
         if model.summary then Add("caption", { label = model.summary }, typeScale.supporting.lineHeight) end
         local hasContent = y > 0
@@ -340,7 +361,15 @@ function C.ReadoutPanel(ctx, anchor, config)
         local clipped = 0
         for _, pool in pairs(rows) do
             for _, row in ipairs(pool) do
-                if row:IsShown() and (row.label and row.label:IsTruncated()
+                local labelClipped
+                if row.label then
+                    if row.wrappedHeight then
+                        labelClipped = row.wrappedHeight > row:GetHeight() or row.label:GetHeight() < row.wrappedHeight
+                    else
+                        labelClipped = row.label:IsTruncated()
+                    end
+                end
+                if row:IsShown() and (labelClipped
                     or row.value and row.value:IsShown() and row.value:IsTruncated()
                     or row.unit and row.unit:IsShown() and C.TextWidth(row.label) + S.sm + C.TextWidth(row.unit) > row:GetWidth()) then
                     clipped = clipped + 1

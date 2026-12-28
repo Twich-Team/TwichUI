@@ -678,15 +678,6 @@ local function Build(w)
             Edit(function(_, target) target.style = {}; target.terminalStyle, target.centerpieceOrientation = nil, nil; return true end)
         end)
     end)
-    LayoutAction("Delete bar", function(owner)
-        Confirm(owner, "Delete this bar?", "This removes the selected bar and its instruments. You can undo it.", function()
-            Edit(function(draft, target)
-                for i, entry in ipairs(draft.bars) do
-                    if entry == target then table.remove(draft.bars, i); return true end
-                end
-            end)
-        end)
-    end)
     local function BarOptions()
         local options = {}
         for _, entry in ipairs(layout and layout.bars or {}) do options[#options + 1] = { value = entry.id, label = entry.name } end
@@ -697,6 +688,30 @@ local function Build(w)
     end, { current = function() return barID end, emptyLabel = "Select a bar" })
     U.Place(barPicker, w, 0, 0, 192)
     local add = U.Button(w, "New bar", 202, 0, 96, AddBar, "secondary", 32)
+    local deleteConfirm, deleteStamp
+    local delete = U.Button(w, "Delete bar", 308, 0, 110, function()
+        if not (CanWrite() and barID) then return end
+        deleteStamp = Snapshot()
+        deleteConfirm:Open()
+    end, "secondary", 32)
+    deleteConfirm = C.Popover(ctx, delete, {
+        title = "Delete selected bar?", text = "Remove this Databar and its instruments. Undo restores the bar.",
+        actionLabel = "Delete", destructive = true,
+        onAction = function()
+            local stamp = deleteStamp
+            deleteStamp = nil
+            if not stamp or stamp.bar ~= barID or not Same(stamp, Snapshot()) then return end
+            Edit(function(draft)
+                for index, entry in ipairs(draft.bars) do
+                    if entry.id == stamp.bar then
+                        table.remove(draft.bars, index)
+                        return true
+                    end
+                end
+            end)
+        end,
+        onCancel = function() deleteStamp = nil end,
+    })
     local unlock = U.Button(w, "Unlock Mode", width - 132, 0, 132, function() R.Unlock.Open() end, "secondary", 32)
     C.Tooltip(ctx, unlock, { title = "Unlock Mode", text = "Place your bars on the game screen." })
     local dockPicker = C.Dropdown(ctx, w, 154, Options({ {"top","Top docked"}, {"bottom","Bottom docked"}, {"floating","Floating"} }),
@@ -751,6 +766,7 @@ local function Build(w)
         barPicker:Refresh()
         barPicker:SetEnabled(#bars > 1)
         add:SetEnabled(CanWrite() and layout ~= nil)
+        delete:SetEnabled(CanWrite() and barID ~= nil)
         unlock:SetEnabled(bar ~= nil and not (InCombatLockdown and InCombatLockdown()))
         local selected = Selected()
         title:SetText(selected and Name(selected) or groupScope and groups[groupScope] .. " group" or bar and bar.name or "No bar selected")

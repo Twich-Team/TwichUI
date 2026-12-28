@@ -224,6 +224,7 @@ end
 local function Progress(label, amount, total, tone)
     local row = Reading(label, ("%d%%"):format(100 * amount / total), tone)
     row.progress = math.min(100, 100 * amount / total)
+    row.compactProgress = true
     return row
 end
 local function XP(_, data)
@@ -236,7 +237,7 @@ local function XP(_, data)
     return model
 end
 local function Reputation(_, data)
-    local model = { title = "Reputation", icon = "reputation", primary = data.name, summary = data.rank }
+    local model = { title = "Reputation", icon = "reputation", primary = data.name, wrapPrimary = true, summary = data.rank }
     if data.total then model.sections = { { Progress("Standing progress", data.amount, data.total, "success"),
         Reading("Current standing", ("%d / %d"):format(data.amount, data.total)) } } end
     return model

@@ -152,6 +152,10 @@ do
     local xp = Readout("xp", { level = 24, amount = 6800, total = 10000, rested = 2000 })
     assert(xp.primary == "Level 24" and xp.sections[1][1].progress == 68)
     assert(xp.sections[1][4].label == "Rested experience" and xp.sections[1][4].value == "2000")
+    local faction = "Durotar Supply and Logistics"
+    local reputation = Readout("watched_reputation", { name = faction, rank = "Honored", amount = 900, total = 12000 })
+    assert(reputation.primary == faction and reputation.wrapPrimary)
+    assert(reputation.sections[1][1].label == "Standing progress" and reputation.sections[1][1].compactProgress)
     assert(D.Attention({ provider = "bags", attention = { critical = 2, warning = 6 } }, { free = 2 }) == "critical")
 end
 do
