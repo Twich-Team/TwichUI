@@ -138,7 +138,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
         end
         local alertWidth = showAlert and alert:GetWidth() + style.spacing or 0
         if showAlert then alert:SetPoint("RIGHT", frame, "RIGHT", -right - (style.alignment == "CENTER" and shift or 0), y) end
-        local labelInset = showProgress and style.alignment == "CENTER" and (offset - inset) / 2 or 0
+        local labelInset = showProgress and not D.InstrumentTrackWidth(cell.instance) and style.alignment == "CENTER"
+            and (offset - inset) / 2 or 0
         value:SetPoint("LEFT", frame, "LEFT", offset - labelInset, y)
         value:SetWidth(math.max(1, frame:GetWidth() - offset - right - alertWidth))
         if showProgress then

@@ -331,10 +331,12 @@ function Review.Build(ctx, parent)
         for i, tab in ipairs(tabs) do buttons[i]:SetSelected(mode == tab[2]) end
         return stage
     end
+    local tabWidths, tabX = { 62, 74, 102, 104, 76, 66, 104 }, 0
     for i, tab in ipairs(tabs) do
-        local mode = tab[2]
-        local button = C.Button(ctx, parent, tab[1], 86, "nav", function() Use(mode) end)
-        button:SetPoint("TOPLEFT", (i-1)*92, -34)
+        local mode, width = tab[2], tabWidths[i]
+        local button = C.Button(ctx, parent, tab[1], width, "nav", function() Use(mode) end)
+        button:SetPoint("TOPLEFT", tabX, -34)
+        tabX = tabX + width + 6
         buttons[i] = button
     end
     parent:HookScript("OnSizeChanged", function(_, width) stage:SetWidth(width); Layout() end)
