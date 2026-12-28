@@ -105,6 +105,11 @@ assert(not next(listeners) and not next(events) and not next(timers), "no contro
 
 local fallback = D.Adaptive.Preview(instance, "fallback")
 assert(fallback.data.title == "Home" and fallback.data.action == "details")
+local fixed = { provider = "adaptive_centerpiece", adaptiveMode = "fallback", adaptiveFallback = "text", text = "Home" }
+local stopFixed, first = D.Subscribe(fixed, function() error("static fallback does not need a new sample") end)
+assert(first and first.data.title == "Home" and not next(events) and not next(timers),
+    "a first static reading is returned even when no asynchronous input will follow")
+stopFixed()
 for _, mode in ipairs({ "world", "city", "dungeon", "raid", "encounter", "activity", "fallback" }) do
     local sample = D.Adaptive.Preview(instance, mode)
     local style = { font = "body", fontSize = 13, padding = 0, spacing = 2, iconSize = 16, opacity = 1 }

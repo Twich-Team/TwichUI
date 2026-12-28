@@ -120,12 +120,15 @@ local function Watch(instance, deliver)
     local context = R.Experience.Context
     local owner, state, mode = {}, {}, nil
     local stops, samples, run, stopRun = {}, {}, nil, nil
-    local updating, last
+    local updating, last, current, subscribing = nil, nil, nil, true
     local function Publish()
         if updating or not mode then return end
         local model = A.Presentation(instance, mode, state, samples, run)
         local identity = table.concat({ model.context, model.text, model.note or "" }, "\n")
-        if last ~= identity then last = identity; deliver({ status = "ready", data = model }) end
+        if last ~= identity then
+            last, current = identity, { status = "ready", data = model }
+            if not subscribing then deliver(current) end
+        end
     end
     local function Use(key, source)
         if stops[key] then return end
@@ -155,12 +158,14 @@ local function Watch(instance, deliver)
         updating = nil
         Publish()
     end
-    context.Listen(owner, Changed)
+    local observeContext = instance.adaptiveMode ~= "fallback"
+    if observeContext then context.Listen(owner, Changed) else Changed({}) end
+    subscribing = nil
     return function()
-        context.Forget(owner)
+        if observeContext then context.Forget(owner) end
         for _, stop in pairs(stops) do stop() end
         if stopRun then stopRun() end
-    end
+    end, current
 end
 
 function A.Preview(instance, mode)
