@@ -43,13 +43,17 @@ The previous v1.1 run was recovered this way after the owner flushed the report.
 
 ### Forged Instruments review
 
-Deploy the Forever development build with `python3 tools/deploy_dev.py --forever`. Start `/tuilab design capture databars` out of combat. The first six poses cover the three Material Lab specimens, compact values, ribbon endpoints, gold glyph sizes, font comparison and interaction states. The last captures the gameplay HUD with other addons left in place. After the seven captures, click **Reload UI** or run `/reload` to save the report.
+Deploy the Forever development build with `python3 tools/deploy_dev.py --forever`. Start `/tuilab design capture databars` out of combat. The six Material Lab poses cover compact values, ribbon endpoints, glyphs, fonts and interaction states. Five gameplay poses show top-docked, bottom-docked and floating Combat Lens with two instruments in its centerpiece, plus a Bags tooltip and a latency menu using live readings. The capture restores the live HUD and preserves saved positions. After the captures, click **Reload UI** or run `/reload` to save the report.
 
 ```sh
 python3 tools/watch_spellcraft_review.py --mode databars
 ```
 
-The watcher matches the saved report against the deployed core TOC's `X-Build` stamp. It stages complete native captures under `databars` in the configured Windows review root and updates `databars/latest.json`. Each completed run stays in its own directory, including separate 1080p and ultrawide passes. Leave the watcher running through reload, and give it time to export the first pass before starting the second. Use `--once` to check once, or Ctrl+C to stop a foreground watcher.
+The watcher matches the saved report against the deployed core TOC's `X-Build` stamp. It stages complete native captures under `databars` and updates `databars/latest.json`. On macOS the default review root is `~/TwichUI Evidence`. Windows uses the configured review root. Each completed run stays in its own directory, including separate 1080p and ultrawide passes. Keep the watcher running through reload and let the first pass export before starting the second. Use `--once` to check once, or Ctrl+C to stop a foreground watcher.
+
+For the Instrument Designer, close Settings and run `/tuilab migration capture databardesigner` outside combat. The scratch layout poses cover the whole bar at Fit, the focused inspector, a prospective Center drop, group overrides, presets, and the item and currency selectors. The same watcher exports those seven screenshots under `databardesigner` after the reload.
+
+For physical interaction evidence, use the live HUD and the Designer before or after the staged capture. Hover Bags, left-click to open inventory, right-click for its instrument menu, then use the menu action. Drag another readout into the Combat Lens centerpiece and use Undo and Redo. Change one Center group style and one instrument override, then reload to confirm those settings persisted. Verify a visibility rule by entering and leaving its context. Verify the Hearthstone action separately with an ordinary carried Hearthstone, assigning it to a mouse button in the inspector. Record the resolution, capture type and any restricted or unavailable actions.
 
 ### Spellcraft effects and gameplay review
 

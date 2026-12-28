@@ -21,3 +21,46 @@ function D.CombatLens()
         } },
     })
 end
+
+local curated = {
+    { id = "combat", name = "Combat Lens", layout = D.CombatLens },
+    { id = "utility", name = "Compact Utility", bar = {
+        width = 570, height = 30, spacing = 6, arrangement = "floating", presentation = "instrument",
+        instances = { { provider = "bags" }, { provider = "durability" }, { provider = "money", format = "compact" },
+            { provider = "micro_menu", display = "icon" } },
+    } },
+    { id = "minimal", name = "Minimal Datatexts", bar = {
+        width = 560, height = 24, spacing = 10, arrangement = "floating", presentation = "bare",
+        instances = { { provider = "local_clock", display = "text" }, { provider = "fps", display = "text" },
+            { provider = "world_latency", display = "text" }, { provider = "zone", display = "text" } },
+    } },
+    { id = "progression", name = "Progression Ribbons", bar = {
+        width = 540, height = 46, spacing = 10, arrangement = "floating", presentation = "ribbon",
+        instances = { { provider = "xp", group = "left" }, { provider = "watched_reputation", group = "right" } },
+    } },
+}
+D.Presets = curated
+
+function D.PresetBar(entry)
+    if entry.layout then return entry.layout().bars[1] end
+    return D.Config.Normalize({ bars = { entry.bar } }).bars[1]
+end
+
+function D.Config.CopyBar(layout, source, replace)
+    local bar = D.Config.Normalize({ bars = { source } }).bars[1]
+    if not bar then return end
+    bar.id = replace or D.Config.NextID(layout, "bar")
+    local owned = {}
+    if replace and source.id == replace then
+        for _, current in ipairs(layout.bars) do
+            if current.id == replace then
+                for _, instance in ipairs(current.instances) do owned[instance.id] = instance.provider end
+                break
+            end
+        end
+    end
+    for _, instance in ipairs(bar.instances) do
+        if owned[instance.id] ~= instance.provider then instance.id = D.Config.NextID(layout, "instrument") end
+    end
+    return bar
+end

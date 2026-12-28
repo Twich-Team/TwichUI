@@ -145,11 +145,18 @@ do
     Same(db.chars["Rich - OtherRealm"].realm, "OtherRealm")
     local list = c3.L.Characters()
     Same(#list, 3, "every character with a record")
+    Same(list[1].lastBalance, 9000010, "last observed balance is available after switching characters")
+    c3.Set(15)
+    local earned, spent = c3.L.Session()
+    Same(earned, 20, "session earned uses the journal balance delta")
+    Same(spent, 10, "session spending uses the journal balance delta")
     -- the same client changing character mid-session: the old balance is not the new character's baseline
     local c = Client({ name = "Rich", money = 1000 })
     c.Set(2000)
     c.UnitName = function() return "Mallory" end
     c.Set(3000)
+    earned, spent = c.L.Session()
+    Same(earned, 0); Same(spent, 0)
     Same(#c.TwichUILedgerDB.chars["Mallory - Forever"].entries, 0, "first reading of another character is a baseline")
     Same(#c.TwichUILedgerDB.chars["Rich - Forever"].entries, 1)
 end

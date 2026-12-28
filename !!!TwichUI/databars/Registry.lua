@@ -46,8 +46,8 @@ function D.Selection(provider, settings)
 end
 
 function D.SourceKey(provider, instance)
-    local selection = D.Selection(provider, instance)
-    if not provider.source or (provider.selector and not selection) then return end
+    local selection = D.Selection(provider, instance) or provider.defaultSelection
+    if not provider.source or (provider.selector and not provider.optionalSelection and not selection) then return end
     if selection then return provider.source .. ":" .. selection, selection end
     return provider.source
 end
@@ -56,9 +56,15 @@ end
 function D.Present(instance, snapshot)
     local provider = D.providers[instance.provider]
     if not provider then return "Unavailable", "unavailable" end
-    if not provider.source then return provider.format and provider.format(instance), "ready" end
+    if not provider.source then
+        local value, status
+        if provider.format then value, status = provider.format(instance) end
+        return value, status or "ready"
+    end
     if not snapshot then
-        if provider.selector and not D.Selection(provider, instance) then return "Choose " .. provider.label, "empty" end
+        if provider.selector and not provider.optionalSelection and not D.Selection(provider, instance) then
+            return "Choose " .. provider.label, "empty"
+        end
         return "Loading", "loading"
     end
     if snapshot.status == "ready" then

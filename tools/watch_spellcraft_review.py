@@ -43,33 +43,36 @@ def export_available(wow, output, mode="spellcraft"):
         return None
     _, report = latest
     facts = pack.review.report_facts(report)
-    if facts.get("capture.mode") != [mode]:
+    capture_mode = mode
+    if mode == "databars" and facts.get("capture.selection") == ["databardesigner"]:
+        capture_mode = "databardesigner"
+    if facts.get("capture.mode") != [capture_mode]:
         return None
 
     toc, field = BUILD_STAMPS[mode]
-    revision = re.search(rf"^## {field}:[ \t]*([a-fA-F0-9]{{7,64}})[ \t]*$",
+    revision = re.search(rf"^## {field}:[ \t]*({pack.BUILD_REVISION})[ \t]*$",
                          (wow / toc).read_text(encoding="utf-8-sig"), re.MULTILINE)
     if not revision:
         raise ValueError(f"The installed {toc.name} has no valid {field} development revision.")
     deployed = revision[1].lower()
     recorded = facts.get("source.revision", [])
-    if len(recorded) != 1 or not recorded[0].lower().startswith(deployed):
+    if len(recorded) != 1 or not pack.matches_revision(recorded[0], deployed):
         return None
-    if exported(output, recorded[0].lower(), pack.report_id(report), mode):
+    if exported(output, recorded[0].lower(), pack.report_id(report), capture_mode):
         return None
-    return pack.export_directory(wow, output, mode=mode, revision=deployed)
+    return pack.export_directory(wow, output, mode=capture_mode, revision=deployed)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wow", type=Path, default=pack.DEFAULT_WOW, help="local Forever installation")
-    parser.add_argument("--output-dir", help="Windows review root, or use the exporter's existing config")
+    parser.add_argument("--output-dir", help="review root, or use the exporter's default")
     parser.add_argument("--mode", choices=BUILD_STAMPS, default="spellcraft", help="capture series to watch (default: spellcraft)")
     parser.add_argument("--once", action="store_true", help="check for a pending export once and exit")
     args = parser.parse_args()
     label = LABELS[args.mode]
     try:
-        output, windows = pack.windows_root(args.output_dir)
+        output, windows = pack.review_root(args.output_dir)
         wow, output = pack.review_paths(args.wow, output)
     except (OSError, ValueError) as error:
         print(f"{label} watcher: {error}", file=sys.stderr)
@@ -77,7 +80,8 @@ def main():
 
     if not args.once:
         series = pack.review_series(args.mode, "design-studio")
-        print(f"Watching saved {label} captures. Exports go to {windows}\\{series}. Press Ctrl+C to stop.", flush=True)
+        target = f"{windows}\\{series}" if windows else output / series
+        print(f"Watching saved {label} captures. Exports go to {target}. Press Ctrl+C to stop.", flush=True)
     last_error = None
     try:
         while True:

@@ -41,10 +41,13 @@ D.RegisterSource("watched_reputation", {
     world = true, provenance = "C_Reputation.GetWatchedFactionData",
     events = { UPDATE_FACTION = true },
     available = function() return C_Reputation and Has(C_Reputation.GetWatchedFactionData) end,
-    read = function()
-        local watched = C_Reputation.GetWatchedFactionData()
+    read = function(selection)
+        if selection and not Has(C_Reputation.GetFactionDataByID) then return "unavailable", nil, "missing-api" end
+        local watched
+        if selection then watched = C_Reputation.GetFactionDataByID(selection)
+        else watched = C_Reputation.GetWatchedFactionData() end
         if not Readable(watched) then return "restricted", nil, "watched-faction" end
-        if watched == nil then return "empty", nil, "no-watched-faction" end
+        if watched == nil then return selection and "unavailable" or "empty", nil, "no-watched-faction" end
         if not D.PlainTable(watched) then return "restricted", nil, "watched-faction" end
         local id = watched.factionID
         if not Readable(id) then return "restricted", nil, "faction-id" end
@@ -80,7 +83,7 @@ D.RegisterSource("watched_reputation", {
 })
 
 D.RegisterProvider("watched_reputation", {
-    source = "watched_reputation", label = "Watched reputation", category = "Progression",
+    source = "watched_reputation", selector = "factionID", optionalSelection = true, label = "Reputation", category = "Progression",
     format = function(instance, data)
         if data.capped then return data.name .. "  ·  " .. (data.rank or "Max rank") end
         local percent = ("%d%%"):format(math.floor(100 * data.amount / data.total))

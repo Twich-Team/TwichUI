@@ -65,6 +65,7 @@ Source("currency", {
 Provider("currency", {
     source = "currency", selector = "currencyID", label = "Currency", category = "Resources",
     format = function(instance, data)
+        if instance.format == "cap" and data.cap and data.capAmount then return ("%d / %d"):format(data.capAmount, data.cap) end
         if instance.format == "compact" then return tostring(data.amount) end
         return ("%s: %d"):format(data.name, data.amount)
     end,
@@ -109,7 +110,10 @@ Source("item_quantity", {
 
 Provider("item_quantity", {
     source = "item_quantity", selector = "itemID", label = "Item", category = "Resources",
-    format = D.providers.currency.format,
+    format = function(instance, data)
+        if instance.format == "compact" then return tostring(data.amount) end
+        return ("%s: %d"):format(data.name, data.amount)
+    end,
 })
 
 Source("bags", {
@@ -140,6 +144,7 @@ Source("bags", {
 Provider("bags", {
     source = "bags", label = "Bags", category = "Resources",
     format = function(instance, data)
+        if instance.format == "total" then return ("%d slots"):format(data.total) end
         if instance.format == "free" then return ("%d free / %d"):format(data.free, data.total) end
         if instance.format == "compact" then return ("%d/%d"):format(data.amount, data.total) end
         return ("%d / %d"):format(data.amount, data.total)
@@ -208,8 +213,10 @@ Source("latency", {
     end,
 })
 
-local function Latency(field)
-    return function(_, data)
+local function Latency(defaultField)
+    return function(instance, data)
+        if instance.format == "both" and data.home and data.world then return ("%d / %d ms"):format(data.home, data.world) end
+        local field = (instance.format == "home" or instance.format == "world") and instance.format or defaultField
         if data[field] then return ("%d ms"):format(data[field]), "ready" end
         if data[field .. "Restricted"] then return "Restricted", "restricted" end
         return "Unavailable", "unavailable"
@@ -308,3 +315,129 @@ Provider("custom_text", { label = "Custom text", category = "Utilities",
     format = function(instance) return instance.text end })
 Provider("separator", { label = "Separator", category = "Utilities" })
 Provider("spacer", { label = "Spacer", category = "Utilities" })
+
+Source("hearthstone", {
+    world = true, provenance = "C_Item.GetItemCooldown",
+    events = { BAG_UPDATE_COOLDOWN = true, BAG_UPDATE_DELAYED = true, HEARTHSTONE_BOUND = true, ITEM_DATA_LOAD_RESULT = ItemLoaded },
+    available = function() return Method(C_Item, "GetItemCooldown") and Method(C_Item, "GetItemCount")
+        and Method(C_Item, "GetItemNameByID") and Method(C_Item, "GetItemIconByID") end,
+    read = function(id, state)
+        local count = C_Item.GetItemCount(id, false, false, false, false)
+        if not Count(count) then return Invalid(count) end
+        if count == 0 then return "empty", nil, "travel-item-absent" end
+        local name = C_Item.GetItemNameByID(id)
+        if not Readable(name) then return Invalid(name) end
+        if not Text(name) then
+            if state.loaded == false then return "unavailable", nil, "item-data" end
+            if not state.requested and Method(C_Item, "RequestLoadItemDataByID") then
+                state.requested = true
+                C_Item.RequestLoadItemDataByID(id)
+                return "loading", nil, "item-data"
+            end
+            return state.requested and state.loaded == nil and "loading" or "unavailable", nil, "item-data"
+        end
+        local start, duration, enabled = C_Item.GetItemCooldown(id)
+        if not Number(start) then return Invalid(start) end
+        if not Number(duration) then return Invalid(duration) end
+        if not Readable(enabled) then return Invalid(enabled) end
+        if enabled ~= true and enabled ~= 1 then return "unavailable", nil, "item-cooldown" end
+        local remaining = math.max(0, math.ceil(start + duration - GetTime()))
+        local bind = id == 6948 and GetBindLocation and Text(GetBindLocation()) or nil
+        return "ready", { remaining = remaining, name = name, destination = bind,
+            icon = Whole(C_Item.GetItemIconByID(id), 1, MAX_INTEGER) }, nil, remaining > 0 and 1 or nil
+    end,
+})
+Provider("hearthstone", { source = "hearthstone", selector = "itemID", optionalSelection = true, defaultSelection = 6948,
+    label = "Hearthstone", category = "Utilities", format = function(_, data)
+        return data.remaining == 0 and "Ready" or ("%d:%02d"):format(math.floor(data.remaining / 60), data.remaining % 60)
+    end })
+
+Source("friends", {
+    world = true, provenance = "C_FriendList", events = { FRIENDLIST_UPDATE = true },
+    available = function() return Method(C_FriendList, "GetNumOnlineFriends") end,
+    read = function()
+        local amount = C_FriendList.GetNumOnlineFriends()
+        if not Count(amount) then return Invalid(amount) end
+        local list = {}
+        if Method(C_FriendList, "GetNumFriends") and Method(C_FriendList, "GetFriendInfoByIndex") then
+            for i = 1, Count(C_FriendList.GetNumFriends()) or 0 do
+                local friend = C_FriendList.GetFriendInfoByIndex(i)
+                if D.PlainTable(friend) and Readable(friend.connected) and friend.connected and Text(friend.name) then
+                    local status = Readable(friend.dnd) and friend.dnd and "Do not disturb"
+                        or Readable(friend.afk) and friend.afk and "Away" or nil
+                    list[#list + 1] = { name = friend.name, area = Text(friend.area), status = status }
+                    if #list == 8 then break end
+                end
+            end
+        end
+        return "ready", { amount = amount, members = list }
+    end,
+})
+
+Source("guild", {
+    world = true, provenance = "C_Club", events = { GUILD_ROSTER_UPDATE = true, PLAYER_GUILD_UPDATE = true,
+        CLUB_MEMBER_PRESENCE_UPDATED = true, CLUB_MEMBER_ADDED = true, CLUB_MEMBER_REMOVED = true },
+    available = function() return Method(C_Club, "GetGuildClubId") and Method(C_Club, "GetClubMembers")
+        and Method(C_Club, "GetMemberInfo") and Enum and Enum.ClubMemberPresence and type(IsInGuild) == "function" end,
+    read = function()
+        local member = IsInGuild()
+        if not Readable(member) then return Invalid(member) end
+        if member == false then return "empty", nil, "no-guild" end
+        local club = C_Club.GetGuildClubId()
+        if not Whole(club, 1, MAX_INTEGER) then
+            if not Readable(club) then return Invalid(club) end
+            return "loading", nil, "guild-roster"
+        end
+        local roster = C_Club.GetClubMembers(club)
+        if not D.PlainTable(roster) then return Invalid(roster) end
+        if #roster == 0 then return "loading", nil, "guild-roster" end
+        local presence, online, list = Enum.ClubMemberPresence, 0, {}
+        for _, id in ipairs(roster) do
+            if not Whole(id, 1, MAX_INTEGER) then return Invalid(id) end
+            local info = C_Club.GetMemberInfo(club, id)
+            if not D.PlainTable(info) then
+                if not Readable(info) then return Invalid(info) end
+                return "loading", nil, "guild-roster"
+            end
+            local status = info.presence
+            if not Count(status) then return Invalid(status) end
+            if status == presence.Unknown then return "loading", nil, "guild-roster" end
+            if status == presence.Online or status == presence.OnlineMobile
+                or status == presence.Away or status == presence.Busy then
+                online = online + 1
+                if #list < 8 and Text(info.name) then list[#list + 1] = { name = info.name } end
+            end
+        end
+        return "ready", { amount = online, members = list }
+    end,
+})
+
+local function Online(_, data) return ("%d online"):format(data.amount) end
+Provider("friends", { source = "friends", label = "Friends", category = "Social", format = Online })
+Provider("guild", { source = "guild", label = "Guild", category = "Social", format = Online })
+
+Source("mail", {
+    world = true, provenance = "HasNewMail", events = { UPDATE_PENDING_MAIL = true, MAIL_INBOX_UPDATE = true },
+    available = function() return type(HasNewMail) == "function" end,
+    read = function()
+        local pending = HasNewMail()
+        if not Readable(pending) then return Invalid(pending) end
+        local senders = {}
+        if pending and type(GetLatestThreeSenders) == "function" then
+            local latest = { GetLatestThreeSenders() }
+            for i = 1, 3 do
+                local name = latest[i]
+                if Text(name) then senders[#senders + 1] = name end
+            end
+        end
+        return "ready", { pending = pending == true or pending == 1, senders = senders }
+    end,
+})
+Provider("mail", { source = "mail", label = "Mail", category = "Social",
+    format = function(_, data) return data.pending and "New mail" or "No new mail" end })
+Provider("micro_menu", { label = "Micro menu", category = "Utilities", format = function() return "Menu" end })
+Provider("module_launcher", { label = "Module launcher", category = "Utilities", format = function(instance)
+    local link = D.Launchers and D.Launchers[instance.destination or "settings"]
+    return link and link.name or "TwichUI"
+end })
+Provider("dungeon", { label = "Dungeon Tracker", category = "Progression", format = function() return "No active run", "empty" end })

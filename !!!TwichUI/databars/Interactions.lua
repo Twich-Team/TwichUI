@@ -1,0 +1,251 @@
+-- Providers declare presentation and capabilities here. Only the shared renderer
+-- owns click handlers and floating surfaces.
+local R = TwichUI
+local D = R.Databars
+local actions = {}
+local function Action(id, label, available, run)
+    actions[id] = { id = id, label = label, available = available, run = run }
+end
+local function Native(id, label, method, argument)
+    Action(id, label, function() return type(_G[method]) == "function" end, function() _G[method](argument) end)
+end
+local function Settings(id, label, page)
+    Action(id, label, function() return type(R.OpenSettings) == "function" end, function() R:OpenSettings(page) end)
+end
+Settings("gold", "Open Gold Ledger", "goldLedger")
+Settings("settings", "Open TwichUI Settings")
+Settings("designer", "Open Instrument Designer", "databarDesigner")
+Native("bags", "Open bags", "ToggleAllBags")
+Native("equipment", "Open equipment", "ToggleCharacter", "PaperDollFrame")
+Native("reputation", "Open reputation", "ToggleCharacter", "ReputationFrame")
+Native("currency", "Open currencies", "ToggleCharacter", "TokenFrame")
+Native("calendar", "Open calendar", "ToggleCalendar")
+Native("map", "Open map", "ToggleWorldMap")
+Native("friends", "Open friends", "ToggleFriendsFrame")
+Native("guild", "Open guild", "ToggleGuildFrame")
+Action("performance", "Open Observatory", function() return type(R.OpenPerformance) == "function" end,
+    function() R.OpenPerformance() end)
+local function AdventureAvailable()
+    return R.Adventure and type(R.Adventure.Open) == "function" and R.Adventure.Enabled()
+end
+Action("adventure", "Open Adventure Center", AdventureAvailable,
+    function() R.Adventure.Open() end)
+Action("progression", "Open progression", AdventureAvailable,
+    function() R.Adventure.Open("progression") end)
+Action("workshop", "Open Workshop", function() return R.WorkshopLauncher and type(R.WorkshopLauncher.Open) == "function"
+        and R.WorkshopLauncher.Enabled() end,
+    function() R.WorkshopLauncher.Open() end)
+Action("details", "Show details", function() return true end, function(cell) cell:ShowDetails(false) end)
+Action("hearth", "Use Hearthstone", function(cell)
+    local sample = cell.sample
+    return RegisterStateDriver and UnregisterStateDriver and (not cell.instance.itemID or cell.instance.itemID == 6948)
+        and sample and sample.status == "ready" and sample.data.remaining == 0
+end)
+actions.hearth.secure = true
+Action("copy", "Copy coordinates", function(cell)
+    return cell.sample and cell.sample.status == "ready"
+end, function(cell) cell:ShowDetails(true) end)
+Action("item", "Show item information", function(cell)
+    return cell.sample and cell.sample.status == "ready" and type(cell.instance.itemID) == "number"
+        and GameTooltip and type(GameTooltip.SetItemByID) == "function"
+end, function(cell)
+    GameTooltip:SetOwner(cell.frame, "ANCHOR_NONE")
+    GameTooltip:SetItemByID(cell.instance.itemID)
+    R.DesignComponents.PlaceFloating(GameTooltip, cell.frame, nil, 6)
+    GameTooltip:Show()
+end)
+D.Launchers = {
+    settings = { name = "Settings" }, designer = { name = "Instrument Designer" },
+    gold = { name = "Gold Ledger" }, performance = { name = "Observatory" },
+    adventure = { name = "Adventure Center" }, workshop = { name = "Workshop" },
+}
+for id, launcher in pairs(D.Launchers) do launcher.actions = { id } end
+
+local function Money(copper) return D.providers.money.format({}, { copper = copper }) end
+local function Gold(_, data, review)
+    local lines = { "Balance  " .. Money(data.copper) }
+    local ledger = not review and R.Ledger
+    local earned, spent
+    if ledger and ledger.Session then earned, spent = ledger.Session() end
+    if review then earned, spent = 180000, 56000 end
+    if earned then
+        lines[#lines + 1] = "Session earned  " .. Money(earned)
+        lines[#lines + 1] = "Session spent  " .. Money(spent)
+    end
+    if ledger and ledger.Characters then
+        local current = ledger.CharKey()
+        local count = 0
+        for _, character in ipairs(ledger.Characters()) do
+            if character.key ~= current and character.lastBalance then
+                if count == 0 then lines[#lines + 1] = "Last seen balances" end
+                lines[#lines + 1] = character.name .. "  " .. Money(character.lastBalance)
+                count = count + 1
+                if count == 5 then break end
+            end
+        end
+    end
+    return table.concat(lines, "\n")
+end
+local function Bags(_, data)
+    local lines = { ("%d used · %d free · %d total"):format(data.amount, data.free, data.total) }
+    for _, bag in ipairs(data.bags or {}) do
+        local name = bag.bag == 0 and "Backpack"
+            or Enum and Enum.BagIndex and bag.bag == Enum.BagIndex.ReagentBag and "Reagent bag"
+            or ("Bag %d"):format(bag.bag)
+        lines[#lines + 1] = ("%s  %d / %d used"):format(name, bag.total - bag.free, bag.total)
+    end
+    return table.concat(lines, "\n")
+end
+local slots = { [1] = "HEADSLOT", [3] = "SHOULDERSLOT", [5] = "CHESTSLOT", [6] = "WAISTSLOT",
+    [7] = "LEGSSLOT", [8] = "FEETSLOT", [9] = "WRISTSLOT", [10] = "HANDSSLOT",
+    [16] = "MAINHANDSLOT", [17] = "SECONDARYHANDSLOT" }
+local function Durability(_, data)
+    local lines = { ("Lowest %d%% · Weighted %d%%"):format(data.lowest, 100 * data.amount / data.total) }
+    for _, slot in ipairs(data.slots or {}) do
+        local label = slots[slot.slot] and _G[slots[slot.slot]] or ("Slot %d"):format(slot.slot)
+        lines[#lines + 1] = ("%s  %d%%"):format(label, slot.percent)
+    end
+    return table.concat(lines, "\n")
+end
+local function BothClocks(cell)
+    local format = cell.instance.format
+    local localTime = D.Present({ provider = "local_clock", format = format }, cell:DetailSample("local_clock"))
+    local server = D.Present({ provider = "server_clock", format = format }, cell:DetailSample("server_clock"))
+    return "Local  " .. localTime .. "\nServer  " .. server
+end
+local function Network(_, data)
+    local sample = { status = "ready", data = data }
+    local home = D.Present({ provider = "home_latency" }, sample)
+    local world = D.Present({ provider = "world_latency" }, sample)
+    return "Home  " .. home .. "\nWorld  " .. world
+end
+local function Location(cell, data)
+    local sample = cell:DetailSample("coordinates")
+    local text = data.zone
+    if data.subzone and data.subzone ~= data.zone then text = text .. "\n" .. data.subzone end
+    if sample and sample.status == "ready" then text = text .. "\n" .. D.Present({ provider = "coordinates" }, sample) end
+    return text
+end
+local function Members(_, data)
+    local lines = { ("%d online"):format(data.amount) }
+    for _, member in ipairs(data.members or {}) do
+        local extra = member.status or member.area
+        lines[#lines + 1] = member.name .. (extra and " · " .. extra or "")
+    end
+    if data.members and data.amount > #data.members and #data.members > 0 then
+        lines[#lines + 1] = ("%d more online"):format(data.amount - #data.members)
+    end
+    return table.concat(lines, "\n")
+end
+local function Define(id, list, details, formats, hoverSource, primary)
+    local spec = D.providers[id]
+    spec.interaction = { actions = list, primary = primary, details = details, hoverSource = hoverSource, formats = formats }
+end
+local clocks = { {"12h", "12 hour"}, {"24h", "24 hour"} }
+local latencies = { {"home", "Home"}, {"world", "World"}, {"both", "Home and world"} }
+Define("money", { "gold" }, Gold, { {"compact", "Gold and silver"}, {"whole_gold", "Whole gold"}, {"full", "All denominations"} })
+Define("bags", { "bags" }, Bags, { {"free", "Free slots"}, {"total", "Total slots"}, {"compact", "Occupied / total"} })
+Define("durability", { "equipment" }, Durability, { {"lowest", "Lowest equipped"}, {"weighted", "Weighted overall"} })
+Define("local_clock", { "calendar", "designer" }, BothClocks, clocks, "server_clock")
+Define("server_clock", { "calendar", "designer" }, BothClocks, clocks, "local_clock")
+Define("fps", { "performance", "details" }, function(_, data) return ("Frame rate  %.0f fps"):format(data.amount) end)
+Define("home_latency", { "details", "performance" }, Network, latencies)
+Define("world_latency", { "details", "performance" }, Network, latencies)
+Define("zone", { "map" }, Location, nil, "coordinates")
+Define("subzone", { "map" }, Location, nil, "coordinates")
+Define("coordinates", { "copy", "map" }, nil)
+Define("xp", { "progression", "details" }, function(cell, data)
+    if data.capped then return cell.fullValue end
+    local text = ("%d / %d XP\n%d XP to next level"):format(data.amount, data.total, data.total - data.amount)
+    return data.rested and text .. ("\n%d rested XP"):format(data.rested) or text
+end, { {"full", "Level and progress"}, {"compact", "Progress only"} })
+Define("watched_reputation", { "reputation", "details" }, function(_, data)
+    local text = data.name .. (data.rank and "\n" .. data.rank or "")
+    return data.total and text .. ("\n%d / %d · %d to next rank"):format(data.amount, data.total, data.total - data.amount) or text
+end, { {"full", "Faction and standing"}, {"compact", "Faction and progress"} })
+Define("currency", { "currency", "details" }, function(_, data)
+    local text = ("%s  %d"):format(data.name, data.amount)
+    return data.cap and text .. ("\nCap  %s / %d"):format(data.capAmount or "Unavailable", data.cap) or text
+end, { {"full", "Name and amount"}, {"compact", "Amount only"}, {"cap", "Cap progress"} })
+Define("item_quantity", { "item", "bags" }, function(_, data) return ("%s\n%d carried"):format(data.name, data.amount) end,
+    { {"full", "Name and quantity"}, {"compact", "Quantity only"} })
+Define("hearthstone", { "hearth", "details", "bags" }, function(cell, data)
+    return data.name .. (data.destination and "\n" .. data.destination or "") .. "\n" .. cell.fullValue
+end, nil, nil, "details")
+Define("friends", { "friends", "details" }, Members, nil, nil, "menu")
+Define("guild", { "guild", "details" }, Members, nil, nil, "menu")
+Define("mail", { "details" }, function(cell, data)
+    local senders = data.senders or {}
+    return #senders > 0 and cell.fullValue .. "\n" .. table.concat(senders, "\n") or cell.fullValue
+end)
+Define("micro_menu", { "equipment", "bags", "map", "friends", "guild", "calendar", "settings" }, nil, nil, nil, "menu")
+Define("module_launcher", {}, nil, nil, nil, "destination")
+Define("dungeon", { "adventure", "details" }, nil,
+    { {"full", "Run, progress and time"}, {"name", "Run name"}, {"progress", "Progress"}, {"time", "Time"} })
+
+function D.InteractionSpec(instance)
+    if instance.dungeon and instance.provider == "zone" then return D.providers.dungeon.interaction end
+    local provider = D.providers[instance.provider]
+    return provider and provider.interaction
+end
+
+function D.Actions(instance)
+    local spec = D.InteractionSpec(instance)
+    if not spec then return end
+    if spec.primary == "destination" then return (D.Launchers[instance.destination] or D.Launchers.settings).actions end
+    if instance.provider == "hearthstone" and instance.itemID and instance.itemID ~= 6948 then return D.TravelReadoutActions end
+    return spec.actions
+end
+D.TravelReadoutActions = { "details", "bags" }
+
+function D.ActionInfo(id) return actions[id] end
+
+function D.ResolveClick(instance, button)
+    local spec = D.InteractionSpec(instance)
+    if not spec then return end
+    local list = D.Actions(instance)
+    return (button == "RightButton" and instance.rightClick or button ~= "RightButton" and instance.leftClick)
+        or (button == "RightButton" and "menu") or (spec.primary == "destination" and list[1])
+        or spec.primary or list[1]
+end
+
+function D.CheckedAction(instance, id)
+    if id == "default" or id == "none" or id == "menu" then return id end
+    for _, allowed in ipairs(D.Actions(instance) or {}) do if id == allowed then return id end end
+end
+
+function D.Details(cell, review)
+    local sample = cell.sample
+    local data = sample and sample.status == "ready" and sample.data
+    if not data then
+        local status = sample and sample.reason
+        if status == "no-watched-faction" then return "No watched faction." end
+        if status == "no-durable-equipment" then return "No durable equipment." end
+        if status == "no-guild" then return "No guild." end
+        if status == "travel-item-absent" then return "Travel item is not carried." end
+        return cell.fullValue
+    end
+    local spec = D.InteractionSpec(cell.instance)
+    return spec and spec.details and spec.details(cell, data, review) or cell.fullValue
+end
+
+-- The visibility decision has no geometry effects. Preserve a slot, readout
+-- snapshot and destination identity while a policy makes it less prominent.
+function D.ContextAlpha(policy, live, relevant)
+    if not policy or policy.mode == "never" then return 1 end
+    local mode, rest = policy.mode, policy.opacity / 100
+    local facts = live.facts or {}
+    local presence = R.Experience.Presence
+    if mode == "living" then
+        return presence.Alpha({ mode = mode, full = 1, quiet = rest, rest = rest, rules = presence.UTILITY }, live)
+    end
+    if mode == "mouse" or mode == "combat" then
+        return presence.Alpha({ mode = mode, full = 1, rest = rest }, live)
+    end
+    if mode == "rule" and (not policy.rule or #policy.rule.conditions == 0 or presence.Matches(policy.rule, facts)) then return 1 end
+    if (mode == "outcombat" and not live.combat)
+        or (mode == "dungeon" and (facts.place == "dungeon" or facts.place == "raid"))
+        or (mode == "group" and facts.group ~= false)
+        or (mode == "relevant" and relevant ~= false) then return 1 end
+    return rest
+end

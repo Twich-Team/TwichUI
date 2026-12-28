@@ -103,6 +103,7 @@ end
 
 local active, held, ready = false, false, false
 local base, baseKey            -- this session's balance baseline and the character it belongs to (never saved)
+local earned, spent = 0, 0
 local revision = 0
 local listeners = {}
 local stats = { events = 0, recorded = 0, duplicate = 0, invalid = 0, baselines = 0, attributed = 0, ambiguous = 0, repeated = 0, refused = 0, expired = 0 }
@@ -344,6 +345,7 @@ local function CleanRecord(key, rec)
     rec.name = type(rec.name) == "string" and rec.name ~= "" and rec.name or name or "?"
     rec.realm = type(rec.realm) == "string" and rec.realm ~= "" and rec.realm or realm or "?"
     rec.since = Whole(rec.since, 0, MAX_TIME)
+    rec.lastBalance = Whole(rec.lastBalance, 0, MAX)
     local list, maxId, sorted = {}, 0, true
     if type(rec.entries) == "table" then
         for _, e in ipairs(P.Sequence(rec.entries)) do
@@ -704,7 +706,7 @@ function Lg.Observe()
     if not now then stats.invalid = stats.invalid + 1 return end
     local t, day = Clock()
     if not t then stats.invalid = stats.invalid + 1 return end
-    if baseKey ~= key then base, baseKey = nil, key end   -- another character: their balances are never compared
+    if baseKey ~= key then base, baseKey, earned, spent = nil, key, 0, 0 end
     local rec = Writable(key, name, realm, t)
     if not rec then stats.refused = stats.refused + 1 return end
     local fresh = not rec.days[day]
@@ -720,6 +722,8 @@ function Lg.Observe()
     local delta = now - base
     if delta == 0 then stats.duplicate = stats.duplicate + 1 return end
     base = now
+    rec.lastBalance = now
+    if delta > 0 then earned = earned + delta else spent = spent - delta end
     Append(rec, t, day, delta, key)
     Changed()
 end
@@ -752,7 +756,7 @@ local function Stop()
     Want("PLAYER_MONEY", nil, false)
     Want("PLAYER_ENTERING_WORLD", nil, false)
     Want("PLAYER_LOGOUT", nil, false)
-    base, baseKey = nil, nil
+    base, baseKey, earned, spent = nil, nil, 0, 0
     for i = #recent, 1, -1 do recent[i] = nil end
     for i = #pending, 1, -1 do pending[i] = nil end
 end
@@ -806,10 +810,15 @@ function Lg.Characters()
     if held or type(db) ~= "table" or type(db.chars) ~= "table" then return out end
     for key in pairs(db.chars) do
         local rec = Lg.Record(key)
-        if rec then out[#out + 1] = { key = key, name = rec.name, realm = rec.realm, since = rec.since, entries = #rec.entries } end
+        if rec then out[#out + 1] = { key = key, name = rec.name, realm = rec.realm, since = rec.since,
+            entries = #rec.entries, lastBalance = rec.lastBalance } end
     end
     table.sort(out, function(a, b) return a.key < b.key end)
     return out
+end
+
+function Lg.Session()
+    if active and base ~= nil and baseKey == CharKey() then return earned, spent end
 end
 
 -- Counts only, for the diagnostics gauges and the tests. Read only.

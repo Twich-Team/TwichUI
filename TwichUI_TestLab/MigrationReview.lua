@@ -10,7 +10,7 @@ local cleanOriginal
 local BATCH=30
 local function IsAcceptance(group) return type(group)=="string" and group:match("^acceptance%d?$")~=nil end
 local function IsCleanReview(group)
-    return IsAcceptance(group) or group=="auraweave" or group=="settingsclean" or group=="settingseditors" or group=="foresight" or group=="combatsettings" or group=="economysettings" or group=="adventuresettings" or group=="qolsettings" or group=="canvasrefine" or group=="finishing"
+    return IsAcceptance(group) or group=="auraweave" or group=="settingsclean" or group=="settingseditors" or group=="foresight" or group=="combatsettings" or group=="economysettings" or group=="adventuresettings" or group=="qolsettings" or group=="canvasrefine" or group=="finishing" or group=="databardesigner"
 end
 local function IsSettingsCatalog(group)
     return group=="settingsall" or group=="settingsreview" or group=="settingspolish" or group=="settingsexperience" or IsCleanReview(group)
@@ -1117,13 +1117,15 @@ TL.Case{id="migration-review.profile",cat="migration-review",class="owned",budge
 end}
 TL.Case{id="migration-review.diagnostics",cat="migration-review",class="owned",run=function(t)
     if not selection then t:Skip("Start /tuilab migration capture [category]") end
-    t:Fact("capture.surface","migration");t:Fact("capture.mode","focused");t:Fact("capture.phase","candidate")
+    local designer=selection=="databardesigner"
+    t:Fact("capture.surface","migration");t:Fact("capture.mode",designer and selection or "focused");t:Fact("capture.phase","candidate")
     t:Fact("capture.selection",selection);t:Fact("evidence.kind","native-client-screenshot")
     local width,height=GetPhysicalScreenSize()
     t:Fact("physical.width",width);t:Fact("physical.height",height);t:Fact("effective.scale",UIParent:GetEffectiveScale())
     t:Fact("ui.width",UIParent:GetWidth());t:Fact("ui.height",UIParent:GetHeight())
     local meta=C_AddOns and C_AddOns.GetAddOnMetadata
-    t:Fact("source.revision",meta and meta("TwichUI_TestLab","X-TwichUI-Revision") or "unavailable")
+    local revision=meta and meta(designer and R.ADDON or "TwichUI_TestLab",designer and "X-Build" or "X-TwichUI-Revision")
+    t:Fact("source.revision",revision or "unavailable")
     t:Fact("source.base",meta and meta("TwichUI_TestLab","X-TwichUI-Source-Base") or "unavailable")
     t:Fact("capture.expected",count)
     if selection=="combatsettings" then
@@ -1172,7 +1174,7 @@ function M.SettingsCleanPlan(focused)
             if query then ui.Search(query) end
             if exact and not ui.ReviewSelectResult(page,exact,true) then return nil,nil,"exact search result unavailable" end
             local dragPose=state and state:find("^drag")
-            local synthetic=category=="combat" or category=="quality" or category=="adventure" or category=="appearance" or category=="economy" or (category=="foresight" and page=="reminders")
+            local synthetic=category=="combat" or category=="quality" or category=="adventure" or category=="appearance" or category=="economy" or (category=="foresight" and page=="reminders") or page=="databarDesigner"
             local origin=state=="compact" and "native-simulated-1080-canvas" or state=="sampleSnapshots" and "native-synthetic-recovery-preview" or dragPose and "native-isolated-drag-preview" or page=="ammoCustom" and "native-owner-ammunition-isolated-reminder-shelf" or synthetic and "native-isolated-preview" or "native-owner-config-preview"
             return ui.Frame(),origin,nil,{
                 visible=function() return ui.IsShown() and ui.Selected()==page end,
@@ -1359,6 +1361,16 @@ function M.SettingsCleanPlan(focused)
         return plan
     end
     -- Two views for visual approval of the Canvas panel surfaces: a tall library and inspector, and a full inspector.
+    if focused=="databardesigner" then
+        Pose("interface", "instrument-designer", "databarDesigner", "selectWholeBar")
+        Pose("interface", "instrument-inspector", "databarDesigner", "selectInstrument")
+        Pose("interface", "instrument-drop-preview", "databarDesigner", "dragToCenter")
+        Pose("interface", "instrument-center-group", "databarDesigner", "multiInstrumentCenter")
+        Pose("interface", "instrument-presets", "databarDesigner", "presetLibrary")
+        Pose("interface", "instrument-item-selector", "databarDesigner", "itemPicker")
+        Pose("interface", "instrument-currency-selector", "databarDesigner", "currencyPicker")
+        return plan
+    end
     if focused=="canvasrefine" then
         local function Page(id,page,state,arg)
             if R.SettingsKit.pages[page] and R.SettingsCenter.CanOpen(page) then Pose("quality",id,page,state,nil,nil,nil,arg) end

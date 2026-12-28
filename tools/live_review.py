@@ -12,6 +12,8 @@ import subprocess
 import time
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from deploy_dev import has_client_executable
+
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tga"}
 NATIVE_REPORT = "Native report.txt"
@@ -637,8 +639,8 @@ def main():
         bundle(args.before, args.after, args.results, args.issues, args.out, args.pending_native)
         return 0
     wow, out = args.wow.resolve(), args.out.resolve()
-    if out.is_relative_to(wow) or not (wow / "Wow.exe").is_file():
-        parser.error("--wow must contain Wow.exe and --out must be outside the installation")
+    if out.is_relative_to(wow) or not has_client_executable(wow):
+        parser.error("--wow must contain the game executable and --out must be outside the installation")
     if args.mode == "mark":
         mark(wow, out, args.expected)
     elif args.mode == "passive":

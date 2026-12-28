@@ -82,6 +82,7 @@ pages\TargetArt.lua
 pages\Auraweave.lua
 pages\Timeflow.lua
 pages\ActionBars.lua
+pages\Databars.lua
 pages\LivingForge.lua
 pages\ClassPortrait.lua
 pages\ExecuteRange.lua
@@ -139,6 +140,7 @@ center\ActionBars.lua
 center\Canvas.lua
 center\CanvasChrome.lua
 center\CanvasPanels.lua
+center\DatabarDesigner.lua
 center\VisualEditor.lua
 center\TooltipDesigner.lua
 center\TrackerEditor.lua

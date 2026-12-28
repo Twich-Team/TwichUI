@@ -13,7 +13,7 @@ local fallbackIcons = {
     launcher = "launcher", module_launcher = "launcher", micro_menu = "micromenu", dungeon = "dungeon",
 }
 local coordinateProvider = { provider = "coordinates" }
-local function Compact(provider, data, validity, text)
+local function Compact(provider, data, validity, text, format)
     if validity ~= "ready" then
         if validity == "restricted" then return "Locked" end
         return validity == "loading" and "Wait" or "N/A"
@@ -28,17 +28,28 @@ local function Compact(provider, data, validity, text)
     end
     if provider == "fps" then return ("%.0ffps"):format(data.amount) end
     if provider == "world_latency" or provider == "home_latency" then return (text:gsub(" ms", "ms")) end
-    if provider == "local_clock" or provider == "server_clock" then return ("%02d:%02d"):format(data.hour, data.minute) end
-    if provider == "bags" then return ("%d/%d"):format(data.amount, data.total) end
+    if provider == "local_clock" or provider == "server_clock" then
+        if format == "12h" then return text:gsub(" ", "") end
+        return ("%02d:%02d"):format(data.hour, data.minute)
+    end
+    if provider == "bags" then
+        if format == "free" then return ("%d free"):format(data.free) end
+        if format == "total" then return tostring(data.total) end
+        return ("%d/%d"):format(data.amount, data.total)
+    end
     if provider == "item_quantity" or provider == "currency" then return tostring(data.amount) end
     if provider == "xp" or provider == "watched_reputation" then
         return data.capped and "Max" or ("%d%%"):format(math.floor(100 * data.amount / data.total))
     end
 end
 
-local function DungeonText(data)
+local function DungeonText(data, format)
     if not data then return end
-    local progress = data.required > 0 and ("%d / %d · "):format(data.killed, data.required) or ""
+    local progress = data.required > 0 and ("%d / %d"):format(data.killed, data.required)
+    if format == "name" then return data.name end
+    if format == "progress" then return progress or "No kill target" end
+    if format == "time" then return data.time end
+    progress = progress and progress .. " · " or ""
     return data.name .. " · " .. progress .. data.time, progress .. data.time
 end
 local condensedBags = { provider = "bags", format = "compact" }
@@ -66,42 +77,7 @@ local function Severity(provider, data)
     end
 end
 
-local function Details(cell)
-    if cell.dungeon then return DungeonText(cell.dungeon) end
-    local sample = cell.sample
-    local data = sample and sample.data
-    if not data then
-        if sample and sample.reason == "no-watched-faction" then return "No watched faction." end
-        if sample and sample.reason == "no-durable-equipment" then return "No durable equipment." end
-        return cell.fullValue
-    end
-    local p = cell.instance.provider
-    if p == "money" then return D.Present({ provider = p }, sample) end
-    if p == "bags" then return ("%d free of %d slots"):format(data.free, data.total) end
-    if p == "durability" then return ("Lowest %d%%\nWeighted %d%%"):format(data.lowest, 100 * data.amount / data.total) end
-    if p == "item_quantity" then return ("%s\n%d carried"):format(data.name, data.amount) end
-    if p == "currency" and data.cap and data.capAmount then
-        return ("%s: %d\nCap progress: %d / %d"):format(data.name, data.amount, data.capAmount, data.cap)
-    end
-    if p == "home_latency" or p == "world_latency" then
-        local a, b = D.Present({ provider = "home_latency" }, sample), D.Present({ provider = "world_latency" }, sample)
-        return "Home " .. a .. "\nWorld " .. b
-    end
-    if p == "xp" and data.total then
-        local amount = ("%d / %d XP"):format(data.amount, data.total)
-        return data.rested and (amount .. ("\n%d rested XP"):format(data.rested)) or amount
-    end
-    if p == "watched_reputation" and data.total then
-        return ("%s\n%d / %d"):format(data.rank or data.name, data.amount, data.total)
-    end
-    return cell.fullValue
-end
-
-local function OpenGold(review)
-    if not review and not Locked() and R.OpenSettings then R:OpenSettings("goldLedger") end
-end
-
-local function Cell(ctx, root, review)
+local function Cell(ctx, root, review, contextChanged, capture)
     local frame = C.Frame(ctx, "Button", root)
     frame:Hide()
     local cell = { frame = frame, face = C.InstrumentSurface(ctx, frame) }
@@ -110,37 +86,49 @@ local function Cell(ctx, root, review)
     local alert = C.StatusIcon(ctx, frame, "warning", 11)
     alert:Hide()
     local light, statusLight, divider, progress, satinTrack, customTrack
-    local state, tooltip, menu, art, artSize, artTint, faceState
+    local state, tooltip, menu, details, copy, art, artSize, artTint, faceState
+    local alpha = 1
+    local cellFade = ctx:Fader(frame, function(value)
+        frame:SetAlpha(value)
+        local changed = (alpha > 0) ~= (value > 0)
+        alpha = value
+        if changed and cell.Pointer then cell:Pointer(cell.pointer) end
+    end, 1)
+    local extraStop, extraSample
+    local secure, UpdateSecure
 
     local function Inset()
         local kind, style = cell.rect.kind, cell.rect.style
-        local caps = cell.rect.shoulder or (kind == "bare" or kind == "rail") and 0
+        if cell.rect.insetLeft then
+            return cell.rect.insetLeft + style.padding, cell.rect.insetRight + style.padding
+        end
+        local caps = (kind == "bare" or kind == "rail") and 0
             or frame:GetHeight() * (kind == "ribbon" and .42 or .25)
-        return caps + style.padding
+        return caps + style.padding, caps + style.padding
     end
     local function PositionContent(showIcon, showAlert, showProgress)
         local style = cell.rect.style
-        local inset = Inset()
+        local inset, right = Inset()
         local y = showProgress and progress:GetHeight() / 2 or 0
         local offset = inset
         local shift = showProgress and 0 or cell.extra
         icon:ClearAllPoints(); alert:ClearAllPoints(); value:ClearAllPoints()
         if showIcon then
             icon:SetSize(style.iconSize, style.iconSize)
-            if cell.instance.display == "icon" then icon:SetPoint("CENTER", frame, "CENTER", 0, y)
+            if cell.instance.display == "icon" then icon:SetPoint("CENTER", frame, "CENTER", (inset - right) / 2, y)
             else icon:SetPoint("LEFT", frame, "LEFT", inset + shift, 0) end
             offset = offset + style.iconSize + style.spacing
         end
         local alertWidth = showAlert and alert:GetWidth() + style.spacing or 0
-        if showAlert then alert:SetPoint("RIGHT", frame, "RIGHT", -inset - (style.alignment == "CENTER" and shift or 0), y) end
+        if showAlert then alert:SetPoint("RIGHT", frame, "RIGHT", -right - (style.alignment == "CENTER" and shift or 0), y) end
         local labelInset = showProgress and style.alignment == "CENTER" and (offset - inset) / 2 or 0
         value:SetPoint("LEFT", frame, "LEFT", offset - labelInset, y)
-        value:SetWidth(math.max(1, frame:GetWidth() - offset - inset - alertWidth))
+        value:SetWidth(math.max(1, frame:GetWidth() - offset - right - alertWidth))
         if showProgress then
             progress:ClearAllPoints()
             local bottom = math.floor((frame:GetHeight() - progress:GetHeight() - cell.fontHeight) / 2)
             progress:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", offset, bottom)
-            progress:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, bottom)
+            progress:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -right, bottom)
         end
     end
 
@@ -153,7 +141,7 @@ local function Cell(ctx, root, review)
         local text, validity, nativeIcon = D.Present(display or instance, sample)
         local base, short, condensed = text or ""
         if self.dungeon then
-            text, short = DungeonText(self.dungeon)
+            text, short = DungeonText(self.dungeon, instance.format)
             condensed = text:gsub("(%d) / (%d)", "%1/%2")
             base, validity, nativeIcon = self.dungeon.name, "ready", "dungeon"
         elseif self.coordinates and self.coordinates.status == "ready" and validity == "ready" then
@@ -161,9 +149,6 @@ local function Cell(ctx, root, review)
         end
         self.fullValue = text or base
         local fallback = self.dungeon and "dungeon" or fallbackIcons[instance.provider]
-        if instance.provider == "hearthstone" and not nativeIcon and C_Item and C_Item.GetItemIconByID then
-            nativeIcon = D.Whole(C_Item.GetItemIconByID(6948), 1, 2147483647)
-        end
         local nextArt = instance.display ~= "text" and (style.icon or nativeIcon or fallback) or nil
         local nextState = validity == "ready" and (rawState or (review and sample and sample.cue)) or nil
         local color = nextState == "critical" and "error" or nextState == "warning" and "warning"
@@ -171,10 +156,11 @@ local function Cell(ctx, root, review)
         local showText = instance.display ~= "icon" or not nextArt or nextArt == "off" or validity ~= "ready"
         local percent = data and validity == "ready" and rect.kind == "ribbon"
             and (data.capped and 100 or data.total and data.total > 0 and data.amount and 100 * data.amount / data.total)
-        if nextArt ~= art or style.iconSize ~= artSize or style.iconTint ~= artTint or self.geometry ~= rect then
+        local tint = style.iconColor or style.iconTint
+        if nextArt ~= art or style.iconSize ~= artSize or tint ~= artTint or self.geometry ~= rect then
             self.iconKey, self.iconVariant = C.PaintInstrumentIcon(ctx, frame, icon, nextArt, style.iconSize,
-                style.iconTint, nextArt and fallback, style.iconFinish)
-            art, artSize, artTint = nextArt, style.iconSize, style.iconTint
+                tint, nextArt and fallback, style.iconFinish)
+            art, artSize, artTint = nextArt, style.iconSize, tint
             self.hasArt = icon:IsShown()
         end
         local iconShown = self.hasArt == true
@@ -188,7 +174,8 @@ local function Cell(ctx, root, review)
         end
         -- Fit whole strings using the assigned native font, including user-selected
         -- fonts and locale fallback. No live reading changes the width of another cell.
-        local budget = rect.w - 2 * Inset() - (alertShown and alert:GetWidth() + style.spacing or 0) - 2
+        local left, right = Inset()
+        local budget = rect.w - left - right - (alertShown and alert:GetWidth() + style.spacing or 0) - 2
         local iconWidth = iconShown and style.iconSize + style.spacing or 0
         local function Fits(candidate, width)
             if not candidate or candidate == "" then return false end
@@ -200,7 +187,7 @@ local function Cell(ctx, root, review)
             local available = budget - iconWidth
             if not Fits(text, available) and not Fits(condensed, available)
                 and not (base ~= text and Fits(base, available)) then
-                short = short or Compact(instance.provider, data, validity, base)
+                short = short or Compact(instance.provider, data, validity, base, instance.format)
                 if not Fits(short, available) then
                     iconShown = false
                     if not Fits(text, budget) and not Fits(base, budget) and not Fits(short, budget) then
@@ -250,81 +237,237 @@ local function Cell(ctx, root, review)
     end
 
     local function CanInteract()
-        return cell.pointer and cell.instance and cell.instance.provider ~= "separator" and cell.instance.provider ~= "spacer"
+        return cell.pointer and alpha > 0 and cell.instance and cell.instance.provider ~= "separator" and cell.instance.provider ~= "spacer"
+    end
+    local function ActionEnabled(id)
+        if id == "menu" then
+            local actions = D.Actions(cell.instance)
+            return actions and #actions > 0
+        end
+        local action = D.ActionInfo(id)
+        return action and (review or action.available(cell)) or false
+    end
+    local function Clickable()
+        return ActionEnabled(D.ResolveClick(cell.instance, "LeftButton")) or ActionEnabled(D.ResolveClick(cell.instance, "RightButton"))
+    end
+    local function StopDetails()
+        if extraStop then extraStop() end
+        extraStop, extraSample = nil, nil
+    end
+    function cell:DetailSample(provider)
+        if self.instance.provider == provider then return self.sample end
+        if provider == "coordinates" and self.coordinates then return self.coordinates end
+        if review then return self.reviewSamples and self.reviewSamples[provider] end
+        return extraSample or D.Peek({ provider = provider })
+    end
+    local function StartDetails()
+        if review or extraStop then return end
+        local spec = D.InteractionSpec(cell.instance)
+        if spec and spec.hoverSource and not (cell.coordinates and spec.hoverSource == "coordinates") then
+            extraStop, extraSample = D.Subscribe({ provider = spec.hoverSource }, function(sample)
+                extraSample = sample
+                if tooltip and tooltip:IsShown() then tooltip:Open() end
+            end)
+        end
+    end
+    function cell:CloseInteractions()
+        if tooltip then tooltip:Close() end
+        if menu then menu:CloseMenu() end
+        if details then details:Hide() end
+        if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(frame) then GameTooltip:Hide() end
+        StopDetails()
     end
     function cell:Pointer(enabled)
         self.pointer = enabled
         local interact = CanInteract()
-        local click = interact and self.instance.provider == "money"
-        if not Locked() then
-            frame:EnableMouse(interact and (click or self.instance.tooltip ~= "off") or false)
-            if frame.SetMouseClickEnabled then frame:SetMouseClickEnabled(click == true) end
-            if frame.SetMouseMotionEnabled then
-                frame:SetMouseMotionEnabled(interact and (click or self.instance.tooltip ~= "off") or false)
-            end
+        local click = interact and Clickable() == true or false
+        local policy = self.instance and self.instance.presence
+        local reveal = enabled and policy and policy.mode == "mouse"
+        local motion = reveal == true or interact and (click or self.instance.tooltip ~= "off") or false
+        if (not Locked() or frame.IsProtected and not frame:IsProtected()) and (click ~= self.mouseClick or motion ~= self.mouseMotion) then
+            frame:EnableMouse(motion)
+            if frame.SetMouseClickEnabled then frame:SetMouseClickEnabled(click) end
+            if frame.SetMouseMotionEnabled then frame:SetMouseMotionEnabled(motion) end
+            self.mouseClick, self.mouseMotion = click, motion
         end
-        if not interact then
-            if tooltip then tooltip:Close() end
-            if menu then menu:CloseMenu() end
+        if not interact then self:CloseInteractions() end
+        if UpdateSecure then UpdateSecure(interact) end
+    end
+    function cell:Context(live, still)
+        local instance, sample = self.instance, self.sample
+        local policy = not review and instance and instance.presence
+        local relevant = not (sample and (sample.status == "empty" or
+            instance.provider == "mail" and sample.data and sample.data.pending == false)
+            or instance and instance.provider == "dungeon" and not self.dungeon)
+        local nextAlpha = D.ContextAlpha(policy, live, relevant)
+        if nextAlpha ~= self.targetAlpha then
+            self.targetAlpha = nextAlpha
+            if still then cellFade:Set(nextAlpha) else ctx:Motion(cellFade, nextAlpha, "hover") end
         end
     end
-
     local function Hover(phase, still)
         if not light and phase == "rest" then state = phase; return end
         if not light then light, cell.hoverLight = C.InstrumentIllumination(ctx, frame, icon, alert) end
         state = phase
         light(phase, still)
     end
+    local function Title()
+        if cell.dungeon then return "Dungeon Tracker" end
+        local provider = D.providers[cell.instance.provider]
+        return provider and provider.label or "Instrument"
+    end
+    local function DetailText()
+        return Plain(cell.dungeon and DungeonText(cell.dungeon) or D.Details(cell, review))
+    end
     local function Tooltip()
         if Locked() or not CanInteract() or cell.instance.tooltip == "off" then return false end
+        if cell.instance.tooltip ~= "compact" then StartDetails() end
         if not tooltip then
             tooltip = C.Tooltip(ctx, frame, {
-                width = 218, canOpen = function()
-                    return not Locked() and CanInteract() and cell.instance.tooltip ~= "off" and (not menu or not menu:IsMenuOpen())
+                width = 248, canOpen = function()
+                    return not Locked() and CanInteract() and cell.instance.tooltip ~= "off"
+                        and (not menu or not menu:IsMenuOpen()) and (not details or not details:IsShown())
                 end,
-                title = function()
-                    if cell.dungeon then return "Dungeon Tracker" end
-                    local provider = D.providers[cell.instance.provider]
-                    return provider and provider.label or "Instrument"
-                end,
-                text = function() return Plain(cell.instance.tooltip == "compact" and cell.value or Details(cell)) end,
+                title = Title,
+                text = function() return cell.instance.tooltip == "compact" and Plain(cell.fullValue) or DetailText() end,
                 secondary = function()
-                    if cell.instance.provider == "money" then return review and "Gold Ledger · Preview" or "Click to open Gold Ledger." end
+                    local id = D.ResolveClick(cell.instance, "LeftButton")
+                    local action = D.ActionInfo(id)
+                    if action and ActionEnabled(id) then return "Click to " .. action.label:sub(1, 1):lower() .. action.label:sub(2) .. "." end
+                    if id == "menu" then return "Click for options." end
+                    if D.ResolveClick(cell.instance, "RightButton") == "menu" and ActionEnabled("menu") then
+                        return "Right-click for options."
+                    end
                 end,
             })
         end
         return tooltip:Open()
     end
+    function cell:ShowDetails(copyCoordinates)
+        if tooltip then tooltip:Close() end
+        if not details then
+            details = C.Floating(ctx, root)
+            details:EnableMouse(true)
+            local popup = details
+            popup:SetWidth(248)
+            popup.title = C.Text(ctx, popup, "controlLabel", "", "titleText")
+            popup.title:SetPoint("TOPLEFT", 12, -12)
+            popup.body = C.Text(ctx, popup, "tooltip", "", "bodyText")
+            popup.body:SetPoint("TOPLEFT", 12, -36)
+            popup.body:SetWidth(224)
+            popup.body:SetWordWrap(true)
+            copy = C.Input(ctx, popup, 224)
+            copy:SetPoint("TOPLEFT", 12, -36)
+            copy:SetScript("OnEscapePressed", function() popup:Hide() end)
+            popup:HookScript("OnHide", function() copy:ClearFocus() end)
+            C.BindFloatingDismissal(ctx, popup, frame)
+            popup:Hide()
+        end
+        details.title:SetText(copyCoordinates and "Copy coordinates" or Title())
+        copy:SetShown(copyCoordinates)
+        details.body:SetShown(not copyCoordinates)
+        details.body:SetText(copyCoordinates and "" or DetailText() or "")
+        details:SetHeight(copyCoordinates and 82 or 48 + details.body:GetStringHeight())
+        C.PlaceFloating(details, frame, nil, 6)
+        C.OpenFloating(ctx, details, frame)
+        ctx:Refresh(details)
+        if copyCoordinates then copy:SetText(self.fullValue); copy:SetFocus(); copy:HighlightText() end
+    end
+    local function Invoke(id)
+        if Locked() or not CanInteract() or not ActionEnabled(id) then return end
+        local action = D.ActionInfo(id)
+        if action.secure then return end
+        if not review then
+            if R.Experience.Audio then R.Experience.Audio.Play("click") end
+            action.run(cell)
+        end
+    end
     local function Menu()
-        if Locked() then return false end
+        if Locked() or not CanInteract() or not ActionEnabled("menu") then return false end
         if tooltip then tooltip:Close() end
         if not menu then
-            menu = C.ContextMenu(ctx, frame, 232, {
-                { label = "Open Gold Ledger", action = function() OpenGold(review) end },
-            })
+            menu = C.ContextMenu(ctx, frame, 232, function()
+                local entries = {}
+                for _, id in ipairs(D.Actions(cell.instance) or {}) do
+                    local action = D.ActionInfo(id)
+                    if not action.secure then
+                        entries[#entries + 1] = { label = action.label, disabled = not ActionEnabled(id),
+                            action = function() Invoke(id) end }
+                    end
+                end
+                return entries
+            end)
         end
         menu:OpenMenu()
         return menu:IsMenuOpen()
     end
-    frame:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    frame:SetScript("OnClick", function(_, button)
-        if not CanInteract() or cell.instance.provider ~= "money" then return end
-        if button == "RightButton" then Menu() else OpenGold(review) end
-    end)
-    frame:SetScript("OnEnter", function() if CanInteract() then Hover("hover"); Tooltip() end end)
-    frame:SetScript("OnLeave", function() if light then Hover("rest") end end)
-    frame:SetScript("OnMouseDown", function() if CanInteract() and cell.instance.provider == "money" then Hover("pressed") end end)
-    frame:SetScript("OnMouseUp", function()
+    local function Click(_, button)
+        if Locked() or not CanInteract() then return end
+        local id = D.ResolveClick(cell.instance, button)
+        if id == "menu" then
+            if Menu() and not review and R.Experience.Audio then R.Experience.Audio.Play("click") end
+        else Invoke(id) end
+    end
+    local function Enter()
+        cell.over = true
+        if contextChanged then contextChanged(cell) end
+        if CanInteract() then Hover("hover"); Tooltip() end
+    end
+    local function Leave()
+        cell.over = nil
+        if contextChanged then contextChanged(cell) end
+        if light then Hover("rest") end
+        StopDetails()
+    end
+    local function Down()
+        if CanInteract() and Clickable() and not Locked() then Hover("pressed") end
+    end
+    local function Up()
         if state == "pressed" then Hover(frame:IsMouseOver() and "hover" or "rest") end
-    end)
+    end
+    frame:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    frame:SetScript("OnClick", Click)
+    frame:SetScript("OnEnter", Enter)
+    frame:SetScript("OnLeave", Leave)
+    frame:SetScript("OnMouseDown", Down)
+    frame:SetScript("OnMouseUp", Up)
+
+    local armed
+    function UpdateSecure(interact)
+        if review or Locked() then return end
+        local left = interact and D.ResolveClick(cell.instance, "LeftButton") == "hearth" and ActionEnabled("hearth")
+        local right = interact and D.ResolveClick(cell.instance, "RightButton") == "hearth" and ActionEnabled("hearth")
+        local nextArmed = left and (right and 3 or 1) or right and 2 or 0
+        if nextArmed == (armed or 0) then return end
+        if not secure then
+            secure = C.Frame(ctx, "Button", frame, nil, "SecureActionButtonTemplate")
+            secure:SetAllPoints(frame)
+            secure:SetFrameLevel(frame:GetFrameLevel() + 1)
+            secure:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+            secure:SetAttribute("useOnKeyDown", false)
+            secure:SetAttribute("item", "item:6948")
+            secure:SetScript("PostClick", Click)
+            secure:HookScript("OnEnter", Enter)
+            secure:HookScript("OnLeave", Leave)
+            secure:HookScript("OnMouseDown", Down)
+            secure:HookScript("OnMouseUp", Up)
+        end
+        if armed and armed > 0 then UnregisterStateDriver(secure, "visibility") end
+        secure:SetAttribute("type1", left and "item" or nil)
+        secure:SetAttribute("type2", right and "item" or nil)
+        armed = nextArmed
+        if armed > 0 then RegisterStateDriver(secure, "visibility", "[combat] hide; show")
+        else secure:Hide() end
+    end
     frame:HookScript("OnHide", function()
+        cell.over = nil
         if light then Hover("rest", true) end
         if statusLight then statusLight("dormant", true); faceState = nil end
-        if tooltip then tooltip:Close() end
-        if menu then menu:CloseMenu() end
+        cell:CloseInteractions()
     end)
 
     function cell:Layout(instance, rect)
+        if self.instance ~= instance then self:CloseInteractions() end
         self.instance, self.rect = instance, rect
         if self.pointer and light then Hover("rest", true) end
         Place(frame, root, rect)
@@ -341,7 +484,7 @@ local function Cell(ctx, root, review)
         frame:Show()
     end
     function cell:Review(stateWanted)
-        if not review then return end
+        if not (review or capture) then return end
         if stateWanted == "tooltip" then Hover("hover", true); return Tooltip() end
         if stateWanted == "menu" then Hover("hover", true); return Menu() end
         Hover(stateWanted, true)
@@ -378,7 +521,18 @@ function D.CreateView(parent, ctx, options)
     root:Hide()
     local view = { frame = root, cells = {} }
     local surfaces, dividers, active = {}, {}, {}
-    local bar, samples, presence, shown
+    local bar, dock, samples, presence, shown
+    local live = {}
+    local function ContextCell(cell, still)
+        local policy = cell.instance and cell.instance.presence
+        live.over = policy and policy.mode == "mouse" and cell.over or nil
+        cell:Context(live, still)
+        live.over = nil
+    end
+    local function PointerChanged(cell)
+        ContextCell(cell)
+        if bar and bar.presence.mode == "mouse" then view:SetContext(live.state, live.facts) end
+    end
     local function Stop(cell)
         if cell.stop then cell.stop(); cell.stop = nil end
         if cell.stopCoordinates then cell.stopCoordinates(); cell.stopCoordinates = nil end
@@ -389,15 +543,26 @@ function D.CreateView(parent, ctx, options)
         local node = cell.instance
         if not node then return end
         if options.review then
+            cell.reviewSamples = samples
             cell.sample = samples and (samples[node.id] or samples[node.provider])
             cell.coordinates = node.coordinates and samples and samples.coordinates
-            cell.dungeon = node.dungeon and samples and samples.dungeon
+            cell.dungeon = samples and (node.provider == "dungeon" and (samples.dungeonAvailable or samples.dungeon)
+                or node.dungeon and samples.dungeon)
         elseif not cell.stop then
-            local function Changed(sample) cell.sample = sample; cell:Paint() end
+            local function Changed(sample)
+                cell.sample = sample
+                cell:Paint()
+                cell:Pointer(cell.pointer)
+                if node.presence and node.presence.mode == "relevant" then ContextCell(cell) end
+            end
             cell.stop, cell.sample = D.Subscribe(node, Changed)
             local broker = R.Adventure and R.Adventure.Broker
-            if node.dungeon and not cell.stopDungeon and broker and broker.ObserveTracker then
-                cell.stopDungeon = broker.ObserveTracker(function(data) cell.dungeon = data; cell:Paint() end)
+            if (node.dungeon or node.provider == "dungeon") and not cell.stopDungeon and broker and broker.ObserveTracker then
+                cell.stopDungeon = broker.ObserveTracker(function(data)
+                    cell.dungeon = data
+                    cell:Paint()
+                    if node.presence and node.presence.mode == "relevant" then ContextCell(cell) end
+                end)
             end
             if node.coordinates and not cell.stopCoordinates then
                 local function ChangedCoordinates(sample) cell.coordinates = sample; cell:Paint() end
@@ -413,7 +578,7 @@ function D.CreateView(parent, ctx, options)
     local function Layout()
         if Locked() or not bar or root:GetWidth() <= 0 or root:GetHeight() <= 0 then return end
         local layout = D.Layout.Plan(bar, root:GetWidth(), root:GetHeight(), DEFAULT, Theme.PixelsPerUnit(root),
-            options.hud and UIParent:GetWidth())
+            options.hud and UIParent:GetWidth(), dock)
         view.layout = layout
         for index, rect in ipairs(layout.shells) do
             local frame = surfaces[index]
@@ -425,7 +590,7 @@ function D.CreateView(parent, ctx, options)
             Place(frame, root, rect)
             if options.hud then frame:SetFrameStrata("BACKGROUND") end
             frame:SetFrameLevel(root:GetFrameLevel())
-            frame.face:Set(rect.kind, rect.style, rect.centerWidth)
+            frame.face:Set(rect.kind, rect.style, rect.centerWidth, rect.flipped, rect.flat, rect.terminals)
             frame:Show()
         end
         for index = #layout.shells + 1, #surfaces do surfaces[index]:Hide() end
@@ -444,12 +609,16 @@ function D.CreateView(parent, ctx, options)
             local rect = layout.nodes[instance.id]
             local cell = view.cells[index]
             if rect then
-                if not cell then cell = Cell(ctx, root, options.review); view.cells[index] = cell end
+                if not cell then
+                    cell = Cell(ctx, root, options.review, options.hud and PointerChanged, options.capture)
+                    view.cells[index] = cell
+                end
                 if cell.instance ~= instance then Stop(cell) end
                 cell.frame:SetFrameLevel(root:GetFrameLevel() + (rect.kind == "centerpiece" and 3 or 2))
                 cell:Layout(instance, rect)
                 cell:Pointer(shown and (presence or 1) > 0)
                 if shown then Start(cell) end
+                if options.hud then ContextCell(cell, true) end
                 active[instance.id] = cell
             elseif cell then
                 Stop(cell); cell.frame:Hide()
@@ -475,11 +644,31 @@ function D.CreateView(parent, ctx, options)
     root:HookScript("OnShow", Show)
     root:HookScript("OnHide", Hide)
     root:HookScript("OnSizeChanged", Layout)
-    function view:SetBar(nextBar) bar = nextBar; Layout() end
+    function view:SetBar(nextBar)
+        bar = nextBar
+        if options.hud and root.SetMouseMotionEnabled and not Locked() then
+            local reveal = bar and bar.presence.mode == "mouse" or false
+            root:EnableMouse(reveal)
+            root:SetMouseClickEnabled(false)
+            root:SetMouseMotionEnabled(reveal)
+        end
+        Layout()
+    end
+    function view:SetDock(nextDock)
+        if dock == nextDock then return end
+        dock = nextDock
+        Layout()
+    end
     function view:SetSamples(nextSamples)
         if options.review then samples = nextSamples; if shown then for _, cell in pairs(active) do Start(cell) end end end
     end
     function view:Find(id) return active[id] end
+    function view:CloseInteractions()
+        for _, cell in pairs(active) do cell:CloseInteractions() end
+    end
+    function view:RefreshInteractionBounds()
+        for _, cell in pairs(active) do cell:Pointer(cell.pointer) end
+    end
     local fade = ctx:Fader(root, function(alpha)
         root:SetAlpha(alpha)
         local enabled = alpha > 0
@@ -491,6 +680,25 @@ function D.CreateView(parent, ctx, options)
     function view:Presence(policy, live, still)
         local alpha = R.Experience.Presence.Alpha(policy, live)
         if still then fade:Set(alpha) else ctx:Motion(fade, alpha, "hover") end
+    end
+    local targetAlpha
+    function view:SetContext(state, facts, still)
+        live.state, live.facts, live.combat = state, facts, state and state.combat
+        live.over = bar and bar.presence.mode == "mouse" and root:IsMouseOver() or nil
+        local alpha = D.ContextAlpha(bar and bar.presence, live)
+        live.over = nil
+        if still or alpha ~= targetAlpha then
+            targetAlpha = alpha
+            if still then fade:Set(alpha) else ctx:Motion(fade, alpha, "hover") end
+        end
+        for _, cell in pairs(active) do ContextCell(cell, still) end
+    end
+    if options.hud then
+        local function Reveal()
+            if shown and bar and bar.presence.mode == "mouse" then view:SetContext(live.state, live.facts) end
+        end
+        root:HookScript("OnEnter", Reveal)
+        root:HookScript("OnLeave", Reveal)
     end
     function view:Geometry() return view.layout end
     function view:Surface(index)

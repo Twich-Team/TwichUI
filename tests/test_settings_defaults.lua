@@ -33,7 +33,7 @@ c.canvases = {}
 for _, page in ipairs(K.list) do if page.def.host and page.parent then c.canvases[page.name] = K.pages[page.parent].name end end
 -- pages sit directly under TwichUI, except the appearance and addon pages, each under the page it belongs to
 for _, page in ipairs(K.list) do
-  local under = { ["Chronicle appearance"] = "Journey Chronicle",
+  local under = { ["Chronicle appearance"] = "Journey Chronicle", ["Instrument Designer"] = "Forged Instruments",
     ["Pin appearance"] = "Pins and Pings", ["Map pings"] = "Pins and Pings", ["Navigation appearance"] = "Navigation", ["Notification appearance"] = "Notifications", ["Stat weights"] = "Gear comparison", ["Refreshment shares"] = "Mage",
     ["Restock items"] = "Vendor restocking", ["Target markers"] = "Markers", ["World markers"] = "Markers", ["Marker bar"] = "Markers",
     ["Class resource bar layout"] = "Class resource bars", ["Class resource bar appearance"] = "Class resource bars",
@@ -49,7 +49,8 @@ for key, default in pairs(defaults) do
   n = n + 1
   assert(default == R.DEFAULT_MODULES[key], key .. " default matches a new install")
 end
-assert(n == 90, "every module has a toggle but the retired foodDrinkUnlock: " .. n)
+assert(n == 91, "every module has a toggle but the retired foodDrinkUnlock: " .. n)
+assert(defaults.databars == false, "Forged Instruments is opt-in")
 assert(defaults.executeRange == false, "execute range is opt-in")
 assert(defaults.barGlows == true, "action bar glows are on by default (each spell can be turned off)")
 assert(defaults.hazardAlerts == false, "hazard alerts are opt-in")
@@ -127,7 +128,9 @@ end
 for _, i in ipairs(initializers) do
   local name = i:GetName()
   -- (a status line of the troubleshooting page is shown or folded away by whether its addon is there: test_status.lua)
-  if RECOVERY_ONLY[name] then
+  if i.id == "databarOrientationBar" then
+    assert(not i:Shown(), "bar selection is hidden while there is only one eligible bar")
+  elseif RECOVERY_ONLY[name] then
     assert(not i:Shown(), name .. " is hidden when there is nothing to recover or bring over")
   elseif name and i.kind ~= "header" and i.kind ~= "status" then
     assert(IMAGE_ONLY[name] or i:Shown(), name .. " is drawn")
@@ -155,6 +158,7 @@ proxies.TWICHUI_gearTree.set(0); assert(P.TreeChoice() == nil, "0 puts it back t
 -- The Profiles page's choices have no default on purpose: the panel's Defaults button must never switch,
 -- copy into or delete a profile. Neither may it restore Guild Locations' Sharing: that choice is a privacy record.
 local NO_DEFAULT = { TWICHUI_guildLocationsState = true, TWICHUI_gearTree = true, TWICHUI_profileCurrent = true, TWICHUI_profileCopyFrom = true, TWICHUI_profileDelete = true }
+NO_DEFAULT.TWICHUI_databarOrientationBar = true -- Reset applies to the bar currently selected.
 -- So do the notification appearance settings: each one reads and writes whichever card (or the shared look) is
 -- being edited, so a page-wide "Reset this page" would reset the wrong place. That page's own two Reset buttons
 -- say exactly what they cover instead.
@@ -302,7 +306,7 @@ assert(K.pages.executeRange.def.host and K.rowsById.executeRangeThreshold, "Exec
 
 -- The overview links to one page per feature, in this order; every setting
 -- is on exactly one page (registration above refuses a repeat).
-assert(table.concat(pageOrder, ",") == "Explore TwichUI,What's New,Layout Studio,Interface ownership,Action Bars,Key bindings,Radial menu,Chat cleaning,Tooltips,Map Toolbar,World map,World map places,Class Portrait Decorations,Return the Favor,Markers,Mage,Class resource bars,Class resource bar layout,Class resource bar appearance,Class resource bar effects,Action bar glows,Echoes of Faith,Auraweave — Target Aura Bars,Timeflow,Notifications,Notification appearance,Hazard alerts,Camping bar,Sleeping bag bar,Journey Chronicle,Chronicle appearance,Adventure Center,Dungeon Tracker appearance,Pins and Pings,Map pings,Pin appearance,Navigation,Vendors and trainers,Vendors and trainers: your list,Guild Locations,Cozy Sleeping Bag,RestedXP,Gear comparison,Vendor restocking,Gold Ledger,Quality of life,Food and drink,Addon skins,Profiles,Configuration sharing,Troubleshooting", table.concat(pageOrder, ","))
+assert(table.concat(pageOrder, ",") == "Explore TwichUI,What's New,Layout Studio,Interface ownership,Action Bars,Key bindings,Radial menu,Forged Instruments,Instrument Designer,Chat cleaning,Tooltips,Map Toolbar,World map,World map places,Class Portrait Decorations,Return the Favor,Markers,Mage,Class resource bars,Class resource bar layout,Class resource bar appearance,Class resource bar effects,Action bar glows,Echoes of Faith,Auraweave — Target Aura Bars,Timeflow,Notifications,Notification appearance,Hazard alerts,Camping bar,Sleeping bag bar,Journey Chronicle,Chronicle appearance,Adventure Center,Dungeon Tracker appearance,Pins and Pings,Map pings,Pin appearance,Navigation,Vendors and trainers,Vendors and trainers: your list,Guild Locations,Cozy Sleeping Bag,RestedXP,Gear comparison,Vendor restocking,Gold Ledger,Quality of life,Food and drink,Addon skins,Profiles,Configuration sharing,Troubleshooting", table.concat(pageOrder, ","))
 for variable, page in pairs({
   TWICHUI_media = "TwichUI", TWICHUI_quietLogin = "TwichUI", 
   TWICHUI_gearHints = "Gear comparison", TWICHUI_gearTree = "Gear comparison", TWICHUI_gearBagStyle = "Gear comparison",

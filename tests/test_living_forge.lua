@@ -28,7 +28,7 @@ IsMounted = function() return world.mounted end
 IsResting = function() return world.resting end
 IsInInstance = function() return world.instance ~= nil, world.instance or "none" end
 UnitExists = function() return world.target end
-IsInGroup = function() return false end
+IsInGroup = function() return world.group == true end
 
 local function Region()
   local r = { shown = true, scripts = {}, x = 100, y = 100, w = 40, h = 40, alpha = 1 }
@@ -160,6 +160,16 @@ world.instance = nil
 Fire("ZONE_CHANGED_NEW_AREA")
 Wait(K.SETTLE)
 Check(seen[#seen] == "adventure", "the open world")
+before = #seen
+world.group = true
+Fire("GROUP_ROSTER_UPDATE")
+Wait(K.SETTLE)
+Check(#seen == before + 1 and K.State().group == true, "group rules refresh without changing the environment")
+before = #seen
+world.mounted = true
+Fire("PLAYER_MOUNT_DISPLAY_CHANGED")
+Wait(K.SETTLE)
+Check(#seen == before + 1 and K.State().mounted == true, "mounted rules refresh without changing the environment")
 K.Forget("test")
 for event, list in pairs(events) do Check(next(list) == nil, "forgetting the last listener leaves " .. event) end
 

@@ -1,9 +1,9 @@
--- The HUD is opt-in and adds only unprotected frames. Unlock handoff saves
+-- The HUD is opt-in. Unlock handoff saves
 -- positions separately from the authored layout and provider settings.
 local R = TwichUI
 local D = R.Databars
 local C = R.DesignComponents
-local Anchors, Context, Presence = R.Experience.Anchors, R.Experience.Context, R.Experience.Presence
+local Anchors, Context = R.Experience.Anchors, R.Experience.Context
 local U = R.Unlock
 local host, authored
 local views, byID, registered = {}, {}, {}
@@ -72,7 +72,7 @@ end
 function D.DefaultTop()
     local margin = R.DesignTheme.Tokens.spacing.sm
     local top = D.Number(UIParent:GetTop()) or UIParent:GetHeight()
-    local inset = margin
+    local inset = 0
     for id = 1, 32 do
         local frame = _G["EllesmereUIDataBarsBar" .. id]
         if frame and frame:IsVisible() then
@@ -95,7 +95,10 @@ function D.VisibleHUD()
 end
 
 local function Default(bar, index)
-    return 0, D.DefaultTop() + (index - 1) * R.DesignTheme.Tokens.spacing.xxl, bar.fullWidth and "wide" or nil
+    local spacing = R.DesignTheme.Tokens.spacing
+    local top = D.DefaultTop()
+    if index ~= 1 or not D.Layout.HasHorizontalCenterpiece(bar) then top = math.max(spacing.sm, top) end
+    return 0, top + (index - 1) * spacing.xxl
 end
 
 local function InsetFor(frame, top, bottom, width, margin)
@@ -111,12 +114,40 @@ local function InsetFor(frame, top, bottom, width, margin)
     return margin
 end
 
--- Use symmetric insets when the native top edge is occupied. The midpoint
--- stays exact, and the shell is still continuous across the available width.
+local function MeterWindow(index)
+    if index <= 3 then return DamageMeter and DamageMeter.GetSessionWindow and DamageMeter:GetSessionWindow(index) end
+    return _G["EllesmereUIDMFrame" .. (index - 3)]
+end
+
+local meterHooks = setmetatable({}, { __mode = "k" })
+local pendingMeterUpdate
+local function MeterChanged()
+    if pendingMeterUpdate or not host or not host:IsShown() then return end
+    pendingMeterUpdate = true
+    C_Timer.After(0, function()
+        pendingMeterUpdate = nil
+        if host and host:IsShown() then Resize() end
+    end)
+end
+
+local function ObserveMeter(frame)
+    if not frame or meterHooks[frame] then return end
+    meterHooks[frame] = true
+    frame:HookScript("OnShow", MeterChanged)
+    frame:HookScript("OnHide", MeterChanged)
+    frame:HookScript("OnSizeChanged", MeterChanged)
+    frame:HookScript("OnDragStop", MeterChanged)
+end
+
+local function HUDHeight(bar)
+    return math.max(1, math.min(D.Layout.Height(bar), UIParent:GetHeight() - 2 * R.DesignTheme.Tokens.spacing.sm))
+end
+
+-- Use symmetric insets for native controls so readouts stay centered inside the full-width shell.
 function D.HUDSize(bar, topInset)
     local margin = R.DesignTheme.Tokens.spacing.sm
     local screenWidth, screenHeight = UIParent:GetWidth(), UIParent:GetHeight()
-    local height = math.max(1, math.min(D.Layout.Height(bar), screenHeight - 2 * margin))
+    local height = HUDHeight(bar)
     local inset = margin
     if bar.fullWidth then
         local top = (D.Number(UIParent:GetTop()) or screenHeight) - (topInset or margin)
@@ -126,6 +157,13 @@ function D.HUDSize(bar, topInset)
             -- Ellesmere can replace both hidden Blizzard containers.
             InsetFor(_G.EllesmereUIPlayerAuraBars_Buffs, top, bottom, screenWidth, margin),
             InsetFor(_G.EllesmereUIPlayerAuraBars_Debuffs, top, bottom, screenWidth, margin))
+        if bottom <= margin then
+            for index = 1, 8 do
+                local frame = MeterWindow(index)
+                ObserveMeter(frame)
+                inset = math.max(inset, InsetFor(frame, top, bottom, screenWidth, margin))
+            end
+        end
         inset = math.min(inset, math.max(margin, screenWidth * .29))
     end
     local maxWidth = screenWidth - 2 * inset
@@ -134,21 +172,34 @@ function D.HUDSize(bar, topInset)
 end
 
 local function Position(bar, index)
-    local x, top, wide = Default(bar, index)
+    local x, top = Default(bar, index)
     local positions = UI() and UI().databarPositions
     local saved = type(positions) == "table" and positions[bar.id]
-    if type(saved) == "table" then x, top = D.Number(saved.x) or x, D.Number(saved.top) or top end
-    local width, height = D.HUDSize(bar, top)
+    local screenHeight, height = UIParent:GetHeight(), HUDHeight(bar)
+    local dock
+    if type(saved) == "table" then
+        x, top = D.Number(saved.x) or x, D.Number(saved.top) or top
+        if D.Layout.HasHorizontalCenterpiece(bar) then
+            if saved.dock == "top" or saved.dock == "bottom" then dock = saved.dock
+            elseif saved.dock == nil then dock = D.Layout.Dock(top, height, screenHeight, 1) end
+            if dock then top = dock == "top" and 0 or screenHeight - height end
+        end
+    elseif index == 1 and D.Layout.HasHorizontalCenterpiece(bar) then
+        dock = "top"
+    end
+    top = math.max(0, math.min(screenHeight - height, top))
+    local width = D.HUDSize(bar, top)
     local free = math.max(0, (UIParent:GetWidth() - width) / 2)
-    return wide and 0 or math.max(-free, math.min(free, x)),
-        math.max(0, math.min(UIParent:GetHeight() - height, top)), width, height
+    return bar.fullWidth and 0 or math.max(-free, math.min(free, x)), top, width, height, dock
 end
 
 local function Place(view, bar, index)
-    local x, top, w, h = Position(bar, index)
+    local x, top, w, h, dock = Position(bar, index)
     view.frame:ClearAllPoints()
-    view.frame:SetPoint("TOP", UIParent, "TOP", x, -top)
+    if dock == "bottom" then view.frame:SetPoint("BOTTOM", UIParent, "BOTTOM", x, 0)
+    else view.frame:SetPoint("TOP", UIParent, "TOP", x, -top) end
     view.frame:SetSize(w, h)
+    view:SetDock(dock)
 end
 
 Resize = function()
@@ -166,7 +217,7 @@ local function Unlock(bar)
     local id = bar.id
     if registered[id] then registered[id].name = bar.name; return end
     registered[id] = U.Register({
-        id = "twichui.databar." .. id, name = bar.name, icon = "workspaceInterface", category = "Interface",
+        id = "twichui.databar." .. id, name = bar.name, icon = "workspaceInterface", category = "Interface", page = KEY,
         available = function() return byID[id] and host:IsShown() end,
         position = function()
             local layout, index = LayoutFor(id)
@@ -180,7 +231,11 @@ local function Unlock(bar)
             if not layout or not ui then return end
             local _, _, _, h = Position(layout, index)
             if type(ui.databarPositions) ~= "table" then ui.databarPositions = {} end
-            ui.databarPositions[id] = { x = x, top = UIParent:GetHeight() / 2 - y - h / 2 }
+            local screenHeight = UIParent:GetHeight()
+            local top = screenHeight / 2 - y - h / 2
+            local dock = D.Layout.HasHorizontalCenterpiece(layout)
+                and (D.Layout.Dock(top, h, screenHeight, U.SNAP_DISTANCE) or "floating") or nil
+            ui.databarPositions[id] = { x = x, top = top, dock = dock }
             Resize()
         end,
         default = function()
@@ -198,30 +253,46 @@ local function Unlock(bar)
     })
 end
 
-local defaultPolicy = { mode = "never", full = 1 }
 local function ApplyPresence(state, facts)
     if not authored then return end
     for index, bar in ipairs(authored.bars) do
-        if bar.presence.mode ~= "never" then
-            local alpha = bar.presence.opacity / 100
-            views[index]:Presence({ mode = bar.presence.mode, full = 1, quiet = alpha, rest = alpha, rules = Presence.UTILITY },
-                { state = state, facts = facts, combat = state and state.combat })
-        end
+        views[index]:SetContext(state, facts)
     end
 end
 
+local function RefreshInteractionBounds()
+    for _, view in pairs(byID) do view:RefreshInteractionBounds() end
+end
 local function StopHost()
     Context.Forget(D)
     Anchors.Release(D)
     R:Off("PLAYER_ENTERING_WORLD", Resize)
+    R:Off("PLAYER_REGEN_DISABLED", D.CloseInteractions)
+    R:Off("PLAYER_REGEN_ENABLED", RefreshInteractionBounds)
+end
+function D.CloseInteractions()
+    for _, view in pairs(byID) do view:CloseInteractions() end
 end
 local function Show()
     if not authored then return end
     R:On("PLAYER_ENTERING_WORLD", Resize)
+    R:On("PLAYER_REGEN_DISABLED", D.CloseInteractions)
+    R:On("PLAYER_REGEN_ENABLED", RefreshInteractionBounds)
     RegisterAnchors()
     for _, bar in ipairs(authored.bars) do
         if bar.presence.mode ~= "never" then Context.Listen(D, ApplyPresence); return end
+        for _, instance in ipairs(bar.instances) do
+            if instance.presence and instance.presence.mode ~= "never" then Context.Listen(D, ApplyPresence); return end
+        end
     end
+end
+
+function D.ApplyBarAppearance(id, key, value)
+    local bar = LayoutFor(id)
+    if not bar then return end
+    if Locked() then Defer(D.Refresh); return end
+    bar[key] = value
+    byID[id]:SetBar(bar)
 end
 
 function D.Refresh()
@@ -231,7 +302,7 @@ function D.Refresh()
     if host then host:Hide() end
     local ui = UI()
     if not (ui and R:Enabled(KEY)) then authored = nil; return end
-    authored = ui.databars == nil and D.CombatLens() or D.Config.Normalize(ui.databars)
+    authored = D.GetLayout()
     if not authored then return end
     if not host then
         host = C.Frame(R.DesignTheme.New(), "Frame", UIParent)
@@ -246,7 +317,7 @@ function D.Refresh()
         local view = views[index] or D.CreateView(host, ctx, { hud = true })
         views[index], byID[bar.id] = view, view
         view:SetBar(bar)
-        view:Presence(defaultPolicy, {}, true)
+        view:SetContext(nil, nil, true)
         Place(view, bar, index)
         view.frame:Show()
         Unlock(bar)

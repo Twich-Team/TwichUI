@@ -398,11 +398,11 @@ function V.Stage(w, parent, x, y, width, height, spec)
         Zoomed()
     end
     -- Fill the canvas with the selected part, for parts too small to work on at the size of the whole.
-    function stage:FocusSelection()
+    function stage:FocusSelection(maxFactor)
         local node = selected and self.byKey[selected]
         if not node or node.w <= 0 or node.h <= 0 then return false end
         local factor = math.min((self.width - 150) / node.w, (self.height - 170) / node.h) / math.max(.01, self.actual)
-        factor = math.max(.25, math.min(6, factor))
+        factor = math.max(.25, math.min(maxFactor or 6, factor))
         local scale = factor * self.actual
         panX, panY = (self.contentWidth / 2 - node.x - node.w / 2) * scale, (self.contentHeight / 2 - node.y - node.h / 2) * scale
         self.factor = factor

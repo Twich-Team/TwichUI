@@ -723,7 +723,7 @@ end
 do
     Load(c, core .. "Illumination.lua")
     Load(c, core .. "Instruments.lua")
-    for _, file in ipairs({ "Registry", "Native", "Progress", "Config", "Layout", "Presets", "Renderer" }) do
+    for _, file in ipairs({ "Registry", "Native", "Progress", "Interactions", "Config", "Layout", "Presets", "Renderer" }) do
         Load(c, ROOT .. "databars/" .. file .. ".lua")
     end
     Load(c, ROOT .. "experience/Presence.lua")
@@ -733,9 +733,12 @@ do
     -- Forever recomputes UVs at the source texture's logical size when
     -- automatic tiling is enabled, even after an explicit SetTexCoord.
     local surfaceHost = Frame("Frame", nil, parent)
+    local rims = {}
     surfaceHost:SetSize(812, 22)
-    surfaceHost.CreateTexture = function(self)
+    surfaceHost.CreateTexture = function(self, _, _, _, sublevel)
         local texture = Frame("Texture", nil, self)
+        if sublevel == 2 then rims[#rims + 1] = texture end
+        function texture:SetGradient(_, lower, upper) self.lower, self.upper = lower, upper end
         function texture:SetHorizTile(on) self.autoX = on end
         function texture:SetVertTile(on) self.autoY = on end
         function texture:GetTexCoord()
@@ -749,6 +752,33 @@ do
     surface:Set("rail", C.InstrumentStyle)
     Same(surface:Details().repeatsX * 128, 812 * 1.5)
     Same(surface:Details().repeatsY * 128, 22 * 1.5)
+
+    c.CreateColor = function(...) return { ... } end
+    surfaceHost:SetHeight(36)
+    surface:Set("connected", C.InstrumentStyle, 360, false, false, "decorative")
+    local decorative = surface:Details()
+    surface:Set("connected", C.InstrumentStyle, 360, true, false, "flush")
+    local straight = surface:Details()
+    Same(#straight.pieces, 5)
+    Same(straight.pieces[1].name, "connected_wing")
+    Same(straight.pieces[5].name, "connected_wing")
+    Same(straight.cap, 0)
+    assert(math.abs(straight.pieces[1].width - decorative.pieces[1].width - decorative.pieces[2].width) < .001)
+    Same(straight.pieces[2].width, decorative.pieces[3].width)
+    Same(straight.pieces[4].width, decorative.pieces[5].width)
+    assert(math.abs(straight.pieces[5].width - decorative.pieces[6].width - decorative.pieces[7].width) < .001)
+    assert(rims[1].upper[1] < .4 and rims[1].upper[1] < rims[1].lower[1], "reflected upper seam is muted")
+    Same(rims[2].upper[1], rims[1].upper[1], "the shoulder and wing share a grade at their seam")
+    surface:Set("connected", C.InstrumentStyle, 360, true, true, "borderless")
+    local borderless = surface:Details()
+    Same(#borderless.pieces, 1)
+    Same(borderless.pieces[1].width, 812)
+    assert(not borderless.pieces[1].trimShown and borderless.pieces[1].masked)
+    surface:Set("connected", C.InstrumentStyle, 360, false, false, "decorative")
+    Same(rims[1].upper[1], 1, "reused rim returns to the authored grade")
+    assert(surface:Details().pieces[1].trimShown)
+    c.CreateColor = nil
+
     local ctx, icon = D.New(), parent:CreateTexture()
     local function Glyph(source, size, tint, fallback)
         local key, variant = C.PaintInstrumentIcon(ctx, parent, icon, source, size or 12, tint, fallback)

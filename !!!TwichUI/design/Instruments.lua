@@ -20,6 +20,10 @@ local TILE = 128
 local ART = "Gameplay/Databars/Refinement/Frames/"
 local connected = { "connected_left", "connected_wing", "connected_shoulder_left", "connected_center",
     "connected_shoulder_right", "connected_wing", "connected_right" }
+local flatRail = { "connected_left", "connected_wing", "connected_right" }
+local straightRail = { "connected_wing", "connected_shoulder_left", "connected_center",
+    "connected_shoulder_right", "connected_wing" }
+local straightFlat = { "connected_wing" }
 local floating = { "floating_left", "floating_span", "floating_right" }
 local ribbon = { "ribbon_left", "ribbon_span", "ribbon_right" }
 
@@ -31,14 +35,21 @@ local function TintOf(texture)
     return "unavailable"
 end
 
-local function Geometry(kind, width, height, ppu, center)
+local function Geometry(kind, width, height, ppu, center, flat, terminals)
     if kind == "rail" then return { "rail" }, { width } end
     if kind == "connected" then
-        local cap = D.SnapLength(height * .75, ppu)
+        local decorative = terminals == "decorative"
+        local cap = decorative and D.SnapLength(height * .75, ppu) or 0
+        if flat then
+            if decorative then return flatRail, { cap, width - 2 * cap, cap } end
+            return straightFlat, { width }
+        end
         local left, right = D.SnapLength(height * 187/140, ppu), D.SnapLength(height * 184/140, ppu)
         local wing = D.SnapLength((width - center) / 2, ppu) - cap
         local flat = D.SnapLength(center - left - right, ppu)
-        return connected, { cap, wing, left, flat, right, width - 2 * cap - wing - flat - left - right, cap }
+        local otherWing = width - 2 * cap - wing - flat - left - right
+        if decorative then return connected, { cap, wing, left, flat, right, otherWing, cap } end
+        return straightRail, { wing, left, flat, right, otherWing }
     end
     local cap = C.SliceCap(width, height, kind == "ribbon" and .82 or .72, ppu)
     return kind == "ribbon" and ribbon or floating, { cap, width - 2 * cap, cap }
@@ -81,15 +92,38 @@ local function Shape(ctx, host, part, name)
     part.masked = true
 end
 
+local function RimLighting(part, flipped, tint, alpha)
+    local rim = part.rim
+    local r, g, b = 1, 1, 1
+    if tint then r, g, b = tint[1], tint[2], tint[3] end
+    -- The reflected upper seam carries the brightest part of the old lower rim.
+    -- Cool and mute that seam, keeping the original local glints along the slopes.
+    -- Use the same screen-space grade on consecutive slices so their edges match.
+    if flipped and rim.SetGradient and CreateColor then
+        rim:SetVertexColor(1, 1, 1, 1)
+        rim:SetGradient("VERTICAL", CreateColor(r * .54, g * .54, b * .54, alpha),
+            CreateColor(r * .36, g * .33, b * .43, alpha))
+        part.relit = true
+        return
+    end
+    if part.relit then
+        local white = CreateColor(1, 1, 1, 1)
+        rim:SetGradient("VERTICAL", white, white)
+        part.relit = nil
+    end
+    if flipped then r, g, b = r * .36, g * .33, b * .43 end
+    rim:SetVertexColor(r, g, b, alpha)
+end
+
 function C.InstrumentSurface(ctx, host)
     local face, parts = {}, {}
-    local kind, style, center, widths, count, tileKey
+    local kind, style, center, flipped, flat, terminals, widths, count, tileKey
     local function Paint()
         local framed = kind and kind ~= "bare"
         if not framed and not parts[1] then count = 0; return end
         local w, h, ppu = host:GetWidth(), host:GetHeight(), D.PixelsPerUnit(host)
         local names
-        if framed then names, widths = Geometry(kind, w, h, ppu, center) end
+        if framed then names, widths = Geometry(kind, w, h, ppu, center, flat, terminals) end
         count = names and #names or 0
         for i = count + 1, #parts do
             local p = parts[i]
@@ -97,9 +131,9 @@ function C.InstrumentSurface(ctx, host)
         end
         if not framed then return end
         local rail = kind == "rail"
-        local material, border = style.material ~= "off", style.border ~= "off"
+        local material, border = style.material ~= "off", style.border ~= "off" and terminals ~= "borderless"
         tileKey = "Materials/" .. (D.Materials[style.material] and style.material or "warm_charcoal_bronze")
-        local x = 0
+        local x, topUV, bottomUV = 0, flipped and 1 or 0, flipped and 0 or 1
         for i, name in ipairs(names) do
             local p = parts[i]
             if not p then
@@ -115,16 +149,18 @@ function C.InstrumentSurface(ctx, host)
                 texture:SetSize(math.max(.001, width), math.max(.001, height))
             end
             Place(p.body, 0, h)
+            p.body:SetTexCoord(0, 1, topUV, bottomUV)
+            if p.masked then p.mask:SetTexCoord(0, 1, topUV, bottomUV) end
             p.body:SetShown(visible and material)
             p.body:SetAlpha(style.opacity)
             local tint = not rail and style.trimColor
             local key = rail and FRAME .. "quiet_rail_lip" or ART .. name .. (tint and "_rim_neutral" or "_rim")
             if key ~= p.key then Assign(ctx, p.rim, key); p.key = key end
             Place(p.rim, 0, rail and math.min(h, 3 / ppu) or h)
+            p.rim:SetTexCoord(0, 1, topUV, bottomUV)
             p.rim:SetShown(visible and border)
             local alpha = style.border == "quiet" and .58 or 1
-            if tint then p.rim:SetVertexColor(tint[1], tint[2], tint[3], alpha)
-            else p.rim:SetVertexColor(1, 1, 1, alpha) end
+            RimLighting(p, flipped, tint, alpha)
 
             -- A client without masks still gets the authored body through
             -- the chamfers. Restrict grain to the flat interior in that case.
@@ -132,6 +168,7 @@ function C.InstrumentSurface(ctx, host)
             local span = name == "connected_wing" or name == "connected_center" or name:find("_span$")
             local bottom = inset and D.SnapLength(h * .16, ppu) or 0
             local height = inset and (name == "connected_wing" and h * .27 or h * .64) or h
+            if flipped then bottom = h - height - bottom end
             local draw = visible and material and (not inset or span ~= nil)
             p.grain:SetShown(draw)
             if draw then
@@ -148,20 +185,22 @@ function C.InstrumentSurface(ctx, host)
         end
     end
     ctx:Bind(host, Paint)
-    function face:Set(nextKind, nextStyle, centerWidth)
-        kind, style, center = nextKind, nextStyle, centerWidth
+    function face:Set(nextKind, nextStyle, centerWidth, reflected, flush, terminalStyle)
+        kind, style, center, flipped, flat = nextKind, nextStyle, centerWidth, reflected, flush
+        terminals = nextKind == "connected" and (terminalStyle or "decorative") or nil
         Paint()
     end
     function face:Details()
         if not count or count == 0 then return {} end
         local first, ppu = parts[1], D.PixelsPerUnit(host)
-        local info = { kind = kind, pieces = {}, ppu = ppu, material = style.material ~= "off" and tileKey,
-            materialPath = first.grain:GetTexture(), trim = style.border ~= "off" and first.key,
+        local info = { kind = kind, flipped = flipped, flat = flat, terminals = terminals, pieces = {}, ppu = ppu,
+            material = style.material ~= "off" and tileKey, materialPath = first.grain:GetTexture(),
+            trim = first.rim:IsShown() and first.key,
             path = first.rim:GetTexture(), tint = TintOf(first.rim), repeatsX = 0, cap = 0, rightCap = 0 }
         for i = 1, count do
             local p = parts[i]
             local piece = { name = p.name, width = p.body:GetWidth(), height = p.body:GetHeight(),
-                rim = p.key, path = p.rim:GetTexture(), tint = TintOf(p.rim), masked = p.masked == true,
+                rim = p.key, path = p.rim:GetTexture(), trimShown = p.rim:IsShown(), tint = TintOf(p.rim), masked = p.masked == true,
                 maskCount = p.grain.GetNumMaskTextures and p.grain:GetNumMaskTextures() }
             if p.grain:IsShown() then
                 local left, top, _, _, right, _, _, bottom = p.grain:GetTexCoord()
@@ -172,7 +211,9 @@ function C.InstrumentSurface(ctx, host)
             end
             info.pieces[i] = piece
         end
-        if count > 1 then
+        if kind == "connected" and terminals ~= "decorative" then
+            info.center = info.pieces[(count + 1) / 2].width
+        elseif count > 1 then
             info.cap, info.rightCap = info.pieces[1].width, info.pieces[count].width
             info.center = info.pieces[(count + 1) / 2].width
         else info.lip = first.rim:GetHeight() end
@@ -255,6 +296,10 @@ function C.PaintInstrumentIcon(ctx, host, texture, icon, size, tint, fallback, f
     texture:SetSize(size, size)
     texture:SetVertexColor(1, 1, 1, 1)
     if icon == "off" then texture:Hide(); return nil, "off" end
+    local function ColorIcon()
+        if type(tint) == "table" then texture:SetVertexColor(unpack(tint))
+        elseif tint then texture:SetVertexColor(ctx:Color(tint)) end
+    end
     if type(icon) == "string" and icon:match("^[a-z_]+$") then
         local variant = tint and "neutral" or finish == "brass" and "brass" or "gold"
         local prefix = variant == "gold" and "Gameplay/Databars/Refinement/Glyphs/" or GLYPH
@@ -265,7 +310,7 @@ function C.PaintInstrumentIcon(ctx, host, texture, icon, size, tint, fallback, f
             ctx.assets[key] = ok == false and "rejected" or "assigned; visual check pending"
             if ok ~= false then
                 texture:SetTexCoord(0, 1, 0, 1)
-                if tint then texture:SetVertexColor(ctx:Color(tint)) end
+                ColorIcon()
                 texture:Show()
                 return key, variant
             end
@@ -273,12 +318,14 @@ function C.PaintInstrumentIcon(ctx, host, texture, icon, size, tint, fallback, f
     end
     if type(icon) == "string" and R.Icons and R.Icons.Get(icon) then
         local drawn = R.Icons.Apply(texture, icon, size)
+        ColorIcon()
         texture:Show()
         return drawn or icon, "registry"
     end
     local file = NativeFile(icon)
     if file and texture:SetTexture(file) ~= false then
         texture:SetTexCoord(.06, .94, .06, .94)
+        ColorIcon()
         texture:Show()
         return file, "native"
     end

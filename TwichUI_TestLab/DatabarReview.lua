@@ -61,6 +61,10 @@ local function SurfaceFacts(t, key, frame, info)
     t:Fact(key .. ".material", info.material)
     t:Fact(key .. ".materialPath", tostring(info.materialPath):sub(-60))
     t:Fact(key .. ".shape", info.kind)
+    if info.kind == "connected" then
+        t:Fact(key .. ".orientation", info.flat and "flush" or info.flipped and "downward" or "upward")
+        t:Fact(key .. ".terminals", info.terminals)
+    end
     t:Fact(key .. ".tint", info.tint)
     for i, piece in ipairs(info.pieces) do
         local id = key .. ".part" .. i
@@ -77,19 +81,26 @@ local function SurfaceFacts(t, key, frame, info)
             t:Check(math.abs(piece.u * 128 - w) < .1 and math.abs(piece.v * 128 - piece.grainHeight * ppu) < .1,
                 "constant material density across both axes")
         end
-        if piece.tint ~= "unavailable" and not piece.rim:find("neutral") then
+        if not info.flipped and piece.tint ~= "unavailable" and not piece.rim:find("neutral") then
             t:Check(piece.tint == "1.00,1.00,1.00", "authored metal receives white")
         end
         t:Check(math.abs(piece.height - frame.h) * ppu < .1, "common baseline height")
     end
     t:Check(math.abs(sum - frame.w * ppu) < .1, "complete housing width")
     if info.kind == "rail" then return end
-    local ratio = info.kind == "connected" and .75 or info.kind == "ribbon" and .82 or .72
-    t:Check(math.abs(info.cap * ppu - frame.h * ppu * ratio) <= .51
-        and math.abs(info.cap - info.rightCap) * ppu < .1 and info.center > 0, "fixed authored terminals")
-    if info.kind == "connected" then
-        t:Check(#info.pieces == 7 and math.abs((info.pieces[3].width - frame.h * 187/140) * ppu) <= .51
-            and math.abs((info.pieces[5].width - frame.h * 184/140) * ppu) <= .51, "integrated shoulders")
+    local straight = info.kind == "connected" and info.terminals ~= "decorative"
+    if straight then
+        t:Check(info.cap == 0 and info.rightCap == 0 and info.pieces[1].name == "connected_wing"
+            and info.pieces[#info.pieces].name == "connected_wing", "straight wing artwork reaches both ends")
+    else
+        local ratio = info.kind == "connected" and .75 or info.kind == "ribbon" and .82 or .72
+        t:Check(math.abs(info.cap * ppu - frame.h * ppu * ratio) <= .51
+            and math.abs(info.cap - info.rightCap) * ppu < .1 and info.center > 0, "fixed authored terminals")
+    end
+    if info.kind == "connected" and not info.flat then
+        local left, right = info.pieces[straight and 2 or 3], info.pieces[straight and 4 or 5]
+        t:Check(#info.pieces == (straight and 5 or 7) and math.abs((left.width - frame.h * 187/140) * ppu) <= .51
+            and math.abs((right.width - frame.h * 184/140) * ppu) <= .51, "integrated shoulders")
     end
 end
 
@@ -305,50 +316,90 @@ function Review.Build(ctx, parent)
     return Use, 360
 end
 
-function Review.Gameplay(t, index, keep)
-    local view = D.VisibleHUD()
-    local start = TL.Runner.Now()
-    t:Fact("databar.scene.source", view and "existing live HUD" or "temporary live subscriptions")
-    if not view then
-        gameplayView = gameplayView or D.CreateView(UIParent, nil, { hud = true })
-        view = gameplayView
-        keep(function() view.frame:Hide() end)
-        local bar = D.CombatLens().bars[1]
-        local margin = D.DefaultTop()
-        view.frame:ClearAllPoints()
-        view.frame:SetPoint("TOP", UIParent, "TOP", 0, -margin)
-        view.frame:SetSize(D.HUDSize(bar, margin))
-        view:SetBar(bar)
-        view.frame:Show()
-        t:Fact("databar.scene.inset", margin)
+local gameplayPoses = {
+    { dock = "top" }, { dock = "bottom" }, {}, { dock = "top", interaction = "tooltip", id = "instrument-6" },
+    { dock = "bottom", interaction = "menu", id = "instrument-3" },
+}
+Review.gameplayCount = #gameplayPoses
+
+local function GameplayPose(t, index, view, pose)
+    local dock = pose.dock
+    local position = (dock or "floating") .. (pose.interaction and "-" .. pose.interaction or "")
+    local key = "databar.scene." .. position
+    local bar = D.CombatLens().bars[1]
+    D.Config.PlaceInstrument(bar, { id = "instrument-9", provider = "server_clock", style = {}, display = "text" }, "center")
+    view:CloseInteractions()
+    local screenHeight = UIParent:GetHeight()
+    local top = dock == "top" and 0 or dock == "bottom" and screenHeight - D.Layout.Height(bar) or screenHeight * .24
+    bar.fullWidth = dock ~= nil
+    if not dock then bar.width = math.floor(UIParent:GetWidth() * .68) end
+    view.frame:ClearAllPoints()
+    view.frame:SetPoint("TOP", UIParent, "TOP", 0, -top)
+    view.frame:SetSize(D.HUDSize(bar, top))
+    view:SetDock(dock)
+    view:SetBar(bar)
+    view.frame:Show()
+
+    local function Visible()
+        if not (view.frame:IsVisible() and not InCombatLockdown()) then return false end
+        if not pose.interaction then return true end
+        local cell = view:Find(pose.id)
+        if not (cell and cell.sample and cell.sample.status == "ready") then return false end
+        return cell:ReviewDetails()[pose.interaction] or cell:Review(pose.interaction)
     end
-    t:Fact("databar.scene.readouts.width", view.frame:GetWidth())
-    t:Fact("databar.scene.setup.wall.ms", ("%.2f"):format((TL.Runner.Now() - start) * 1000))
-    local function Visible() return view.frame:IsVisible() and not InCombatLockdown() end
     local function Check()
         local clips, ready = 0, 0
         local plan = view:Geometry()
-        t:Fact("databar.scene.effective.scale", view.frame:GetEffectiveScale())
-        t:Fact("databar.scene.ppu", R.DesignTheme.PixelsPerUnit(view.frame))
-        if plan.shells[1] then
-            t:Fact("databar.scene.rail.width", plan.shells[1].w)
-            SurfaceFacts(t, "databar.scene", plan.shells[1], view:Surface(1))
+        local shell, surface = plan.shells[1], view:Surface(1)
+        t:Fact(key .. ".readouts.width", view.frame:GetWidth())
+        t:Check(shell ~= nil and surface ~= nil and shell.kind == "connected", "connected gameplay rail is present")
+        if not (shell and surface) then return false end
+        t:Check(plan.nodes["instrument-5"].housed and plan.nodes["instrument-9"].housed,
+            "both center instruments share the connected housing")
+        if pose.interaction then t:Fact(key .. ".interaction", "staged popup with live readings") end
+        t:Fact(key .. ".rail.width", shell.w)
+        SurfaceFacts(t, key, shell, surface)
+        t:Check(surface.flipped == (dock == "top") and surface.terminals == (dock and "flush" or "decorative"),
+            "automatic orientation and terminals follow the gameplay placement")
+        if dock then
+            local tolerance = 1 / surface.ppu
+            local left = view.frame:GetLeft() + shell.x
+            local upper = view.frame:GetTop() - shell.y
+            t:Check(math.abs(left - UIParent:GetLeft()) < tolerance and math.abs(left + shell.w - UIParent:GetRight()) < tolerance,
+                "docked wing material reaches both viewport boundaries")
+            t:Check(dock == "top" and math.abs(upper - UIParent:GetTop()) < tolerance
+                or dock == "bottom" and math.abs(upper - shell.h - UIParent:GetBottom()) < tolerance,
+                "connected rail meets the docked edge")
         end
-        for id in pairs(plan.nodes) do
+        for id, bounds in pairs(plan.nodes) do
             local cell = view:Find(id)
             local details = cell:ReviewDetails()
-            GlyphFact(t, "databar." .. id, cell.dungeon and "dungeon" or cell.instance.provider, details.glyph)
-            SurfaceFacts(t, "databar." .. id, plan.nodes[id], details.surface)
+            GlyphFact(t, key .. "." .. id, cell.dungeon and "dungeon" or cell.instance.provider, details.glyph)
+            t:Check(bounds.x >= 0 and bounds.x + bounds.w <= view.frame:GetWidth() + .001, "readout remains inside the safe span")
             if details.truncated then clips = clips + 1 end
             if cell.sample and cell.sample.status == "ready" then ready = ready + 1 end
-            if cell.instance.dungeon then t:Fact("databar.scene.center", cell.dungeon and "tracker" or "area") end
         end
-        t:Fact("databar.scene.ready", ready)
-        t:Fact("databar.scene.clips", clips)
+        t:Fact(key .. ".ready", ready)
+        t:Fact(key .. ".clips", clips)
         t:Check(clips == 0, "no clipped gameplay values")
         t:Check(ready > 0, "gameplay providers have published real readings")
         return true
     end
-    return TL.Live.Capture(t, index, "combat-lens-native-scene", nil, Visible, true, Check, "databar.scene",
+    return TL.Live.Capture(t, index, "combat-lens-native-" .. position, nil, Visible, true, Check, key,
         { seconds = .7, frames = 3, timeout = 3, report = true, badgeAtBottom = true })
+end
+
+function Review.Gameplay(t, index, keep)
+    local live = D.VisibleHUD()
+    local host = live and live.frame:GetParent()
+    gameplayView = gameplayView or D.CreateView(UIParent, nil, { hud = true, capture = true })
+    keep(function()
+        gameplayView.frame:Hide()
+        if host then host:Show() end
+    end)
+    if host then host:Hide() end
+    for offset, position in ipairs(gameplayPoses) do
+        if GameplayPose(t, index + offset - 1, gameplayView, position) == false then return false end
+    end
+    return true
 end

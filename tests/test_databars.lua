@@ -112,10 +112,82 @@ function GetInventoryItemDurability(slot)
     if row then return row[1], row[2] end
 end
 
-for _, file in ipairs({ "Registry", "Snapshots", "Native", "Progress", "Config", "Layout", "Presets" }) do
+for _, file in ipairs({ "Registry", "Snapshots", "Native", "Progress", "Interactions", "Config", "Layout", "Presets" }) do
     dofile(ROOT .. file .. ".lua")
 end
 local D = TwichUI.Databars
+do
+    local layout = D.Config.Normalize({ bars = { { instances = {
+        { provider = "money", leftClick = "menu", rightClick = "gold" },
+        { provider = "bags", leftClick = "gold", rightClick = "none" },
+        { provider = "module_launcher", destination = "workshop" },
+        { provider = "dungeon", format = "time" },
+    } } } })
+    local gold, bags, launcher, dungeon = unpack(layout.bars[1].instances)
+    assert(D.ResolveClick(gold, "LeftButton") == "menu" and D.ResolveClick(gold, "RightButton") == "gold")
+    assert(D.ResolveClick(bags, "LeftButton") == "bags" and D.ResolveClick(bags, "RightButton") == "none")
+    assert(D.ResolveClick(launcher, "LeftButton") == "workshop" and D.ResolveClick(launcher, "RightButton") == "menu")
+    local value, state = D.Present(dungeon)
+    assert(value == "No active run" and state == "empty" and dungeon.format == "time")
+    local implicit, selected = D.SourceKey(D.providers.hearthstone, { provider = "hearthstone" })
+    assert(implicit == "hearthstone:6948" and selected == 6948)
+    assert(D.SourceKey(D.providers.hearthstone, { provider = "hearthstone", itemID = 6948 }) == implicit)
+    assert(D.SourceKey(D.providers.hearthstone, { provider = "hearthstone", itemID = 234 }) == "hearthstone:234")
+end
+do
+    local base = D.CombatLens()
+    local original = base.bars[1]
+    local copy = D.Config.CopyBar(base, original)
+    assert(copy.id ~= original.id and copy.instances[1].id ~= original.instances[1].id)
+    local restored = D.Config.CopyBar(base, original, original.id)
+    assert(restored.id == original.id and restored.instances[1].id == original.instances[1].id)
+    assert(#D.Presets == 4)
+    for _, preset in ipairs(D.Presets) do
+        local bar = D.PresetBar(preset)
+        assert(bar and #bar.instances > 0)
+    end
+    local config = D.Config.Normalize({ bars = { { presence = { mode = "rule", opacity = 12, rule = {
+        match = "any", conditions = { { state = "dungeon", negate = true }, { state = "moving" }, hidden },
+    } }, instances = { { provider = "mail", presence = { mode = "relevant", opacity = 0 } } } } } })
+    local bar = config.bars[1]
+    assert(bar.presence.rule.match == "any" and #bar.presence.rule.conditions == 1)
+    assert(bar.presence.rule.conditions[1].negate == true and bar.instances[1].presence.opacity == 0)
+end
+do
+    local old = C_Item
+    local quantity, calls, duration = 1, 0, 12
+    C_Item = {
+        GetItemCount = function() return quantity end,
+        GetItemNameByID = function() return "Hearthstone" end,
+        GetItemIconByID = function() return 134414 end,
+        GetItemCooldown = function(id)
+            assert(id == 6948)
+            calls = calls + 1
+            return now, duration, true
+        end,
+    }
+    local first, second
+    local stopFirst = D.Subscribe({ provider = "hearthstone" }, function(sample) first = sample end)
+    local stopSecond = D.Subscribe({ provider = "hearthstone", itemID = 6948 }, function(sample) second = sample end)
+    Advance(0)
+    assert(first == second and first.data.remaining == 12 and calls == 1)
+    duration = 0
+    Event("BAG_UPDATE_COOLDOWN")
+    Advance(.05)
+    assert(first == second and first.data.remaining == 0 and calls == 2)
+    quantity = hidden
+    Event("BAG_UPDATE_DELAYED")
+    Advance(.05)
+    assert(first.status == "restricted" and first.data == nil)
+    quantity = 0
+    Event("BAG_UPDATE_DELAYED")
+    Advance(.05)
+    assert(first.status == "empty")
+    stopFirst()
+    stopSecond()
+    Inactive()
+    C_Item = old
+end
 Inactive()
 
 local function Follow(instance)
@@ -363,6 +435,27 @@ local defaults = { spacing = 2, padding = 8, iconSize = 16, alignment = "CENTER"
 local combat = D.CombatLens().bars[1]
 local L = D.Layout
 do
+    local layout = D.CombatLens()
+    local bar = layout.bars[1]
+    local node, sibling = bar.instances[2], bar.instances[6]
+    assert(D.Config.PlaceInstrument(bar, node, "right", sibling.id))
+    assert(bar.instances[5] == node and bar.instances[6] == sibling and node.group == "right")
+    assert(not D.Config.PlaceInstrument(bar, node, "left", sibling.id))
+    assert(not D.Config.PlaceInstrument(bar, node, "right", sibling.id))
+    local new = { id = D.Config.NextID(layout, "instrument"), provider = "money" }
+    assert(D.Config.PlaceInstrument(bar, new, "left"))
+    local saved = D.Config.Normalize(layout)
+    assert(saved.bars[1].instances[#bar.instances].id == new.id)
+    assert(saved.bars[1].instances[5].id == node.id)
+    local positions = { [bar.id] = { dock = "bottom" } }
+    local originalDB = TwichUIDB
+    TwichUIDB = { ui = { databarPositions = positions } }
+    assert(D.SetLayout(saved) and TwichUIDB.ui.databarPositions == positions)
+    assert(not D.SetLayout(false) and D.GetLayout().bars[1].instances[5].id == node.id)
+    assert(D.SetLayout(nil) and TwichUIDB.ui.databars == nil and TwichUIDB.ui.databarPositions == positions)
+    TwichUIDB = originalDB
+end
+do
     local bar = D.CombatLens().bars[1]
     bar.instances[1].style.iconSize = 20
     local hud = L.Plan(bar, 1280, L.Height(bar), defaults, 1.5, 1920)
@@ -370,6 +463,56 @@ do
     assert(hud.nodes["instrument-2"].style.iconSize == 20)
     assert(hud.nodes["instrument-3"].style.iconSize * 1.5 == 18)
     for _, bounds in pairs(hud.nodes) do assert(bounds.x >= 0 and bounds.x + bounds.w <= 1280) end
+end
+do
+    local bar = D.CombatLens().bars[1]
+    local width, height = 920, L.Height(bar)
+    local plan = L.Plan(bar, width, height, defaults, 1)
+    local center = assert(plan.nodes["instrument-5"])
+    assert(center.x + 1 < width / 3 and center.x + center.w - 1 > width * 2 / 3,
+        "both visible shoulders extend beyond the middle third")
+    local left = L.Insertion(bar, plan.nodes, center.x + 1, center.h / 2)
+    local right = L.Insertion(bar, plan.nodes, center.x + center.w - 1, center.h / 2)
+    assert(left.side == "center" and left.before == "instrument-5" and left.x == center.x)
+    assert(right.side == "center" and right.after and not right.before and right.x == center.x + center.w)
+
+    local wing = assert(plan.nodes["instrument-4"])
+    local gap = center.x - wing.x - wing.w
+    assert(gap > 2)
+    local fromWing = L.Insertion(bar, plan.nodes, wing.x + wing.w + gap * .25, center.h / 2)
+    local fromCenter = L.Insertion(bar, plan.nodes, center.x - gap * .25, center.h / 2)
+    local midpoint = L.Insertion(bar, plan.nodes, center.x - gap / 2, center.h / 2)
+    assert(fromWing.side == "left" and fromWing.target.id == "instrument-4" and fromWing.after)
+    assert(fromCenter.side == "center" and fromCenter.before == "instrument-5")
+    assert(midpoint.before == "instrument-5", "the middle of a gap points to the following edge")
+    local unchanged, overSource = L.Insertion(bar, plan.nodes, center.x + 1, center.h / 2, "instrument-5")
+    assert(not unchanged and overSource)
+
+    local empty = D.Config.Normalize({ bars = { { instances = {} } } }).bars[1]
+    assert(not L.Insertion(empty, {}, width * .5, height / 2), "an empty rail leaves room for explicit group targets")
+    local coin = { id = "instrument-2", provider = "money", style = {} }
+    assert(D.Config.PlaceInstrument(empty, coin, "right") and empty.instances[1] == coin and coin.group == "right")
+
+    local bags = bar.instances[5]
+    assert(D.Config.PlaceInstrument(bar, bags, left.side, left.before))
+    assert(plan.shells[1].kind == "connected")
+    for _, displayWidth in ipairs({ 655, 920, 1920, 3440 }) do
+        local geometry = L.Plan(bar, displayWidth, height, defaults, 1, displayWidth, "top")
+        local shell = geometry.shells[1]
+        local first, second = assert(geometry.nodes[bags.id]), assert(geometry.nodes["instrument-5"])
+        assert(shell.kind == "connected" and shell.terminals == "flush")
+        assert(first.housed and second.housed and first.h == second.h)
+        assert(first.insetLeft > 0 and first.insetRight == 0 and second.insetLeft == 0 and second.insetRight > 0)
+        assert(first.x + first.w <= second.x and math.abs(second.x + second.w - first.x - shell.centerWidth) < .001)
+        assert(math.abs(first.x + shell.centerWidth / 2 - displayWidth / 2) < .001)
+    end
+    assert(bar.instances[4] == bags and bar.instances[5].id == "instrument-5")
+
+    bar.orientation = "vertical"
+    local vertical = L.Plan(bar, 180, L.Height(bar), defaults)
+    local gold = assert(vertical.nodes["instrument-8"])
+    local below = L.Insertion(bar, vertical.nodes, gold.x + 8, gold.y + gold.h * .8)
+    assert(below.side == "right" and below.line == "h" and below.y == gold.y + gold.h)
 end
 for _, width in ipairs({ 655, 1280, 1920, 3440 }) do
     local plan = L.Plan(combat, width, L.Height(combat), defaults)
@@ -388,6 +531,78 @@ for _, width in ipairs({ 655, 1280, 1920, 3440 }) do
         if index > 1 then assert(node.x + .001 >= nodes[index - 1].x + nodes[index - 1].w) end
     end
     assert(#nodes == 7, "baseline compact layout retains all seven readouts")
+end
+for _, display in ipairs({ { 1920, 1080, .9 }, { 3440, 1440, 1.2 } }) do
+    local width, screenHeight = display[1] / display[3], display[2] / display[3]
+    local bar, ppu = D.CombatLens().bars[1], display[3]
+    local height = L.Height(bar)
+    local safeWidth = width * .7
+    assert(L.Dock(0, height, screenHeight, 6) == "top")
+    assert(L.Dock(screenHeight - height, height, screenHeight, 6) == "bottom")
+    assert(not L.Dock(100, height, screenHeight, 6))
+    local function Compose(dock)
+        return L.Plan(bar, safeWidth, height, defaults, ppu, width, dock)
+    end
+    local top, bottom, floating = Compose("top"), Compose("bottom"), Compose()
+    assert(L.HasRailTerminals(bar) and bar.terminalStyle == "automatic")
+    assert(top.shells[1].terminals == "flush" and bottom.shells[1].terminals == "flush")
+    assert(floating.shells[1].terminals == "decorative")
+    assert(top.shells[1].flipped and not bottom.shells[1].flipped and not floating.shells[1].flipped)
+    assert(top.shells[1].w == width and top.shells[1].y == 0)
+    for id, bounds in pairs(top.nodes) do
+        local other = assert(bottom.nodes[id])
+        assert(bounds.x == other.x and bounds.w == other.w and bounds.h == other.h)
+        assert(math.abs(bounds.y + bounds.h + other.y - height) < .001)
+        assert(bounds.y >= 0 and bounds.y + bounds.h <= height and bounds.x + bounds.w <= safeWidth)
+    end
+    for index, divider in ipairs(top.dividers) do
+        assert(divider.y == 0 and math.abs(bottom.dividers[index].y + divider.h - height) < .001)
+    end
+    for _, terminalStyle in ipairs({ "decorative", "flush", "borderless" }) do
+        bar.terminalStyle = terminalStyle
+        local explicit = Compose("top")
+        assert(explicit.shells[1].terminals == terminalStyle and Compose().shells[1].terminals == terminalStyle)
+        assert(explicit.shells[1].x == top.shells[1].x and explicit.shells[1].w == top.shells[1].w)
+        for id, bounds in pairs(explicit.nodes) do
+            local original = top.nodes[id]
+            assert(bounds.x == original.x and bounds.y == original.y and bounds.w == original.w and bounds.h == original.h)
+        end
+    end
+    bar.terminalStyle, bar.fullWidth = "automatic", false
+    local narrowDock = Compose("top").shells[1]
+    assert(narrowDock.terminals == "decorative" and narrowDock.w == safeWidth)
+    bar.fullWidth = true
+    bar.centerpieceOrientation = "downward"
+    assert(Compose().shells[1].flipped and Compose("bottom").shells[1].flipped)
+    bar.centerpieceOrientation = "upward"
+    assert(not Compose("top").shells[1].flipped)
+    bar.centerpieceOrientation = "flush"
+    local flat = Compose("top")
+    assert(flat.shells[1].flat and flat.shells[1].flipped and L.Height(bar) == height)
+    for id, bounds in pairs(flat.nodes) do
+        assert(bounds.y == 0 and bounds.h == top.nodes["instrument-2"].h)
+        assert(bounds.x == top.nodes[id].x and bounds.w == top.nodes[id].w)
+    end
+    local flatFloating = Compose().nodes["instrument-5"]
+    assert(flatFloating.y == (height - flatFloating.h) / 2)
+    bar.arrangement = "floating"
+    bar.centerpieceOrientation = "downward"
+    local detached = Compose()
+    assert(#detached.shells == 0 and detached.nodes["instrument-2"].y == 0)
+    bar.centerpieceOrientation = "upward"
+    local raised = Compose()
+    assert(raised.nodes["instrument-2"].y == 12 and raised.nodes["instrument-5"].y == 0)
+end
+do
+    local normalized = D.Config.Normalize({ bars = {
+        {}, { centerpieceOrientation = "downward", terminalStyle = "borderless" },
+        { centerpieceOrientation = hidden, terminalStyle = hidden },
+    } })
+    assert(normalized.bars[1].centerpieceOrientation == "automatic")
+    assert(D.Config.Normalize(normalized).bars[2].centerpieceOrientation == "downward")
+    assert(normalized.bars[3].centerpieceOrientation == "automatic")
+    assert(normalized.bars[1].terminalStyle == "automatic" and normalized.bars[3].terminalStyle == "automatic")
+    assert(D.Config.Normalize(normalized).bars[2].terminalStyle == "borderless")
 end
 do
     local plain = D.CombatLens().bars[1]

@@ -252,7 +252,8 @@ do
       assert(inSide[page.key], page.key .. " is in the sidebar")
     end
   end
-  assert(children == 25, "twenty-five secondary pages: " .. children)
+  assert(children == 26, "twenty-six secondary pages including Instrument Designer: " .. children)
+  assert(K.Tabs("databars")[2].key == "databarDesigner", "Forged Instruments opens a Design workspace")
   assert(#K.Tabs("adventureTracker") >= 2 and K.Tabs("adventureTracker")[2].key == "adventureTrackerLook",
     "the Tracker designer has its own sidebar entry, with its appearance as a tab of it")
   assert(#K.Tabs("overview") == 0 and #K.Tabs("goldLedger") == 0, "a feature without pages under it has no tabs")

@@ -22,7 +22,7 @@ K.NAMES = { sanctuary = "Sanctuary", adventure = "Adventure", delve = "Delve", b
 K.stats = { reads = 0, changes = 0 }
 
 local function Plain(v)
-    if v == nil or (issecretvalue and issecretvalue(v)) then return nil end
+    if (issecretvalue and issecretvalue(v)) or (canaccessvalue and not canaccessvalue(v)) then return nil end
     return v
 end
 
@@ -37,7 +37,7 @@ end
 
 local function Read(facts, combat)
     K.stats.reads = K.stats.reads + 1
-    if combat ~= nil then facts.combat = combat else facts.combat = UnitAffectingCombat("player") and true or false end
+    if combat ~= nil then facts.combat = combat else facts.combat = Plain(UnitAffectingCombat("player")) == true end
     if UnitIsDeadOrGhost then
         facts.life = Plain(UnitIsDeadOrGhost("player")) and (Plain(UnitIsGhost and UnitIsGhost("player")) and "ghost" or "dead") or "alive"
     end
@@ -49,7 +49,7 @@ local function Read(facts, combat)
         facts.place = not inside and "none" or kind == "party" and "dungeon" or kind == "raid" and "raid" or "other"
     end
     if UnitExists then facts.target = Plain(UnitExists("target")) and true or false end
-    if IsInGroup then facts.group = Plain(IsInGroup()) == true end
+    if IsInGroup then facts.group = Plain(IsInGroup()) end
     -- the bar is showing a vehicle's or a fight's own actions: the same questions the paging asks
     facts.vehicle = (HasVehicleActionBar and Plain(HasVehicleActionBar()) == true)
         or (HasOverrideActionBar and Plain(HasOverrideActionBar()) == true) or false
@@ -70,8 +70,12 @@ end
 local function Apply(force)
     local next_ = K.Resolve(facts)
     if not force and state and next_.presentation == state.presentation and next_.environment == state.environment
-        and next_.combat == state.combat and facts.target == state.target and facts.vehicle == state.vehicle then return end
+        and next_.combat == state.combat and facts.target == state.target and facts.vehicle == state.vehicle
+        and facts.group == state.group and facts.place == state.place and facts.mounted == state.mounted
+        and facts.life == state.life and facts.resting == state.resting then return end
     next_.target, next_.vehicle = facts.target, facts.vehicle
+    next_.group, next_.place = facts.group, facts.place
+    next_.mounted, next_.life, next_.resting = facts.mounted, facts.life, facts.resting
     state = next_
     K.stats.changes = K.stats.changes + 1
     X.Events.Emit("context.changed", { presentation = state.presentation, environment = state.environment, combat = state.combat })

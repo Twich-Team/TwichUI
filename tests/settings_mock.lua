@@ -118,7 +118,9 @@ function SettingsClient(opts)
     "adventure/TrackerLayout.lua", "adventure/TrackerLayoutView.lua", "adventure/Main.lua",
     "groupfinder/Art.lua", "groupfinder/Data.lua", "groupfinder/Model.lua", "groupfinder/Controller.lua", "groupfinder/Window.lua",
     "diag/Diagnostics.lua", "diag/Status.lua", "diag/SupportWindow.lua", "diag/Window.lua", "DiagnosticsLauncher.lua",
-    "unlock/Registry.lua", "unlock/Draft.lua", "unlock/Studio.lua" }
+    "unlock/Registry.lua", "unlock/Draft.lua", "unlock/Studio.lua",
+    "databars/Registry.lua", "databars/Native.lua", "databars/Progress.lua", "databars/Interactions.lua",
+    "databars/Config.lua", "databars/Layout.lua", "databars/Presets.lua" }
   for _, f in ipairs(FILES) do
     local chunk = assert(loadfile(ROOT .. f)); setfenv(chunk, c); chunk("!!!TwichUI", {})
   end

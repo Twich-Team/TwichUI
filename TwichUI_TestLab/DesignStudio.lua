@@ -1248,7 +1248,7 @@ local function CapturePlan(mode, selection)
     return poses, "full"
 end
 local function GameplayCount(mode, selection)
-    if mode == "databars" then return 1 end
+    if mode == "databars" then return Databars.gameplayCount end
     local probe = TL.SpellcraftProbe
     if mode ~= "spellcraft" or not probe then return 0 end
     if selection == "acceptance" then return probe.CurrentButton() and 1 or 0 end

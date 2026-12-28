@@ -194,6 +194,15 @@ function S.SaveCurrentLayout(name)
     return Add("layout", entry)
 end
 
+function S.SaveDatabarArrangement(bar)
+    local D = R.Databars
+    if InCombat() or not (D and D.PlainTable(bar)) then return false, "unavailable" end
+    local layout = D.Config.Normalize({ bars = { bar } })
+    local copy = layout and layout.bars[1]
+    if not copy then return false, "invalid" end
+    return Add("databar", { name = copy.name, bar = copy })
+end
+
 -- A place saved on a screen of another size: what sat toward an edge keeps its distance from that edge, what sat
 -- toward the middle keeps its distance from the middle.
 local function Fit(value, was, now)
@@ -426,17 +435,17 @@ end
 -- Keys in one shared entry, at most. Room for the bars, frames and data bars still to come.
 local SHARED_KEYS = 4000
 
-local function Plain(t, depth, count)
-    if depth > 4 then return false end
+local function Plain(t, depth, count, maxDepth, maxText)
+    if depth > maxDepth then return false end
     for k, v in pairs(t) do
         count[1] = count[1] + 1
         if count[1] > SHARED_KEYS then return false end
         if not (type(k) == "string" and #k <= 64 or type(k) == "number") then return false end
         local kind = type(v)
         if kind == "table" then
-            if not Plain(v, depth + 1, count) then return false end
+            if not Plain(v, depth + 1, count, maxDepth, maxText) then return false end
         elseif kind == "string" then
-            if #v > 64 then return false end
+            if #v > maxText then return false end
         elseif kind ~= "number" and kind ~= "boolean" then return false end
     end
     return true
@@ -444,9 +453,21 @@ end
 
 -- A received layout or preset as this addon would store it, or nil when it is not one. Used by sharing.
 function S.Clean(kind, data)
-    if not (type(data) == "table" and Plain(data, 1, { 0 })) then return nil end
+    local arrangement = kind == "databar"
+    if not (type(data) == "table" and Plain(data, 1, { 0 }, arrangement and 9 or 4, arrangement and 160 or 64)) then return nil end
     local v = data.v == nil and 1 or data.v
     if type(v) ~= "number" or v % 1 ~= 0 or v < 1 or v > VERSION then return nil end
+    if arrangement then
+        local D = R.Databars
+        if not (D and type(data.bar) == "table") then return nil end
+        local clean = D.Config.Normalize({ bars = { data.bar } })
+        if not (clean and clean.bars[1]) then return nil end
+        for _, instance in ipairs(clean.bars[1].instances) do
+            if instance.leftClick == "hearth" then instance.leftClick = nil end
+            if instance.rightClick == "hearth" then instance.rightClick = nil end
+        end
+        return { v = v, name = CleanName(data.name) or "Shared arrangement", bar = clean.bars[1] }
+    end
     if kind == "layout" then
         if type(data.elements) ~= "table" then return nil end
         return { v = v, name = CleanName(data.name) or "Shared layout", elements = data.elements,

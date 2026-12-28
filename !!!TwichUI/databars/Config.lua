@@ -9,7 +9,9 @@ local group = { left = true, center = true, right = true }
 local presentation = { rail = true, instrument = true, ribbon = true, bare = true, centerpiece = true }
 local display = { icon = true, text = true, both = true }
 local tooltip = { normal = true, compact = true, off = true }
-local formats = { compact = true, free = true, weighted = true, ["24h"] = true }
+local formats = { compact = true, free = true, weighted = true, ["24h"] = true, ["12h"] = true, full = true,
+    whole_gold = true, total = true, lowest = true, home = true, world = true, both = true, cap = true,
+    name = true, progress = true, time = true }
 local arrangements = { continuous = true, groups = true, floating = true }
 local alignments = { LEFT = true, CENTER = true, RIGHT = true }
 local materials = { off = true, charcoal_panel = true, charcoal_leather = true, worked_iron = true, warm_charcoal_bronze = true, forged = true }
@@ -17,7 +19,9 @@ local borders = { forged = true, quiet = true, off = true }
 local gradients = { warm = true, cool = true, off = true }
 local iconFinishes = { gold = true, brass = true }
 local iconTints = { accentText = true, bodyText = true, frameAccent = true }
-local presenceModes = { never = true, living = true, combat = true }
+local presenceModes = { never = true, living = true, combat = true, outcombat = true, mouse = true,
+    dungeon = true, group = true, relevant = true, rule = true }
+C.presenceStates = { combat = true, dungeon = true, raid = true, mounted = true, resting = true, dead = true, ghost = true }
 local function Choice(value, choices, fallback)
     if D.Readable(value) and type(value) == "string" and choices[value] then return value end
     return fallback
@@ -51,6 +55,27 @@ local function Flag(value)
     if D.Readable(value) and type(value) == "boolean" then return value end
 end
 
+local function Presence(raw, optional)
+    if optional and not D.PlainTable(raw) then return end
+    local value = List(raw)
+    local mode = Choice(value.mode, presenceModes, not optional and "never" or nil)
+    if mode then
+        local rule = List(value.rule)
+        local result = { mode = mode, opacity = D.Whole(value.opacity, 0, 100) or 70 }
+        if mode == "rule" then
+            local conditions = {}
+            for _, rawCondition in ipairs(List(rule.conditions)) do
+                if #conditions == 12 then break end
+                local condition = List(rawCondition)
+                local state = Choice(condition.state, C.presenceStates)
+                if state then conditions[#conditions + 1] = { type = "player", state = state, negate = Flag(condition.negate) } end
+            end
+            result.rule = { match = Choice(rule.match, { any = true, all = true }, "all"), conditions = conditions }
+        end
+        return result
+    end
+end
+
 -- Use the shared color picker's normalized RGB channels. False restores authored art.
 local function Tint(value)
     if not D.Readable(value) then return end
@@ -71,7 +96,7 @@ local function Style(raw)
     local out = {
         font = Text(style.font, 64), fontSize = D.Whole(style.fontSize, 8, 28),
         iconSize = D.Whole(style.iconSize, 8, 48), icon = D.Whole(style.icon, 1, 2147483647) or Text(style.icon, 128), iconTint = Choice(style.iconTint, iconTints),
-        iconFinish = Choice(style.iconFinish, iconFinishes),
+        iconFinish = Choice(style.iconFinish, iconFinishes), iconColor = Tint(style.iconColor),
         padding = D.Whole(style.padding, 0, 32), spacing = D.Whole(style.spacing, 0, 32),
         alignment = Choice(style.alignment, alignments), material = Choice(style.material, materials),
         border = Choice(style.border, borders), gradient = Choice(style.gradient, gradients),
@@ -118,7 +143,7 @@ local function Reserve(layout, used)
 end
 
 local function NormalizeInstance(row, provider, id)
-    return {
+    local instance = {
         id = id, provider = provider, group = Choice(row.group, group, "left"),
         presentation = Choice(row.presentation, presentation),
         display = Choice(row.display, display), tooltip = Choice(row.tooltip, tooltip),
@@ -127,11 +152,24 @@ local function NormalizeInstance(row, provider, id)
         priority = D.Whole(row.priority, 1, 100), coordinates = Flag(row.coordinates), dungeon = Flag(row.dungeon),
         style = NormalizeStyle(row.style),
         currencyID = D.Whole(row.currencyID, 1, 2147483647), itemID = D.Whole(row.itemID, 1, 2147483647),
+        factionID = D.Whole(row.factionID, 1, 2147483647),
         text = Text(row.text, 160),
+        presence = Presence(row.presence, true),
     }
+    if D.Launchers then
+        instance.destination = Choice(row.destination, D.Launchers)
+        local function Click(value)
+            value = Text(value, 40)
+            if value and value ~= "default" then return D.CheckedAction(instance, value) end
+        end
+        instance.leftClick, instance.rightClick = Click(row.leftClick), Click(row.rightClick)
+    end
+    return instance
 end
 
 local orientation = { horizontal = true, vertical = true }
+local centerpieceOrientations = { automatic = true, upward = true, downward = true, flush = true }
+local terminalStyles = { automatic = true, decorative = true, flush = true, borderless = true }
 function C.Normalize(raw)
     local layout = List(raw)
     local version = D.Number(layout.version)
@@ -154,10 +192,11 @@ function C.Normalize(raw)
     local out = { version = C.VERSION, enabled = D.Readable(layout.enabled) and layout.enabled == true, bars = {} }
     for _, row in ipairs(List(layout.bars)) do
         if D.PlainTable(row) then
-            local presence = List(row.presence)
             local bar = {
                 id = Assign(row.id, "bar"), name = Text(row.name, 80, "Databar"), instances = {},
                 orientation = Choice(row.orientation, orientation, "horizontal"),
+                centerpieceOrientation = Choice(row.centerpieceOrientation, centerpieceOrientations, "automatic"),
+                terminalStyle = Choice(row.terminalStyle, terminalStyles, "automatic"),
                 presentation = Choice(row.presentation, presentation, "rail"),
                 arrangement = Choice(row.arrangement, arrangements, "continuous"),
                 height = D.Whole(row.height, 12, 128) or 26,
@@ -166,8 +205,7 @@ function C.Normalize(raw)
                 fullWidth = Flag(row.fullWidth) == true,
                 dividers = Flag(row.dividers) == true,
                 rightInset = D.Whole(row.rightInset, 0, 256) or 0,
-                presence = { mode = Choice(presence.mode, presenceModes, "never"),
-                    opacity = D.Whole(presence.opacity, 15, 100) or 70 },
+                presence = Presence(row.presence),
                 style = NormalizeStyle(row.style), groups = {},
             }
             local groups = List(row.groups)
@@ -186,4 +224,77 @@ function C.Normalize(raw)
     end
     out.nextSerial = nextSerial
     return out
+end
+
+function D.GetLayout()
+    local ui = TwichUIDB and TwichUIDB.ui
+    return ui and (ui.databars == nil and D.CombatLens() or C.Normalize(ui.databars))
+end
+
+-- Designer writes replace one normalized layout. Unlock positions and ownership are stored separately.
+function D.SetLayout(raw)
+    local ui = TwichUIDB and TwichUIDB.ui
+    if not ui or (InCombatLockdown and InCombatLockdown()) then return false end
+    if raw ~= nil and not D.PlainTable(raw) then return false end
+    if ui.databars ~= nil and not C.Normalize(ui.databars) then return false end
+    local layout = raw ~= nil and C.Normalize(raw)
+    if raw ~= nil and not layout then return false end
+    ui.databars = layout or nil
+    if D.Refresh then D.Refresh() end
+    return true
+end
+
+function C.NextID(layout, prefix)
+    local used, serial = {}, layout.nextSerial
+    Reserve(layout, used)
+    local id
+    repeat
+        if serial > MAX_ID then serial = 1 end
+        id, serial = prefix .. "-" .. serial, serial + 1
+    until not used[id]
+    layout.nextSerial = serial
+    return id
+end
+
+-- Moves within or between groups. A fresh instrument may also be placed at the same insertion point.
+function C.PlaceInstrument(bar, instance, side, before)
+    if not group[side] or instance.id == before then return false end
+    local from, into
+    for index, node in ipairs(bar.instances) do
+        if node.id == instance.id then from = index end
+        if node.id == before and node.group == side then into = index end
+    end
+    if before and not into then return false end
+    into = into or #bar.instances + 1
+    if from then
+        if from < into then into = into - 1 end
+        if from == into and instance.group == side then return false end
+        table.remove(bar.instances, from)
+    end
+    instance.group = side
+    table.insert(bar.instances, into, instance)
+    return true
+end
+
+local function SetBarChoice(id, key, value, eligible)
+    local layout = value and D.GetLayout()
+    if not layout then return false end
+    for _, bar in ipairs(layout.bars) do
+        if bar.id == id and eligible(bar) then
+            if bar[key] == value then return true end
+            bar[key] = value
+            TwichUIDB.ui.databars = layout
+            if D.ApplyBarAppearance then D.ApplyBarAppearance(id, key, value) end
+            return true
+        end
+    end
+    return false
+end
+
+function D.SetCenterpieceOrientation(id, value)
+    return SetBarChoice(id, "centerpieceOrientation", Choice(value, centerpieceOrientations), D.Layout.HasHorizontalCenterpiece)
+end
+
+function D.SetTerminalStyle(id, value)
+    return SetBarChoice(id, "terminalStyle", Choice(value, terminalStyles), D.Layout.HasRailTerminals)
 end
