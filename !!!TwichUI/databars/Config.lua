@@ -1,7 +1,7 @@
 -- Plain layout data for the designer and the runtime. Positions belong to Unlock Mode.
 -- Normalize returns a detached copy and never writes a profile.
 local D = TwichUI.Databars
-local C = { VERSION = 1 }
+local C = { VERSION = 2 }
 D.Config = C
 
 local MAX_ID = 999999999
@@ -13,6 +13,9 @@ local formats = { compact = true, free = true, weighted = true, ["24h"] = true, 
     whole_gold = true, total = true, lowest = true, home = true, world = true, both = true, cap = true,
     name = true, progress = true, time = true }
 local arrangements = { continuous = true, groups = true, floating = true }
+local placements = { classic = true, flow = true, anchored = true }
+local safeAreas = { automatic = true, manual = true, full = true }
+local positionAlignments = { start = true, center = true, finish = true }
 local alignments = { LEFT = true, CENTER = true, RIGHT = true }
 local materials = { off = true, charcoal_panel = true, charcoal_leather = true, worked_iron = true, warm_charcoal_bronze = true, forged = true }
 local borders = { forged = true, quiet = true, off = true }
@@ -151,6 +154,10 @@ local function NormalizeInstance(row, provider, id)
         display = Choice(row.display, display), tooltip = Choice(row.tooltip, tooltip),
         format = Choice(row.format, formats),
         width = D.Whole(row.width, 1, 4096),
+        anchor = D.Whole(row.anchor, 0, 100), offset = D.Whole(row.offset, -512, 512),
+        positionAlign = Choice(row.positionAlign, positionAlignments),
+        cluster = D.Whole(row.cluster, 1, 8),
+        flexible = provider == "spacer" and Flag(row.flexible) or nil,
         priority = D.Whole(row.priority, 1, 100), coordinates = Flag(row.coordinates), dungeon = Flag(row.dungeon),
         style = NormalizeStyle(row.style),
         currencyID = D.Whole(row.currencyID, 1, 2147483647), itemID = D.Whole(row.itemID, 1, 2147483647),
@@ -208,15 +215,34 @@ function C.Normalize(raw)
                 terminalStyle = Choice(row.terminalStyle, terminalStyles, "automatic"),
                 presentation = Choice(row.presentation, presentation, "rail"),
                 arrangement = Choice(row.arrangement, arrangements, "continuous"),
+                placement = Choice(row.placement, placements),
+                safeArea = Choice(row.safeArea, safeAreas),
+                leftInset = D.Whole(row.leftInset, 0, 512),
+                centerAnchor = D.Whole(row.centerAnchor, 0, 100),
                 height = D.Whole(row.height, 12, 128) or 26,
                 spacing = D.Whole(row.spacing, 0, 128) or 0,
                 width = D.Whole(row.width, 40, 4096),
                 fullWidth = Flag(row.fullWidth) == true,
                 dividers = Flag(row.dividers) == true,
-                rightInset = D.Whole(row.rightInset, 0, 256) or 0,
+                rightInset = D.Whole(row.rightInset, 0, Choice(row.placement, placements) and 512 or 256) or 0,
                 presence = Presence(row.presence),
                 style = NormalizeStyle(row.style), groups = {},
             }
+            local clusters = List(row.clusters)
+            for id = 1, 8 do
+                local rawCluster = clusters[id]
+                if D.PlainTable(rawCluster) then
+                    bar.clusters = bar.clusters or {}
+                    bar.clusters[id] = {
+                        name = Text(rawCluster.name, 48),
+                        anchor = D.Whole(rawCluster.anchor, 0, 100),
+                        offset = D.Whole(rawCluster.offset, -512, 512),
+                        width = D.Whole(rawCluster.width, 1, 4096),
+                        alignment = Choice(rawCluster.alignment, positionAlignments),
+                        style = NormalizeStyle(rawCluster.style),
+                    }
+                end
+            end
             local groups = List(row.groups)
             for side in pairs(group) do bar.groups[side] = NormalizeStyle(groups[side]) end
             local behavior = List(row.groupPresence)
@@ -297,6 +323,37 @@ function C.PlaceInstrument(bar, instance, side, before)
         table.remove(bar.instances, from)
     end
     instance.group = side
+    table.insert(bar.instances, into, instance)
+    return true
+end
+
+function C.PositionInstrument(bar, instance, destination)
+    local from, into
+    for index, node in ipairs(bar.instances) do
+        if node.id == instance.id then from = index end
+        if node.id == destination.before then into = index end
+    end
+    if destination.before and not into then return false end
+    if destination.anchor ~= nil then
+        local target, key = instance, "anchor"
+        if instance.group == "center" and D.Layout.HasRailTerminals(bar) then
+            target, key = bar, "centerAnchor"
+        elseif instance.cluster then
+            bar.clusters = bar.clusters or {}
+            bar.clusters[instance.cluster] = bar.clusters[instance.cluster] or { style = {} }
+            target = bar.clusters[instance.cluster]
+        end
+        local changed = target[key] ~= destination.anchor
+        target[key] = destination.anchor
+        if not from then bar.instances[#bar.instances + 1] = instance end
+        return changed or not from
+    end
+    into = into or #bar.instances + 1
+    if from then
+        if from < into then into = into - 1 end
+        if from == into then return false end
+        table.remove(bar.instances, from)
+    end
     table.insert(bar.instances, into, instance)
     return true
 end

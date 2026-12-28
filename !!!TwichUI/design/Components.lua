@@ -183,7 +183,7 @@ end
 function C.Floating(ctx, parent, existing, variant)
     local f=existing or C.Frame(ctx,"Frame",parent)
     if variant == "instrument" then
-        local material, backing = C.Material(ctx, f, "warm_charcoal_bronze", "tooltip")
+        local material, backing = C.Material(ctx, f, D.DefaultMaterial, "tooltip")
         local corners, rails = C.Border(ctx, f, G.instrumentCorner)
         local function Layout()
             local scale = D.PixelsPerUnit(f)
@@ -197,7 +197,7 @@ function C.Floating(ctx, parent, existing, variant)
             end
             f.surfaceCorner = size
         end
-        f.surfaceAsset, f.surfaceMaterial = "Frames/corner_ul", "Materials/warm_charcoal_bronze"
+        f.surfaceAsset, f.surfaceMaterial = "Frames/corner_ul", "Materials/" .. D.DefaultMaterial
         f.surfaceBorder = { corners[1], corners[2], corners[3], corners[4], rails[1], rails[2], rails[3], rails[4] }
         f:HookScript("OnShow", Layout)
         Layout()
@@ -547,16 +547,6 @@ local function Interactions(ctx, button, skin, label, variant, preserve)
         local recessed, destructive = role == "dropdown", role == "destructive"
         local dangerTint = destructive and {1,.60,.69} or nil
         local enabled = button:IsEnabled()
-        if role == "instrumentMenu" then
-            local chosen = button.twichSelected == true
-            local visible = enabled and (pressed or chosen or value > 0)
-            skin:SetShown(visible)
-            skin:Tint(pressed and .74 or .96, visible and (pressed and .72 or chosen and .55 or value * .50) or 0)
-            wash:SetVertexColor(ctx:Color("frameAccent"))
-            wash:SetAlpha(enabled and not pressed and value * .17 or 0)
-            label:SetTextColor(ctx:Color(enabled and ((pressed or chosen) and "accentText" or "bodyText") or "disabledForeground"))
-            return
-        end
         local cool = destructive and .65 or 1
         wash:SetVertexColor(1, cool, cool)
         local brightness = pressed and .64 or (over and 1 or .94)
@@ -726,10 +716,10 @@ function C.Button(ctx, parent, label, width, variant, click, height)
     height = height or G.controlHeight
     b:SetSize(width, height)
     local instrument = variant == "instrumentMenu"
-    local base = (variant == "primary" or variant == "destructive" or instrument) and "button_primary"
+    local base = (variant == "primary" or variant == "destructive") and "button_primary"
         or (variant == "dropdown" and "text_field" or "button_neutral")
     local skin = C.Slice(ctx, b, "Controls/" .. base, height)
-    if variant == "nav" then skin:SetShown(false) end
+    if variant == "nav" or instrument then skin:SetShown(false) end
     local text = C.Text(ctx, b, variant == "nav" and "navigation" or "controlLabel", label)
     -- a one-sign button keeps its sign: the usual padding leaves it too little room and the client cuts it to a dot
     local edge = (width or 0) > 0 and width <= 36 and 4 or 10
@@ -753,7 +743,6 @@ function C.Button(ctx, parent, label, width, variant, click, height)
     function b:PreferredWidth(minimum) return math.max(minimum or 0, C.TextWidth(text) + inset + 14) end
     b.SetSelected = function(_, on)
         b.twichSelected = on == true   -- the same record every other selectable control keeps
-        if instrument then skin:RefreshFeedback(); return end
         skin:SetArt("Controls/" .. (on and "nav_selected" or base))
         if variant == "nav" then skin:SetShown(on == true) end
         if on and not selected then
@@ -767,6 +756,17 @@ function C.Button(ctx, parent, label, width, variant, click, height)
         function b:SetSelected(on) skin:SetSelected(on) end
     end
     b:SetScript("OnClick", function(self) if self:IsEnabled() and click then if R.UIFeedback then R.UIFeedback.Play(self.designSoundEvent or "select") end; click(self) end end)
+    if instrument then
+        local state = C.RowState(ctx, b, { variant = "dropdown" })
+        function b:SetSelected(on) state:SetSelected(on) end
+        function b:SetReadoutHover(on) state:SetHot(on) end
+        function b:ReviewDetails()
+            local details = state:ReviewDetails()
+            details.illuminated = self:IsEnabled() and (details.hover or details.pressed or details.selected)
+            return details
+        end
+        return b
+    end
     local interaction=Interactions(ctx, b, skin, text, variant)
     if variant=="destructive" then
         b:HookScript("OnDisable",function() b:SetFocused(false) end)
@@ -774,12 +774,6 @@ function C.Button(ctx, parent, label, width, variant, click, height)
         function b:ReviewDetails()
             local over,pressed=interaction()
             return {variant=variant,hover=over,pressed=pressed,focused=focused==true,enabled=b:IsEnabled()}
-        end
-    end
-    if instrument then
-        function b:ReviewDetails()
-            local over, pressed = interaction()
-            return { hover = over, pressed = pressed, selected = self.twichSelected == true, illuminated = skin[2]:IsShown() }
         end
     end
     return b

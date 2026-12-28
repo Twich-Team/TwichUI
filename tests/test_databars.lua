@@ -477,7 +477,7 @@ row[1], row[2] = row[2], row[1]
 local normalizedAgain = D.Config.Normalize(config)
 assert(normalizedAgain.bars[1].instances[2].id == "instrument-2" and normalizedAgain.nextSerial == serial)
 assert(raw.bars[1].instances[2].id == "instrument-2" and raw.bars[1].id == nil)
-assert(D.Config.Normalize({ version = 2 }) == nil and not D.Config.Normalize(nil).enabled)
+assert(D.Config.Normalize({ version = 3 }) == nil and not D.Config.Normalize(nil).enabled)
 assert(#faults == 0)
 
 local level, experience, faction = 24, 0, nil
@@ -755,6 +755,76 @@ do
     assert(D.DockInset("bottom") == 20, "existing Ellesmere databar edge inset")
     assert(D.DockInset("bottom", 24) == 94, "bottom dock clears the adjoining visible action bars")
     assert(D.DockInset("top") == 0, "bottom action bars do not move the top dock")
+end
+
+do
+    local defaults = { font = "body", fontSize = 13, padding = 0, spacing = 2, iconSize = 16, alignment = "CENTER", opacity = 1 }
+    local layout = D.Config.Normalize({ version = 1, bars = { { id = "bar-1", name = "Existing",
+        arrangement = "continuous", instances = { { id = "instrument-2", provider = "local_clock", group = "right" } } } } })
+    assert(layout.version == D.Config.VERSION and not layout.bars[1].placement and layout.bars[1].instances[1].group == "right")
+
+    local function Node(id, provider, width, anchor, group)
+        return { id = "instrument-" .. id, provider = provider, width = width, display = "text",
+            anchor = anchor, group = group }
+    end
+    local function Fixture(placement, nodes, extra)
+        local bar = { placement = placement, fullWidth = true, safeArea = "full", spacing = 6, height = 26, instances = nodes }
+        for key, value in pairs(extra or {}) do bar[key] = value end
+        return D.Config.Normalize({ bars = { bar } }).bars[1]
+    end
+    local function Fit(bar, width)
+        local plan = D.Layout.Plan(bar, width, D.Layout.Height(bar), defaults, 1, width, "top")
+        local right = 0
+        for _, entry in ipairs(plan.ordered) do
+            assert(entry.x >= right - .001 and entry.x + entry.w <= width + .001)
+            right = entry.x + entry.w
+        end
+        return plan
+    end
+    local zone = Node(3, "zone", 240, 50, "center")
+    zone.presentation = "centerpiece"
+    local clock, gold = Node(2, "local_clock", 86, 0), Node(4, "money", 104, 100, "right")
+    local anchored = Fixture("anchored", { clock, zone, gold })
+    for _, width in ipairs({1920, 3440}) do
+        local plan = Fit(anchored, width)
+        assert(plan.nodes[clock.id].x == 0 and plan.nodes[gold.id].x + plan.nodes[gold.id].w == width)
+        local center = plan.nodes[zone.id]
+        assert(center.housed and math.abs(center.x + center.w / 2 - width / 2) < 1)
+        assert(plan.shells[1].w == width and math.abs(plan.shells[1].centerShift) < 1)
+        local cursor = D.Layout.PlacementAt(anchored, plan, width * .73, 0)
+        assert(cursor.anchor == 73)
+    end
+
+    local fixed, stretch = Node(5, "spacer", 34), Node(6, "spacer", 22)
+    stretch.flexible = true
+    local fps, bags, durability = Node(7, "fps", 96), Node(8, "bags", 92), Node(9, "durability", 86)
+    local flow = Fixture("flow", { clock, fps, fixed, stretch, bags, durability, gold }, { presentation = "bare" })
+    for _, width in ipairs({1920, 3440}) do
+        local plan = Fit(flow, width)
+        assert(#plan.shells == 0 and plan.nodes[clock.id].x == 0)
+        assert(math.abs(plan.nodes[fixed.id].w - 34) < .001 and plan.nodes[stretch.id].w > width / 2)
+        assert(math.abs(plan.nodes[gold.id].x + plan.nodes[gold.id].w - width) < .001)
+    end
+
+    clock.cluster, fps.cluster, bags.cluster, durability.cluster = 1, 1, 2, 2
+    local multi = Fixture("anchored", { clock, fps, zone, bags, durability, gold }, {
+        centerAnchor = 53, clusters = { [1] = { anchor = 16, alignment = "start", style = { padding = 4 } },
+            [2] = { anchor = 86, alignment = "finish" } }, safeArea = "manual", leftInset = 12, rightInset = 25,
+    })
+    for _, width in ipairs({1920, 3440}) do
+        local plan = Fit(multi, width)
+        local clusterStart = 12 + (width - 37) * .16
+        assert(math.abs(plan.nodes[clock.id].x - clusterStart) < .01 and plan.nodes[clock.id].style.padding == 4)
+        assert(math.abs(plan.nodes[fps.id].x - plan.nodes[clock.id].x - plan.nodes[clock.id].w - 6) < .01)
+        assert(plan.shells[1].centerShift > 20 and plan.nodes[zone.id].housed)
+        assert(math.abs(plan.nodes[gold.id].x + plan.nodes[gold.id].w - (width - 25)) < .01)
+    end
+    local editable = multi.instances[1]
+    assert(D.Config.PositionInstrument(multi, editable, { anchor = 24 }) and multi.clusters[1].anchor == 24)
+    assert(D.Config.Normalize({ bars = { multi } }).bars[1].clusters[1].anchor == 24)
+    local vertical = Fixture("anchored", { clock, gold }, { fullWidth = false, orientation = "vertical", arrangement = "floating", width = 180 })
+    local plan = D.Layout.Plan(vertical, 180, 340, defaults, 1)
+    assert(plan.nodes[clock.id].y == 0 and plan.nodes[gold.id].y + plan.nodes[gold.id].h == 340)
 end
 
 print("PASSED: databar snapshots, event batching, safe reads, cleanup and stable layout IDs")

@@ -913,7 +913,15 @@ do
     Same(trackerSubscribers, 0)
     Same(removals, 8, "hiding releases the live subscriptions")
     c.TwichUI.Ownership = { Register = function() end }
-    c.TwichUI.Profiles = { OnApply = function() end }
+    c.TwichUI.Profiles = { OnApply = function() end, Current = function() return "Test profile" end }
+    local reviewTimer
+    c.C_Timer = { NewTimer = function(delay, callback)
+        if delay == 90 then
+            reviewTimer = callback
+            return { Cancel = function() reviewTimer = nil end }
+        end
+        return { Cancel = function() end }
+    end }
     Load(c, ROOT .. "databars/HUD.lua")
     local auras = Frame("Frame", nil, c.UIParent)
     c.EllesmereUIPlayerAuraBars_Buffs = auras
@@ -925,6 +933,13 @@ do
     local span = databars.HUDSize(bar, 33)
     assert((1280 + span) / 2 < auras:GetLeft(), "live Gold clears the replacement buff row")
     assert(databars.HUDSize(bar, 100) > span, "only overlapping rows reserve space")
+    bar.placement = "anchored"
+    local independent, _, shift = databars.HUDBounds(bar, 33)
+    assert(independent > span and shift < 0, "right-edge avoidance leaves the left edge available")
+    bar.safeArea = "full"
+    local full, _, center = databars.HUDBounds(bar, 33)
+    Same(full, 1280); Same(center, 0)
+    bar.placement, bar.safeArea = nil, nil
     auras:Hide()
     assert(databars.HUDSize(bar, 33) > span, "hidden replacement releases the inset")
     local neighbor = Frame("Frame", nil, c.UIParent)
@@ -939,6 +954,21 @@ do
     neighbor:Hide()
     Same(databars.DockInset("bottom"), 0, "a hidden bar leaves no inset")
 
+    local function AssertRecovery()
+        local before = databars.ReviewHUDState()
+        local release = assert(databars.BeginHUDReview())
+        assert(not databars.BeginHUDReview(), "only the current capture can mute the HUD")
+        return before, release
+    end
+    local saved, release = AssertRecovery()
+    release(); release()
+    Same(reviewTimer, nil, "idempotent release removes the watchdog")
+    local watched = AssertRecovery()
+    assert(reviewTimer)
+    reviewTimer()
+    Same(reviewTimer, nil)
+    Same(databars.ReviewHUDState().layout, watched.layout)
+    Same(databars.ReviewHUDState().positions, saved.positions)
     local lab = c.TwichUI.TestLab
     local reviewPanels = lab.DatabarReview
     local queued, capturedPanels, finished = {}, {}, false
@@ -997,6 +1027,29 @@ do
     Same(capturedPanels[9], "combat-lens-native-floating-launcher-popover")
     Same(captureFacts["db.reputation-tooltip.panel.clips"], "0", "report identifies the panel checked for clipping")
     Same(next(queued), nil, "provider capture teardown releases pending samples")
+
+    finished, capturedPanels = false, {}
+    lab.Live.Capture = function(_, i, name, _, visible, _, check)
+        assert(visible(), "the scratch arrangement is visible")
+        assert(check())
+        capturedPanels[i] = name
+        return true
+    end
+    assert(lab.DesignStudio.Capture("databars", "layouts"))
+    assert(finished)
+    Same(captureFacts["capture.expected"], "5")
+    Same(captureFacts["capture.hud.configuration-preserved"], "true")
+    Same(captureFacts["capture.hud.visibility-restored"], "true")
+    Same(capturedPanels[1], "rail-edge-to-edge")
+    Same(capturedPanels[5], "floating-and-vertical")
+
+    local cleanup
+    lab.Live.Capture = function() error("interrupted capture") end
+    local ok = pcall(reviewPanels.Gameplay, {}, 1, function(fn) cleanup = fn end, "layouts")
+    assert(not ok and cleanup and reviewTimer)
+    cleanup()
+    Same(reviewTimer, nil, "capture error cleanup releases the HUD")
+
 end
 print("PASSED: Design Studio theme, assets, layouts, control states, expansion pages and reuse")
 

@@ -8,7 +8,7 @@ local U = R.Unlock
 local host, authored
 local views, byID, registered = {}, {}, {}
 local KEY = "databars"
-local pending
+local pending, reviewLease
 local Resize
 local function UI() return TwichUIDB and TwichUIDB.ui end
 local function Locked() return InCombatLockdown and InCombatLockdown() end
@@ -119,6 +119,47 @@ function D.VisibleHUD()
     end
 end
 
+-- The scratch view owns its own providers. The gameplay HUD remains shown and
+-- subscribed; the lease only suppresses its pixels and input while capturing.
+function D.BeginHUDReview(onInterrupted)
+    if reviewLease or Locked() then return end
+    local lease = { alpha = host and host:GetAlpha() or 1 }
+    local Interrupt
+    local function Release()
+        if reviewLease ~= lease then return end
+        reviewLease = nil
+        if lease.timer then lease.timer:Cancel() end
+        R:Off("PLAYER_LEAVING_WORLD", Interrupt)
+        R:Off("PLAYER_REGEN_DISABLED", Interrupt)
+        if host then host:SetAlpha(lease.alpha) end
+        for _, view in pairs(byID) do view:SetInputSuspended(false) end
+    end
+    function Interrupt()
+        if reviewLease ~= lease then return end
+        Release()
+        if onInterrupted then onInterrupted() end
+    end
+    lease.release = Release
+    reviewLease = lease
+    R:On("PLAYER_LEAVING_WORLD", Interrupt)
+    R:On("PLAYER_REGEN_DISABLED", Interrupt)
+    lease.timer = C_Timer.NewTimer(90, Interrupt)
+    if host then host:SetAlpha(0) end
+    for _, view in pairs(byID) do view:SetInputSuspended(true) end
+    return Release
+end
+
+function D.ReviewHUDState()
+    local ui = UI()
+    return { layout = ui and ui.databars, positions = ui and ui.databarPositions, profile = R.Profiles.Current(),
+        enabled = R:Enabled(KEY), shown = host and host:IsShown() or false, alpha = host and host:GetAlpha() }
+end
+
+function D.RecoverHUD()
+    if reviewLease then reviewLease.release() end
+    if R:Enabled(KEY) and (not host or not host:IsShown()) then D.Refresh() end
+end
+
 local function Default(bar, index)
     local spacing = R.DesignTheme.Tokens.spacing
     local top = D.DefaultTop()
@@ -126,17 +167,18 @@ local function Default(bar, index)
     return 0, top + (index - 1) * spacing.xxl
 end
 
-local function InsetFor(frame, top, bottom, width, margin)
-    if not (frame and frame:IsVisible()) then return margin end
+local function IncludeEdge(frame, top, bottom, width, margin, leftInset, rightInset)
+    if not (frame and frame:IsVisible()) then return leftInset, rightInset end
     local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
     local left, right = D.Number(frame:GetLeft()), D.Number(frame:GetRight())
     local frameTop, frameBottom = D.Number(frame:GetTop()), D.Number(frame:GetBottom())
-    if not (left and right and frameTop and frameBottom) then return margin end
-    if frameTop * scale <= bottom or frameBottom * scale >= top then return margin end
-    left, right = left * scale, right * scale
-    if left >= width / 2 then return math.max(margin, width - left + margin) end
-    if right <= width / 2 then return math.max(margin, right + margin) end
-    return margin
+    if not (left and right and frameTop and frameBottom) then return leftInset, rightInset end
+    if frameTop * scale <= bottom or frameBottom * scale >= top then return leftInset, rightInset end
+    local origin = D.Number(UIParent:GetLeft()) or 0
+    left, right = left * scale - origin, right * scale - origin
+    if left >= width / 2 then rightInset = math.max(rightInset, width - left + margin)
+    elseif right <= width / 2 then leftInset = math.max(leftInset, right + margin) end
+    return leftInset, rightInset
 end
 
 local function MeterWindow(index)
@@ -168,32 +210,41 @@ local function HUDHeight(bar)
     return math.max(1, math.min(D.Layout.Height(bar), UIParent:GetHeight() - 2 * R.DesignTheme.Tokens.spacing.sm))
 end
 
--- Use symmetric insets for native controls so readouts stay centered inside the full-width shell.
-function D.HUDSize(bar, topInset, dock)
+function D.HUDBounds(bar, topInset, dock)
     local margin = R.DesignTheme.Tokens.spacing.sm
     local screenWidth, screenHeight = UIParent:GetWidth(), UIParent:GetHeight()
     local height = HUDHeight(bar)
-    local inset = margin
-    if bar.fullWidth then
+    local left, right = margin, margin
+    local safeArea = bar.safeArea or (bar.placement and bar.placement ~= "classic" and "automatic" or "classic")
+    if bar.fullWidth and (safeArea == "automatic" or safeArea == "classic") then
         local top = (D.Number(UIParent:GetTop()) or screenHeight) - (topInset or margin)
         local bottom = top - height
-        inset = math.max(InsetFor(MinimapCluster, top, bottom, screenWidth, margin),
-            InsetFor(BuffFrame, top, bottom, screenWidth, margin), InsetFor(DebuffFrame, top, bottom, screenWidth, margin),
-            -- Ellesmere can replace both hidden Blizzard containers.
-            InsetFor(_G.EllesmereUIPlayerAuraBars_Buffs, top, bottom, screenWidth, margin),
-            InsetFor(_G.EllesmereUIPlayerAuraBars_Debuffs, top, bottom, screenWidth, margin))
+        local function Include(frame)
+            left, right = IncludeEdge(frame, top, bottom, screenWidth, margin, left, right)
+        end
+        Include(MinimapCluster); Include(BuffFrame); Include(DebuffFrame)
+        Include(_G.EllesmereUIPlayerAuraBars_Buffs); Include(_G.EllesmereUIPlayerAuraBars_Debuffs)
         if dock == "bottom" or bottom <= margin then
             for index = 1, 8 do
                 local frame = MeterWindow(index)
                 ObserveMeter(frame)
-                inset = math.max(inset, InsetFor(frame, top, bottom, screenWidth, margin))
+                Include(frame)
             end
         end
-        inset = math.min(inset, math.max(margin, screenWidth * .29))
+        local limit = math.max(margin, screenWidth * .29)
+        left, right = math.min(left, limit), math.min(right, limit)
+        if safeArea == "classic" then left, right = math.max(left, right), math.max(left, right) end
+    elseif bar.fullWidth then
+        left, right = 0, 0
     end
-    local maxWidth = screenWidth - 2 * inset
+    local maxWidth = screenWidth - left - right
     local width = bar.fullWidth and maxWidth or (bar.width or (bar.orientation == "vertical" and 180 or 620))
-    return math.max(1, math.min(width, maxWidth)), height
+    return math.max(1, math.min(width, maxWidth)), height, (left - right) / 2
+end
+
+function D.HUDSize(bar, topInset, dock)
+    local width, height = D.HUDBounds(bar, topInset, dock)
+    return width, height
 end
 
 local function Position(bar, index)
@@ -204,27 +255,29 @@ local function Position(bar, index)
     local dock
     if type(saved) == "table" then
         x, top = D.Number(saved.x) or x, D.Number(saved.top) or top
-        if D.Layout.HasHorizontalCenterpiece(bar) then
+        if bar.fullWidth or D.Layout.HasHorizontalCenterpiece(bar) then
             if saved.dock == "top" or saved.dock == "bottom" then dock = saved.dock
             elseif saved.dock == nil then dock = D.Layout.Dock(top, height, screenHeight, 1) end
-            if dock then top = dock == "top" and 0 or screenHeight - height - D.DockInset("bottom", height) end
+            if dock == "top" then
+                top = bar.safeArea == "automatic" and D.DefaultTop() or 0
+            elseif dock == "bottom" then top = screenHeight - height - D.DockInset("bottom", height) end
         end
-    elseif index == 1 and D.Layout.HasHorizontalCenterpiece(bar) then
+    elseif index == 1 and (bar.fullWidth or D.Layout.HasHorizontalCenterpiece(bar)) then
         dock = "top"
     end
     top = math.max(0, math.min(screenHeight - height, top))
-    local width = D.HUDSize(bar, top, dock)
+    local width, _, shift = D.HUDBounds(bar, top, dock)
     local free = math.max(0, (UIParent:GetWidth() - width) / 2)
-    return bar.fullWidth and 0 or math.max(-free, math.min(free, x)), top, width, height, dock
+    return bar.fullWidth and shift or math.max(-free, math.min(free, x)), top, width, height, dock, shift
 end
 
 local function Place(view, bar, index)
-    local x, top, w, h, dock = Position(bar, index)
+    local x, top, w, h, dock, shift = Position(bar, index)
     view.frame:ClearAllPoints()
     if dock == "bottom" then view.frame:SetPoint("BOTTOM", UIParent, "BOTTOM", x, UIParent:GetHeight() - h - top)
     else view.frame:SetPoint("TOP", UIParent, "TOP", x, -top) end
     view.frame:SetSize(w, h)
-    view:SetDock(dock)
+    view:SetDock(dock, shift)
 end
 
 Resize = function()
@@ -258,7 +311,7 @@ local function Unlock(bar)
             if type(ui.databarPositions) ~= "table" then ui.databarPositions = {} end
             local screenHeight = UIParent:GetHeight()
             local top = screenHeight / 2 - y - h / 2
-            local dock = D.Layout.HasHorizontalCenterpiece(layout)
+            local dock = (layout.fullWidth or D.Layout.HasHorizontalCenterpiece(layout))
                 and (D.Layout.Dock(top, h, screenHeight, U.SNAP_DISTANCE) or "floating") or nil
             if dock == "floating" and currentDock == "bottom" and math.abs(top - currentTop) < 1 then
                 dock = "bottom"
@@ -347,6 +400,7 @@ function D.Refresh()
     for index, bar in ipairs(authored.bars) do
         local view = views[index] or D.CreateView(host, ctx, { hud = true })
         views[index], byID[bar.id] = view, view
+        view:SetInputSuspended(reviewLease ~= nil)
         view:SetBar(bar)
         view:SetContext(nil, nil, true)
         Place(view, bar, index)
@@ -354,16 +408,26 @@ function D.Refresh()
         Unlock(bar)
     end
     for i = #authored.bars + 1, #views do views[i].frame:Hide() end
+    if reviewLease then host:SetAlpha(0) end
     host:Show()
 end
 
 function D.Command(arg)
     local mode = (arg or ""):match("^%s*(%S*)"):lower()
+    if mode == "recover" then
+        local studio = R.TestLab and R.TestLab.DesignStudio
+        if studio and studio.StopCapture then studio.StopCapture("databars") end
+        D.RecoverHUD()
+        local layout = D.GetLayout()
+        R.Print("Databars %s. %d configured bar(s).", R:Enabled(KEY) and "enabled" or "disabled",
+            layout and #layout.bars or 0)
+        return
+    end
     if mode == "on" or mode == "off" then R:SetEnabled(KEY, mode == "on") end
     if mode == "" or mode == "status" or mode == "on" or mode == "off" then
         if pending == D.Refresh then R.Print("Databar changes will apply after combat.")
         else R.Print("Databars %s. /tui databars on | off", R:Enabled(KEY) and "on" or "off") end
-    else R.Print("Usage: /tui databars on | off | status") end
+    else R.Print("Usage: /tui databars on | off | status | recover") end
 end
 
 R.Ownership.Register({

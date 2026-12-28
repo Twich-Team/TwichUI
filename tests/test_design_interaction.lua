@@ -45,7 +45,7 @@ do
     local passive = C.ReadoutPanel(ctx, anchor, config)
     assert(passive:Open(model) and passive:GetFrameStrata() == "TOOLTIP")
     assert(passive:ReviewDetails().actions == 0 and passive:ReviewDetails().readouts == 2)
-    assert(passive:ReviewDetails().shell == "Frames/corner_ul" and passive:ReviewDetails().material == "Materials/warm_charcoal_bronze")
+    assert(passive:ReviewDetails().shell == "Frames/corner_ul" and passive:ReviewDetails().material == "Materials/charcoal_panel")
     config.interactive = true
     local interactive = C.ReadoutPanel(ctx, anchor, config)
     assert(interactive:Open(model) and not passive:IsShown() and interactive:GetFrameStrata() == "FULLSCREEN_DIALOG")

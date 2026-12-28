@@ -39,7 +39,10 @@ function L.Dock(top, height, screenHeight, distance)
 end
 
 local function Size(node, style, kind, bar)
-    if node.provider == "separator" then return 6, 6 end
+    if node.provider == "separator" then
+        local width = node.width or 6
+        return width, math.min(6, width)
+    end
     if node.provider == "spacer" then return node.width or 12, 0 end
     local caps = kind == "bare" and 0 or (kind == "centerpiece" and bar.height + 12 or bar.height)
     local fontScale = (style.fontSize or 13) / 13
@@ -87,7 +90,211 @@ local function CenterSpace(groups, gap)
     return Length(groups.center, gap, "width")
 end
 
-function L.Plan(bar, width, height, defaults, ppu, railWidth, dock)
+local function ConstrainedInsets(bar, length)
+    if bar.safeArea == "full" then return 0, 0 end
+    local left, right = bar.leftInset or 0, bar.rightInset or 0
+    local scale = math.min(1, math.max(0, length - 1) / math.max(1, left + right))
+    return left * scale, right * scale
+end
+
+function L.PlacementAt(bar, plan, x, y, moving)
+    local axis = bar.orientation == "vertical" and y or x
+    local start, length = plan.contentStart or 0, plan.contentLength or 0
+    if length <= 0 then return end
+    if bar.placement == "anchored" then
+        return { anchor = math.floor(100 * math.max(0, math.min(1, (axis - start) / length)) + .5) }
+    end
+    for _, entry in ipairs(plan.ordered or {}) do
+        if entry.instance.id ~= moving and axis < entry.start + entry.length / 2 then
+            return { before = entry.instance.id, at = entry.start }
+        end
+    end
+    return { at = start + length }
+end
+
+local function Positioned(bar, items, width, height, defaults, ppu, railWidth, dock, viewportOffset, flipped, flush)
+    local vertical = bar.orientation == "vertical"
+    local length, cross = vertical and height or width, vertical and width or height
+    local left, right = ConstrainedInsets(bar, length)
+    local available = length - left - right
+    local gap = math.max(bar.spacing, bar.dividers and 8 or 0)
+    local thickness = vertical and math.min(cross, bar.width or 180) or math.min(cross, bar.height)
+    local raised = math.min(cross, thickness + 12)
+    local continuous = not vertical and bar.arrangement == "continuous" and bar.presentation ~= "bare"
+    local housed = continuous and L.HasRailTerminals(bar) and available > raised * 5
+    local shoulder = housed and math.ceil(raised * 187/140 * (ppu or 1)) / (ppu or 1) or 0
+    local wingHeight = raised * .62
+    local fullRail = bar.fullWidth and bar.presentation == "rail" and railWidth
+    local shellLength = fullRail or length
+    local shellStart = (length - shellLength) / 2 - (fullRail and viewportOffset or 0)
+    local terminals = bar.terminalStyle or "automatic"
+    if terminals == "automatic" then terminals = bar.fullWidth and dock and "flush" or "decorative" end
+    local cap = housed and terminals == "decorative" and raised * .75 or 0
+    local function Box(start, span, depth)
+        if vertical then return (cross - depth) / 2, start, depth, span end
+        local y = (cross - depth) / 2
+        if housed and depth == wingHeight then
+            y = flush and (dock == "top" and 0 or cross - depth)
+                or (cross - raised) / 2 + (flipped and 0 or raised - depth)
+        end
+        return start, y, span, depth
+    end
+
+    local units, clusters = {}, {}
+    for index, entry in ipairs(items) do
+        local node = entry.instance
+        local center = housed and node.group == "center"
+        local id = center and "centerpiece" or node.cluster
+        local unit = id and clusters[id]
+        if not unit then
+            local setting = type(id) == "number" and bar.clusters and bar.clusters[id]
+            local defaultAnchor = node.group == "right" and 100 or node.group == "center" and 50 or 0
+            unit = { cells = {}, order = index, center = center, setting = setting,
+                point = center and (bar.centerAnchor or 50) or setting and setting.anchor or node.anchor or defaultAnchor,
+                offset = center and 0 or setting and setting.offset or node.offset or 0,
+                align = center and "center" or setting and setting.alignment or node.positionAlign or "center" }
+            units[#units + 1] = unit
+            if id then clusters[id] = unit end
+        end
+        local flex = node.provider == "spacer" and node.flexible
+        if flex then
+            entry.width, entry.minimum = 0, 0
+            unit.flex = (unit.flex or 0) + 1
+        elseif node.provider == "spacer" then entry.minimum = entry.width end
+        if center and entry.kind == "centerpiece" then
+            local _, minimum = Size(node, entry.style, "bare", bar)
+            entry.minimum = math.max(1, minimum)
+            entry.width = math.max(entry.minimum, entry.width - 2 * shoulder)
+        end
+        unit.cells[#unit.cells + 1] = entry
+    end
+    for _, unit in ipairs(units) do
+        local housing = unit.center and 2 * shoulder or 0
+        unit.minimum = Length(unit.cells, gap, "minimum") + housing
+        unit.width = Length(unit.cells, gap, "width") + housing
+        if unit.flex and unit.setting and unit.setting.width then
+            unit.width = math.max(unit.width, unit.setting.width)
+        end
+        unit.priority = 0
+        for _, entry in ipairs(unit.cells) do
+            unit.priority = math.max(unit.priority, entry.priority)
+        end
+        if unit.center then unit.priority = math.huge end
+        unit.desired = left + available * unit.point / 100 + unit.offset
+    end
+    local anchored = bar.placement == "anchored"
+    if anchored then
+        table.sort(units, function(a, b)
+            if a.desired == b.desired then return a.order < b.order end
+            return a.desired < b.desired
+        end)
+    end
+    local used = Allocate(units, available, gap)
+    if #units == 0 then housed = false end
+    if housed then
+        local found
+        for _, unit in ipairs(units) do if unit.center then found = true; break end end
+        housed = found == true
+    end
+    local flex = 0
+    if not anchored then
+        for _, unit in ipairs(units) do flex = flex + (unit.flex or 0) end
+    end
+    local spare = flex > 0 and math.max(0, available - used) / flex or 0
+    local position = left
+    for _, unit in ipairs(units) do
+        unit.length = unit.length + (unit.flex or 0) * spare
+        local fraction = unit.align == "start" and 0 or unit.align == "finish" and 1 or .5
+        local wanted = unit.desired - unit.length * fraction
+        if unit.center then
+            wanted = math.max(shellStart + cap, math.min(shellStart + shellLength - cap - unit.length, wanted))
+        end
+        unit.start = anchored and math.max(position, wanted) or position
+        position = unit.start + unit.length + gap
+    end
+    local ending = length - right
+    for i = #units, 1, -1 do
+        local unit = units[i]
+        unit.start = math.min(unit.start, ending - unit.length)
+        ending = unit.start - gap
+    end
+    position = left
+    for i, unit in ipairs(units) do
+        unit.start = math.max(unit.start, position)
+        if unit.flex and anchored and not (unit.setting and unit.setting.width) and not unit.center then
+            local nextUnit = units[i + 1]
+            local endOfUnit = nextUnit and nextUnit.start - gap or length - right
+            unit.length = math.max(unit.length, endOfUnit - unit.start)
+        end
+        position = unit.start + unit.length + gap
+    end
+
+    local nodes, shells, dividers, ordered = {}, {}, {}, {}
+    local function Shell(start, span, depth, kind, style, centerWidth, centerShift)
+        local x, y, w, h = Box(start, span, depth)
+        if kind == "connected" and flush then
+            y = (dock == "top" and 0 or cross - wingHeight) - (flipped and 0 or raised - wingHeight)
+        end
+        shells[#shells + 1] = { x = x, y = y, w = w, h = h, kind = kind, style = style, vertical = vertical,
+            centerWidth = centerWidth, centerShift = centerShift, flipped = flipped, flat = flush, terminals = terminals }
+    end
+    if continuous then
+        local style = D.Config.Style(defaults, bar.style)
+        if housed then
+            for _, unit in ipairs(units) do
+                if unit.center then
+                    if terminals == "decorative" and (unit.start < shellStart + cap
+                        or unit.start + unit.length > shellStart + shellLength - cap) then terminals = "flush" end
+                    Shell(shellStart, shellLength, raised, "connected", style, unit.length,
+                        unit.start + unit.length / 2 - shellStart - shellLength / 2)
+                    break
+                end
+            end
+        else
+            if bar.terminalStyle == "borderless" then style.border = "off" end
+            Shell(shellStart, shellLength, thickness, bar.presentation, style)
+        end
+    end
+    for _, unit in ipairs(units) do
+        local embedded = housed and unit.center
+        local padding = embedded and shoulder or 0
+        if bar.arrangement == "groups" and bar.presentation ~= "bare" then
+            Shell(unit.start, unit.length, thickness, bar.presentation,
+                D.Config.Style(defaults, bar.style, unit.setting and unit.setting.style))
+        end
+        local content = math.max(0, unit.length - padding * 2)
+        local consumed = Allocate(unit.cells, content, gap)
+        local expansion = unit.flex and math.max(0, content - consumed) / unit.flex or 0
+        local extra = 0
+        for i, entry in ipairs(unit.cells) do
+            local node = entry.instance
+            local span = entry.length + (node.flexible and expansion or 0)
+            local start = unit.start + padding + entry.offset + extra
+            extra = extra + span - entry.length
+            local depth = housed and (embedded and not flush and raised or wingHeight) or thickness
+            entry.start, entry.length = start, span
+            local insetLeft, insetRight = embedded and i == 1 and shoulder or 0, embedded and i == #unit.cells and shoulder or 0
+            entry.x, entry.y, entry.w, entry.h = Box(start - insetLeft, math.max(.001, span + insetLeft + insetRight), depth)
+            if embedded then entry.housed, entry.insetLeft, entry.insetRight = true, insetLeft, insetRight end
+            if bar.arrangement == "floating" and vertical and entry.kind ~= "bare" then
+                if entry.w >= entry.h + 2 * entry.style.padding + 2 then
+                    Shell(start, span, depth, entry.kind, entry.style)
+                    entry.housed = true
+                else entry.kind = "bare" end
+            end
+            nodes[node.id] = entry
+            ordered[#ordered + 1] = entry
+            if bar.dividers and i > 1 and node.provider ~= "separator" and unit.cells[i - 1].instance.provider ~= "separator" then
+                local x, y, w, h = Box(start - gap / 2 - 2, 4, depth)
+                dividers[#dividers + 1] = { x = x, y = y, w = w, h = h, vertical = vertical }
+            end
+        end
+    end
+    return { nodes = nodes, shells = shells, dividers = dividers, ordered = ordered,
+        contentStart = left, contentLength = available }
+end
+
+function L.Plan(bar, width, height, defaults, ppu, railWidth, dock, viewportOffset)
     local vertical = bar.orientation == "vertical"
     local orientation = bar.centerpieceOrientation or "automatic"
     if orientation == "automatic" then orientation = dock == "top" and "downward" or "upward" end
@@ -101,25 +308,32 @@ function L.Plan(bar, width, height, defaults, ppu, railWidth, dock)
     local arrangement = bar.arrangement
     local boundedThickness = vertical and math.min(cross, bar.width or 180) or math.min(cross, bar.height)
     local widthStyle = defaults
+    local positioned = bar.placement == "flow" or bar.placement == "anchored"
+    local items = positioned and {}
     for _, node in ipairs(bar.instances) do
         local kind = Presentation(bar, node)
-        local style = D.Config.Style(widthStyle, bar.style, bar.groups[node.group], node.style)
+        local cluster = positioned and bar.clusters and bar.clusters[node.cluster]
+        local groupStyle = not positioned and bar.groups[node.group] or cluster and cluster.style or {}
+        local style = D.Config.Style(widthStyle, bar.style, groupStyle, node.style)
         if kind ~= "bare" and kind ~= "rail"
-            and not (bar.style.font or bar.groups[node.group].font or node.style.font) then
+            and not (bar.style.font or groupStyle.font or node.style.font) then
             style.font = "headingSemibold"
             style.fontSize = style.fontSize or 15
         end
         -- Default glyphs have transparent padding. Keep the actual artwork
         -- legible at different UI scales. Authored overrides remain logical.
-        if ppu and not (node.style.iconSize or bar.groups[node.group].iconSize or bar.style.iconSize) then
+        if ppu and not (node.style.iconSize or groupStyle.iconSize or bar.style.iconSize) then
             local pixels = kind == "ribbon" and 24 or kind == "bare" and 18 or 21
             style.iconSize = math.min(bar.height - 2, pixels / ppu)
         end
         local preferred, minimum = Size(node, style, kind, bar)
         local override = node.priority or 50
-        local list = groups[node.group]
+        local list = items or groups[node.group]
         list[#list + 1] = { instance = node, style = style, kind = kind, width = preferred,
             minimum = minimum, priority = override }
+    end
+    if positioned then
+        return Positioned(bar, items, width, height, defaults, ppu, railWidth, dock, viewportOffset, flipped, flush)
     end
     -- Vertical bars stack upright, individually capped rows. Never rotate the
     -- artwork or derive cap length from the width of the entire column.
@@ -209,20 +423,23 @@ function L.Plan(bar, width, height, defaults, ppu, railWidth, dock)
     if joined and arrangement == "continuous" then
         -- Only the passive background reaches the screen edges. Hit regions
         -- and readouts stay within the safe span calculated by the HUD.
-        local span = bar.fullWidth and bar.presentation == "rail" and railWidth or length
+        local fullRail = bar.fullWidth and bar.presentation == "rail" and railWidth
+        local span = fullRail or length
+        local shift = fullRail and viewportOffset
+        local shellStart = (length - span) / 2 - (shift or 0)
         if connected and center > 0 and span - center > raised * 1.5 then
             local y = (cross - raised) / 2
             if flush then y = Band(wingHeight) - (flipped and 0 or raised - wingHeight) end
             local terminals = bar.terminalStyle or "automatic"
             if terminals == "automatic" then terminals = bar.fullWidth and dock and "flush" or "decorative" end
-            shells[1] = { x = (length - span) / 2, y = y, w = span, h = raised, kind = "connected",
-                centerWidth = center, flipped = flipped, flat = flush, terminals = terminals,
+            shells[1] = { x = shellStart, y = y, w = span, h = raised, kind = "connected",
+                centerWidth = center, centerShift = shift, flipped = flipped, flat = flush, terminals = terminals,
                 style = D.Config.Style(defaults, bar.style) }
         else
             connected = false
             local style = D.Config.Style(defaults, bar.style)
             if bar.terminalStyle == "borderless" and L.HasRailTerminals(bar) then style.border = "off" end
-            Shell((length - span) / 2, span, bar.presentation, style)
+            Shell(shellStart, span, bar.presentation, style)
         end
     end
     for _, side in ipairs(sides) do

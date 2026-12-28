@@ -566,7 +566,7 @@ COMMANDS = {
     { name = "bind", usage = "bind", desc = "quick bind: point at a TwichUI bar button and press a key", fn = function()
         if R.QuickBind then R.QuickBind.Command() else Unavailable("Key bindings") end
     end },
-    { name = "databars", usage = "databars [on|off|status]", desc = "show or hide the Combat Lens databar", fn = function(arg)
+    { name = "databars", usage = "databars [on|off|status|recover]", desc = "show, hide or recover your Databars", fn = function(arg)
         if R.Databars and R.Databars.Command then R.Databars.Command(arg) else Unavailable("Databars") end
     end },
     { name = "layout", usage = "layout", desc = "Layout Studio: saved and included layouts, presets and guided setup", fn = function(arg)

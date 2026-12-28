@@ -225,7 +225,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
     end
 
     local function CanInteract()
-        return cell.pointer and alpha > 0 and cell.instance and cell.instance.provider ~= "separator" and cell.instance.provider ~= "spacer"
+        return not cell.inputSuspended and cell.pointer and alpha > 0 and cell.instance and cell.instance.provider ~= "separator" and cell.instance.provider ~= "spacer"
     end
     local function ActionEnabled(id)
         if id == "menu" then
@@ -280,7 +280,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         self.pointer = enabled
         local interact = CanInteract()
         local click = interact and Clickable() == true or false
-        local reveal = enabled and HoverPresence(self.presence)
+        local reveal = enabled and not self.inputSuspended and HoverPresence(self.presence)
         local motion = reveal == true or interact and (click or self.instance.tooltip ~= "off") or false
         if (not Locked() or frame.IsProtected and not frame:IsProtected()) and (click ~= self.mouseClick or motion ~= self.mouseMotion) then
             frame:EnableMouse(motion)
@@ -288,7 +288,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
             if frame.SetMouseMotionEnabled then frame:SetMouseMotionEnabled(motion) end
             self.mouseClick, self.mouseMotion = click, motion
         end
-        if not interact then self:CloseInteractions() end
+        if not interact and not self.inputSuspended then self:CloseInteractions() end
         if UpdateSecure then UpdateSecure(interact) end
     end
     function cell:Context(live, still)
@@ -542,7 +542,10 @@ local function Cell(ctx, root, review, contextChanged, capture)
         self.face:Set(rect.housed and "bare" or rect.kind, rect.style)
         local separator = instance.provider == "separator"
         if separator and not divider then divider = C.InstrumentDivider(ctx, frame) end
-        if divider then divider:SetShown(separator) end
+        if divider then
+            divider:SetShown(separator)
+            if separator then divider:SetInstrumentStyle(rect.style) end
+        end
         if separator or instance.provider == "spacer" then
             value:Hide(); alert:Hide(); icon:Hide()
             if progress then progress:Hide() end
@@ -596,7 +599,7 @@ function D.CreateView(parent, ctx, options)
     root:Hide()
     local view = { frame = root, cells = {} }
     local surfaces, dividers, active = {}, {}, {}
-    local bar, dock, samples, presence, shown
+    local bar, dock, samples, presence, shown, inputSuspended, viewportOffset
     local live = {}
     local function ContextCell(cell, still)
         live.over = HoverPresence(cell.presence) and (cell.over or cell.interactionPinned) or nil
@@ -669,7 +672,7 @@ function D.CreateView(parent, ctx, options)
     local function Layout()
         if Locked() or not bar or root:GetWidth() <= 0 or root:GetHeight() <= 0 then return end
         local layout = D.Layout.Plan(bar, root:GetWidth(), root:GetHeight(), DEFAULT, Theme.PixelsPerUnit(root),
-            options.hud and UIParent:GetWidth(), dock)
+            options.hud and UIParent:GetWidth(), dock, viewportOffset)
         view.layout = layout
         for index, rect in ipairs(layout.shells) do
             local frame = surfaces[index]
@@ -681,7 +684,7 @@ function D.CreateView(parent, ctx, options)
             Place(frame, root, rect)
             if options.hud then frame:SetFrameStrata("BACKGROUND") end
             frame:SetFrameLevel(root:GetFrameLevel())
-            frame.face:Set(rect.kind, rect.style, rect.centerWidth, rect.flipped, rect.flat, rect.terminals)
+            frame.face:Set(rect.kind, rect.style, rect.centerWidth, rect.flipped, rect.flat, rect.terminals, rect.centerShift)
             frame:Show()
         end
         for index = #layout.shells + 1, #surfaces do surfaces[index]:Hide() end
@@ -706,6 +709,7 @@ function D.CreateView(parent, ctx, options)
                 end
                 if cell.instance ~= instance then Stop(cell) end
                 cell.presence = D.InstrumentPresence(bar, instance)
+                cell.inputSuspended = inputSuspended
                 cell.frame:SetFrameLevel(root:GetFrameLevel() + (rect.kind == "centerpiece" and 3 or 2))
                 cell:Layout(instance, rect)
                 cell:Pointer(shown and (presence or 1) > 0)
@@ -736,19 +740,30 @@ function D.CreateView(parent, ctx, options)
     root:HookScript("OnShow", Show)
     root:HookScript("OnHide", Hide)
     root:HookScript("OnSizeChanged", Layout)
-    function view:SetBar(nextBar)
-        bar = nextBar
+    local function SetRootPointer()
         if options.hud and root.SetMouseMotionEnabled and not Locked() then
-            local reveal = bar and HoverPresence(bar.presence) or false
+            local reveal = not inputSuspended and bar and HoverPresence(bar.presence) or false
             root:EnableMouse(reveal)
             root:SetMouseClickEnabled(false)
             root:SetMouseMotionEnabled(reveal)
         end
+    end
+    function view:SetInputSuspended(suspended)
+        inputSuspended = suspended or nil
+        SetRootPointer()
+        for _, cell in pairs(active) do
+            cell.inputSuspended = inputSuspended
+            cell:Pointer(cell.pointer)
+        end
+    end
+    function view:SetBar(nextBar)
+        bar = nextBar
+        SetRootPointer()
         Layout()
     end
-    function view:SetDock(nextDock)
-        if dock == nextDock then return end
-        dock = nextDock
+    function view:SetDock(nextDock, offset)
+        if dock == nextDock and viewportOffset == offset then return end
+        dock, viewportOffset = nextDock, offset
         Layout()
     end
     function view:SetSamples(nextSamples)

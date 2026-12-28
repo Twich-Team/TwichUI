@@ -5,7 +5,8 @@ local TL = R.TestLab
 local C, D = R.DesignComponents, R.Databars
 local Review = {}
 TL.DatabarReview = Review
-local gameplayView
+local gameplayView, layoutView, floatingView
+local referenceAnchor, referenceTooltip, referenceMenu
 
 function Review.Available() return D and D.CreateView ~= nil end
 local function Ready(data) return { status = "ready", data = data } end
@@ -341,12 +342,145 @@ local providerPoses = {
     { interaction = "menu", id = "instrument-8", name = "launcher-popover", provider = "module_launcher", destination = "designer" },
 }
 
+local function LayoutNode(id, provider, width, anchor, cluster, group, presentation)
+    return { id = "instrument-" .. id, provider = provider, width = width, anchor = anchor, cluster = cluster,
+        group = group, presentation = presentation, display = "text" }
+end
+
+local function LayoutBar(placement, instances, options)
+    local bar = { id = "bar-90", name = "Layout review", arrangement = "continuous", height = 26,
+        placement = placement, fullWidth = true, safeArea = "full", instances = instances, spacing = 6 }
+    for key, value in pairs(options or {}) do bar[key] = value end
+    return Bar(bar)
+end
+
+function Review.LayoutFixtures()
+    local edge = LayoutBar("anchored", {
+        LayoutNode(90, "local_clock", 116, 0), LayoutNode(91, "zone", 290, 50, nil, "center", "centerpiece"),
+        LayoutNode(92, "money", 154, 100),
+    })
+    local flex = LayoutNode(96, "spacer", 16)
+    flex.flexible = true
+    local flow = LayoutBar("flow", {
+        LayoutNode(93, "local_clock", 100), LayoutNode(94, "spacer", 44), LayoutNode(95, "fps", 100), flex,
+        LayoutNode(97, "bags", 112), LayoutNode(98, "durability", 94), LayoutNode(99, "money", 150),
+    }, { presentation = "bare" })
+    local asymmetric = LayoutBar("anchored", {
+        LayoutNode(90, "local_clock", 110, nil, 1), LayoutNode(91, "world_latency", 92, nil, 1),
+        LayoutNode(92, "separator", 7, nil, 1), LayoutNode(93, "fps", 96, nil, 1),
+        LayoutNode(94, "zone", 245, nil, nil, "center", "centerpiece"), LayoutNode(95, "server_clock", 94, nil, nil, "center"),
+        LayoutNode(96, "bags", 100, nil, 2), LayoutNode(97, "durability", 94, nil, 2),
+        LayoutNode(98, "money", 134, 100),
+    }, { centerAnchor = 53, clusters = { [1] = { anchor = 4, alignment = "start" },
+        [2] = { anchor = 83, alignment = "finish" } } })
+    local vertical = LayoutBar("anchored", {
+        LayoutNode(90, "bags", nil, 0), LayoutNode(91, "durability", nil, 100),
+    }, { fullWidth = false, arrangement = "floating", orientation = "vertical", presentation = "instrument", width = 184 })
+    return {
+        { "rail-edge-to-edge", edge },
+        { "fixed-and-flexible-spacers", flow },
+        { "asymmetric-clusters-current-width", asymmetric },
+        { "asymmetric-clusters-1080-layout", asymmetric, 1920 },
+        { "floating-and-vertical", vertical, nil, true },
+    }
+end
+
+local function LayoutPose(t, index, view, pose)
+    local label, bar, physicalWidth, companion = unpack(pose)
+    local screen = UIParent:GetWidth()
+    local actual = GetPhysicalScreenSize and GetPhysicalScreenSize() or screen
+    local target = physicalWidth and math.min(screen, screen * physicalWidth / actual) or screen
+    local width = bar.fullWidth and target or bar.width
+    view.frame:ClearAllPoints()
+    view.frame:SetPoint("TOP", UIParent, "TOP", companion and -130 or 0, -UIParent:GetHeight() * .23)
+    view.frame:SetSize(width, D.Layout.Height(bar))
+    view:SetDock(nil)
+    view:SetBar(bar)
+    view.frame:Show()
+    local other
+    if companion then
+        floatingView = floatingView or D.CreateView(UIParent, nil, { capture = true })
+        other = floatingView
+        other.frame:ClearAllPoints()
+        other.frame:SetPoint("TOP", UIParent, "TOP", 145, -UIParent:GetHeight() * .29)
+        other.frame:SetSize(225, 32)
+        local float = LayoutBar("anchored", { LayoutNode(92, "money", 155, 60) },
+            { fullWidth = false, arrangement = "floating", presentation = "instrument" })
+        other:SetBar(float)
+        other.frame:Show()
+    end
+    local function Check()
+        local plan, endOfPrevious = view:Geometry(), 0
+        local count = 0
+        for _, entry in ipairs(plan.ordered) do
+            local start = companion and entry.y or entry.x
+            local length = companion and entry.h or entry.w
+            t:Check(start >= endOfPrevious - .01, "instrument clearance")
+            endOfPrevious, count = start + length, count + 1
+        end
+        t:Check(count == #bar.instances, "all authored instruments fit")
+        if index then
+            local key = "db.layout." .. label
+            t:Fact(key .. ".logical-width", width)
+            t:Fact(key .. ".placement", bar.placement)
+            t:Fact(key .. ".instrument-count", count)
+            t:Fact(key .. ".physical-preview-width", physicalWidth and math.min(actual, physicalWidth) or actual)
+            if label == "rail-edge-to-edge" then
+                t:Check(math.abs(plan.ordered[1].x) < .01 and math.abs(endOfPrevious - width) < .01, "both edges are occupied")
+            elseif label == "fixed-and-flexible-spacers" then
+                t:Check(math.abs(plan.nodes["instrument-94"].w - 44) < .01
+                    and plan.nodes["instrument-96"].w > 100, "fixed and flexible widths")
+            end
+        end
+        return true
+    end
+    local ok = TL.Live.Capture(t, index, label, nil, function() return view.frame:IsVisible() end, true, Check,
+        "db.layout." .. label, { seconds = .55, frames = 2, timeout = 5, report = true, badgeAtBottom = true })
+    if other then other.frame:Hide() end
+    return ok
+end
+
+local function OwnerShot(t, index, label)
+    return TL.Live.Capture(t, index, label, nil, function() return D.VisibleHUD() ~= nil end,
+        true, nil, "db.layout." .. label, { seconds = .5, frames = 2, timeout = 5, report = true, badgeAtBottom = true })
+end
+
 function Review.GameplayCount(selection)
     if selection == "providers" then return #providerPoses end
+    if selection == "layouts" then return #Review.LayoutFixtures() + (D.VisibleHUD() and 2 or 0) end
+    if selection == "style" then return 2 end
     return #interactionPoses + (selection == "interactions" and 0 or #gameplayPoses)
 end
 
-local function GameplayPose(t, index, view, pose)
+local function CloseReference()
+    if referenceTooltip then referenceTooltip:Close() end
+    if referenceMenu then referenceMenu:CloseMenu() end
+    if referenceAnchor then referenceAnchor:Hide() end
+end
+
+local function ShowReference(kind)
+    local C = R.DesignComponents
+    if not referenceAnchor then
+        referenceAnchor = CreateFrame("Frame", nil, UIParent)
+        referenceAnchor:SetSize(220, 28)
+        referenceAnchor:SetPoint("TOPLEFT", UIParent, "TOPLEFT", UIParent:GetWidth() * .14, -UIParent:GetHeight() * .22)
+        local ctx = R.QuietForged.Context(referenceAnchor)
+        local label = C.Text(ctx, referenceAnchor, "controlLabel", "Design Studio reference", "titleText")
+        label:SetPoint("CENTER")
+        referenceTooltip = C.Tooltip(ctx, referenceAnchor, {
+            width = 220, title = "Tooltip", text = "Shared tooltip surface", secondary = "Supporting text",
+        })
+        referenceMenu = C.ContextMenu(ctx, referenceAnchor, 220, function()
+            return { { label = "Open settings", action = function() end }, { label = "Layout Studio", action = function() end } }
+        end)
+    end
+    referenceAnchor:Show()
+    if kind == "tooltip" then referenceTooltip:Open() else referenceMenu:OpenMenu() end
+end
+
+local function GameplayPose(t, index, view, pose, parity)
+    CloseReference()
+    if parity then ShowReference(pose.interaction) end
     local dock = pose.dock
     local position = (dock or "floating") .. (pose.name and "-" .. pose.name or pose.interaction and "-" .. pose.interaction or "")
     local key = pose.name and ("db." .. pose.name) or "databar.scene." .. position
@@ -457,22 +591,55 @@ local function GameplayPose(t, index, view, pose)
 end
 
 function Review.Gameplay(t, index, keep, selection)
-    local live = D.VisibleHUD()
-    local host = live and live.frame:GetParent()
-    gameplayView = gameplayView or D.CreateView(UIParent, nil, { hud = true, capture = true })
-    keep(function()
-        gameplayView.frame:Hide()
-        if host then host:Show() end
-    end)
-    if host then host:Hide() end
+    local before = D.ReviewHUDState()
+    local release
+    local function Cleanup()
+        if release then release(); release = nil end
+        if gameplayView then gameplayView.frame:Hide() end
+        if layoutView then layoutView.frame:Hide() end
+        if floatingView then floatingView.frame:Hide() end
+        CloseReference()
+    end
+    keep(Cleanup)
+    local captureOwner = selection == "layouts" and D.VisibleHUD() ~= nil
+    if captureOwner then
+        if OwnerShot(t, index, "owner-databars-before") == false then return false end
+        index = index + 1
+    end
+    release = D.BeginHUDReview(function() TL.DesignStudio.StopCapture("databars") end)
+    if not release then return false end
     local function Capture(poses)
+        gameplayView = gameplayView or D.CreateView(UIParent, nil, { hud = true, capture = true })
         for _, position in ipairs(poses) do
-            if GameplayPose(t, index, gameplayView, position) == false then return false end
+            if GameplayPose(t, index, gameplayView, position, selection == "style") == false then return false end
             index = index + 1
         end
         return true
     end
-    if selection == "providers" then return Capture(providerPoses) end
-    if not Capture(interactionPoses) then return false end
-    return selection == "interactions" or Capture(gameplayPoses)
+    local completed
+    if selection == "providers" then
+        completed = Capture(providerPoses)
+    elseif selection == "style" then
+        completed = Capture({ interactionPoses[1], interactionPoses[7] })
+    elseif selection == "layouts" then
+        layoutView = layoutView or D.CreateView(UIParent, nil, { capture = true })
+        completed = true
+        for _, pose in ipairs(Review.LayoutFixtures()) do
+            if LayoutPose(t, index, layoutView, pose) == false then completed = false; break end
+            index = index + 1
+        end
+    else
+        completed = Capture(interactionPoses) and (selection == "interactions" or Capture(gameplayPoses))
+    end
+    Cleanup()
+    if not completed then return false end
+    local after = D.ReviewHUDState()
+    local unchanged = before.layout == after.layout and before.positions == after.positions
+        and before.enabled == after.enabled and before.profile == after.profile
+    local visible = before.shown == after.shown and before.alpha == after.alpha
+    t:Fact("capture.hud.configuration-preserved", unchanged)
+    t:Fact("capture.hud.visibility-restored", visible)
+    t:Check(unchanged and visible, "the owner's Databar configuration and visibility were restored")
+    if captureOwner then return OwnerShot(t, index, "owner-databars-after") end
+    return true
 end

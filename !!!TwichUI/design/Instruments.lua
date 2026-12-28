@@ -35,7 +35,7 @@ local function TintOf(texture)
     return "unavailable"
 end
 
-local function Geometry(kind, width, height, ppu, center, flat, terminals)
+local function Geometry(kind, width, height, ppu, center, flat, terminals, shift)
     if kind == "rail" then return { "rail" }, { width } end
     if kind == "connected" then
         local decorative = terminals == "decorative"
@@ -45,7 +45,7 @@ local function Geometry(kind, width, height, ppu, center, flat, terminals)
             return straightFlat, { width }
         end
         local left, right = D.SnapLength(height * 187/140, ppu), D.SnapLength(height * 184/140, ppu)
-        local wing = D.SnapLength((width - center) / 2, ppu) - cap
+        local wing = D.SnapLength(math.max(cap, math.min(width - center - cap, (width - center) / 2 + (shift or 0))), ppu) - cap
         local flat = D.SnapLength(center - left - right, ppu)
         local otherWing = width - 2 * cap - wing - flat - left - right
         if decorative then return connected, { cap, wing, left, flat, right, otherWing, cap } end
@@ -117,13 +117,13 @@ end
 
 function C.InstrumentSurface(ctx, host)
     local face, parts = {}, {}
-    local kind, style, center, flipped, flat, terminals, widths, count, tileKey
+    local kind, style, center, flipped, flat, terminals, widths, count, tileKey, shift
     local function Paint()
         local framed = kind and kind ~= "bare"
         if not framed and not parts[1] then count = 0; return end
         local w, h, ppu = host:GetWidth(), host:GetHeight(), D.PixelsPerUnit(host)
         local names
-        if framed then names, widths = Geometry(kind, w, h, ppu, center, flat, terminals) end
+        if framed then names, widths = Geometry(kind, w, h, ppu, center, flat, terminals, shift) end
         count = names and #names or 0
         for i = count + 1, #parts do
             local p = parts[i]
@@ -185,8 +185,8 @@ function C.InstrumentSurface(ctx, host)
         end
     end
     ctx:Bind(host, Paint)
-    function face:Set(nextKind, nextStyle, centerWidth, reflected, flush, terminalStyle)
-        kind, style, center, flipped, flat = nextKind, nextStyle, centerWidth, reflected, flush
+    function face:Set(nextKind, nextStyle, centerWidth, reflected, flush, terminalStyle, centerShift)
+        kind, style, center, flipped, flat, shift = nextKind, nextStyle, centerWidth, reflected, flush, centerShift
         terminals = nextKind == "connected" and (terminalStyle or "decorative") or nil
         Paint()
     end
@@ -370,6 +370,13 @@ end
 function C.InstrumentDivider(ctx, host)
     local art = C.Art(ctx, host, FRAME .. "separator_trim", "ARTWORK")
     art:SetAllPoints()
-    ctx:Bind(host, function() art:SetVertexColor(1, 1, 1); art:SetAlpha(.36) end)
+    local style
+    local function Paint()
+        local tint = style and style.trimColor
+        if tint then art:SetVertexColor(tint[1], tint[2], tint[3]) else art:SetVertexColor(1, 1, 1) end
+        art:SetAlpha(style and style.border == "off" and 0 or .36 * (style and style.opacity or 1))
+    end
+    function art:SetInstrumentStyle(nextStyle) style = nextStyle; Paint() end
+    ctx:Bind(host, Paint)
     return art
 end

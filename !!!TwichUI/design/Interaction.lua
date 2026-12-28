@@ -354,7 +354,7 @@ function C.ReadoutPanel(ctx, anchor, config)
             end
         end
         if not candidate then return end
-        candidate.button:GetScript("OnEnter")(candidate.button)
+        candidate.button:SetReadoutHover(true)
         if candidate.button:ReviewDetails().hover then return candidate.actionID end
     end
     function p:ReviewDetails()
