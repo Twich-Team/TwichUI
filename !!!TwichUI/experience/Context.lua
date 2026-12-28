@@ -31,8 +31,27 @@ function K.Resolve(facts)
     if facts.place == "dungeon" or facts.place == "raid" or facts.place == "other" then environment = "delve"
     elseif facts.resting == true then environment = "sanctuary" end
     local combat = facts.combat == true
+    local kind = facts.instanceKind
+    local activity = kind == "pvp" and "battleground" or kind == "arena" and "arena"
+        or facts.place == "dungeon" and "dungeon" or facts.place == "raid" and "raid"
+        or facts.place == "other" and "activity"
+        or facts.resting and "city" or facts.place == "none" and "world" or "unknown"
     return { environment = environment, combat = combat,
+        activity = activity, instanceKind = kind, encounter = facts.encounter,
         presentation = facts.peril and "peril" or combat and "battle" or environment }
+end
+
+local function RecoverEncounter()
+    local active = C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress
+    if not active then return end
+    local ok, running = pcall(active)
+    if not ok or Plain(running) ~= true then return end
+    local adventure = R.Adventure
+    local run = adventure and adventure.active and adventure.Runs and adventure.Runs.inside and adventure.Runs.Current()
+    local encounter = run and run.encounter
+    local name, at = encounter and Plain(encounter.name), encounter and Plain(encounter.at)
+    return { name = type(name) == "string" and name ~= "" and name or nil,
+        id = encounter and encounter.id, started = type(at) == "number" and GetTime() - math.max(0, time() - at) or nil }
 end
 
 local function Read(facts, combat)
@@ -46,7 +65,11 @@ local function Read(facts, combat)
     if IsInInstance then
         local inside, kind = IsInInstance()
         inside, kind = Plain(inside), Plain(kind)
-        facts.place = not inside and "none" or kind == "party" and "dungeon" or kind == "raid" and "raid" or "other"
+        local previous = facts.instanceKind
+        facts.instanceKind = inside == true and type(kind) == "string" and kind or inside == false and "none" or nil
+        facts.place = inside == false and "none" or inside == true
+            and (kind == "party" and "dungeon" or kind == "raid" and "raid" or "other") or nil
+        if previous and previous ~= facts.instanceKind then facts.encounter = nil end
     end
     if UnitExists then facts.target = Plain(UnitExists("target")) and true or false end
     if IsInGroup then facts.group = Plain(IsInGroup()) end
@@ -58,7 +81,7 @@ end
 
 local facts, state = {}, nil
 local listeners, listening = {}, false
-local pending, leaving = nil, 0
+local pending, leaving, recoverOnWorld = nil, 0, nil
 
 local function Tell()
     for owner, fn in pairs(listeners) do
@@ -72,7 +95,8 @@ local function Apply(force)
     if not force and state and next_.presentation == state.presentation and next_.environment == state.environment
         and next_.combat == state.combat and facts.target == state.target and facts.vehicle == state.vehicle
         and facts.group == state.group and facts.place == state.place and facts.mounted == state.mounted
-        and facts.life == state.life and facts.resting == state.resting then return end
+        and facts.life == state.life and facts.resting == state.resting and next_.activity == state.activity
+        and next_.instanceKind == state.instanceKind and next_.encounter == state.encounter then return end
     next_.target, next_.vehicle = facts.target, facts.vehicle
     next_.group, next_.place = facts.group, facts.place
     next_.mounted, next_.life, next_.resting = facts.mounted, facts.life, facts.resting
@@ -89,6 +113,10 @@ local function Later(seconds)
     C_Timer.After(seconds, function()
         if pending ~= token or not listening then return end
         Read(facts, facts.combat)
+        if recoverOnWorld then
+            recoverOnWorld = nil
+            facts.encounter = facts.encounter or RecoverEncounter()
+        end
         Apply()
     end)
 end
@@ -114,12 +142,35 @@ local function OnTarget()
     Apply()
 end
 local function OnPlace() Later(K.SETTLE) end
+local function OnWorld()
+    recoverOnWorld = true
+    OnPlace()
+end
+local function OnEncounterStart(id, name)
+    id, name = Plain(id), Plain(name)
+    facts.encounter = { id = type(id) == "number" and id or nil,
+        name = type(name) == "string" and name ~= "" and name:sub(1, 100) or nil, started = GetTime() }
+    Apply()
+end
+local function OnEncounterEnd(id)
+    id = Plain(id)
+    if facts.encounter and (not id or not facts.encounter.id or id == facts.encounter.id) then
+        facts.encounter = nil
+        Apply()
+    end
+end
+local function OnLeaving()
+    pending = (pending or 0) + 1
+    recoverOnWorld = nil
+    facts.encounter, facts.instanceKind = nil, nil
+end
 
 local EVENTS = {
     PLAYER_REGEN_DISABLED = OnCombat, PLAYER_REGEN_ENABLED = OnCombat, PLAYER_TARGET_CHANGED = OnTarget,
-    PLAYER_UPDATE_RESTING = OnPlace, PLAYER_ENTERING_WORLD = OnPlace, ZONE_CHANGED_NEW_AREA = OnPlace,
+    PLAYER_UPDATE_RESTING = OnPlace, PLAYER_ENTERING_WORLD = OnWorld, ZONE_CHANGED_NEW_AREA = OnPlace,
     PLAYER_MOUNT_DISPLAY_CHANGED = OnPlace, GROUP_ROSTER_UPDATE = OnPlace, PLAYER_DEAD = OnPlace, PLAYER_ALIVE = OnPlace,
     PLAYER_UNGHOST = OnPlace, UPDATE_VEHICLE_ACTIONBAR = OnPlace, UPDATE_OVERRIDE_ACTIONBAR = OnPlace,
+    ENCOUNTER_START = OnEncounterStart, ENCOUNTER_END = OnEncounterEnd, PLAYER_LEAVING_WORLD = OnLeaving,
 }
 
 local function Watch(on)
@@ -127,12 +178,14 @@ local function Watch(on)
     listening = on
     -- (a client without one of these says so when it is asked for; the others are still heard)
     for event, fn in pairs(EVENTS) do pcall(on and R.On or R.Off, R, event, fn) end
-    if not on then pending, state = (pending or 0) + 1, nil end
+    if not on then pending, state, recoverOnWorld = (pending or 0) + 1, nil, nil end
 end
 
 function K.State()
     if listening and state then return state end
-    return K.Resolve(Read({}))
+    local current = Read({})
+    current.encounter = RecoverEncounter()
+    return K.Resolve(current)
 end
 function K.Facts()
     if listening then return facts end
@@ -144,6 +197,7 @@ function K.Listen(owner, fn)
         Watch(true)
         wipe(facts)
         Read(facts)
+        facts.encounter = RecoverEncounter()
         state = nil
         Apply(true)
     else

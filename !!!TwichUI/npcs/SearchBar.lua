@@ -620,6 +620,19 @@ function SB.Refresh()
     if T and T.Refresh then T.Refresh() end
 end
 
+function SB.FocusSearch(query)
+    if not SB.Active() or (InCombatLockdown and InCombatLockdown()) then return false end
+    if not (WorldMapFrame and WorldMapFrame:IsShown()) then
+        if not ToggleWorldMap then return false end
+        ToggleWorldMap()
+    end
+    SB.Refresh()
+    if not (edit and edit:IsVisible()) then return false end
+    edit:SetFocus()
+    if query then edit:SetText(query); SB.Schedule() else edit:HighlightText() end
+    return true
+end
+
 local function LookChanged()
     if open and list then
         list.pad = nil

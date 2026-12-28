@@ -98,6 +98,14 @@ end
 function L.Open() return Run("Open") end
 function L.Toggle() return Run("Toggle") end
 
+function L.OpenLedger()
+    if not L.Open() then return false end
+    local window = R.Workshop.Window
+    if not (window and window.SetMode) then return false end
+    window.SetMode("ledger")
+    return true
+end
+
 -- Shared guarded service load for both AH contexts; never attaches native scan
 -- controls merely to change presentation. Existing Load owns consent/diagnostics.
 function L.LoadAuctionUI()

@@ -31,9 +31,9 @@ Provider("money", {
         local copper = data.copper % 100
         local silver = math.floor(data.copper / 100) % 100
         local gold = math.floor(data.copper / 10000)
-        if instance.format == "whole_gold" and gold > 0 then return ("%dg"):format(gold) end
-        if instance.format == "compact" and gold > 0 then return ("%dg %02ds"):format(gold, silver) end
-        return ("%dg %02ds %02dc"):format(gold, silver, copper)
+        if instance.format == "whole_gold" and gold > 0 then return ("%.0fg"):format(gold) end
+        if instance.format == "compact" and gold > 0 then return ("%.0fg %02ds"):format(gold, silver) end
+        return ("%.0fg %02ds %02dc"):format(gold, silver, copper)
     end,
 })
 

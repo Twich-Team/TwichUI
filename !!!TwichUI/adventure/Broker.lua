@@ -194,7 +194,9 @@ function B.CreateTrackerView(parent)
     host.idle:SetPoint("CENTER")
     host.idle:SetText("No active dungeon")
     function host:RefreshTracker()
-        PaintTrackerHost(self, painted or TrackerFrame(B.TrackerState()))
+        local state, run = B.TrackerState()
+        local frame = painted and painted.state == state and painted.run == run and painted or TrackerFrame(state, run)
+        PaintTrackerHost(self, frame)
     end
     trackerViews[host] = true
     host:RefreshTracker()
@@ -215,8 +217,8 @@ local function Tick(enabled)
     end
 end
 
-function B.ObserveTracker(listener)
-    observers[listener] = true
+function B.ObserveTracker(listener, independent)
+    observers[listener] = independent and "run" or true
     B.UpdateTracker()
     return function()
         if not observers[listener] then return end
@@ -229,19 +231,25 @@ function B.UpdateTracker(timerOnly)
     local observing = next(observers) ~= nil
     if not tracker and not observing then Tick(false); painted = nil; return end
     local state, run = B.TrackerState()
-    timerOnly = timerOnly == true and run ~= nil and run.state == "active"
-        and painted and painted.run == run and painted.state == state
-    if timerOnly then
-        painted.data.time = UI.Duration(A.Runs.Elapsed(run))
-    else
-        painted = TrackerFrame(state, run)
+    local shared = run
+    if not shared and A.active then
+        for _, mode in pairs(observers) do if mode == "run" then shared = L.Current(); break end end
     end
-    for host in pairs(trackerViews) do PaintTrackerHost(host, painted, timerOnly) end
+    timerOnly = timerOnly == true and shared ~= nil and shared.state == "active"
+        and painted and painted.run == shared and painted.state == state
+    if timerOnly then
+        painted.data.time = UI.Duration(A.Runs.Elapsed(shared))
+    else
+        painted = TrackerFrame(state, shared)
+    end
+    local hostFrame = run == shared and painted or TrackerFrame(state, nil)
+    for host in pairs(trackerViews) do PaintTrackerHost(host, hostFrame, timerOnly and hostFrame == painted) end
     local _, timer
     if run then _, timer = L.Index(painted.layout, "time") end
-    Tick(run and run.state == "active" and (observing or (timer and timer.visible)))
-    for listener in pairs(observers) do
-        local ok, err = pcall(listener, painted.data)
+    Tick(shared and shared.state == "active" and (observing or (timer and timer.visible)))
+    for listener, mode in pairs(observers) do
+        local data = (mode == "run" or run) and painted.data or nil
+        local ok, err = pcall(listener, data)
         if not ok then R.Fault("Adventure tracker observer", err) end
     end
     if not tracker then return end

@@ -4,18 +4,29 @@ local R = TwichUI
 local D = R.Databars
 local actions = {}
 local function Action(id, label, available, run)
+    assert(not actions[id], "Duplicate databar action " .. id)
     actions[id] = { id = id, label = label, available = available, run = run }
 end
+D.RegisterAction = Action
 local function Native(id, label, method, argument)
     Action(id, label, function() return type(_G[method]) == "function" end, function() _G[method](argument) end)
 end
 local function Settings(id, label, page)
     Action(id, label, function() return type(R.OpenSettings) == "function" end, function() R:OpenSettings(page) end)
 end
-Settings("gold", "Open Gold Ledger", "goldLedger")
+local function WorkshopLedger()
+    local launcher = R.WorkshopLauncher
+    return launcher and launcher.OpenLedger and launcher.Enabled and launcher.Enabled() and launcher
+end
+Action("gold", "Open Gold Ledger", function() return WorkshopLedger() or R.OpenSettings end, function()
+    local launcher = WorkshopLedger()
+    if launcher then return launcher.OpenLedger() end
+    if R.OpenSettings then return R:OpenSettings("goldLedger") end
+end)
 Settings("settings", "Open TwichUI Settings")
 Settings("designer", "Open Databar Designer", "databarDesigner")
 Settings("layout", "Layout Studio", "layoutStudio")
+Settings("navigation", "Open Navigation", "navigation")
 Native("bags", "Open bags", "ToggleAllBags")
 Native("equipment", "Open equipment", "ToggleCharacter", "PaperDollFrame")
 Native("reputation", "Open reputation", "ToggleCharacter", "ReputationFrame")
@@ -30,12 +41,28 @@ end, function() PlayerSpellsUtil.ToggleSpellBookFrame() end)
 Action("performance", "Open Observatory", function() return type(R.OpenPerformance) == "function" end,
     function() R.OpenPerformance() end)
 local function AdventureAvailable()
-    return R.Adventure and type(R.Adventure.Open) == "function" and R.Adventure.Enabled()
+    return R.Adventure and type(R.Adventure.Open) == "function" and type(R.Adventure.Enabled) == "function" and R.Adventure.Enabled()
 end
 Action("adventure", "Open Adventure Center", AdventureAvailable,
     function() R.Adventure.Open() end)
 Action("progression", "Open progression", AdventureAvailable,
     function() R.Adventure.Open("progression") end)
+Action("dungeon_run", "Open current run", AdventureAvailable, function()
+    local adventure = R.Adventure
+    local run = adventure.TrackerLayout and adventure.TrackerLayout.Current()
+    local instance = run and adventure.Runs.Content(run)
+    if instance then return adventure.Open("journal", { instance = instance.id, tab = "bosses" }) end
+    return adventure.Open("overview")
+end)
+local function SearchAvailable()
+    return R.NpcSearchBar and R.NpcSearchBar.Active() or R.OpenSettings and R.Enabled and R:Enabled("npcMap")
+end
+local function Search(query)
+    if R.NpcSearchBar and R.NpcSearchBar.FocusSearch and R.NpcSearchBar.FocusSearch(query) then return true end
+    if R.OpenSettings then return R:OpenSettings("npcsList") end
+end
+Action("search", "Find vendors, NPCs and items", SearchAvailable, function() return Search() end)
+Action("repair_search", "Find repair vendors", SearchAvailable, function() return Search("repair") end)
 Action("workshop", "Open Workshop", function() return R.WorkshopLauncher and type(R.WorkshopLauncher.Open) == "function"
         and R.WorkshopLauncher.Enabled() end,
     function() R.WorkshopLauncher.Open() end)
@@ -97,16 +124,20 @@ local function Gold(_, data, review, expanded)
     else
         model.sections[1] = { Reading("Session", "Unavailable", "supportText") }
     end
-    if expanded and ledger and ledger.Characters then
+    if expanded and ledger and ledger.Characters and ledger.CharKey then
         local balances = { title = "Last seen balances" }
-        local current = ledger.CharKey()
+        local current, known, count = ledger.CharKey(), data.copper, 0
         for _, character in ipairs(ledger.Characters()) do
-            if character.key ~= current and character.lastBalance then
-                balances[#balances + 1] = MoneyReading(character.name, character.lastBalance)
-                if #balances == 5 then break end
+            local balance = D.Number(character.lastBalance)
+            if current and character.key ~= current and balance then
+                if #balances < 5 then balances[#balances + 1] = MoneyReading(character.name, balance) end
+                known, count = known + balance, count + 1
             end
         end
-        if #balances > 0 then model.sections[#model.sections + 1] = balances end
+        if count > 0 then
+            model.sections[#model.sections + 1] = { MoneyReading("Known character balances", known) }
+            model.sections[#model.sections + 1] = balances
+        end
     end
     return model
 end
@@ -149,7 +180,7 @@ function D.Attention(instance, data, percent)
     if amount <= warning then return "warning" end
 end
 
-local function Durability(cell, data, _review, expanded)
+local function Durability(cell, data, review, expanded)
     local equipment = {}
     for _, slot in ipairs(data.slots or {}) do equipment[#equipment + 1] = slot end
     if not expanded then
@@ -174,9 +205,12 @@ local function Durability(cell, data, _review, expanded)
     if not expanded and #equipment > #conditions then
         conditions[#conditions + 1] = Reading(("%d more equipped"):format(#equipment - #conditions))
     end
+    local quote = not review and R.VendorGold and R.VendorGold.RepairQuote and D.Number(R.VendorGold.RepairQuote())
+    local sections = #conditions > 0 and { conditions } or {}
+    if quote then sections[#sections + 1] = { MoneyReading("Current merchant repair", quote) } end
     return { title = "Equipment durability", icon = "durability", primary = ("%d%%"):format(data.lowest), primaryUnit = "lowest",
         summary = ("%d%% weighted overall"):format(100 * data.amount / data.total),
-        sections = #conditions > 0 and { conditions } or nil }
+        sections = sections }
 end
 
 local function Performance(cell)
@@ -197,8 +231,10 @@ local function Performance(cell)
 end
 local function Location(cell, data)
     local coordinates = D.Present({ provider = "coordinates" }, cell:DetailSample("coordinates"))
+    local rows = { Reading("Coordinates", coordinates) }
+    if not cell.reviewSamples and R.Nav and R.Nav.Active and R.Nav.Active() then rows[#rows + 1] = Reading("Navigation", "Route active") end
     return { title = "Location", icon = "location", primary = data.zone,
-        summary = data.subzone ~= data.zone and data.subzone or nil, sections = { { Reading("Coordinates", coordinates) } } }
+        summary = data.subzone ~= data.zone and data.subzone or nil, sections = { rows } }
 end
 local function Coordinates(cell)
     local location = cell:DetailSample("zone")
@@ -278,9 +314,9 @@ Define("server_clock", { "calendar", "designer", "performance", "details" }, nil
 Define("fps", { "performance", "details", "calendar" })
 Define("home_latency", { "details", "performance", "calendar" }, nil, latencies)
 Define("world_latency", { "details", "performance", "calendar" }, nil, latencies)
-Define("zone", { "map", "details" }, nil, nil, "coordinates")
-Define("subzone", { "map", "details" }, nil, nil, "coordinates")
-Define("coordinates", { "copy", "map", "details" }, nil, nil, "zone")
+Define("zone", { "map", "details", "search", "navigation" }, nil, nil, "coordinates")
+Define("subzone", { "map", "details", "search", "navigation" }, nil, nil, "coordinates")
+Define("coordinates", { "copy", "map", "details", "search", "navigation" }, nil, nil, "zone")
 Define("xp", { "progression", "details" }, nil, { {"full", "Level and progress"}, {"compact", "Progress only"} })
 Define("watched_reputation", { "reputation", "details" }, nil, { {"full", "Faction and standing"}, {"compact", "Faction and progress"} })
 Define("currency", { "currency", "details" }, nil, { {"full", "Name and amount"}, {"compact", "Amount only"}, {"cap", "Cap progress"} })
@@ -294,8 +330,17 @@ Define("micro_menu", { "equipment", "spellbook", "bags", "map", "friends", "guil
     "layout", "settings" }, nil, nil, nil, "menu")
 Define("module_launcher", {}, nil, nil, nil, "destination")
 if D.providers.external_broker then Define("external_broker", { "broker", "details" }, nil, nil, nil, "details") end
-Define("dungeon", { "adventure", "details" }, nil,
+Define("dungeon", { "dungeon_run", "adventure", "details" }, nil,
     { {"full", "Run, progress and time"}, {"name", "Run name"}, {"progress", "Progress"}, {"time", "Time"} })
+if D.Adaptive then
+    Define("adaptive_centerpiece", { "map", "search", "dungeon_run", "navigation", "details", "gold", "calendar" }, nil, nil, nil,
+        function(data)
+            local id = data and data.action
+            if id == "search" and not SearchAvailable() then return "map" end
+            if id == "dungeon_run" and not AdventureAvailable() then return "details" end
+            return id or "details"
+        end)
+end
 
 local nativeDestinations = { title = "Game", { "equipment", "classPortrait", "Character" }, { "spellbook", "journeyChronicle" },
     { "bags", "bags", "Bags" }, { "map", "location", "Map" }, { "friends", "social", "Friends" },
@@ -329,9 +374,10 @@ end
 Rich("bags", Bags, { { "bags", "bags" }, { "equipment", "durability" } })
 Rich("xp", XP, { { "progression", "xp" } })
 Rich("watched_reputation", Reputation, { { "reputation", "reputation" } })
-Rich("zone", Location, { { "map", "location" } })
-Rich("subzone", Location, { { "map", "location" } })
-Rich("coordinates", Coordinates, { { "copy", "location" }, { "map", "location" } })
+local locationCommands = { { "map", "location" }, { "search", "location" }, { "navigation", "workspaceAdventure" } }
+Rich("zone", Location, locationCommands)
+Rich("subzone", Location, locationCommands)
+Rich("coordinates", Coordinates, { { "copy", "location" }, unpack(locationCommands) })
 Rich("currency", Currency, { { "currency", "currency" } })
 Rich("item_quantity", Item, { { "item", "currency" }, { "bags", "bags" } })
 Rich("hearthstone", Travel, { { "bags", "bags" } })
@@ -341,15 +387,56 @@ Rich("mail", Mail)
 Rich("module_launcher", function(cell)
     return { title = "Quick access", icon = "launcher", primary = cell.fullValue }
 end)
+Rich("dungeon", function(cell)
+    local run = cell.dungeon
+    if not run then return { title = "Dungeon Tracker", summary = "Adventure Center has no tracked run here." } end
+    local rows = {}
+    if run.required and run.required > 0 then rows[#rows + 1] = Reading("Bosses", ("%d/%d"):format(run.killed, run.required)) end
+    if run.time then rows[#rows + 1] = Reading("Elapsed", run.time) end
+    if run.deaths then rows[#rows + 1] = Reading("Your deaths", tostring(run.deaths)) end
+    return { title = "Dungeon Tracker", primary = run.name, icon = "dungeon", summary = run.nextBoss, sections = { rows } }
+end, { { "dungeon_run", "dungeon" }, { "adventure", "workspaceAdventure" } })
+if D.Adaptive then
+    Rich("adaptive_centerpiece", function(_, data)
+        local rows = {}
+        for _, row in ipairs(data.rows) do rows[#rows + 1] = Reading(row.label, row.value) end
+        return { title = data.contextLabel, primary = data.title, icon = data.icon,
+            summary = data.note, wrapPrimary = true, sections = #rows > 0 and { rows } or nil }
+    end)
+end
 if D.providers.external_broker then
     Rich("external_broker", function(_, data)
         return { title = data.label, icon = data.icon or "launcher", primary = data.text }
     end, { { "broker", "launcher" } })
 end
 
-function D.ReadoutCommands(instance)
+-- Feature modules can offer destinations without handling a Databar pointer or panel.
+function D.AttachAction(provider, id, icon)
+    local spec = D.providers[provider] and D.providers[provider].interaction
+    if not (spec and actions[id]) then return false end
+    for _, action in ipairs(spec.actions) do if action == id then return false end end
+    spec.actions[#spec.actions + 1] = id
+    if spec.commands then
+        spec.commands[1] = spec.commands[1] or {}
+        local group = spec.commands[1]
+        group[#group + 1] = { id, icon }
+    end
+    return true
+end
+D.AttachAction("bags", "search", "location")
+D.AttachAction("durability", "repair_search", "location")
+
+function D.ReadoutCommands(instance, sample)
     if instance.provider == "module_launcher" then return { { { D.Actions(instance)[1], "launcher" } } } end
     local spec = D.InteractionSpec(instance)
+    if instance.provider == "adaptive_centerpiece" then
+        local primary = type(spec.primary) == "function" and spec.primary(sample and sample.data)
+        local entries = {}
+        if primary and primary ~= "details" then entries[#entries + 1] = { primary, "launcher" } end
+        if primary ~= "map" then entries[#entries + 1] = { "map", "location" } end
+        if primary ~= "search" then entries[#entries + 1] = { "search", "location" } end
+        return { entries }
+    end
     return spec and spec.commands or {}
 end
 
@@ -370,13 +457,14 @@ D.TravelReadoutActions = { "details", "bags" }
 
 function D.ActionInfo(id) return actions[id] end
 
-function D.ResolveClick(instance, button)
+function D.ResolveClick(instance, button, sample)
     local spec = D.InteractionSpec(instance)
     if not spec then return end
     local list = D.Actions(instance)
+    local primary = type(spec.primary) == "function" and spec.primary(sample and sample.data) or spec.primary
     return (button == "RightButton" and instance.rightClick or button ~= "RightButton" and instance.leftClick)
         or (button == "RightButton" and "menu") or (spec.primary == "destination" and list[1])
-        or spec.primary or list[1]
+        or primary or list[1]
 end
 
 function D.CheckedAction(instance, id)
@@ -405,7 +493,7 @@ function D.Readout(cell, review, compact, expanded)
     if not spec or not spec.readout then return end
     local sample, title = cell.sample, provider.label
     local status = sample and sample.status
-    if provider.source and status ~= "ready" and (compact or not spec.detailSources) then
+    if (provider.source or provider.observe) and status ~= "ready" and (compact or not spec.detailSources) then
         return { title = title, summary = D.Details(cell, review) }
     end
     if compact then return { title = title, primary = cell.fullValue } end

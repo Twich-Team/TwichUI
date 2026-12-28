@@ -8,7 +8,7 @@ local sides = { "left", "center", "right" }
 local reserve = {
     money = 105, currency = 140, item_quantity = 150, bags = 69, durability = 57,
     local_clock = 85, server_clock = 85, fps = 78, home_latency = 76, world_latency = 76,
-    zone = 156, subzone = 156, coordinates = 109, xp = 208, watched_reputation = 235,
+    zone = 156, subzone = 156, coordinates = 109, xp = 208, watched_reputation = 235, adaptive_centerpiece = 310,
 }
 local essentialText = { money = 39, bags = 45, durability = 43, local_clock = 51,
     server_clock = 51, fps = 47, home_latency = 39, world_latency = 39 }

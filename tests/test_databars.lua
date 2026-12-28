@@ -112,7 +112,7 @@ function GetInventoryItemDurability(slot)
     if row then return row[1], row[2] end
 end
 
-for _, file in ipairs({ "Registry", "Snapshots", "Native", "Progress", "Interactions", "Config", "Layout", "Presets" }) do
+for _, file in ipairs({ "Registry", "Snapshots", "Native", "Progress", "Adaptive", "Interactions", "Config", "Layout", "Presets" }) do
     dofile(ROOT .. file .. ".lua")
 end
 local D = TwichUI.Databars

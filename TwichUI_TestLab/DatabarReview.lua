@@ -504,13 +504,62 @@ local function OwnerShot(t, index, label)
         true, nil, "db.layout." .. label, { seconds = .5, frames = 2, timeout = 5, report = true, badgeAtBottom = true })
 end
 
+local function LiveAdaptive()
+    local layout = D.GetLayout()
+    for _, bar in ipairs(layout and layout.bars or {}) do
+        local hud = D.HUDView(bar.id)
+        for _, node in ipairs(hud and bar.instances or {}) do
+            if node.provider == "adaptive_centerpiece" then
+                local cell = hud:Find(node.id)
+                if cell and cell.sample and cell.sample.status == "ready" then return cell end
+            end
+        end
+    end
+end
+
+local adaptiveScenes = { "world", "city", "dungeon", "encounter", "raid", "activity", "fallback" }
 function Review.GameplayCount(selection)
+    if selection == "adaptive" then return #adaptiveScenes + (LiveAdaptive() and 1 or 0) end
     if selection == "parity" then return 2 end
     if selection == "edge" then return 4 end
     if selection == "providers" then return #providerPoses end
     if selection == "layouts" then return #Review.LayoutFixtures() + (D.VisibleHUD() and 2 or 0) end
     if selection == "style" then return 2 end
     return #interactionPoses + (selection == "interactions" and 0 or #gameplayPoses)
+end
+
+local function CaptureAdaptive(t, index, keep)
+    local cell = LiveAdaptive()
+    if cell then
+        local function Visible() return LiveAdaptive() == cell end
+        local function Facts()
+            local data = cell.sample.data
+            t:Fact("db.adaptive.live.context", data.context)
+            t:Fact("db.adaptive.live.reading", data.text)
+            return true
+        end
+        if not TL.Live.Capture(t, index, "adaptive-observed-live-hud", nil, Visible, true, Facts,
+            "db.adaptive.live", { report = true, badgeAtBottom = true }) then return false end
+        index = index + 1
+    end
+    local before = D.ReviewHUDState()
+    if not R:OpenSettings("databarDesigner") then return false end
+    local settings, privacy = R.SettingsCenter, R.SettingsCenter.reviewPrivacy
+    settings.reviewPrivacy = true
+    keep(function() settings.Close(); settings.reviewPrivacy = privacy end)
+    local function Visible() return settings.IsShown() and settings.Selected() == "databarDesigner" end
+    for _, mode in ipairs(adaptiveScenes) do
+        if not settings.ReviewState("adaptiveContext", mode) then return false end
+        local key = "db.adaptive.example." .. mode
+        t:Fact(key .. ".origin", "simulated context in native Designer")
+        if not TL.Live.Capture(t, index, "adaptive-simulated-" .. mode, nil, Visible, true, nil, key,
+            { report = true, badgeAtBottom = true }) then return false end
+        index = index + 1
+    end
+    local after = D.ReviewHUDState()
+    t:Check(before.layout == after.layout and before.positions == after.positions and before.profile == after.profile,
+        "the adaptive previews preserve the owner's data bars")
+    return true
 end
 
 local function OwnerRail()
@@ -778,6 +827,7 @@ local function GameplayPose(t, index, view, pose, parity)
 end
 
 function Review.Gameplay(t, index, keep, selection)
+    if selection == "adaptive" then return CaptureAdaptive(t, index, keep) end
     if selection == "parity" then return CaptureParity(t, index, keep) end
     if selection == "edge" then return CaptureEdge(t, index, keep) end
     local before = D.ReviewHUDState()

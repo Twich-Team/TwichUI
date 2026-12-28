@@ -8,7 +8,7 @@ local fallbackIcons = {
     money = "coins", currency = "currency", item_quantity = "currency", bags = "bags",
     durability = "durability", fps = "fps", home_latency = "latency", world_latency = "latency",
     local_clock = "clock", server_clock = "clock", zone = "location", subzone = "location",
-    coordinates = "location", xp = "xp", watched_reputation = "reputation", hearthstone = "hearth",
+    coordinates = "location", adaptive_centerpiece = "location", xp = "xp", watched_reputation = "reputation", hearthstone = "hearth",
     mail = "mail", social = "social", friends = "social", guild = "social", micromenu = "micromenu",
     launcher = "launcher", module_launcher = "launcher", micro_menu = "micromenu", dungeon = "dungeon",
 }
@@ -77,7 +77,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
     alert:Hide()
     local light, statusLight, divider, progress, satinTrack, customTrack
     local state, tooltip, menu, details, popover, copy, art, artSize, artTint, faceState
-    local alpha = 1
+    local alpha, contentFade = 1, nil
     local cellFade = ctx:Fader(frame, function(value)
         frame:SetAlpha(value)
         local changed = (alpha > 0) ~= (value > 0)
@@ -130,6 +130,10 @@ local function Cell(ctx, root, review, contextChanged, capture)
         local display = rawState and instance.provider == "bags" and not instance.format and condensedBags
         local text, validity, nativeIcon = D.Present(display or instance, sample)
         local base, short, condensed = text or ""
+        local provider = D.providers[instance.provider]
+        if provider and provider.compact and data then
+            condensed, short, base = provider.compact(data)
+        end
         if self.dungeon then
             text, short = DungeonText(self.dungeon, instance.format)
             condensed = text:gsub("(%d) / (%d)", "%1/%2")
@@ -175,7 +179,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         end
         if showText then
             local available = budget - iconWidth
-            if not Fits(text, available) and not Fits(condensed, available)
+            if not Fits(text, available) and not Fits(condensed, available) and not Fits(short, available)
                 and not (base ~= text and Fits(base, available)) then
                 short = short or Compact(instance.provider, data, validity, base, instance.format)
                 if not Fits(short, available) then
@@ -224,6 +228,16 @@ local function Cell(ctx, root, review, contextChanged, capture)
         if RefreshInteractions then RefreshInteractions() end
     end
 
+    function cell:TransitionReading(before, after)
+        if not (self.instance.provider == "adaptive_centerpiece" and self.instance.adaptiveTransition ~= "instant"
+            and before and after and before.context ~= after.context and not ctx:Get("motion.reduced")) then return end
+        if not contentFade then
+            contentFade = ctx:Fader(frame, function(opacity) value:SetAlpha(opacity); icon:SetAlpha(opacity) end, 1)
+        end
+        contentFade:Set(.45)
+        ctx:Motion(contentFade, 1, "hover")
+    end
+
     local function CanInteract()
         return not cell.inputSuspended and cell.pointer and alpha > 0 and cell.instance and cell.instance.provider ~= "separator" and cell.instance.provider ~= "spacer"
     end
@@ -236,7 +250,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
         return action and (review or action.available(cell)) or false
     end
     local function Clickable()
-        return ActionEnabled(D.ResolveClick(cell.instance, "LeftButton")) or ActionEnabled(D.ResolveClick(cell.instance, "RightButton"))
+        return ActionEnabled(D.ResolveClick(cell.instance, "LeftButton", cell.sample))
+            or ActionEnabled(D.ResolveClick(cell.instance, "RightButton", cell.sample))
     end
     local function StopDetails()
         for provider, stop in pairs(extraStops) do stop(); extraStops[provider] = nil end
@@ -334,7 +349,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         end
         if expanded then
             model.sections = model.sections or {}
-            for _, group in ipairs(D.ReadoutCommands(cell.instance)) do
+            for _, group in ipairs(D.ReadoutCommands(cell.instance, cell.sample)) do
                 local section = { title = group.title }
                 for _, command in ipairs(group) do
                     local id, key, label = command[1], command[2], command[3]
@@ -365,11 +380,11 @@ local function Cell(ctx, root, review, contextChanged, capture)
                 title = Title,
                 text = function() return cell.instance.tooltip == "compact" and Plain(cell.fullValue) or DetailText() end,
                 secondary = function()
-                    local id = D.ResolveClick(cell.instance, "LeftButton")
+                    local id = D.ResolveClick(cell.instance, "LeftButton", cell.sample)
                     local action = D.ActionInfo(id)
                     if action and ActionEnabled(id) then return "Click to " .. action.label:sub(1, 1):lower() .. action.label:sub(2) .. "." end
                     if id == "menu" then return "Click for options." end
-                    if D.ResolveClick(cell.instance, "RightButton") == "menu" and ActionEnabled("menu") then
+                    if D.ResolveClick(cell.instance, "RightButton", cell.sample) == "menu" and ActionEnabled("menu") then
                         return "Right-click for options."
                     end
                 end,
@@ -467,7 +482,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
     end
     local function Click(_, button)
         if Locked() or not CanInteract() then return end
-        local id = D.ResolveClick(cell.instance, button)
+        local id = D.ResolveClick(cell.instance, button, cell.sample)
         if id == "menu" then
             if Menu() and not review and R.Experience.Audio then R.Experience.Audio.Play("click") end
         else Invoke(id) end
@@ -500,8 +515,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
     local armed
     function UpdateSecure(interact)
         if review or Locked() then return end
-        local left = interact and D.ResolveClick(cell.instance, "LeftButton") == "hearth" and ActionEnabled("hearth")
-        local right = interact and D.ResolveClick(cell.instance, "RightButton") == "hearth" and ActionEnabled("hearth")
+        local left = interact and D.ResolveClick(cell.instance, "LeftButton", cell.sample) == "hearth" and ActionEnabled("hearth")
+        local right = interact and D.ResolveClick(cell.instance, "RightButton", cell.sample) == "hearth" and ActionEnabled("hearth")
         local nextArmed = left and (right and 3 or 1) or right and 2 or 0
         if nextArmed == (armed or 0) then return end
         if not secure then
@@ -645,8 +660,10 @@ function D.CreateView(parent, ctx, options)
                 or node.dungeon and samples.dungeon)
         elseif not cell.stop then
             local function Changed(sample)
+                local before = cell.sample and cell.sample.data
                 cell.sample = sample
                 cell:Paint()
+                cell:TransitionReading(before, sample and sample.data)
                 cell:Pointer(cell.pointer)
                 if cell.presence and cell.presence.mode == "relevant" then ContextCell(cell) end
             end
@@ -657,7 +674,7 @@ function D.CreateView(parent, ctx, options)
                     cell.dungeon = data
                     cell:Paint()
                     if cell.presence and cell.presence.mode == "relevant" then ContextCell(cell) end
-                end)
+                end, node.provider == "dungeon")
             end
             if node.coordinates and not cell.stopCoordinates then
                 local function ChangedCoordinates(sample) cell.coordinates = sample; cell:Paint() end

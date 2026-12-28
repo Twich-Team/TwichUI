@@ -165,15 +165,10 @@ end
 
 -- The caller may paint the cached result immediately. A first read happens on the shared timer.
 -- The returned function is idempotent and must be called on hide, reconfiguration or teardown.
-function D.Subscribe(instance, listener)
-    local provider = D.providers[instance.provider]
-    if not provider then return end
-    local key, selection = D.SourceKey(provider, instance)
-    if not key then return end
+local function Subscribe(key, source, selection, listener)
     assert(type(listener) == "function", "A databar subscription requires a callback")
     local entry = active[key]
     if not entry then
-        local source = D.sources[provider.source]
         entry = { key = key, selection = selection, source = source, state = {},
             consumers = {}, events = {}, due = GetTime() }
         active[key] = entry
@@ -190,6 +185,19 @@ function D.Subscribe(instance, listener)
         if entry.consumers[consumer] then Release(entry, consumer) end
     end
     return Unsubscribe, entry.snapshot
+end
+
+function D.SubscribeSource(id, listener)
+    local source = D.sources[id]
+    if source then return Subscribe(id, source, nil, listener) end
+end
+
+function D.Subscribe(instance, listener)
+    local provider = D.providers[instance.provider]
+    if not provider then return end
+    if provider.observe then return provider.observe(instance, listener) end
+    local key, selection = D.SourceKey(provider, instance)
+    if key then return Subscribe(key, D.sources[provider.source], selection, listener) end
 end
 
 -- A tooltip can inspect freshness without causing a read or a repaint.

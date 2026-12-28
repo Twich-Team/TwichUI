@@ -1240,7 +1240,7 @@ local focusedPoses = {
 local function CapturePlan(mode, selection)
     if mode == "databars" and Databars and Databars.Available() then
         return (selection == "interactions" or selection == "providers" or selection == "layouts"
-            or selection == "style" or selection == "parity" or selection == "edge") and {} or Databars.poses, mode
+            or selection == "style" or selection == "parity" or selection == "edge" or selection == "adaptive") and {} or Databars.poses, mode
     end
     if mode == "spellcraft" and Spellcraft then
         if selection == "elemental" then return Spellcraft.elementalPoses, mode end
@@ -1813,6 +1813,10 @@ function Studio.Capture(mode, selection)
     if mode == "databars" and selection == "edge" then
         local ready, reason = Databars.CanCaptureEdge()
         if not ready then R.Print("%s", reason); return false end
+    end
+    if mode == "databars" and selection == "adaptive" and R.SettingsCenter and R.SettingsCenter.IsShown() then
+        R.Print("Close Settings before starting the Adaptive Centerpiece capture.")
+        return false
     end
     local gameplay = GameplayCount(mode, selection)
     if selection == "iron" and gameplay == 0 then

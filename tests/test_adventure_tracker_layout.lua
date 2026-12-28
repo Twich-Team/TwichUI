@@ -129,6 +129,12 @@ do
     local count = updates
     broker.UpdateTracker()
     assert(not tick and updates == count, "no callback or ticker after last release")
+    client.TwichUI.Adventure.Store.Get = function(key) if key == "trackerBrokerShown" then return false end end
+    assert(broker.TrackerState() == "hidden")
+    local independent = broker.ObserveTracker(function(data) last = data and data.time end, true)
+    assert(last == "0:01" and tick and broker.TrackerState() == "hidden", "the independent feed leaves the broker hidden")
+    independent()
+    assert(not tick)
 end
 
 local objects, onAttribute = {}, nil

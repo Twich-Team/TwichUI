@@ -723,7 +723,7 @@ end
 do
     Load(c, core .. "Illumination.lua")
     Load(c, core .. "Instruments.lua")
-    for _, file in ipairs({ "Registry", "Native", "Progress", "Interactions", "Config", "Layout", "Presets", "Renderer" }) do
+    for _, file in ipairs({ "Registry", "Native", "Progress", "Adaptive", "Interactions", "Config", "Layout", "Presets", "Renderer" }) do
         Load(c, ROOT .. "databars/" .. file .. ".lua")
     end
     Load(c, ROOT .. "experience/Presence.lua")

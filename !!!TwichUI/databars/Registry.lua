@@ -63,7 +63,7 @@ end
 function D.Present(instance, snapshot)
     local provider = D.providers[instance.provider]
     if not provider then return "Unavailable", "unavailable" end
-    if not provider.source then
+    if not (provider.source or provider.observe) then
         local value, status
         if provider.format then value, status = provider.format(instance) end
         return value, status or "ready"

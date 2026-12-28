@@ -7,6 +7,7 @@ local groupOrder = { "left", "center", "right" }
 local glyphs = {
     local_clock = "clock", server_clock = "clock", home_latency = "latency", world_latency = "latency",
     fps = "fps", zone = "location", subzone = "location", coordinates = "location", money = "coins",
+    adaptive_centerpiece = "location",
     bags = "bags", durability = "durability", xp = "xp", watched_reputation = "reputation",
     currency = "currency", item_quantity = "currency", hearthstone = "hearth", friends = "social",
     guild = "social", mail = "mail", micro_menu = "micromenu", module_launcher = "launcher", dungeon = "dungeon",
@@ -46,6 +47,7 @@ local function NewInstrument(provider, id)
     if not D.providers[provider] then return end
     local instance = { id = id, provider = provider, group = "left", style = {} }
     if provider == "xp" or provider == "watched_reputation" then instance.presentation = "ribbon" end
+    if provider == "adaptive_centerpiece" then instance.presentation, instance.group = "centerpiece", "center" end
     if provider == "custom_text" then instance.text, instance.display = "Custom text", "text" end
     return instance
 end
@@ -61,7 +63,7 @@ local function Build(w)
     local stage, view, toolbar, context, library, drag, barPicker, refresh
     local layout, bar, barID, selection, placement, peek, expanded
     local groupScope, inspector = nil, "layout"
-    local draftLayout, draftStart, draftSeed, previewSize, appliedConversion
+    local draftLayout, draftStart, draftSeed, previewSize, appliedConversion, adaptivePreview
     local draftButton, applyDraft, cancelDraft
     local function Positioned(target) return target and (target.placement == "flow" or target.placement == "anchored") end
     local function ReadLayout() return draftLayout and R.Persist.DeepCopy(draftLayout) or D.GetLayout() end
@@ -224,7 +226,10 @@ local function Build(w)
         for _, instance in ipairs(bar and bar.instances or {}) do
             local provider = D.providers[instance.provider]
             local selectedID = provider and D.Selection(provider, instance)
-            if selectedID and (provider.id == "currency" or provider.id == "item_quantity" or provider.id == "hearthstone") then
+            if instance.provider == "adaptive_centerpiece" then
+                local mode = instance.id == selection and adaptivePreview or nil
+                readings[instance.id] = D.Adaptive.Preview(instance, mode or D.Adaptive.Resolve(instance, { activity = "world" }))
+            elseif selectedID and (provider.id == "currency" or provider.id == "item_quantity" or provider.id == "hearthstone") then
                 local name, icon
                 if provider.id == "currency" and C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo then
                     local info = C_CurrencyInfo.GetCurrencyInfo(selectedID)
@@ -869,6 +874,52 @@ local function Build(w)
     Input("Font size", "fontSize", nil, true, true)
     Color("Text color", "textColor", "bodyText")
     buildingSection = "content"
+    local Adaptive = IsProvider("adaptive_centerpiece")
+    local manual = { { "inherit", "Automatic" }, { "fallback", "Static fallback" } }
+    local priority = { { "inherit", "Encounter, then instance" } }
+    local examples = { { "inherit", "Configured default" }, { "fallback", "Static fallback" } }
+    for _, mode in ipairs(D.Adaptive.contexts) do
+        local entry = { mode[1], mode[2] }
+        manual[#manual + 1], priority[#priority + 1], examples[#examples + 1] = entry, entry, entry
+    end
+    local previewField = stack:Field("Preview scenario", Here(Adaptive), function(holder)
+        return C.Dropdown(ctx, holder, stack.width, Options(examples), "inherit", function(value)
+            adaptivePreview = value ~= "inherit" and value or nil
+            stage:Refresh()
+        end)
+    end)
+    stack:Text("The canvas uses sample readings for the selected scenario.", "supporting", Here(Adaptive))
+    Choice("Context mode", "adaptiveMode", manual, Adaptive, false, "inherit")
+    Choice("When contexts overlap", "adaptivePriority", priority, Adaptive, false, "inherit")
+    Choice("Static fallback", "adaptiveFallback", { {"inherit", "Zone"}, {"local_clock", "Local clock"},
+        {"money", "Gold"}, {"text", "Custom text"} }, Adaptive, false, "inherit")
+    Input("Fallback text", "text", function() return Adaptive() and Selected().adaptiveFallback == "text" end)
+    Choice("Transitions", "adaptiveTransition", { {"inherit", "Fade readings"}, {"instant", "Instant"} }, Adaptive, false, "inherit")
+    stack:Heading("Enabled contexts", Here(Adaptive))
+    for _, mode in ipairs(D.Adaptive.contexts) do
+        Choice(mode[2], mode[3], { {"inherit", "Enabled"}, {"off", "Disabled"} }, Adaptive, false, "inherit")
+    end
+    stack:Heading("Displayed information", Here(Adaptive))
+    for _, detail in ipairs(D.Adaptive.display) do
+        Choice(detail[2], detail[1], { {"inherit", "Show"}, {"off", "Hide"} }, Adaptive, false, "inherit")
+    end
+    local adapt = stack:Frame(32, Here(function()
+        local node = Selected()
+        return node and node.provider == "zone" and node.presentation == "centerpiece"
+    end))
+    local adaptButton = C.Button(ctx, adapt, "Make this centerpiece adaptive", stack.width, "secondary", function()
+        Edit(function(_, target)
+            local node = target and Find(target.instances, selection)
+            if not node then return false end
+            node.provider, node.dungeon, node.coordinates = "adaptive_centerpiece", nil, nil
+            return true, nil, node.id
+        end)
+    end)
+    adaptButton:SetPoint("TOPLEFT")
+    paints[#paints + 1] = function()
+        previewField.control:SetValue(adaptivePreview or "inherit")
+        adaptButton:SetEnabled(CanWrite())
+    end
     Choice("Tooltip detail", "tooltip", { {"inherit","Use provider default"}, {"normal","Details"}, {"compact","Compact"}, {"off","Off"} },
         OnInstrument, false, "inherit")
     local function ClickOptions()
@@ -1120,7 +1171,7 @@ local function Build(w)
             local previous = priorSelection
             priorSelection, reviewLayout = nil, nil
             barID, selection, groupScope = previous.bar, previous.instrument, previous.group
-            inspector, previewSize = previous.inspector, previous.previewSize
+            inspector, previewSize, adaptivePreview = previous.inspector, previous.previewSize, previous.adaptivePreview
             previewPicker:SetValue(previewSize or "current")
             if previous.expanded ~= (expanded == true) then toolbar:SetMaximized(previous.expanded) end
             if previous.peek ~= (peek == true) then toolbar:SetPreview(previous.peek) end
@@ -1129,7 +1180,8 @@ local function Build(w)
     local function ReviewBar()
         drag.Cancel()
         priorSelection = priorSelection or { bar = barID, instrument = selection,
-            peek = peek == true, expanded = expanded == true, group = groupScope, inspector = inspector, previewSize = previewSize }
+            peek = peek == true, expanded = expanded == true, group = groupScope, inspector = inspector,
+            previewSize = previewSize, adaptivePreview = adaptivePreview }
         if peek then toolbar:SetPreview(false) end
         if expanded then toolbar:SetMaximized(false) end
         reviewLayout = D.CombatLens()
@@ -1156,6 +1208,19 @@ local function Build(w)
         return true
     end
     w.review.selectWholeBar = function() ReviewBar(); return true end
+    w.review.adaptiveContext = function(mode)
+        ReviewBar()
+        for _, node in ipairs(bar.instances) do
+            if node.provider == "zone" and node.group == "center" then
+                node.provider, node.dungeon, node.coordinates = "adaptive_centerpiece", nil, nil
+                adaptivePreview = mode
+                Select(node.id, "content")
+                stack:Reveal(previewField)
+                return true
+            end
+        end
+        return false
+    end
     w.review.positionedLayout = function(size)
         local review = R.TestLab and R.TestLab.DatabarReview
         if not (review and review.LayoutFixtures) then return false end

@@ -170,6 +170,7 @@ databars\Registry.lua
 databars\Snapshots.lua
 databars\Native.lua
 databars\Progress.lua
+databars\Adaptive.lua
 databars\Interactions.lua
 databars\Config.lua
 databars\Layout.lua

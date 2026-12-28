@@ -488,6 +488,10 @@ function V.Refresh()
     Want("PLAYER_LOGOUT", Close, on)
     if on and MerchantFrame and MerchantFrame.IsShown and MerchantFrame:IsShown() then OpenObserved() end
 end
+function V.RepairQuote()
+    return visit and visit.snapshot and visit.snapshot.repair
+end
+
 function V.Snapshot()
     local n = 0; for _ in pairs(watching) do n = n + 1 end
     return { active = active, open = visit ~= nil, candidates = (candidate and 1 or 0) + (batch and 1 or 0), events = n,

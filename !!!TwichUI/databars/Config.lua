@@ -23,6 +23,7 @@ local materials = { off = true, charcoal_panel = true, charcoal_leather = true, 
 local borders = { forged = true, quiet = true, off = true }
 local gradients = { warm = true, cool = true, off = true }
 local iconFinishes = { gold = true, brass = true }
+local adaptiveTransitions, adaptiveOff = { fade = true, instant = true }, { off = true }
 local iconTints = { accentText = true, bodyText = true, frameAccent = true }
 local presenceModes = { never = true, living = true, combat = true, outcombat = true, mouse = true,
     dungeon = true, group = true, relevant = true, rule = true }
@@ -151,8 +152,8 @@ end
 
 local function NormalizeInstance(row, provider, id)
     local instance = {
-        id = id, provider = provider, group = Choice(row.group, group, "left"),
-        presentation = Choice(row.presentation, presentation),
+        id = id, provider = provider, group = Choice(row.group, group, provider == "adaptive_centerpiece" and "center" or "left"),
+        presentation = Choice(row.presentation, presentation, provider == "adaptive_centerpiece" and "centerpiece" or nil),
         display = Choice(row.display, display), tooltip = Choice(row.tooltip, tooltip),
         format = Choice(row.format, formats),
         width = D.Whole(row.width, 1, 4096),
@@ -173,6 +174,16 @@ local function NormalizeInstance(row, provider, id)
         local warning = D.Whole(row.attention.warning, 0, 100) or fallback
         instance.attention = { warning = warning,
             critical = math.min(warning, D.Whole(row.attention.critical, 0, 100) or (provider == "bags" and 1 or 10)) }
+    end
+    if provider == "adaptive_centerpiece" then
+        local adaptive = D.Adaptive
+        instance.coordinates, instance.dungeon = nil, nil
+        instance.adaptiveMode = Choice(row.adaptiveMode, adaptive.modes)
+        instance.adaptivePriority = Choice(row.adaptivePriority, adaptive.modes)
+        instance.adaptiveFallback = Choice(row.adaptiveFallback, adaptive.fallbacks)
+        instance.adaptiveTransition = Choice(row.adaptiveTransition, adaptiveTransitions)
+        for _, context in ipairs(adaptive.contexts) do instance[context[3]] = Choice(row[context[3]], adaptiveOff) end
+        for _, detail in ipairs(adaptive.display) do instance[detail[1]] = Choice(row[detail[1]], adaptiveOff) end
     end
     if D.Launchers then
         instance.destination = Choice(row.destination, D.Launchers)
