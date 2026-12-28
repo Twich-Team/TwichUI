@@ -155,7 +155,7 @@ local function Reserve(layout, used)
 end
 
 local enabledValue = { on = true, off = true }
-local instrumentSwitches = { profession = { "professionName", "professionSkill", "professionMaximum", "recipeName", "recipeStatus" },
+local instrumentSwitches = { profession = { "professionName", "professionSkill", "professionMaximum", "professionIcon", "recipeName", "recipeStatus", "professionCooldown", "recipeAvailability", "recipeReady", "progressBar" },
     watched_reputation = { "reputationName", "reputationRank", "reputationPercent", "reputationAmount", "progressBar", "contentWidth" },
     currency = { "currencyAttention", "progressBar" }, xp = { "progressBar", "xpLevel", "xpAmount", "xpPercent", "contentWidth" }, bags = { "freeSlot" } }
 
@@ -190,6 +190,15 @@ local function NormalizeInstance(row, provider, id)
         instance.professionID = D.Whole(row.professionID, 1, 2147483647)
         instance.recipeID = D.Whole(row.recipeID, 1, 2147483647)
         instance.professionIconMode = Choice(row.professionIconMode, { native = true })
+    end
+    if provider == "watched_reputation" then
+        instance.reputationDisplay = Choice(row.reputationDisplay, { text = true, bar = true, combined = true })
+        instance.reputationIcon = Choice(row.reputationIcon, enabledValue)
+        instance.progressText = Choice(row.progressText, { above = true, below = true, inside = true })
+        instance.progressTrack = Choice(row.progressTrack, enabledValue)
+    end
+    if provider == "profession" or provider == "watched_reputation" then
+        instance.progressWidth = D.Whole(row.progressWidth, 24, 1024)
     end
     if provider == "hearthstone" then instance.travelIconMode = Choice(row.travelIconMode, { native = true }) end
     if provider == "currency" then

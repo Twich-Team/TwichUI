@@ -217,6 +217,17 @@ do
     local selected = { provider = "profession", professionID = 171, recipeID = 11479 }
     local skill = ReadSkill()
     assert(#skill.cooldowns == 2 and D.SelectedCooldown(selected, skill).value == "1h 01m")
+    assert(D.FormatDuration(329580) == "3d 19h" and D.FormatDuration(86400) == "1d 0h")
+    selected.professionCooldown = "off"
+    assert(D.Present(selected, { status = "ready", data = { learned = { skill } } }) == "Alchemy · 43 / 75")
+    selected.professionCooldown = nil
+    local previousClock = GetServerTime
+    GetServerTime = function() return 1798473600 end
+    seconds = 329580
+    local long = D.SelectedCooldown(selected, ReadSkill())
+    assert(long.status == "Cooling" and long.value == "3d 19h" and long.availableAt == 1798803180)
+    GetServerTime, seconds = previousClock, 3670
+    skill = ReadSkill()
     assert(D.Present(selected, { status = "ready", data = { learned = { skill } } }):find("Recipe 11479", 1, true))
     local forge = D.Config.Normalize({ bars = { { railMaterial = "obsidian", instances = {
         { provider = "adaptive_centerpiece", adaptiveTransition = "awakening2" },
@@ -687,6 +698,24 @@ Event("UPDATE_FACTION")
 Advance(.051)
 assert(D.Present({ provider = "xp" }, xp[2]) == "Level 24  ·  68%")
 assert(D.Present({ provider = "watched_reputation" }, rep[2]) == "Argent Dawn · Friendly · 42%")
+do
+    local barOnly = { provider = "watched_reputation", reputationDisplay = "bar", progressWidth = 94 }
+    assert(D.Present(barOnly, rep[2]) == "")
+    assert(not D.InstrumentShowsIcon(barOnly) and D.InstrumentTrackWidth(barOnly) == 94)
+    C_Reputation.IsFactionParagonForCurrentPlayer = function() return true end
+    C_Reputation.GetFactionParagonInfo = function() return 12400, 10000, 5, true end
+    local status, data = D.sources.watched_reputation.read()
+    assert(status == "ready" and data.amount == 2400 and data.total == 10000 and data.rewardPending)
+    C_Reputation.IsFactionParagonForCurrentPlayer, C_Reputation.GetFactionParagonInfo = nil, nil
+    local previousGossip = C_GossipInfo
+    C_GossipInfo = { GetFriendshipReputation = function()
+        return { friendshipFactionID = 1, reaction = "Best Friend", standing = 42000, reactionThreshold = 42000 }
+    end }
+    status, data = D.sources.watched_reputation.read()
+    assert(status == "ready" and data.capped and data.rank == "Best Friend")
+    C_GossipInfo = previousGossip
+end
+
 experience, faction.currentStanding = hidden, hidden
 Event("PLAYER_XP_UPDATE", "player")
 Event("UPDATE_FACTION")

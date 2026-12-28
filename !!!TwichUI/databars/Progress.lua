@@ -60,36 +60,57 @@ D.RegisterSource("watched_reputation", {
         local name, reaction = watched.name, watched.reaction
         if not CheckReadable(name, reaction) then return "restricted", nil, "faction-name" end
         if type(name) ~= "string" or name == "" or not Number(id) then return "unavailable", nil, "faction-name" end
-        -- Only the standard reaction thresholds are represented here. These
-        -- tests follow the distinctions used by Blizzard's reputation widget.
         local major = Has(C_Reputation.IsMajorFaction) and C_Reputation.IsMajorFaction(id)
         local paragon = Has(C_Reputation.IsFactionParagonForCurrentPlayer) and C_Reputation.IsFactionParagonForCurrentPlayer(id)
         if not CheckReadable(major, paragon) then return "restricted", nil, "faction-kind" end
-        if major or paragon then
-            return "unavailable", nil, "special-faction"
-        end
-        if C_GossipInfo and Has(C_GossipInfo.GetFriendshipReputation) then
-            local friendship = C_GossipInfo.GetFriendshipReputation(id)
+        local rank = Whole(reaction, 1, 8)
+        local result = { name = name, factionID = id, rank = rank and _G["FACTION_STANDING_LABEL" .. rank] }
+        local value, first, last = watched.currentStanding, watched.currentReactionThreshold, watched.nextReactionThreshold
+        if paragon then
+            local total, threshold, _, pending
+            if Has(C_Reputation.GetFactionParagonInfo) then total, threshold, _, pending = C_Reputation.GetFactionParagonInfo(id) end
+            result.kind, result.rewardPending = "Paragon", Readable(pending) and pending == true
+            if Number(total) and Number(threshold) and threshold > 0 then value, first, last = total % threshold, 0, threshold
+            else value = nil end
+        elseif major then
+            local api = C_MajorFactions
+            local renown = api and Has(api.GetMajorFactionData) and api.GetMajorFactionData(id)
+            result.kind = "Renown"
+            if D.PlainTable(renown) then
+                local level = Whole(renown.renownLevel, 0, 10000)
+                result.rank = level and ("Renown %d"):format(level)
+                local capped = Has(api.HasMaximumRenown) and api.HasMaximumRenown(id)
+                result.capped = Readable(capped) and capped == true
+                value, first, last = renown.renownReputationEarned, 0, renown.renownLevelThreshold
+            else value = nil end
+        else
+            local friendship = C_GossipInfo and Has(C_GossipInfo.GetFriendshipReputation)
+                and C_GossipInfo.GetFriendshipReputation(id)
             if not Readable(friendship) then return "restricted", nil, "faction-kind" end
             if D.PlainTable(friendship) and Number(friendship.friendshipFactionID) and friendship.friendshipFactionID > 0 then
-                return "unavailable", nil, "special-faction"
-            end
+                result.kind = "Friendship"
+                result.rank = Readable(friendship.reaction) and type(friendship.reaction) == "string" and friendship.reaction or nil
+                value, first, last = friendship.standing, friendship.reactionThreshold, friendship.nextThreshold
+                result.capped = Readable(last) and last == nil
+            else result.capped = rank == 8 end
         end
-        local rank = Whole(reaction, 1, 8)
-        local standing = rank and _G["FACTION_STANDING_LABEL" .. rank]
-        if rank == 8 then return "ready", { name = name, factionID = id, rank = standing, capped = true } end
-        local value, first, last = watched.currentStanding, watched.currentReactionThreshold, watched.nextReactionThreshold
+        if result.capped then return "ready", result end
         if not CheckReadable(value, first, last) then return "restricted", nil, "faction-progress" end
         if not Number(first) or not Number(last) or last <= first or not Number(value) or value < first or value > last then
+            if result.kind then result.progressUnknown = true; return "ready", result end
             return "unavailable", nil, "faction-progress"
         end
-        return "ready", { name = name, factionID = id, rank = standing, amount = value - first, total = last - first }
+        result.amount, result.total = value - first, last - first
+        return "ready", result
     end,
 })
 
 D.RegisterProvider("watched_reputation", {
     source = "watched_reputation", selector = "factionID", optionalSelection = true, label = "Reputation", category = "Progression",
     format = function(instance, data)
+        if instance.reputationDisplay == "bar" then
+            return data.progressUnknown and "Progress unavailable" or ""
+        end
         local parts = {}
         if instance.reputationName ~= "off" then parts[#parts + 1] = data.name end
         if instance.reputationRank ~= "off" and (instance.format ~= "compact" or instance.reputationRank == "on") then
@@ -99,6 +120,26 @@ D.RegisterProvider("watched_reputation", {
             if instance.reputationAmount == "on" then parts[#parts + 1] = ("%d / %d"):format(data.amount, data.total) end
             if instance.reputationPercent ~= "off" then parts[#parts + 1] = ("%d%%"):format(math.floor(100 * data.amount / data.total)) end
         end
+        if data.capped and instance.reputationPercent ~= "off" then parts[#parts + 1] = "100%" end
         return table.concat(parts, " · ")
     end,
 })
+
+function D.InstrumentShowsIcon(instance)
+    if instance.provider == "profession" and instance.professionIcon == "off" then return false end
+    if instance.provider == "watched_reputation" then
+        if instance.reputationIcon == "off" then return false end
+        if instance.reputationIcon == "on" then return true end
+        if instance.reputationDisplay == "bar" then return false end
+    end
+    return instance.display ~= "text"
+end
+
+function D.InstrumentTrackWidth(instance)
+    if instance.provider == "watched_reputation" and
+        (instance.reputationDisplay == "bar" or instance.reputationDisplay == "combined") then
+        return instance.progressWidth or 92
+    end
+    if instance.provider == "profession" and instance.recipeID and instance.professionCooldown ~= "off"
+        and instance.progressBar == "on" then return instance.progressWidth or 74 end
+end

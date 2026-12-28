@@ -50,15 +50,18 @@ local function ReadCooldown(api, id, row, confirmed)
     local ok, seconds, _, charges, maximum = pcall(api.GetRecipeCooldown, id)
     if not ok or not D.Readable(seconds) or not D.Readable(charges) or not D.Readable(maximum) then return "Unknown" end
     if Whole(charges, 1, 1000) then
-        row.ends = nil
+        row.ends, row.span = nil, nil
         return "Ready"
     end
     if Number(seconds) and seconds > 0 then
-        row.ends = GetTime() + seconds
+        local ends = GetTime() + seconds
+        if not row.ends or math.abs(row.ends - ends) > 5 then row.span = seconds end
+        row.ends = ends
+        row.span = math.max(row.span or 0, seconds)
         return "Cooling", math.ceil(seconds)
     end
     if (seconds == 0 or confirmed and seconds == nil) and not (Whole(maximum, 1, 1000) and charges == 0) then
-        row.ends = nil
+        row.ends, row.span = nil, nil
         return "Ready"
     end
     return "Unknown"
@@ -81,7 +84,7 @@ local function Discover(api, skills)
             local row = list[recipe] or {}
             if not known and not list[recipe] and not (D.Readable(info.hasCooldown) and info.hasCooldown) then
                 local status = ReadCooldown(api, recipe, row, false)
-                if status ~= "Cooling" and status ~= "Ready" then return end
+                if status ~= "Cooling" then return end
             end
             row.id, row.name = recipe, info.name
             list[recipe] = row
@@ -114,23 +117,32 @@ local function ProfessionSample(_, state)
         skill.missing = api and api.GetRecipeCooldown and "Unknown" or "Unavailable"
         for id, recipe in pairs(observed[skill.id] or {}) do
             local info = own and Query(api.GetRecipeInfo, id)
-            local learned = D.PlainTable(info) and D.Readable(info.learned) and info.learned
+            local learned
+            if D.PlainTable(info) and D.Readable(info.learned) then learned = info.learned end
             local status, remaining = "Unknown"
             -- A nil duration is meaningful only in a confirmed own list.
             -- Outside it, never turn an elapsed observation into Ready.
-            if learned then
-                status, remaining = ReadCooldown(api, id, recipe, open == skill.id)
+            if learned == false then
+                observed[skill.id][id] = nil
+            else
+                if learned then
+                    status, remaining = ReadCooldown(api, id, recipe, open == skill.id and Query(api.IsTradeSkillReady) ~= false)
+                end
+                if status == "Unknown" and recipe.ends and recipe.ends > now then
+                    status, remaining = "Cooling", math.ceil(recipe.ends - now)
+                end
+                local value = status
+                if remaining then
+                    value = D.FormatDuration(remaining)
+                    local unit = remaining >= 86400 and 3600 or remaining >= 3600 and 60 or 1
+                    delay = math.min(delay or 3600, remaining % unit + 1, remaining)
+                end
+                local epoch = remaining and GetServerTime and Number(GetServerTime())
+                rows[#rows + 1] = { id = id, name = recipe.name, status = status, value = value, remaining = remaining,
+                    availableAt = epoch and epoch + remaining,
+                    progress = status == "Ready" and 100 or remaining and recipe.span and
+                        math.max(0, 100 * (1 - remaining / recipe.span)) }
             end
-            if status == "Unknown" and recipe.ends and recipe.ends > now then
-                status, remaining = "Cooling", math.ceil(recipe.ends - now)
-            end
-            local value = status
-            if remaining then
-                value = remaining >= 3600 and ("%dh %02dm"):format(math.floor(remaining / 3600), math.floor(remaining / 60) % 60)
-                    or ("%d:%02d"):format(math.floor(remaining / 60), remaining % 60)
-                delay = math.min(delay or 60, remaining >= 3600 and (remaining % 60 + 1) or 1)
-            end
-            rows[#rows + 1] = { id = id, name = recipe.name, status = status, value = value }
         end
         table.sort(rows, function(a, b) return a.name < b.name end)
     end
@@ -155,7 +167,13 @@ end
 function D.SelectedCooldown(instance, skill)
     if not instance.recipeID then return end
     for _, row in ipairs(skill.cooldowns or {}) do if row.id == instance.recipeID then return row end end
-    return { name = "Cooldown", value = skill.missing or "Unknown" }
+    return { name = "Cooldown", value = skill.missing or "Unknown", status = skill.missing or "Unknown" }
+end
+
+function D.CooldownAvailability(cd)
+    if cd and cd.availableAt and type(date) == "function" then
+        return date("%Y-%m-%d %H:%M:%S", cd.availableAt)
+    end
 end
 
 D.RegisterProvider("profession", {
@@ -171,9 +189,10 @@ D.RegisterProvider("profession", {
         end
         if skill then parts[#parts + 1] = skill end
         local cd = D.SelectedCooldown(instance, profession)
-        if cd then
+        if cd and instance.professionCooldown ~= "off" then
             if instance.recipeName ~= "off" then parts[#parts + 1] = cd.name end
             if instance.recipeStatus ~= "off" then parts[#parts + 1] = cd.value end
+            if instance.recipeAvailability == "on" then parts[#parts + 1] = D.CooldownAvailability(cd) end
         end
         return table.concat(parts, " · ")
     end,

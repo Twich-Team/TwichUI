@@ -80,3 +80,12 @@ function D.Present(instance, snapshot)
     end
     return D.statusLabels[snapshot.status] or D.statusLabels.unavailable, snapshot.status
 end
+
+-- Compact elapsed and remaining time for Data Bars readings.
+function D.FormatDuration(seconds)
+    seconds = math.max(0, math.floor(seconds))
+    local hours, minutes = math.floor(seconds / 3600), math.floor(seconds / 60)
+    if hours >= 24 then return ("%dd %dh"):format(math.floor(hours / 24), hours % 24) end
+    if hours > 0 then return ("%dh %02dm"):format(hours, minutes % 60) end
+    return ("%d:%02d"):format(minutes, seconds % 60)
+end

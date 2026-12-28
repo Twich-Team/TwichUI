@@ -81,7 +81,7 @@ local function Row(position, provider, kind, options)
 end
 
 local tabs = { {"Dark", "dark"}, {"Bright", "bright"}, {"Compact", "compact"},
-    {"Progress", "ribbons"}, {"Glyphs", "glyphs"}, {"Fonts", "fonts"} }
+    {"Progress", "ribbons"}, {"Glyphs", "glyphs"}, {"Fonts", "fonts"}, {"Readings", "readings"} }
 local glyphs = { "clock", "latency", "fps", "coins", "bags", "durability", "location", "dungeon",
     "reputation", "hearth", "xp", "currency", "mail", "social", "micromenu", "launcher" }
 local sizes = { 14, 16, 20, 24 }
@@ -214,6 +214,38 @@ local function CompareFont(id, font, y)
         style={font=font, fontSize=15}, instances=items}) }
 end
 
+local cooldowns = { learned = { { id = 171, name = "Alchemy", icon = 136240, skill = 300, maximum = 300, cooldowns = {
+    { id = 17187, name = "Transmute: Arcanite", status = "Cooling", value = "3d 19h", progress = 26,
+        availableAt = (GetServerTime and D.Number(GetServerTime()) or 1798473600) + 329580 },
+    { id = 11479, name = "Transmute: Iron to Gold", status = "Ready", value = "Ready", progress = 100 },
+    { id = 17559, name = "Transmute: Air to Fire", status = "Unknown", value = "Unknown" },
+} } } }
+
+local function RefinementRow(y, instances, samples)
+    return { y = y, bar = Bar({ presentation = "bare", height = 26, spacing = 16, instances = instances }), samples = samples }
+end
+local function RefinementLayouts()
+    local rep = { name = "Argent Dawn", rank = "Revered", amount = 12000, total = 21000 }
+    local profession = D.Professions and D.Professions()[1]
+    return {
+        RefinementRow(54, {
+            { provider = "profession", professionID = 171, recipeID = 17187, progressBar = "on", group = "center" },
+            { provider = "profession", professionID = 171, recipeID = 11479, recipeStatus = "off",
+                recipeName = "off", recipeReady = "on", group = "center" },
+        }, { profession = Ready(cooldowns) }),
+        RefinementRow(108, {
+            { provider = "watched_reputation", reputationDisplay = "text", group = "center" },
+            { provider = "watched_reputation", reputationDisplay = "bar", progressWidth = 94, group = "center" },
+            { provider = "watched_reputation", reputationDisplay = "combined", reputationName = "off",
+                reputationRank = "off", reputationIcon = "off", progressText = "inside", group = "center" },
+        }, { watched_reputation = Ready(rep) }),
+        RefinementRow(180, {
+            { provider = "profession", professionID = profession and profession.id, group = "center" },
+            { provider = "watched_reputation", reputationDisplay = "combined", group = "center" },
+        }, false),
+    }
+end
+
 function Review.Build(ctx, parent)
     local stage = C.Frame(ctx, "Frame", parent)
     stage:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -76)
@@ -226,6 +258,8 @@ function Review.Build(ctx, parent)
     hint:SetPoint("TOPLEFT", 12, -9)
     local states = C.Text(ctx, stage, "supporting", "Gold interaction  ·  Hover, pressed and reset", "supportText")
     states:SetPoint("TOPLEFT", 12, -155)
+    local liveLabel = C.Text(ctx, stage, "supporting", "Live profession and watched faction", "supportText")
+    liveLabel:SetPoint("TOPLEFT", 12, -151)
     local views, buttons = {}, {}
     local layouts, scene, sheet, layoutMs
     local function Layout()
@@ -233,13 +267,14 @@ function Review.Build(ctx, parent)
         local start = debugprofilestop and debugprofilestop()
         if sheet then sheet:SetShown(scene == "glyphs"); if sheet:IsShown() then sheet:Layout() end end
         for i, spec in ipairs(layouts) do
-            local view = views[i] or D.CreateView(stage, ctx, { review = true })
+            local view = views[i] or D.CreateView(stage, ctx, { review = true, livePreview = true })
             views[i] = view
             view.frame:ClearAllPoints()
             view.frame:SetPoint("TOP", stage, "TOP", 0, -spec.y)
             view.frame:SetSize(math.min(stage:GetWidth(), spec.width or stage:GetWidth()), D.Layout.Height(spec.bar))
             view:SetBar(spec.bar)
-            view:SetSamples(spec.samples or resting)
+            if spec.samples == false then view:SetSamples(nil)
+            else view:SetSamples(spec.samples or resting, true) end
             view.frame:Show()
         end
         for i = #layouts + 1, #views do views[i].frame:Hide() end
@@ -249,6 +284,7 @@ function Review.Build(ctx, parent)
         ctx:ClosePopovers()
         scene = mode
         states:SetShown(mode == "fonts")
+        liveLabel:SetShown(mode == "readings")
         local bright = mode == "bright"
         backdrop:SetShown(bright)
         hint:SetTextColor(ctx:Color(bright and "windowBackground" or "supportText"))
@@ -267,6 +303,9 @@ function Review.Build(ctx, parent)
                     instances={Row(101,"money","instrument",{side="center",width=174}),
                         Row(102,"money","instrument",{side="center",width=174}),
                         Row(103,"money","instrument",{side="center",width=174})}}) } }
+        elseif mode == "readings" then
+            hint:SetText("Sample cooldowns and reputation at gameplay scale")
+            layouts = RefinementLayouts()
         elseif mode == "ribbons" then
             hint:SetText("Inlaid track  ·  Empty, partial and complete")
             layouts = { Ribbon("xp",0,40,420), Ribbon("xp",68,96,554),
@@ -294,8 +333,8 @@ function Review.Build(ctx, parent)
     end
     for i, tab in ipairs(tabs) do
         local mode = tab[2]
-        local button = C.Button(ctx, parent, tab[1], 100, "nav", function() Use(mode) end)
-        button:SetPoint("TOPLEFT", (i-1)*106, -34)
+        local button = C.Button(ctx, parent, tab[1], 86, "nav", function() Use(mode) end)
+        button:SetPoint("TOPLEFT", (i-1)*92, -34)
         buttons[i] = button
     end
     parent:HookScript("OnSizeChanged", function(_, width) stage:SetWidth(width); Layout() end)
@@ -418,9 +457,30 @@ SamplePose("reputation-percent-only", "watched_reputation", faction,
     { width = false, display = "text", reputationName = "off", reputationRank = "off" }).expectedText = "7%"
 SamplePose("reputation-progress-and-standing", "watched_reputation", faction,
     { width = 238, reputationAmount = "on" })
+SamplePose("reputation-bar-only", "watched_reputation", faction,
+    { width = false, reputationDisplay = "bar", progressWidth = 94 })
+SamplePose("reputation-combined-inside", "watched_reputation",
+    { name = "Argent Dawn", rank = "Revered", amount = 12000, total = 21000 },
+    { width = false, reputationDisplay = "combined", reputationName = "off", reputationRank = "off",
+        progressText = "inside", progressWidth = 108, reputationIcon = "off", progressTrack = "off",
+        style = { fill = "gilded_enamel" } })
 local learned = { learned = { { id = 197, name = "Tailoring", icon = 136249, skill = 251, maximum = 300 } } }
 SamplePose("profession-forged", "profession", learned, { professionID = 197 })
 SamplePose("profession-native", "profession", learned, { professionID = 197, professionIconMode = "native" })
+SamplePose("profession-cooldown-progress", "profession", cooldowns,
+    { width = false, professionID = 171, recipeID = 17187, progressBar = "on",
+        professionName = "off", professionSkill = "off", professionMaximum = "off", recipeName = "off" })
+SamplePose("profession-ready-indicator", "profession", cooldowns,
+    { width = false, professionID = 171, recipeID = 11479, recipeName = "off", recipeStatus = "off", recipeReady = "on" })
+SamplePose("profession-cooldown-tooltip-only", "profession", cooldowns,
+    { width = false, professionID = 171, recipeID = 17187, professionCooldown = "off" })
+SamplePose("profession-exact-availability", "profession", cooldowns,
+    { width = false, professionID = 171, recipeID = 17187, recipeName = "off", recipeAvailability = "on",
+        professionName = "off", professionSkill = "off", professionMaximum = "off", professionIcon = "off" })
+statePoses[#statePoses + 1] = { interaction = "tooltip", id = "instrument-8", name = "profession-live",
+    provider = "profession", fields = { width = false } }
+statePoses[#statePoses + 1] = { interaction = "tooltip", id = "instrument-8", name = "reputation-live",
+    provider = "watched_reputation", fields = { width = false, reputationDisplay = "combined" } }
 SamplePose("hearthstone-cooldown", "hearthstone", { name = "Hearthstone", destination = "Undercity", remaining = 127, icon = 134414 })
 SamplePose("hearthstone-ready", "hearthstone", { name = "Hearthstone", destination = "Undercity", remaining = 0, icon = 134414 })
 SamplePose("item-click-options", "item_quantity", { name = "Review consumable", amount = 5, icon = 134829 },

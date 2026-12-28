@@ -46,7 +46,7 @@ local function Size(node, style, kind, bar, measured)
     if node.provider == "spacer" then return node.width or 12, 0 end
     local caps = kind == "bare" and 0 or (kind == "centerpiece" and bar.height + 12 or bar.height)
     local fontScale = (style.fontSize or 13) / 13
-    local icon = node.display == "text" and 0 or style.iconSize + style.spacing
+    local icon = D.InstrumentShowsIcon(node) and style.icon ~= "off" and style.iconSize + style.spacing or 0
     local minText = node.display == "icon" and 0 or (essentialText[node.provider] or 22) * fontScale
     if node.display ~= "text" and style.icon ~= "off" and (node.provider == "profession" or node.provider == "mail") then
         minText = 0 -- the state glyph can stand alone on a crowded wing
@@ -57,6 +57,15 @@ local function Size(node, style, kind, bar, measured)
     if measured and not node.width and node.display ~= "icon" then
         minimum = caps + style.padding * 2 + icon + math.min(minText, measured) + 1
         preferred = caps + style.padding * 2 + icon + measured + 5
+    end
+    local track = D.InstrumentTrackWidth(node)
+    if track then
+        local label = node.reputationDisplay == "bar" and 0 or measured
+        local actualCaps = kind == "rail" and 0 or caps
+        local padding = actualCaps + style.padding * 2 + icon
+        minimum = padding + math.min(track, 24)
+        if node.reputationDisplay == "bar" then preferred = padding + track
+        else preferred = padding + math.max(track, label and label + 5 or preferred - padding) end
     end
     local width = math.max(minimum, node.width or preferred)
     if bar.orientation == "vertical" then

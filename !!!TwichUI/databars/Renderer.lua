@@ -86,6 +86,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
     frame:Hide()
     local cell = { frame = frame, face = C.InstrumentSurface(ctx, frame) }
     local value, formatText = C.InstrumentText(ctx, frame)
+    local valueOverlay
     local icon = frame:CreateTexture(nil, "ARTWORK", nil, 2)
     local alert = C.StatusIcon(ctx, frame, "warning", 11)
     alert:Hide()
@@ -123,13 +124,15 @@ local function Cell(ctx, root, review, contextChanged, capture)
     local function PositionContent(showIcon, showAlert, showProgress)
         local style = cell.rect.style
         local inset, right = Inset()
+        local placement = cell.instance.progressText or "above"
         local y = showProgress and progress:GetHeight() / 2 or 0
+        if placement == "below" then y = -y elseif placement == "inside" or not value:IsShown() then y = 0 end
         local offset = inset
         local shift = showProgress and 0 or cell.extra
         icon:ClearAllPoints(); alert:ClearAllPoints(); value:ClearAllPoints()
         if showIcon then
             icon:SetSize(style.iconSize, style.iconSize)
-            if cell.iconAlone then icon:SetPoint("CENTER", frame, "CENTER", (inset - right) / 2, y)
+            if cell.iconAlone and not showProgress then icon:SetPoint("CENTER", frame, "CENTER", (inset - right) / 2, y)
             else icon:SetPoint("LEFT", frame, "LEFT", inset + shift, 0) end
             offset = offset + style.iconSize + style.spacing
         end
@@ -140,9 +143,17 @@ local function Cell(ctx, root, review, contextChanged, capture)
         value:SetWidth(math.max(1, frame:GetWidth() - offset - right - alertWidth))
         if showProgress then
             progress:ClearAllPoints()
-            local bottom = math.floor((frame:GetHeight() - progress:GetHeight() - cell.fontHeight) / 2)
-            progress:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", offset, bottom)
-            progress:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -right, bottom)
+            local height = progress:GetHeight()
+            local textHeight = value:IsShown() and placement ~= "inside" and cell.fontHeight or 0
+            if placement == "below" then textHeight = -textHeight end
+            local bottom = math.floor((frame:GetHeight() - height - textHeight) / 2)
+            local width = math.max(1, frame:GetWidth() - offset - right - alertWidth)
+            local requested = D.InstrumentTrackWidth(cell.instance)
+            local drawWidth = math.min(width, requested or width)
+            local spare = width - drawWidth
+            local shift = style.alignment == "RIGHT" and spare or style.alignment == "CENTER" and spare / 2 or 0
+            progress:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", offset + shift, bottom)
+            progress:SetWidth(drawWidth)
         end
     end
 
@@ -216,11 +227,12 @@ local function Cell(ctx, root, review, contextChanged, capture)
         elseif data and instance.provider == "profession" then
             local skill = D.LearnedProfession(instance, data)
             local cd = skill and D.SelectedCooldown(instance, skill)
-            if cd and instance.recipeStatus ~= "off" then
-                condensed, short = cd.name .. " · " .. cd.value, cd.value
+            if cd and instance.professionCooldown ~= "off" and instance.recipeStatus ~= "off" then
+                condensed, short = instance.recipeName ~= "off" and (cd.name .. " · " .. cd.value) or cd.value, cd.value
             elseif skill then
                 condensed = text:gsub(" / ", "/")
-                short = instance.professionSkill ~= "off" and skill.skill and tostring(skill.skill) or skill.name
+                short = instance.professionSkill ~= "off" and skill.skill and tostring(skill.skill)
+                    or instance.professionName ~= "off" and skill.name or nil
             else short = instance.professionID and "Missing" or "Choose" end
         end
         if self.dungeon then
@@ -240,15 +252,20 @@ local function Cell(ctx, root, review, contextChanged, capture)
         elseif instance.currencyIconMode == "native" or instance.professionIconMode == "native" or instance.travelIconMode == "native" then
             themed = nil
         else themed = themed or supplied end
-        local nextArt = instance.display ~= "text" and (themed or nativeIcon or fallback) or nil
+        local nextArt = D.InstrumentShowsIcon(instance) and (themed or nativeIcon or fallback) or nil
         local nextState = validity == "ready" and (rawState or (review and sample and sample.cue)) or nil
         local color = nextState == "critical" and "error" or nextState == "warning" and "warning"
             or validity ~= "ready" and "supportText" or "bodyText"
         local showText = (instance.display ~= "icon" or not nextArt or nextArt == "off" or validity ~= "ready")
             and (text ~= "" or validity ~= "ready")
         local percent
-        if data and validity == "ready" and instance.progressBar ~= "off"
-            and (rect.kind == "ribbon" or instance.progressBar == "on") then
+        local skill = data and instance.provider == "profession" and D.LearnedProfession(instance, data)
+        local cd = skill and instance.professionCooldown ~= "off" and D.SelectedCooldown(instance, skill)
+        local mode = instance.reputationDisplay
+        if cd and instance.progressBar == "on" then
+            percent = cd.progress
+        elseif data and validity == "ready" and (mode == "bar" or mode == "combined"
+            or not mode and instance.progressBar ~= "off" and (rect.kind == "ribbon" or instance.progressBar == "on")) then
             if data.cap and data.capAmount then percent = math.min(100, 100 * data.capAmount / data.cap)
             elseif data.capped then percent = 100
             elseif data.total and data.total > 0 and data.amount then percent = 100 * data.amount / data.total end
@@ -263,8 +280,11 @@ local function Cell(ctx, root, review, contextChanged, capture)
         end
         local iconShown = self.hasArt == true
         showText = showText or not iconShown and text ~= ""
-        local alertShown = nextState == "critical" or nextState == "warning"
-        if alertShown and nextState ~= faceState then alert:SetStatus(nextState == "critical" and "failure" or "warning") end
+        local badge = cd and cd.status == "Ready" and instance.recipeReady == "on" and "success"
+            or nextState == "critical" and "failure" or nextState == "warning" and "warning"
+        local alertShown = not not badge
+        if badge and badge ~= self.badge then alert:SetStatus(badge) end
+        self.badge = badge
         alert:SetShown(alertShown)
         if style ~= self.textStyle or color ~= self.textColor then
             formatText(style, color)
@@ -299,7 +319,9 @@ local function Cell(ctx, root, review, contextChanged, capture)
             end
             if not fitted and not Fits(text, available) and not Fits(condensed, available) and not Fits(short, available)
                 and not (base ~= text and Fits(base, available)) then
-                short = short or Compact(instance.provider, data, validity, base, instance.format)
+                if instance.provider ~= "watched_reputation" then
+                    short = short or Compact(instance.provider, data, validity, base, instance.format)
+                end
                 if not Fits(short, available) then
                     iconShown = false
                     if not Fits(text, budget) and not Fits(base, budget) and not Fits(short, budget) then
@@ -323,9 +345,10 @@ local function Cell(ctx, root, review, contextChanged, capture)
         value:SetShown(showText and not self.inlineSearch)
         self.fontHeight = style.fontSize or ctx:Get("typography.gameplayValue.size")
         local compactTrack = rect.h < self.fontHeight + 25
-        local hasProgress = type(percent) == "number" and (not compactTrack
+        local explicitProgress = D.InstrumentTrackWidth(instance) ~= nil
+        local hasProgress = type(percent) == "number" and (explicitProgress or not compactTrack
             or instance.progressBar == "on" and rect.h >= self.fontHeight + 8)
-            and budget - (iconShown and iconWidth or 0) >= 24
+            and budget - (iconShown and iconWidth or 0) >= 22
         if hasProgress then
             local custom = style.fill == "Blizzard" or style.fill == "Gameplay/status_fill_neutral"
                 or R.StatusBarMaterials and R.StatusBarMaterials.Path(style.fill) ~= nil
@@ -334,13 +357,31 @@ local function Cell(ctx, root, review, contextChanged, capture)
             local selected = custom and customTrack or satinTrack
             if progress and selected ~= progress then progress:Hide() end
             progress = selected
-            progress:SetHeight(compactTrack and 4 or Theme.Tokens.geometry.iconSmall)
+            local height = not showText and math.min(10, rect.h - 2)
+                or instance.progressText == "inside" and math.min(self.fontHeight + 4, rect.h)
+                or compactTrack and 4 or Theme.Tokens.geometry.iconSmall
+            progress:SetHeight(height)
+            if progress.track then
+                for _, slice in ipairs(progress.track) do slice:SetAlpha(instance.progressTrack == "off" and 0 or 1) end
+            end
+            if progress.edge then
+                for _, slice in ipairs(progress.edge) do slice:SetAlpha(instance.progressTrack == "off" and 0 or 1) end
+            end
             progress:Paint(math.min(100, math.max(0, percent)), style.fill, instance.provider, style.fillColor)
         end
         if progress then progress:SetShown(hasProgress) end
+        if hasProgress and instance.progressText == "inside" and value.SetParent then
+            if not valueOverlay then
+                valueOverlay = C.Frame(ctx, "Frame", frame)
+                valueOverlay:SetAllPoints(frame)
+                valueOverlay:SetFrameLevel(frame:GetFrameLevel() + 5)
+                value:SetParent(valueOverlay)
+            end
+        end
         local changed = self.geometry ~= rect or self.iconShown ~= iconShown or self.alertShown ~= alertShown
             or self.wasIconAlone ~= self.iconAlone
             or self.hasProgress ~= hasProgress
+        if self.progressHasLabel ~= showText then self.progressHasLabel, changed = showText, true end
         if (iconShown or alertShown) and showText and not hasProgress then
             local free = math.max(0, budget - (iconShown and iconWidth or 0) - C.TextWidth(value))
             local extra = style.alignment == "LEFT" and 0 or style.alignment == "RIGHT" and free or free / 2
@@ -934,6 +975,10 @@ function D.CreateView(parent, ctx, options)
             or node.provider == "profession" or node.provider == "mail" or node.provider == "money" and node.positionAlign == "finish") then return end
         local text = D.Present(node, cell.sample)
         text = Plain(text) or ""
+        local skill = node.provider == "profession" and D.LearnedProfession(node, cell.sample and cell.sample.data)
+        local cd = skill and node.professionCooldown ~= "off" and D.SelectedCooldown(node, skill)
+        local ready = cd and cd.status == "Ready" and node.recipeReady == "on"
+        if cell.measuredReady ~= ready then cell.measuredText = nil; cell.measuredReady = ready end
         if cell.measuredText == text and cell.measuredStyle == cell.rect.style.font and cell.measuredSize == cell.rect.style.fontSize
             and naturalWidths[node.id] ~= nil then return end
         cell.measuredText, cell.measuredStyle, cell.measuredSize = text, cell.rect.style.font, cell.rect.style.fontSize
@@ -943,7 +988,7 @@ function D.CreateView(parent, ctx, options)
         end
         formatMeasurement(cell.rect.style, "bodyText")
         measurement:SetText(text)
-        local width = math.ceil(C.TextWidth(measurement))
+        local width = math.ceil(C.TextWidth(measurement)) + (ready and 11 + cell.rect.style.spacing or 0)
         if naturalWidths[node.id] == width then return end
         naturalWidths[node.id] = width
         if layoutQueued then return end

@@ -399,8 +399,18 @@ local function XP(_, data)
 end
 local function Reputation(_, data)
     local model = { title = data.name, icon = "reputation", summary = data.rank }
-    if data.total then model.sections = { { Progress("Standing progress", data.amount, data.total, "success", "watched_reputation"),
-        Reading("Current standing", ("%d / %d"):format(data.amount, data.total)) } } end
+    local rows = {}
+    if data.kind then rows[#rows + 1] = Reading("Reputation type", data.kind) end
+    if data.total then
+        rows[#rows + 1] = Progress("Standing progress", data.amount, data.total, "success", "watched_reputation")
+        rows[#rows + 1] = Reading("Current standing", ("%d / %d"):format(data.amount, data.total))
+        rows[#rows + 1] = Reading("Remaining", tostring(data.total - data.amount))
+    elseif data.capped then
+        rows[#rows + 1] = Reading("Progress", "Maximum rank")
+        rows[#rows + 1] = Reading("Remaining", "0")
+    else rows[#rows + 1] = Reading("Progress", "Unavailable") end
+    if data.rewardPending then rows[#rows + 1] = Reading("Paragon reward", "Available", "success") end
+    model.sections = { rows }
     return model
 end
 local function Currency(_, data)
@@ -573,14 +583,26 @@ if D.providers.profession then
         local reading = skill and skill.skill and (skill.maximum and ("%d / %d"):format(skill.skill, skill.maximum)
             or tostring(skill.skill))
         local rows = reading and { Reading("Skill", reading) } or {}
-        if skill and cell.instance.recipeID then
-            local selected = D.SelectedCooldown(cell.instance, skill)
-            rows[#rows + 1] = Reading(selected.name, selected.value)
+        local sections = { rows }
+        if skill then
+            local partialProgress
             for _, cd in ipairs(skill.cooldowns or {}) do
-                if cd.id ~= cell.instance.recipeID and #rows < 8 then rows[#rows + 1] = Reading(cd.name, cd.value) end
+                local row = Reading(cd.name, cd.value, cd.status == "Ready" and "success" or nil)
+                row.progress, row.compactProgress, row.material = cd.progress, true, "profession"
+                local details = { row }
+                local availability = D.CooldownAvailability(cd)
+                if availability then details[#details + 1] = Reading("Available locally", availability) end
+                if cd.progress and cd.status == "Cooling" then partialProgress = true end
+                sections[#sections + 1] = details
+            end
+            if partialProgress then
+                rows[#rows + 1] = Reading("Cooldown progress", "Since first observed")
+            end
+            if #(skill.cooldowns or {}) == 0 then
+                rows[#rows + 1] = Reading("Cooldowns", skill.missing or "Unknown")
             end
         end
-        return skill and { title = skill.name, icon = skill.icon, sections = { rows } }
+        return skill and { title = skill.name, icon = skill.icon, sections = sections }
             or { title = "Profession", primary = cell.fullValue }
     end, { { "profession", "launcher" } })
 end

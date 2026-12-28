@@ -1035,15 +1035,33 @@ local function Build(w)
     end, profession, false, "inherit")
     stack:Text("Open your profession to discover learned cooldowns. Unknown means no confirmed reading.", "supporting", Here(profession))
     local function TrackingRecipe() return profession() and Selected().recipeID ~= nil end
-    Toggle("Recipe name", "recipeName", TrackingRecipe)
-    Toggle("Cooldown state", "recipeStatus", TrackingRecipe)
+    Toggle("Inline cooldown", "professionCooldown", TrackingRecipe)
+    local function ShowCooldown() return TrackingRecipe() and Selected().professionCooldown ~= "off" end
+    Toggle("Recipe name", "recipeName", ShowCooldown)
+    Toggle("Cooldown countdown", "recipeStatus", ShowCooldown)
+    Toggle("Local availability date and time", "recipeAvailability", ShowCooldown, "off")
+    Toggle("Cooldown progress", "progressBar", ShowCooldown, "off")
+    Toggle("Ready indicator", "recipeReady", ShowCooldown, "off")
+    Input("Cooldown bar width", "progressWidth", function() return ShowCooldown() and Selected().progressBar == "on" end, true)
     local artworkMode = { { "inherit", "Forged artwork" }, { "native", "Native icon" } }
     Choice("Profession artwork", "professionIconMode", artworkMode, profession, false, "inherit")
     Choice("Travel artwork", "travelIconMode", artworkMode, IsProvider("hearthstone"), false, "inherit")
     Toggle("Profession name", "professionName", profession)
+    Toggle("Profession icon", "professionIcon", profession)
     Toggle("Current skill", "professionSkill", profession)
     Toggle("Maximum skill", "professionMaximum", profession)
     local reputation = IsProvider("watched_reputation")
+    Choice("Reputation display", "reputationDisplay", { { "inherit", "Match presentation" },
+        { "text", "Text" }, { "bar", "Progress bar" }, { "combined", "Text and progress" } }, reputation, false, "inherit")
+    Choice("Faction icon", "reputationIcon", { { "inherit", "Match display" }, { "on", "Shown" }, { "off", "Hidden" } },
+        reputation, false, "inherit")
+    local function ReputationTrack()
+        return reputation() and (Selected().reputationDisplay == "bar" or Selected().reputationDisplay == "combined")
+    end
+    Input("Reputation bar width", "progressWidth", ReputationTrack, true)
+    Toggle("Progress track", "progressTrack", ReputationTrack)
+    Choice("Text placement", "progressText", { { "above", "Above bar" }, { "below", "Below bar" }, { "inside", "Over fill" } },
+        function() return reputation() and Selected().reputationDisplay == "combined" end, false, "above")
     Toggle("Faction name", "reputationName", reputation)
     Toggle("Standing", "reputationRank", reputation)
     Toggle("Current / maximum", "reputationAmount", reputation, "off")
@@ -1055,7 +1073,7 @@ local function Build(w)
     Toggle("XP percentage", "xpPercent", experience)
     Choice("XP sizing", "contentWidth", { { "on", "Fit content" }, { "off", "Use layout width" } }, experience, false, "off")
     local otherProgress = IsProvider("xp", "currency")
-    local function CanShowProgress() return reputation() or otherProgress() end
+    local function CanShowProgress() return reputation() and not Selected().reputationDisplay or otherProgress() end
     Choice("Progress", "progressBar", { { "inherit", "Match presentation" }, { "on", "Show progress bar" }, { "off", "Hide progress bar" } },
         CanShowProgress, false, "inherit")
     local currency = IsProvider("currency")
@@ -1150,7 +1168,7 @@ local function Build(w)
     Input("Content padding", "padding", nil, true, true)
     Input("Icon spacing", "spacing", nil, true, true)
     local progress = IsProvider("xp", "watched_reputation")
-    local function ProgressStyle() return not Selected() or progress() or currency() end
+    local function ProgressStyle() return not Selected() or progress() or currency() or ShowCooldown() end
     Media("Progress fill", "fill", "texture", { role = "statusbar", shown = ProgressStyle })
     local function Color(label, key, token, shown)
         Field(label, key, function(holder, write)

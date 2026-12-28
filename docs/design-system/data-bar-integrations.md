@@ -66,6 +66,12 @@ On a continuous horizontal Forged rail with a centerpiece, open **Data Bars → 
 
 Select the adaptive centerpiece and choose **Content → Transitions → Awakening III · experimental** to enable the one-shot effect on meaningful context changes. The gentle fade remains the default. Living Ember uses the shared Living Forge clock, effect budget and texture pool for its colored heat and magical current maps, ignition glints, wisps and embers. The reading swaps at 320 ms and returns to full opacity at 470 ms. Reduced motion or disabled decorative effects immediately settle the incoming reading.
 
+### Profession and reputation readings
+
+In **Data Bars → Design → Content**, select a learned cooldown to configure its inline countdown, local availability, progress and ready indicator. The tooltip lists the discovered cooldowns even when inline details are hidden. Open the profession to let the client expose its learned recipes. A cooldown progress bar measures the time elapsed since the first valid observation of that cooldown. The client does not supply a full cycle duration. Only a confirmed cooldown reading can show Ready.
+
+Reputation supports text, a progress bar, and both together. The progress-bar-only mode hides the faction icon unless you explicitly enable it. Fit content measures the reading, and a manually assigned instrument width still takes precedence. The **Appearance** tab provides the shared status bar fill and color. **Design Studio → Instruments → Readings** shows sample configurations and live profession and watched-faction readings.
+
 ### Review commands
 
 | Command in Forever | Evidence |
