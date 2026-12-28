@@ -19,6 +19,12 @@ local function Frame(kind, name, parent)
     f.SetFont=function(self,path,size) self.fontPath,self.fontSize=path,size end
     f.GetFont=function(self) return self.fontPath or "Fonts\\FRIZQT__.TTF",self.fontSize or 12,"" end
     f.SetText=function(self,value) self.text=tostring(value or ""); self:Fire("OnTextChanged",false) end
+    if kind == "FontString" then
+        f.SetWordWrap = function(self, wrap) self.wordWrap = wrap end
+        f.GetStringHeight = function(self)
+            return self.wordWrap and self.w > 0 and math.max(12, math.ceil(self:GetStringWidth() / self.w) * 12) or 12
+        end
+    end
     if name then c[name]=f end
     return f
 end
@@ -46,6 +52,11 @@ do
     assert(passive:Open(model) and passive:GetFrameStrata() == "TOOLTIP")
     assert(passive:ReviewDetails().actions == 0 and passive:ReviewDetails().readouts == 2)
     assert(passive:ReviewDetails().shell == "Frames/corner_ul" and passive:ReviewDetails().material == "Materials/charcoal_panel")
+    local shortHeight = passive:GetHeight()
+    model.title = "A reputation faction with a long display name"
+    assert(passive:Open(model) and passive:GetHeight() > shortHeight, "the header reserves enough height for a long name")
+    model.title = "Balance"
+    assert(passive:Open(model) and passive:GetHeight() == shortHeight, "a reused panel restores its compact header")
     config.interactive = true
     local interactive = C.ReadoutPanel(ctx, anchor, config)
     assert(interactive:Open(model) and not passive:IsShown() and interactive:GetFrameStrata() == "FULLSCREEN_DIALOG")

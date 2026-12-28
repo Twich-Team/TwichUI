@@ -536,33 +536,45 @@ end
 -- Pair each acknowledged request with its pose and epoch in this run's
 -- results. A partial report is still useful for diagnosis, but cannot reload.
 local function Complete(run, summary, report)
-    if summary.ended ~= "complete" or #summary.results == 0 or run.capture or run.blocked > 0
-        or run.attempts == 0 or run.acknowledged ~= run.attempts or run.diagnosed ~= run.attempts
-        or run.interrupted or run.obstructed or run.cleanupFailed or type(report) ~= "string"
-        or not report:match("^TWICHUI%-TESTLAB REPORT schema %d+\n")
+    if summary.ended ~= "complete" or #summary.results == 0 then return false, "The capture suite did not finish." end
+    if run.cleanupFailed then return false, "Capture cleanup failed." end
+    if run.blocked > 0 then return false, "The client blocked a TwichUI action during capture." end
+    if run.obstructed then return false, "Capture interrupted by " .. run.obstructed .. "." end
+    if run.capture or run.attempts == 0 or run.acknowledged ~= run.attempts or run.diagnosed ~= run.attempts then
+        return false, ("%d of %d screenshot requests acknowledged, %d diagnosed."):format(run.acknowledged, run.attempts, run.diagnosed or 0)
+    end
+    for _, result in ipairs(summary.results) do
+        if result.status ~= "pass" then
+            local detail = result.fails and result.fails[1] or result.detail
+            local reason = ("Capture check %s (%s)."):format(TL.Report.Clean(result.id, 80), TL.Report.Clean(result.status, 20))
+            if detail and detail ~= "" then reason = reason .. " " .. TL.Report.Clean(detail, 160) end
+            return false, reason
+        end
+    end
+    if type(report) ~= "string" or not report:match("^TWICHUI%-TESTLAB REPORT schema %d+\n")
         or not report:find(" | ended: complete\n", 1, true)
-        or report:find("\n%.%.%. %(cut at %d+ bytes%)") then return false end
+        or report:find("\n%.%.%. %(cut at %d+ bytes%)") then return false, "The capture report is incomplete." end
     local facts = report:match("\nfacts: ([^\n]+)")
-    if not facts or not facts:find("blocked.twichui=0", 1, true) then return false end
+    if not facts or not facts:find("blocked.twichui=0", 1, true) then return false, "The capture report is missing safety diagnostics." end
+    local pairError = "Screenshot receipts do not match the capture report."
     for number = 1, run.attempts do
-        if not run.pairs[("capture.pose.%02d"):format(number)] or not run.pairs[("capture.epoch.%02d"):format(number)] then return false end
+        if not run.pairs[("capture.pose.%02d"):format(number)] or not run.pairs[("capture.epoch.%02d"):format(number)] then return false, pairError end
     end
     local matched, expected = 0, nil
     for _, result in ipairs(summary.results) do
-        if result.status ~= "pass" then return false end
         for _, fact in ipairs(result.facts or {}) do
             local key, value = fact[1], fact[2]
             if key == "capture.expected" then
-                if expected or not tonumber(value) then return false end
+                if expected or not tonumber(value) then return false, pairError end
                 expected = tonumber(value)
             elseif key:match("^capture%.pose%.%d+$") or key:match("^capture%.epoch%.%d+$") then
-                if run.pairs[key] ~= value or not facts:find(key .. "=" .. value, 1, true) then return false end
+                if run.pairs[key] ~= value or not facts:find(key .. "=" .. value, 1, true) then return false, pairError end
                 run.pairs[key] = nil
                 matched = matched + 1
             end
         end
     end
-    return matched == run.attempts * 2 and (not expected or expected == run.attempts)
+    return matched == run.attempts * 2 and (not expected or expected == run.attempts), pairError
 end
 
 function Live.Finish(summary, run)
@@ -582,8 +594,17 @@ function Live.Finish(summary, run)
         Manual("Combat or a world transition interrupted capture.")
         return
     end
-    if not written or not saved or not row or not notified or not Complete(run, summary, report) then
-        Manual("Capture, cleanup or report incomplete (" .. tostring(summary.ended) .. ").")
+    if not written or not saved or not row then
+        Manual("The capture report could not be prepared.")
+        return
+    end
+    if not notified then
+        Manual("The Test Lab results could not be updated.")
+        return
+    end
+    local complete, reason = Complete(run, summary, report)
+    if not complete then
+        Manual(reason)
         return
     end
     local finalized = report:gsub("capture%-finalized: pending$", "capture-finalized: complete")

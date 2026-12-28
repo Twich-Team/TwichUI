@@ -768,6 +768,7 @@ do
       second = true
       live.Capture(ctx, 2, "final", nil, function() return true end)
     end
+    if mode == "clipped" then ctx:Check(false, "reputation panel rows fit their columns") end
     if mode ~= "incomplete" then live.Diagnostics(ctx) end
   end }
   local function Begin()
@@ -853,6 +854,10 @@ do
     Sweep(reason)
     Check(not timer and reloads == 0, "no countdown for " .. reason)
   end
+  Sweep("clipped")
+  Check(not timer and reloads == 0 and message:find("reputation panel rows fit their columns", 1, true),
+    "a native check failure names the failed check without a reload prompt")
+  Check(ReportText():find("capture-finalized: pending", 1, true))
   command("autoreload off"); Sweep("pass"); Check(not timer and message:find("/reload"))
   command("autoreload on")
   for _, reason in ipairs({"combat", "cancel", "changed", "edited", "lockdown", "leaving", "recording"}) do

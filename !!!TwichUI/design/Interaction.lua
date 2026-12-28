@@ -148,13 +148,14 @@ function C.ReadoutPanel(ctx, anchor, config)
     local p = Popup(ctx, anchor, config.width, interactive, "instrument")
     local padding, gap = S.sm, S.xxs or 2
     local title = C.Text(ctx, p, "controlLabel", "", "titleText")
+    title:SetJustifyV("TOP")
     local icon = p:CreateTexture(nil, "ARTWORK")
     local divider = C.Divider(ctx, p, "frameAccent", .62)
     local viewport, body
     if interactive then viewport, body = C.Scroll(ctx, p)
     else body = C.Frame(ctx, "Frame", p) end
     local rows = {}
-    local ordered, focus, menuPattern = {}, nil, false
+    local ordered, focus, menuPattern, wrappedTitleHeight = {}, nil, false, nil
     local scrollbarWidth = viewport and viewport.ScrollBar:GetWidth() + G.scrollbarGap or 0
     local typeScale = D.Tokens.typography
 
@@ -178,7 +179,7 @@ function C.ReadoutPanel(ctx, anchor, config)
         end
         local height = math.ceil(t:GetStringHeight() or 0)
         if wrap then t:SetHeight(height) end
-        return height
+        return height, wrap
     end
     local function Row(kind, index)
         rows[kind] = rows[kind] or {}
@@ -298,7 +299,7 @@ function C.ReadoutPanel(ctx, anchor, config)
                     wantedValue + gap, width - left - 2 * gap) or 0
                 if kind == "condition" then
                     if not entry.compactProgress then
-                        valueWidth = math.min(width * .42, S.xxl + S.xxl + S.lg + S.sm)
+                        valueWidth = math.min(width * .42, wantedValue + gap)
                     end
                     local trackWidth = math.min(104, width * .34)
                     row.track:SetWidth(trackWidth)
@@ -307,6 +308,9 @@ function C.ReadoutPanel(ctx, anchor, config)
                     local reserved = valueWidth + trackWidth + 2 * gap
                     PlaceText(row.label, row, width, left, reserved)
                     PlaceText(row.value, row, width, width - valueWidth, 0)
+                    local labelHeight = HeightFor(row.label, width - left - reserved, wantedLabel)
+                    local valueHeight = HeightFor(row.value, valueWidth, wantedValue)
+                    Extend(math.max(labelHeight, valueHeight))
                 else
                     local reserved = valueWidth > 0 and valueWidth + gap or 0
                     PlaceText(row.label, row, width, left, reserved)
@@ -359,11 +363,15 @@ function C.ReadoutPanel(ctx, anchor, config)
         self:SetWidth(width)
         local hasIcon = config.paintIcon(icon, model.icon, 18)
         icon:SetPoint("TOPLEFT", padding, -padding)
-        title:SetPoint("TOPLEFT", padding + (hasIcon and S.xxl or 0), -padding)
-        title:SetPoint("TOPRIGHT", -padding, -padding)
-        title:SetHeight(typeScale.controlLabel.lineHeight)
+        local titleLeft = padding + (hasIcon and S.xxl or 0)
+        local titleWidth = width - titleLeft - padding
+        title:SetPoint("TOPLEFT", titleLeft, -padding)
+        title:SetWidth(titleWidth)
+        title:SetHeight(0)
         title:SetText(model.title)
-        local header = padding + typeScale.controlLabel.lineHeight + gap
+        local titleHeight, titleWrapped = HeightFor(title, titleWidth, C.TextWidth(title))
+        wrappedTitleHeight = titleWrapped and titleHeight or nil
+        local header = padding + math.max(typeScale.controlLabel.lineHeight, titleHeight) + gap
         divider:SetPoint("TOPLEFT", padding, -header)
         divider:SetPoint("TOPRIGHT", -padding, -header)
         local innerWidth = width - 2 * padding
@@ -435,7 +443,13 @@ function C.ReadoutPanel(ctx, anchor, config)
         if candidate.button:ReviewDetails().hover then return candidate.actionID end
     end
     function p:ReviewDetails()
-        local clipped = 0
+        local titleClipped
+        if wrappedTitleHeight then
+            titleClipped = title:GetHeight() < wrappedTitleHeight
+        else
+            titleClipped = title:IsTruncated()
+        end
+        local clipped = titleClipped and 1 or 0
         for _, pool in pairs(rows) do
             for _, row in ipairs(pool) do
                 local labelClipped
