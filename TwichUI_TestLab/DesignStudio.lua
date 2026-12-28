@@ -1277,6 +1277,7 @@ local function CapturePlan(mode, selection)
     if mode == "databars" and Databars and Databars.Available() then
         if selection == "materials" and Materials then return Materials.poses, mode end
         if selection == "awakening" and Awakening then return Awakening.poses, mode end
+        if selection == "temperedrims" and Awakening then return Awakening.rimPoses, mode end
         return (selection == "interactions" or selection == "providers" or selection == "instruments" or selection == "instrumentstates" or selection == "layouts"
             or selection == "style" or selection == "parity" or selection == "edge" or selection == "adaptive" or selection == "emberhud" or selection == "temperedhud") and {} or Databars.poses, mode
     end
@@ -1290,7 +1291,7 @@ local function CapturePlan(mode, selection)
 end
 local function GameplayCount(mode, selection)
     if mode == "databars" then
-        if selection == "materials" or selection == "awakening" then return 0 end
+        if selection == "materials" or selection == "awakening" or selection == "temperedrims" then return 0 end
         return Databars.GameplayCount(selection)
     end
     local probe = TL.SpellcraftProbe
@@ -1733,9 +1734,19 @@ local function RunPoses(t, first, last)
                             local base = reference and reference.pieces[i]
                             if base then
                                 t:Check(piece.ornamentPath == base.ornamentPath
-                                    and table.concat(piece.ornamentBounds, ",") == table.concat(base.ornamentBounds, ",")
                                     and table.concat(piece.ornamentUV, ",") == table.concat(base.ornamentUV, ","),
-                                    "straight rim switches preserve the complete ornament texture and geometry")
+                                    "straight rims preserve the complete ornament texture and UVs")
+                                local discrepancy = 0
+                                for axis, value in ipairs(piece.ornamentBounds) do
+                                    discrepancy = math.max(discrepancy, math.abs(value - base.ornamentBounds[axis]))
+                                end
+                                local pixels = discrepancy * surface.ppu
+                                -- Side-by-side view origins can rasterize on
+                                -- different pixel phases. The same-position HUD
+                                -- sweep independently requires exact bounds.
+                                t:Fact(factPrefix .. ".ornament.bounds.px." .. tostring(i)
+                                    .. "." .. tostring(top) .. "." .. tostring(bottom), ("%.4f"):format(pixels))
+                                t:Check(pixels <= 1.01, "side-by-side ornament bounds agree within one physical pixel")
                             end
                         end
                     end

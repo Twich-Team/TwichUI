@@ -82,6 +82,7 @@ Choose **Tempered** under **Rail material** for the slim faceted plaque. Select 
 | `/tuilab design capture databars instrumentstates` | Currency below, near and at cap, compact reputation, forged and native profession icons, Hearthstone states, tracked-item readout and full-bag confirmation. These use isolated specimens and cannot dispatch item or inventory actions. |
 | `/tuilab design capture databars materials` | Seven identical-specification rows and representative examples, with empty, 65%, full and reduced-motion poses. |
 | `/tuilab design capture databars awakening` | 30 Studio shots covering all eight Tempered keyframes, context readings, both orientations, older materials, interruption and the straight rim matrix. |
+| `/tuilab design capture databars temperedrims` | Eight focused Studio comparisons of all rim combinations across the four materials and both orientations. |
 | `/tuilab design capture databars temperedhud` | 11 native gameplay screenshots of a temporary copy of the saved rail, with all four rim combinations and peak heat in both orientations. The adaptive readings are staged. |
 | `/tuilab design replay databars tempered` | Uninterrupted Tempered replay on a temporary copy of the rail for native recording. |
 | `/tuilab design capture databars emberhud` | 11 native gameplay screenshots using a temporary copy of the saved rail, four rim combinations at each screen edge and peak artwork. The adaptive readings are staged. |

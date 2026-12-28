@@ -21,9 +21,11 @@ local rims = {
     { label = "Bottom rim hidden", top = true, bottom = false },
     { label = "Both rims hidden", top = false, bottom = false },
 }
-G.poses = {}
+G.poses, G.rimPoses = {}, {}
 local function Pose(id, pose)
-    G.poses[#G.poses + 1] = { page = "Forged Awakening", id = "awakening-" .. id, awakeningPose = pose }
+    local entry = { page = "Forged Awakening", id = "awakening-" .. id, awakeningPose = pose }
+    G.poses[#G.poses + 1] = entry
+    if pose.matrix then G.rimPoses[#G.rimPoses + 1] = entry end
 end
 for _, ms in ipairs(temperedPhases) do Pose(ms, { ms = ms }) end
 for _, option in ipairs(contexts) do
@@ -115,7 +117,7 @@ function G.Build(ctx, page)
         hudBar = Sample(height, width)
         alternate = Sample(height, width)
         for _, variant in ipairs(variants) do
-            variant.bar = Sample(20, 190)
+            variant.bar = Sample(20, 232)
             variant.bar.style.topRim = variant.spec.top and "on" or "off"
             variant.bar.style.bottomRim = variant.spec.bottom and "on" or "off"
             variant.bar.style.border = "forged"
