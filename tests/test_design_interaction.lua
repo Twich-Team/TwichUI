@@ -55,6 +55,17 @@ do
     local shortHeight = passive:GetHeight()
     model.title = "A reputation faction with a long display name"
     assert(passive:Open(model) and passive:GetHeight() > shortHeight, "the header reserves enough height for a long name")
+    local title
+    for _, child in ipairs(passive.children) do
+        if child:GetText() == model.title then title = child; break end
+    end
+    assert(title and title.wordWrap)
+    local nativeHeight = title:GetHeight()
+    title:SetHeight(nativeHeight - .0001)
+    assert(passive:ReviewDetails().truncatedRows == 0, "subpixel height readback preserves a fully visible title")
+    title:SetHeight(nativeHeight - 2)
+    local clipped = passive:ReviewDetails()
+    assert(clipped.truncatedRows == 1 and clipped.clipDetails:match("^title height"), "real clipping identifies the title")
     model.title = "Balance"
     assert(passive:Open(model) and passive:GetHeight() == shortHeight, "a reused panel restores its compact header")
     config.interactive = true

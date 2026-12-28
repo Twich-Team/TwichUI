@@ -832,6 +832,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
             menuStrata = popup and popup.menuStrata, menuClips = popup and popup.truncatedRows,
             panelReadouts = popup and popup.readouts or reading and reading.readouts, panelActions = popup and popup.actions,
             panelClips = popup and popup.truncatedRows or reading and reading.truncatedRows,
+            panelClipDetails = panel and panel.clipDetails,
             panelBounds = panel and panel.bounds, panelShell = panel and panel.shell, panelMaterial = panel and panel.material,
             tooltip = tooltip and tooltip:IsShown(), menu = popup ~= nil }
     end

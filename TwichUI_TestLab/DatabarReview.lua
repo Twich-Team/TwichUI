@@ -892,7 +892,9 @@ local function GameplayPose(t, index, view, pose, parity)
             t:Fact(key .. ".material", readout.panelMaterial or "unavailable")
             if pose.actionHover then t:Fact(key .. ".action.hover", hovered or "unavailable") end
             t:Fact(key .. ".panel.clips", readout.panelClips or "unavailable")
-            t:Check(readout.panelClips == 0, pose.name .. " panel rows fit their columns")
+            local detail = readout.panelClipDetails
+            if detail then t:Fact(key .. ".panel.clip.detail", detail) end
+            t:Check(readout.panelClips == 0, pose.name .. " panel rows fit their columns" .. (detail and " (" .. detail .. ")" or ""))
             if pose.interaction == "menu" then
                 t:Check(readout.menuStrata == "FULLSCREEN_DIALOG" and (readout.panelActions or 0) > 0,
                     "interactive panel has its own stratum and action rows")

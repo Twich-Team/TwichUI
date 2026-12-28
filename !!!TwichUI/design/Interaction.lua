@@ -154,8 +154,8 @@ function C.ReadoutPanel(ctx, anchor, config)
     local viewport, body
     if interactive then viewport, body = C.Scroll(ctx, p)
     else body = C.Frame(ctx, "Frame", p) end
-    local rows = {}
-    local ordered, focus, menuPattern, wrappedTitleHeight = {}, nil, false, nil
+    local rows, wrappedTextHeights = {}, {}
+    local ordered, focus, menuPattern = {}, nil, false
     local scrollbarWidth = viewport and viewport.ScrollBar:GetWidth() + G.scrollbarGap or 0
     local typeScale = D.Tokens.typography
 
@@ -170,16 +170,17 @@ function C.ReadoutPanel(ctx, anchor, config)
         t:SetPoint("LEFT", row, "LEFT", left, 0)
         t:SetWidth(math.max(1, width - left - right))
     end
-    local function HeightFor(t, available, intrinsic)
-        local wrap = intrinsic > available
+    local function HeightFor(t, wrap)
         t:SetWordWrap(wrap)
         if wrap then
             if t.SetNonSpaceWrap then t:SetNonSpaceWrap(true) end
             if t.SetMaxLines then t:SetMaxLines(0) end
         end
-        local height = math.ceil(t:GetStringHeight() or 0)
+        local textHeight = t:GetStringHeight() or 0
+        local height = math.ceil(textHeight)
+        wrappedTextHeights[t] = wrap and textHeight or nil
         if wrap then t:SetHeight(height) end
-        return height, wrap
+        return height
     end
     local function Row(kind, index)
         rows[kind] = rows[kind] or {}
@@ -236,6 +237,7 @@ function C.ReadoutPanel(ctx, anchor, config)
             row.label:SetWidth(0)
             row.label:SetHeight(0)
             row.label:SetWordWrap(false)
+            wrappedTextHeights[row.label] = nil
             row.label:SetText(entry.label or "")
             local function Extend(textHeight)
                 local wanted = math.max(height, textHeight + 2 * gap)
@@ -246,23 +248,13 @@ function C.ReadoutPanel(ctx, anchor, config)
             if kind == "primary" then
                 if entry.coins ~= nil then row.label:SetText(C.CoinText(entry.coins, ctx:Get("typography.supporting.size"))) end
                 local wrap = entry.wrap == true and entry.unit == nil
-                row.label:SetWordWrap(wrap)
-                row.label:SetHeight(0)
                 if wrap then
                     row.label:ClearAllPoints()
                     row.label:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -gap)
                     row.label:SetWidth(width)
-                    if row.label.SetNonSpaceWrap then row.label:SetNonSpaceWrap(true) end
-                    if row.label.SetMaxLines then row.label:SetMaxLines(0) end
-                    local textHeight = math.ceil(row.label:GetStringHeight() or 0)
-                    local wrappedHeight = math.max(height, textHeight + 2 * gap)
-                    row.label:SetHeight(textHeight)
-                    row:SetHeight(wrappedHeight)
-                    row.wrappedHeight = textHeight
-                    y = y + wrappedHeight - height
+                    Extend(HeightFor(row.label, true))
                 else
                     PlaceText(row.label, row, width, 0, 0)
-                    row.wrappedHeight = nil
                 end
                 row.unit:SetText(entry.unit or "")
                 row.unit:SetShown(entry.unit ~= nil)
@@ -275,7 +267,7 @@ function C.ReadoutPanel(ctx, anchor, config)
                 local right = entry.state and C.TextWidth(row.mark) + S.md or S.xl
                 row.button:SetWidth(width)
                 PlaceText(row.label, row.button, width, inset, right)
-                row.button:SetHeight(Extend(HeightFor(row.label, width - inset - right, intrinsic)))
+                row.button:SetHeight(Extend(HeightFor(row.label, intrinsic > width - inset - right)))
                 row.run, row.actionID = entry.run, entry.id
                 row.button:SetEnabled(not entry.disabled)
                 row.button:SetSelected(entry.selected == true)
@@ -297,6 +289,7 @@ function C.ReadoutPanel(ctx, anchor, config)
                 local wantedLabel, wantedValue = C.TextWidth(row.label), C.TextWidth(row.value)
                 local valueWidth = entry.value and math.min(math.max(width * .48, width - left - wantedLabel - 2 * gap),
                     wantedValue + gap, width - left - 2 * gap) or 0
+                local reserved
                 if kind == "condition" then
                     if not entry.compactProgress then
                         valueWidth = math.min(width * .42, wantedValue + gap)
@@ -305,20 +298,15 @@ function C.ReadoutPanel(ctx, anchor, config)
                     row.track:SetWidth(trackWidth)
                     row.track:ClearAllPoints(); row.track:SetPoint("RIGHT", -valueWidth - gap, 0)
                     row.track:Paint(entry.progress, nil, entry.material, { ctx:Color(row.tone) })
-                    local reserved = valueWidth + trackWidth + 2 * gap
-                    PlaceText(row.label, row, width, left, reserved)
-                    PlaceText(row.value, row, width, width - valueWidth, 0)
-                    local labelHeight = HeightFor(row.label, width - left - reserved, wantedLabel)
-                    local valueHeight = HeightFor(row.value, valueWidth, wantedValue)
-                    Extend(math.max(labelHeight, valueHeight))
+                    reserved = valueWidth + trackWidth + 2 * gap
                 else
-                    local reserved = valueWidth > 0 and valueWidth + gap or 0
-                    PlaceText(row.label, row, width, left, reserved)
-                    PlaceText(row.value, row, width, width - valueWidth, 0)
-                    local labelHeight = HeightFor(row.label, width - left - reserved, wantedLabel)
-                    local valueHeight = valueWidth > 0 and HeightFor(row.value, valueWidth, wantedValue) or 0
-                    Extend(math.max(labelHeight, valueHeight))
+                    reserved = valueWidth > 0 and valueWidth + gap or 0
                 end
+                PlaceText(row.label, row, width, left, reserved)
+                PlaceText(row.value, row, width, width - valueWidth, 0)
+                local labelHeight = HeightFor(row.label, wantedLabel > width - left - reserved)
+                local valueHeight = valueWidth > 0 and HeightFor(row.value, wantedValue > valueWidth) or 0
+                Extend(math.max(labelHeight, valueHeight))
                 row.value:SetShown(valueWidth > 0)
                 readouts = readouts + 1
             end
@@ -369,8 +357,7 @@ function C.ReadoutPanel(ctx, anchor, config)
         title:SetWidth(titleWidth)
         title:SetHeight(0)
         title:SetText(model.title)
-        local titleHeight, titleWrapped = HeightFor(title, titleWidth, C.TextWidth(title))
-        wrappedTitleHeight = titleWrapped and titleHeight or nil
+        local titleHeight = HeightFor(title, C.TextWidth(title) > titleWidth)
         local header = padding + math.max(typeScale.controlLabel.lineHeight, titleHeight) + gap
         divider:SetPoint("TOPLEFT", padding, -header)
         divider:SetPoint("TOPRIGHT", -padding, -header)
@@ -442,28 +429,36 @@ function C.ReadoutPanel(ctx, anchor, config)
         candidate.button:SetReadoutHover(true)
         if candidate.button:ReviewDetails().hover then return candidate.actionID end
     end
-    function p:ReviewDetails()
-        local titleClipped
-        if wrappedTitleHeight then
-            titleClipped = title:GetHeight() < wrappedTitleHeight
-        else
-            titleClipped = title:IsTruncated()
+    local function ClipDetails(text, maxHeight)
+        local needed = wrappedTextHeights[text]
+        if needed then
+            local available = math.min(text:GetHeight(), maxHeight)
+            -- Frame sizes round-trip through client floats at fractional UI scales.
+            if available + .001 < needed then
+                return ("height %.4f of %.4f"):format(available, needed)
+            end
+        elseif text:IsTruncated() then
+            return ("width %.4f of %.4f"):format(text:GetWidth(), C.TextWidth(text))
         end
-        local clipped = titleClipped and 1 or 0
-        for _, pool in pairs(rows) do
-            for _, row in ipairs(pool) do
-                local labelClipped
-                if row.label then
-                    if row.wrappedHeight then
-                        labelClipped = row.wrappedHeight > row:GetHeight() or row.label:GetHeight() < row.wrappedHeight
-                    else
-                        labelClipped = row.label:IsTruncated()
+    end
+    function p:ReviewDetails()
+        local titleClip = ClipDetails(title, title:GetHeight())
+        local clipped, firstClip = 0, nil
+        if titleClip then clipped, firstClip = 1, "title " .. titleClip end
+        for kind, pool in pairs(rows) do
+            for index, row in ipairs(pool) do
+                if row:IsShown() and row.label then
+                    local rowHeight = row:GetHeight()
+                    local labelClip = ClipDetails(row.label, rowHeight)
+                    local valueClip = row.value and row.value:IsShown() and ClipDetails(row.value, rowHeight)
+                    local unitClip = row.unit and row.unit:IsShown() and C.TextWidth(row.label) + S.sm + C.TextWidth(row.unit) > row:GetWidth()
+                    if labelClip or valueClip or unitClip then
+                        clipped = clipped + 1
+                        if not firstClip then
+                            local detail = labelClip and "label " .. labelClip or valueClip and "value " .. valueClip or "unit width"
+                            firstClip = ("%s %d %s"):format(kind, index, detail)
+                        end
                     end
-                end
-                if row:IsShown() and (labelClipped
-                    or row.value and row.value:IsShown() and row.value:IsTruncated()
-                    or row.unit and row.unit:IsShown() and C.TextWidth(row.label) + S.sm + C.TextWidth(row.unit) > row:GetWidth()) then
-                    clipped = clipped + 1
                 end
             end
         end
@@ -478,7 +473,7 @@ function C.ReadoutPanel(ctx, anchor, config)
                     width * scale / sw, height * scale / sh)
             end
         end
-        return { menuStrata = self:GetFrameStrata(), truncatedRows = clipped, bounds = bounds,
+        return { menuStrata = self:GetFrameStrata(), truncatedRows = clipped, clipDetails = firstClip, bounds = bounds,
             readouts = self.readouts, actions = self.actions, shell = self.surfaceAsset, material = self.surfaceMaterial }
     end
     return p
