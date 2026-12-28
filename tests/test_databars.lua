@@ -239,6 +239,10 @@ do
     local ember = D.Config.Normalize({ bars = { restored } }).bars[1]
     assert(ember.railMaterial == "living-ember" and ember.instances[1].adaptiveTransition == "awakening3")
     assert(ember.style.topRim == "off" and ember.style.bottomRim == "on")
+    ember.railMaterial, ember.instances[1].adaptiveTransition = "tempered", "tempered"
+    local tempered = D.Config.Normalize({ bars = { ember } }).bars[1]
+    assert(tempered.railMaterial == "tempered" and tempered.instances[1].adaptiveTransition == "tempered")
+    assert(tempered.style.topRim == "off" and tempered.style.bottomRim == "on")
     assert(not D.CombatLens().bars[1].railMaterial)
     local unconfigured = { provider = "profession" }
     assert(D.LearnedProfession(unconfigured, { learned = { skill } }) == skill)

@@ -150,3 +150,20 @@ EmberArt("forge_core_glint", 128, 128)
 EmberArt("forge_shoulder_glint", 64, 64)
 EmberArt("forge_wisp_left", 256, 128)
 EmberArt("forge_wisp_right", 256, 128)
+
+-- Colorized bronze captured at different temperatures. Null poses show only
+-- the unchanged ornament below the pooled normal-blended textures.
+S.TemperedFrames = {}
+for _, ms in ipairs({ 0, 120, 260, 420, 560, 780, 980, 1100 }) do
+    local frame = { time = ms / 1000 }
+    S.TemperedFrames[#S.TemperedFrames + 1] = frame
+    if ms > 0 and ms < 1100 then
+        for _, part in ipairs(S.LivingEmberParts) do
+            local name = part .. "_heat_" .. ms
+            local id = "databars.tempered-awakening." .. name
+            frame[part] = id
+            S.Define(id, { file = [[media\design-v1\Gameplay\Databars\TemperedAwakening\]] .. name .. ".tga",
+                width = part == "center" and 512 or 128, height = 64, blend = "BLEND", tint = false, status = "candidate" })
+        end
+    end
+end

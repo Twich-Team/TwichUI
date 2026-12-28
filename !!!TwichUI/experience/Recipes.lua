@@ -400,6 +400,32 @@ function F.LivingEmberState(time)
     }
 end
 
+local tempered = "databars.tempered-awakening.v1"
+local temperedLayers = {}
+for _, part in ipairs(S.LivingEmberParts) do
+    local maps = {}
+    for _, frame in ipairs(S.TemperedFrames) do
+        if frame[part] then maps[#maps + 1] = frame[part] end
+    end
+    temperedLayers[#temperedLayers + 1] = {
+        art = maps[1], maps = maps, path = "surface", count = 2, life = 1.1, size = { 1, 1 },
+    }
+end
+F.Define(tempered, { name = "Tempered Awakening", status = "candidate", surface = true,
+    description = "A complete bronze bevel heats to cherry and copper before returning to rest", layers = temperedLayers })
+
+function F.TemperedState(time)
+    local frames = S.TemperedFrames
+    local i = 2
+    while i < #frames and time > frames[i].time do i = i + 1 end
+    local previous, following = frames[i - 1], frames[i]
+    local t = max(0, min(1, (time - previous.time) / (following.time - previous.time)))
+    local incoming = time >= .325
+    local reading = incoming and (.55 + .45 * Segment(time, .325, .44)) or (1 - .45 * Segment(time, .23, .325))
+    return { time = time, incoming = incoming, reading = reading,
+        previous = previous, following = following, mix = t * t * (3 - 2 * t) }
+end
+
 local function PlayOnSurface(id, opts)
     local view = opts.preview and opts.policy or X.Resolve(opts.module)
     if not opts.surface or not opts.owner or view.reduced or not view.decorative or view.illumination <= 0 then return nil, "off" end
@@ -407,12 +433,17 @@ local function PlayOnSurface(id, opts)
     F.CancelOwner(opts.owner)
     local handle = { kind = "light", recipe = id, owner = opts.owner, textures = {} }
     local intensity = min(1, view.illumination) * (opts.intensity or 1)
-    local sample = id == obsidian and F.ObsidianState or id == ember and F.LivingEmberState or F.AwakeningState
-    local duration = id == ember and 1.2 or .85
+    local sample = id == obsidian and F.ObsidianState or id == ember and F.LivingEmberState
+        or id == tempered and F.TemperedState or F.AwakeningState
+    local duration = id == ember and 1.2 or id == tempered and 1.1 or .85
     if id == ember then
         handle.slots = {}
         handle.particles = min(9, max(0, view.particles - F.Particles()))
         if F.Stats().inUse + 17 + handle.particles > X.HARD_LIMIT then return nil, "budget" end
+    end
+    if id == tempered then
+        if F.Stats().inUse + 6 > X.HARD_LIMIT then return nil, "budget" end
+        handle.slots = {}
     end
     handle.IsVisible = opts.visible
     local function Apply(time)

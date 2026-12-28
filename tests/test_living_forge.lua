@@ -737,6 +737,25 @@ do
   F.CancelOwner(owner)
   Check(F.Stats().inUse == 0 and finished == 1 and M.Count() == 0, "cancelling a held pose returns its shared textures")
   finished = 0
+  local tempered = "databars.tempered-awakening.v1"
+  local layers, particles, duration = F.Cost(tempered)
+  Check(layers == 6 and particles == 0 and duration == 1.1, "Tempered has six heat slots and no particle budget")
+  local heat = F.TemperedState(.49)
+  Check(math.abs(heat.mix - .5) < .00001, "Tempered uses complementary weights at the midpoint")
+  local spec = X.Assets.Get(heat.following.center)
+  Check(spec and spec.blend == "BLEND" and spec.tint == false, "Tempered uses source-alpha color")
+  Check(not F.TemperedState(.324).incoming and F.TemperedState(.325).incoming
+    and F.TemperedState(.44).reading == 1, "Tempered reading timings")
+  Check(not F.TemperedState(0).previous.center and not F.TemperedState(1.1).following.center,
+    "Tempered begins and ends at rest")
+  local pose = assert(F.Play(tempered, { owner = owner, preview = true, previewTime = .56, onDone = Done,
+      surface = function(_, _, handle)
+          for i = 1, 6 do assert(F.SurfaceTexture(handle, fixture, i, heat.following.center, 3)) end
+      end }))
+  Check(F.Stats().inUse == 6 and M.Count() == 0, "held Tempered preview uses the shared pool without a driver")
+  F.Cancel(pose)
+  Check(F.Stats().inUse == 0 and finished == 1 and F.Running() == 0, "cancelled Tempered preview releases all six textures")
+  finished = 0
   local id = "databars.awakening"
   Check(F.AwakeningState(.12).kindle == 1 and not F.AwakeningState(.224).incoming, "kindle leads the exchange")
   Check(F.AwakeningState(.225).incoming and F.AwakeningState(.48).reading == 1, "readout swaps once and resolves")

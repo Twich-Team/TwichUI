@@ -90,7 +90,7 @@ for key in pairs(tokens.assets) do
     local f = assert(io.open(path, "rb"), path); local h = f:read(18); f:close()
     Same(h:byte(3), 2, "TGA uncompressed truecolor"); Same(h:byte(17), 32, "TGA 32 bit")
 end
-Same(count, 769, "registered Quiet Forged artwork including Living Ember")
+Same(count, 835, "registered Quiet Forged artwork including Tempered and trim roles")
 do
     local ctx = D.New()
     local keycap = C.Keycap(ctx, c.UIParent, 96, 30)

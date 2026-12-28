@@ -53,8 +53,52 @@ class DatabarArtwork(unittest.TestCase):
                 assets[key] = [pixels[start:start + width * 4] for start in range(0, len(pixels), width * 4)]
         forge = "Gameplay/Databars/ObsidianForge/"
         ember = "Gameplay/Databars/LivingEmber/"
-        self.assertEqual(sum("/Supplemental/" not in key and not key.startswith((forge, ember)) for key in assets), 153)
-        self.assertEqual(sum(key.startswith(ember) for key in assets), 65)
+        tempered = "Gameplay/Databars/TemperedAwakening/"
+        legacy_roles = tuple(f"_rim{finish}_{role}" for finish in ("", "_neutral")
+                             for role in ("rail_screen_edge", "rail_world_edge", "ornament"))
+        self.assertEqual(sum("/Supplemental/" not in key and not key.startswith((forge, ember, tempered))
+                             and not key.endswith(legacy_roles) for key in assets), 153)
+        self.assertEqual(sum(key.startswith(ember) for key in assets), 72)
+        self.assertEqual(sum(key.startswith(tempered) for key in assets), 35)
+        parts = ("wing", "shoulder_left", "center", "shoulder_right")
+        for part in parts:
+            base = tempered + part + "_"
+            body = assets[base + "body"]
+            mask = assets[base + "mask"]
+            self.assertEqual(b"".join(body)[3::4], b"".join(mask)[3::4])
+            self.assertEqual(set(body[63][3::4]), {255})
+            roles = [asset for asset in ("ornament", "rail_screen_edge", "rail_world_edge") if base + asset in assets]
+            for pixels in zip(*(b"".join(assets[base + name])[3::4] for name in roles)):
+                self.assertLessEqual(sum(pixel > 0 for pixel in pixels), 1)
+            if part == "wing":
+                continue
+            self.assertTrue(any(assets[base + "ornament"][62][3::4]), "plaque owns its screen-facing bevel")
+            for ms in (120, 260, 420, 560, 780, 980):
+                heat = assets[base + "heat_" + str(ms)]
+                scale = len(heat[0]) // len(body[0])
+                for cover, overlay in zip(body, heat):
+                    self.assertFalse(any(a and not cover[(i // scale) * 4 + 3] for i, a in enumerate(overlay[3::4])))
+        for left, right in zip(("wing",) + parts[1:], parts[1:] + ("wing",)):
+            for a, b in zip(assets[tempered + left + "_body"], assets[tempered + right + "_body"]):
+                self.assertEqual(a[-1], b[3])
+        # Each legacy shoulder retains both bevel sides in the inner portion.
+        for folder, prefix in (("Refinement/Frames/", "connected_"), ("ObsidianForge/", ""), ("LivingEmber/", "")):
+            for part in ("shoulder_left", "shoulder_right"):
+                for variant in ("rim", "rim_neutral") if folder != "LivingEmber/" else ("rim",):
+                    stem = f"Gameplay/Databars/{folder}{prefix}{part}_{variant}"
+                    parts_data = [b"".join(assets[stem + "_" + role])
+                                  for role in ("rail_screen_edge", "rail_world_edge", "ornament")]
+                    if folder == "LivingEmber/":
+                        base = ember + part + "_"
+                        full = [b"".join(assets[base + role]) for role in ("rail_screen_edge", "ornament")]
+                        original = bytes(a | b for a, b in zip(*full))
+                    else:
+                        original = b"".join(assets[stem])
+                    self.assertEqual(bytes(a | b | c for a, b, c in zip(*parts_data)), original)
+                    for pixels in zip(*(data[3::4] for data in parts_data)):
+                        self.assertLessEqual(sum(pixel > 0 for pixel in pixels), 1)
+                    self.assertTrue(any(assets[stem + "_ornament"][62][3::4]))
+                    self.assertTrue(any(assets[stem + "_rail_screen_edge"][62][3::4]))
         for part in ("center", "wing", "shoulder_left", "shoulder_right"):
             other = "rail_world_edge" if part == "wing" else "ornament"
             screen = assets[ember + part + "_rail_screen_edge"]
@@ -64,7 +108,7 @@ class DatabarArtwork(unittest.TestCase):
                 for x, y, alpha in zip(a[3::4], b[3::4], original[3::4]):
                     self.assertFalse(x and y)
                     self.assertEqual(x + y, alpha)
-        self.assertEqual(sum(key.startswith(forge) for key in assets), 38)
+        self.assertEqual(sum(key.startswith(forge) for key in assets), 50)
         for part in ("center", "wing", "shoulder_left", "shoulder_right"):
             base = forge + part + "_"
             for role in ("body", "rim", "rim_neutral"):

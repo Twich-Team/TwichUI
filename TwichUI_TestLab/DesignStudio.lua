@@ -960,7 +960,7 @@ function Studio.PreviewTransition(target, transition, bar)
     Studio.Page("Forged Awakening")
     review.awakening({ from = target == "world" and "city" or "world", to = target,
         bar = bar, material = bar and bar.railMaterial or "bronze",
-        contentOnly = transition ~= "awakening2" and transition ~= "awakening3", instant = transition == "instant" })
+        contentOnly = transition ~= "awakening2" and transition ~= "awakening3" and transition ~= "tempered", instant = transition == "instant" })
 end
 function Studio.Close() if root then root:Hide() end end
 function Studio.Frame() return root end
@@ -1278,7 +1278,7 @@ local function CapturePlan(mode, selection)
         if selection == "materials" and Materials then return Materials.poses, mode end
         if selection == "awakening" and Awakening then return Awakening.poses, mode end
         return (selection == "interactions" or selection == "providers" or selection == "instruments" or selection == "instrumentstates" or selection == "layouts"
-            or selection == "style" or selection == "parity" or selection == "edge" or selection == "adaptive" or selection == "emberhud") and {} or Databars.poses, mode
+            or selection == "style" or selection == "parity" or selection == "edge" or selection == "adaptive" or selection == "emberhud" or selection == "temperedhud") and {} or Databars.poses, mode
     end
     if mode == "spellcraft" and Spellcraft then
         if selection == "elemental" then return Spellcraft.elementalPoses, mode end
@@ -1718,17 +1718,26 @@ local function RunPoses(t, first, last)
             if pose.awakeningPose then
                 local poseData = pose.awakeningPose
                 local flip = poseData.dock ~= "bottom"
-                local function CheckRims(surface, top, bottom)
+                local function CheckRims(surface, top, bottom, reference)
                     local wings, ornaments = 0, 0
-                    for _, piece in ipairs(surface and surface.pieces or {}) do
-                        if piece.name == "connected_wing" then
-                            wings = wings + 1
+                    for i, piece in ipairs(surface and surface.pieces or {}) do
+                        if piece.name == "connected_wing" then wings = wings + 1 end
+                        if piece.worldRim ~= nil then
                             t:Check(piece.worldRim == (flip and bottom or not flip and top), "world-facing rim follows its physical edge")
                         end
                         if piece.screenRim ~= nil then
                             t:Check(piece.screenRim == (flip and top or not flip and bottom), "screen-facing rim follows its physical edge")
                         end
-                        if piece.ornament then ornaments = ornaments + 1 end
+                        if piece.ornament then
+                            ornaments = ornaments + 1
+                            local base = reference and reference.pieces[i]
+                            if base then
+                                t:Check(piece.ornamentPath == base.ornamentPath
+                                    and table.concat(piece.ornamentBounds, ",") == table.concat(base.ornamentBounds, ",")
+                                    and table.concat(piece.ornamentUV, ",") == table.concat(base.ornamentUV, ","),
+                                    "straight rim switches preserve the complete ornament texture and geometry")
+                            end
+                        end
                     end
                     t:Check(surface and surface.flipped == flip and wings == 2 and ornaments == 3,
                         "both shoulders and center retain their ornament")
@@ -1736,20 +1745,28 @@ local function RunPoses(t, first, last)
                 if poseData.matrix then
                     local views = component.awakeningReview()
                     CheckRims(views[1], true, true)
-                    CheckRims(views[2], false, true)
-                    CheckRims(views[3], true, false)
-                    CheckRims(views[4], false, false)
+                    CheckRims(views[2], false, true, views[1])
+                    CheckRims(views[3], true, false, views[1])
+                    CheckRims(views[4], false, false, views[1])
                 else
                     t:Fact(factPrefix .. ".motion.nominal.ms", poseData.ms)
                     local time, context, search, active, surface = component.awakeningReview()
-                    local ember = not poseData.material or poseData.material == "living-ember"
+                    local tempered = not poseData.material or poseData.material == "tempered"
+                    local ember = poseData.material == "living-ember"
                     local obsidian = poseData.material == "obsidian"
-                    t:Check(surface and (surface.material == "Living Ember") == ember
+                    t:Check(surface and (surface.material == "Tempered") == tempered
+                        and (surface.material == "Living Ember") == ember
                         and (surface.material == "Obsidian Forge") == obsidian, "selected rail material is visible")
                     if ember and surface then
                         t:Fact(factPrefix .. ".motion.light", surface.emberLight)
                         local lit = active and poseData.ms > 0 and poseData.ms < 1200
                         t:Check((surface.emberLight > 0) == lit, "Living Ember layers match the held phase")
+                        if poseData.noRims then CheckRims(surface, false, false) end
+                    end
+                    if tempered and surface then
+                        t:Fact(factPrefix .. ".motion.heat", surface.temperedHeat)
+                        local lit = active and poseData.ms > 0 and poseData.ms < 1100
+                        t:Check((surface.temperedHeat > 0) == lit, "Tempered heat matches the held phase")
                         if poseData.noRims then CheckRims(surface, false, false) end
                     end
                     t:Fact(factPrefix .. ".motion.context", context)
@@ -1900,7 +1917,7 @@ function Studio.Capture(mode, selection)
         local ready, reason = Databars.CanCaptureParity()
         if not ready then R.Print("%s", reason); return false end
     end
-    if mode == "databars" and selection == "emberhud" then
+    if mode == "databars" and (selection == "emberhud" or selection == "temperedhud") then
         local ready, reason = Databars.CanCaptureEmber()
         if not ready then R.Print("%s", reason); return false end
     end

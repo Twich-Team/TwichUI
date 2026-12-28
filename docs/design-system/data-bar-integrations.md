@@ -72,6 +72,8 @@ In **Data Bars → Design → Content**, select a learned cooldown to configure 
 
 Reputation supports text, a progress bar, and both together. The progress-bar-only mode hides the faction icon unless you explicitly enable it. Fit content measures the reading, and a manually assigned instrument width still takes precedence. The **Appearance** tab provides the shared status bar fill and color. **Design Studio → Instruments → Readings** shows sample configurations and live profession and watched-faction readings.
 
+Choose **Tempered** under **Rail material** for the slim faceted plaque. Select **Content → Transitions → Tempered Awakening · experimental** on the adaptive centerpiece to use it in gameplay. The 1.1-second sequence heats the complete bronze outline while keeping the satin face and straight rails at rest. All four materials keep their sculpted ornament when either straight rim is hidden. The existing appearance and transition settings are saved independently.
+
 ### Review commands
 
 | Command in Forever | Evidence |
@@ -79,7 +81,9 @@ Reputation supports text, a progress bar, and both together. The progress-bar-on
 | `/tuilab design capture databars instruments` | 21 refined tooltips and menus. Captures combine actual readable client state and explicitly labeled mail specimens. |
 | `/tuilab design capture databars instrumentstates` | Currency below, near and at cap, compact reputation, forged and native profession icons, Hearthstone states, tracked-item readout and full-bag confirmation. These use isolated specimens and cannot dispatch item or inventory actions. |
 | `/tuilab design capture databars materials` | Seven identical-specification rows and representative examples, with empty, 65%, full and reduced-motion poses. |
-| `/tuilab design capture databars awakening` | 29 Studio shots covering the complete 1.2-second sequence, context readings, both orientations, older materials, interruptions and straight rim comparisons. |
+| `/tuilab design capture databars awakening` | 30 Studio shots covering all eight Tempered keyframes, context readings, both orientations, older materials, interruption and the straight rim matrix. |
+| `/tuilab design capture databars temperedhud` | 11 native gameplay screenshots of a temporary copy of the saved rail, with all four rim combinations and peak heat in both orientations. The adaptive readings are staged. |
+| `/tuilab design replay databars tempered` | Uninterrupted Tempered replay on a temporary copy of the rail for native recording. |
 | `/tuilab design capture databars emberhud` | 11 native gameplay screenshots using a temporary copy of the saved rail, four rim combinations at each screen edge and peak artwork. The adaptive readings are staged. |
 | `/tuilab design replay databars ember` | Plays one uninterrupted production transition over gameplay on a temporary copy for recording. Close Settings and play outside combat. |
 | `/tuilab design capture databars adaptive` | Observed live HUD when available, then the Designer's labeled scenarios. |

@@ -8,11 +8,13 @@ local contexts = {
     { value = "dungeon", label = "Dungeon" }, { value = "raid", label = "Raid" },
     { value = "activity", label = "Battleground" }, { value = "encounter", label = "Encounter" },
 }
-local phases = { 0, 120, 180, 300, 420, 500, 650, 850, 1020, 1200 }
+local temperedPhases = { 0, 120, 260, 420, 560, 780, 980, 1100 }
+local emberPhases = { 0, 120, 180, 300, 420, 500, 650, 850, 1020, 1200 }
+local stageNames = { "Cold", "Kindle", "Warm", "Temper", "Peak", "Cool", "Residual", "Settled" }
 local legacyPhases = { 0, 100, 170, 230, 290, 345, 420, 560, 680, 850 }
-local materials = { { value = "living-ember", label = "Living Ember" },
+local materials = { { value = "tempered", label = "Tempered" }, { value = "living-ember", label = "Living Ember" },
     { value = "obsidian", label = "Obsidian Forge" }, { value = "bronze", label = "Forged bronze" } }
-local labels = { ["living-ember"] = "Living Ember", obsidian = "Obsidian Forge", bronze = "Forged bronze" }
+local labels = { tempered = "Tempered", ["living-ember"] = "Living Ember", obsidian = "Obsidian Forge", bronze = "Forged bronze" }
 local rims = {
     { label = "Both straight rims", top = true, bottom = true },
     { label = "Top rim hidden", top = false, bottom = true },
@@ -23,21 +25,22 @@ G.poses = {}
 local function Pose(id, pose)
     G.poses[#G.poses + 1] = { page = "Forged Awakening", id = "awakening-" .. id, awakeningPose = pose }
 end
-for _, ms in ipairs(phases) do Pose(ms, { ms = ms }) end
+for _, ms in ipairs(temperedPhases) do Pose(ms, { ms = ms }) end
 for _, option in ipairs(contexts) do
-    Pose(option.value .. "-settled", { to = option.value, ms = 1200 })
+    Pose(option.value .. "-settled", { to = option.value, ms = 1100 })
 end
-Pose("bottom", { ms = 500, dock = "bottom", to = "raid" })
+Pose("bottom", { ms = 560, dock = "bottom", to = "raid" })
+Pose("living-ember", { ms = 500, material = "living-ember" })
 Pose("obsidian", { ms = 345, material = "obsidian" })
 Pose("bronze", { ms = 330, material = "bronze" })
-Pose("reduced", { ms = 500, reduced = true })
-Pose("search", { to = "city", ms = 1200, search = true })
+Pose("reduced", { ms = 560, reduced = true })
+Pose("search", { to = "city", ms = 1100, search = true })
 Pose("interrupted", { ms = 420, interrupt = true })
-Pose("hidden-rims-awakening", { ms = 500, noRims = true })
+Pose("hidden-rims-awakening", { ms = 560, noRims = true })
 for _, material in ipairs(materials) do
     for _, dock in ipairs({ "top", "bottom" }) do
         Pose(material.value .. "-rims-" .. dock, { material = material.value, dock = dock,
-            ms = material.value == "living-ember" and 1200 or 850, matrix = true })
+            ms = material.value == "tempered" and 1100 or material.value == "living-ember" and 1200 or 850, matrix = true })
     end
 end
 
@@ -67,9 +70,12 @@ end
 
 function G.Build(ctx, page)
     local from, to, preset, reduced, strength = "world", "dungeon", "refined", false, 100
-    local material, dock, paused, contentOnly, instant = "living-ember", "top", false, false, false
+    local material, dock, paused, contentOnly, instant = "tempered", "top", false, false, false
     local noRims, emphasizeMatrix, held, stages = false, false, nil, {}
-    local function Duration() return material == "living-ember" and 1200 or 850 end
+    local function Keys()
+        return material == "tempered" and temperedPhases or material == "living-ember" and emberPhases or legacyPhases
+    end
+    local function Duration() local keys = Keys(); return keys[#keys] end
     local function Put(f, x, y) f:SetPoint("TOPLEFT", x, -y); return f end
     local function Label(text, x, y) return Put(C.Text(ctx, page, "supporting", text, "supportText"), x, y) end
     local function View(y)
@@ -129,10 +135,13 @@ function G.Build(ctx, page)
         return view:Find(bar.instances[1].id)
     end
     local function Show(ms, search, interrupt)
-        local keys = material == "living-ember" and phases or legacyPhases
+        local keys = Keys()
         ms = ms and math.min(ms, Duration())
         held, paused = ms, false
-        for i, button in ipairs(stages) do button:SetLabel(tostring(keys[i])) end
+        for i, button in ipairs(stages) do
+            button:SetShown(keys[i] ~= nil)
+            if keys[i] then button:SetLabel(tostring(keys[i])) end
+        end
         for _, view in ipairs({ detail, hud, comparison }) do view.frame:SetShown(not emphasizeMatrix) end
         caption:SetShown(not emphasizeMatrix)
         hudLabel:SetShown(not emphasizeMatrix)
@@ -172,7 +181,7 @@ function G.Build(ctx, page)
         end
         local cell = Play(detail, detailBar)
         Play(hud, hudBar)
-        local other = material == "living-ember" and "obsidian" or "living-ember"
+        local other = material == "tempered" and "bronze" or "tempered"
         Prepare(comparison, alternate, other, D.Adaptive.Preview(alternate.instances[1], to))
         for _, variant in ipairs(variants) do
             Prepare(variant.view, variant.bar, material, D.Adaptive.Preview(variant.bar.instances[1], "city"), 290)
@@ -191,13 +200,21 @@ function G.Build(ctx, page)
         if not cell then return end
         if search then cell:Review("inlineSearch") end
         detail.frame.awakeningReview = function()
-            local data = cell.sample and cell.sample.data
+            local reading = cell:AwakeningReading()
+            local data = reading and reading.data
             return cell.awakeningPhase, data and data.context, cell.inlineSearch == true, cell.awakening ~= nil,
                 cell.centerSurface and cell.centerSurface:Details()
         end
+        local stageLabel = ""
+        if material == "tempered" and ms then
+            for i, at in ipairs(keys) do
+                if ms == at then stageLabel = " · " .. stageNames[i]; break end
+            end
+        end
         local status = interrupt and "Interrupted · raid" or policy.reduced and "Reduced motion"
-            or (not policy.decorative or policy.illumination <= 0) and "Decoration off" or ms and (ms .. " ms")
+            or (not policy.decorative or policy.illumination <= 0) and "Decoration off" or ms and (ms .. " ms" .. stageLabel)
             or contentOnly and (instant and "Instant" or "Reading fade")
+            or material == "tempered" and "Tempered Awakening"
             or material == "living-ember" and "Forged Awakening III"
             or material == "obsidian" and "Forged Awakening II" or "Forged Awakening"
         caption:SetText("Enlarged detail  ·  " .. status)
@@ -232,9 +249,9 @@ function G.Build(ctx, page)
     local fade = Put(C.Check(ctx, page, "Reading only", false, function(v) contentOnly = v; Show() end,
         false, { plain = true }), 472, 67)
     fade:SetWidth(130)
-    for i, ms in ipairs(phases) do
+    for i, ms in ipairs(emberPhases) do
         stages[i] = Put(C.Button(ctx, page, tostring(ms), 55, "secondary", function()
-            local keys = material == "living-ember" and phases or legacyPhases
+            local keys = Keys()
             Show(keys[i])
         end), 61 * (i - 1), 108)
     end
@@ -263,6 +280,14 @@ function G.Build(ctx, page)
         to = "city"; targets:SetValue(to); Show(Duration(), true)
     end), 0, 0)
     Put(C.Button(ctx, footer, "Close search", 135, "secondary", function() Show(Duration()) end), 164, 0)
+    local hideRims = Put(C.Check(ctx, footer, "Hide straight rims", false, function(on)
+        noRims = on
+        for _, bar in ipairs({ detailBar, hudBar }) do
+            bar.style.topRim, bar.style.bottomRim = on and "off" or nil, on and "off" or nil
+        end
+        Show(held)
+    end, false, { plain = true }), 316, 0)
+    hideRims:SetWidth(174)
     for i, item in ipairs({ { "kindle", "Shoulder light" }, { "sweep", "Rim flow" }, { "veil", "Veil" },
         { "filament", "Filaments" }, { "resolve", "Resolve glint" } }) do
         local toggle = Put(C.Check(ctx, footer, item[2], true, function(on)
@@ -280,9 +305,9 @@ function G.Build(ctx, page)
         intensity:SetValue(100)
         strength, settingIntensity = 100, false
         contentOnly, instant = pose.contentOnly == true, pose.instant == true
-        material, dock = pose.material or "living-ember", pose.dock or "top"
+        material, dock = pose.material or "tempered", pose.dock or "top"
         from, to, preset, reduced = pose.from or "world", pose.to or "dungeon", pose.preset or "refined", pose.reduced or false
-        finish:SetValue(material); orientation:SetValue(dock); fade:SetValue(contentOnly)
+        finish:SetValue(material); orientation:SetValue(dock); fade:SetValue(contentOnly); hideRims:SetValue(noRims)
         sources:SetValue(from); targets:SetValue(to); policies:SetValue(preset); reduce:SetValue(reduced)
         return Show(pose.ms, pose.search, pose.interrupt)
     end, page:GetHeight()

@@ -183,13 +183,16 @@ local function Cell(ctx, root, review, contextChanged, capture)
     end
 
     function cell:Paint()
-        local instance, rect, sample = self.instance, self.rect, self.sample
+        local instance, rect = self.instance, self.rect
+        local presentation = self.awakening and self.awakening.outgoing
+        local sample = presentation or self.sample
         if not instance or not rect or instance.provider == "separator" or instance.provider == "spacer" then return end
         local style, data = rect.style, sample and sample.data
         local search = R.NpcSearchBar
         local leftPad, rightPad = 0, 0
         if instance.provider == "adaptive_centerpiece" then leftPad, rightPad = SearchInsets() end
-        local city = instance.provider == "adaptive_centerpiece" and data and data.inlineSearch
+        local actionData = self.sample and self.sample.data
+        local city = instance.provider == "adaptive_centerpiece" and actionData and actionData.inlineSearch
             and rect.w - leftPad - rightPad >= 90 and rect.h >= 16 and (self.samplePreview or search and search.CanInline and search.CanInline())
         self.citySearch = city
         if not city and self.inlineSearch and search then search.CloseInline(frame) end
@@ -442,7 +445,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
             self.awakening.next = nextSample
             if not nextData or self.awakening.context ~= nextData.context then
                 self:CancelAwakening()
-            elseif self.awakening.incoming then
+            elseif self.awakening.incoming or self.awakening.outgoing then
                 self.sample = nextSample
                 self:Paint()
                 self:Pointer(self.pointer)
@@ -465,14 +468,19 @@ local function Cell(ctx, root, review, contextChanged, capture)
         local color = colors[nextData.context] or colors.world
         local mode = self.instance.adaptiveTransition
         local ember = surface.finish == "living-ember"
-        local enabled = (ember and mode == "awakening3" or surface.obsidian and mode == "awakening2")
+        local tempered = surface.finish == "tempered"
+        local enabled = (tempered and mode == "tempered" or ember and mode == "awakening3" or surface.obsidian and mode == "awakening2")
             and not review and not capture
         if override and override.contentOnly or not override and not enabled then
             FinishAwakening()
             if not ctx:Get("motion.reduced") and not (override and override.instant) then AnimateSearch(self, ReadingAlpha) end
             return true
         end
-        local recipe = ember and "databars.living-ember.v1"
+        if tempered then
+            transition.outgoing = self.sample
+            self.sample = nextSample
+        end
+        local recipe = tempered and "databars.tempered-awakening.v1" or ember and "databars.living-ember.v1"
             or surface.obsidian and "databars.obsidian.awakening2" or "databars.awakening"
         transition.handle = effects.Play(recipe, { owner = self, module = "databars",
             preview = override ~= nil, previewTime = override and override.at, policy = override and override.policy,
@@ -482,7 +490,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
                 if self.awakening ~= transition then return end
                 self.awakeningPhase = phase.time
                 transition.incoming = phase.incoming
-                if phase.incoming and self.sample ~= transition.next then
+                if phase.incoming and (transition.outgoing or self.sample ~= transition.next) then
+                    transition.outgoing = nil
                     self.sample = transition.next
                     self:Paint()
                     self:Pointer(self.pointer)
@@ -490,14 +499,22 @@ local function Cell(ctx, root, review, contextChanged, capture)
                 ReadingAlpha(phase.reading)
                 if not surface.awakeningOwner or surface.awakeningOwner == self then
                     surface.awakeningOwner = self
-                    if ember then surface:DrawLivingEmber(phase, strength, handle)
+                    if tempered then surface:DrawTempered(phase, strength, handle)
+                    elseif ember then surface:DrawLivingEmber(phase, strength, handle)
                     else surface:DrawAwakening(phase, color, strength) end
                 end
             end,
             onDone = FinishAwakening,
         })
-        if not transition.handle then FinishAwakening() end
+        if not transition.handle then FinishAwakening()
+        elseif tempered and transition.outgoing then
+            self:Paint()
+            self:Pointer(self.pointer)
+        end
         return true
+    end
+    function cell:AwakeningReading()
+        return self.awakening and self.awakening.outgoing or self.sample
     end
     function cell:PauseAwakening(pause)
         if (review or capture) and self.awakening then R.Experience.Effects.Pause(self.awakening.handle, pause) end

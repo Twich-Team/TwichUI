@@ -618,6 +618,468 @@
     "runtimeRoot": "!!!TwichUI/media/design-v1",
     "encoding": "TGA type 2, BGRA32, straight alpha, top-left, POT",
     "assets": {
+      "Gameplay/Databars/LivingEmber/center_rim_complete": {
+        "file": "Gameplay/Databars/LivingEmber/center_rim_complete.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "528a52637712eaa78865018f279ffc55315b2b7a8bac8dbfb8f21adf2885bf25",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_rim_ornament": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_rim_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "973faf1d6fa987e8d692a78accd4079ddac9767eb0ecc0a9d727398572bfebba",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_rim_rail_screen_edge": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_rim_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "d0a61a3c7b926e5e8f76d099215306bda586f49b57d760cbb6562f9f952b6494",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_rim_rail_world_edge": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_rim_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "7d89b203e37812201936309005445ab8c4e91c9317878e410558cb94ef9a5695",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_rim_ornament": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_rim_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "dab3a711e7c34d7b79c6a96d198aa7e9157c78852717550c2d685426d36b435b",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_rim_rail_screen_edge": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_rim_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "657369c933353099bf29ede9592c722c421581b4acb9ab066ff8aaf079836441",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_rim_rail_world_edge": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_rim_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "d110d6292770add39e61123939658e922f57f1aa9df3db23c3b85d3a31423cbc",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_rim_neutral_ornament": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_rim_neutral_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "05c838bc0ad1cb0575dbfe031ec9b1b64fffb9381b2e149e989ad243ca837709",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_rim_neutral_rail_screen_edge": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_rim_neutral_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "9b47379c50f8cf4b5725c9974bfa80dbe402478a7ca35bcaefd9eb8a6e55dfe2",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_rim_neutral_rail_world_edge": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_rim_neutral_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "fadc825e45309153916a5f5092efda444314bee490c019d88ea6358265bbaf6e",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_rim_ornament": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_rim_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "c02405ec56135dfe5663165948810afebe7017fa2c45580c53df4bcca9bded26",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_rim_rail_screen_edge": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_rim_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "f8ab55603b96ab2cf5097ad7d0a809fab632e67f5bb42e091ad131ee453a30ec",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_rim_rail_world_edge": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_rim_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "710702e5a4744316f8602ed3af5ce68290a2256dee0f0f2df2134eafe9ad63f0",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_rim_neutral_ornament": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_rim_neutral_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "806e525b417c2fef903f1bd20ed1cd90d1d8bd48df9943dcc6c0e422de47ab21",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_rim_neutral_rail_screen_edge": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_rim_neutral_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "8f7bb63c783df6c35e377ec4e0977c32360c62e8cd9b3536c6edd95b73159f9d",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_rim_neutral_rail_world_edge": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_rim_neutral_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "f24f3e538545035f336f2c466e03e35ae2d89209e66d578670c7687a647b6fb4",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_rim_ornament": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_rim_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "7fd3c8df35efcd0f18cdbf58a8cdb97877c762d9bdfada42d0c864f558bfd494",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_rim_rail_screen_edge": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_rim_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "de0f15d63341e82e57c900666a0b652c753859104cd18f8df63d1b6653cb344f",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_rim_rail_world_edge": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_rim_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "5ecd0e397d9fb9fef426294ebf963b8b82bb78c262f8182c7a3c748a3f038e37",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_neutral_ornament": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_neutral_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "232228431a577c64b7b36dd4c3c554ac7d759c6bc0978ed009e5513e2455f321",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_neutral_rail_screen_edge": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_neutral_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "b821dbf82cfae29e8ce3146125f4e7d54db11e6feaa1b2f3fd0042ef9b82d03d",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_neutral_rail_world_edge": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_neutral_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "1ce62a63638d66cdb420183cdebecba4d8a32f76c799066b4ddc6091d5fde7f1",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_ornament": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "9aff3038ec414ab191615fd5d5033c33065891beb2b2d48d0b5d3cfd83dffc2a",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_rail_screen_edge": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "69564b39af5932f89f507339eab90631d612b9c39b0637e8a9bcd45b19f4ce68",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_rail_world_edge": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "e9f25762b001002e4a8e6f93fea21293b85cd7f0101bed4ce0c80f62132f7f42",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_neutral_ornament": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_neutral_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "1543ef8d0b7b971a73699c4dc50be61d6d5b27dd69004d766cf2c1f57c86005d",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_neutral_rail_screen_edge": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_neutral_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "1977911e2f9609adf859efad34b08cd1d768225de6f120bf435cb1862a82ae22",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_neutral_rail_world_edge": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_neutral_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "7a7dacfe230797b503a374475736a10a5b3201428f53745f07a6a74a7070401f",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_ornament": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "2bac9291adbb35ed22d3ee2c5e466b118a9346c3d5fb9c537bd875f1c06cfdad",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_rail_screen_edge": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "81c02c273e104a8fa5c7b934a874227c34b00f898ddb6c43a6dc741fa61a59c6",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_rail_world_edge": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "379097415e7d1038e387f8ef92390e6a529e5239eb1b041e808c39c0aa077bb1",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_body": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_body.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "5aa1c3b9b187823555e54a55936e4febf0613f204ae7568280e32ca0c826de10",
+        "role": "body"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_heat_120": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_heat_120.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "313ef22e43492151a394c22023756e75e89c55ee890ea74e237538bd544458b3",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_heat_260": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_heat_260.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "64785c5feffeef5110cda9802714b787b145ab67464c12420c568f1a13555a57",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_heat_420": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_heat_420.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "fb44f28c0d08dfaf8cb134107fb9dc0f92698fe47622705023f0b826d7dd6a5c",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_heat_560": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_heat_560.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "a6f17f18dc6efe738ea7485bd3b75384920316bc1441ab9c103b77e2c5881092",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_heat_780": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_heat_780.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "2d4bb76bdd097fed9e45bab784f5c498dcce134bfa4665367b5d906331c62986",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_heat_980": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_heat_980.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "2319bb93ebd226781170bc9320e70327ce9ef8079f54d582134f26f4a7d6022b",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_mask": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_mask.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "3bf79e70ca08b06b2a3ae171f0b53c94f0638252ba74b562f055a8bd96902ec8",
+        "role": "mask"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_ornament": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_ornament.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "4ff65278cf3194b10a3cef83583ee994f78c69bac07f066483fa8c00cf386ec8",
+        "role": "complete-ornament"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_body": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_body.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "a5ddd75a4aa9d08041d746d5f978fa7a965dca5d12d48f316cdddba87516b793",
+        "role": "body"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_120": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_120.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "71ee50c7295819be68198721f813a04d778f320cceb14bbcf09b726cf0728863",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_260": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_260.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "2850f51df30dcf4bc4fb0ed2805aaf41df1f1128f850c067c5bbdb6ca4e28f96",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_420": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_420.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "378fc1245a7761c2eda8f54a5734708633956b51ed6aa100c8c3b858d7f2f735",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_560": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_560.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "6ebd58a0b7816dc8c367e7c9da69de9e5d0ee92d79845d782f169af7b6643e38",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_780": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_780.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "f9c9c71fa84591755d46ff8804f461194b1cc8bb3f4e0aa1ff2b450e1632c26e",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_980": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_980.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "fd1c48ed34eb603fc944f6840720cab5b489007dd0914aa7fd1ef7910629a56e",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_mask": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_mask.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "b384aedb2485efd4beb916cf6a32cb3009c871df3e274bb9d21171d2ce741a3d",
+        "role": "mask"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_ornament": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "eb78d59eeddd9e7a1bc8aced94a2d17479488322bc5bcdfcb74479c8ff6b5000",
+        "role": "complete-ornament"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_rail_screen_edge": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "5a34d299f6c4d9c347bafaf168debd03caef5e6b7f307f917128547ebf19511c",
+        "role": "ordinary-rail"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_rail_world_edge": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "176be84c93e5e7be729c6007313d601720c74541eff96a5435a9905a45d06b88",
+        "role": "ordinary-rail"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_body": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_body.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "15b11550e51fa5dcbeac3ca21bcc67381b995dd5105849ac6ec3fac67b58d467",
+        "role": "body"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_120": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_120.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "9d87615e60cefc2e09c37ea0f988a098a5e0b32924c7a920ede4bac6fd4eb68f",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_260": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_260.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "56840c07b3c2f1ac255cafbe5d9eb67b8d2394ec37db73d3b3d87e4160d2608c",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_420": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_420.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "2dceaff29882a701a422b197f3097feb8aaabe3fd345da0297c82ce3aa1c05df",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_560": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_560.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "464f05e10880147f6a22946597c150994118536d712277062c68b731cde0c429",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_780": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_780.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "78ac370a8407bd4cbb167daab825ae97054e93a480f866bc8fe94a8da4cce3df",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_980": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_980.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "549bb20b212b9d093c783ee99ab7383b67d40b3d342ad3d2ab0e262716b42381",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_mask": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_mask.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "1061c7b58ffcd742614c825075216ee394f2bb793e7a8664b3c87df2ef38bd97",
+        "role": "mask"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_ornament": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "0c8a9b59f0a6a10c6cd1fc304df391e4312cfca9c45ef99751839b89bd0aff29",
+        "role": "complete-ornament"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_rail_screen_edge": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "cd3db3d6e2eea82694d994ccb0f0e39faceee9c26cbfbeaea760912cab9be619",
+        "role": "ordinary-rail"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_rail_world_edge": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "75f7b070404ce44325d8916321b093c7fc989b76eef0c2c4d539ef69c9451d91",
+        "role": "ordinary-rail"
+      },
+      "Gameplay/Databars/TemperedAwakening/wing_body": {
+        "file": "Gameplay/Databars/TemperedAwakening/wing_body.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "54fea46a4052a7e80862c909527ece0a673071d4b500a60a7f3d885e9ef05b7d",
+        "role": "body"
+      },
+      "Gameplay/Databars/TemperedAwakening/wing_mask": {
+        "file": "Gameplay/Databars/TemperedAwakening/wing_mask.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "c582af38cdea183596c82805b445bc0a8246d5ab1e2efb80d070d9507a44394e",
+        "role": "mask"
+      },
+      "Gameplay/Databars/TemperedAwakening/wing_rail_screen_edge": {
+        "file": "Gameplay/Databars/TemperedAwakening/wing_rail_screen_edge.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "8a8b797d75c664ddcee11e02aa0c611f2e92e2de6435e5c21a7c52ad977c9957",
+        "role": "ordinary-rail"
+      },
+      "Gameplay/Databars/TemperedAwakening/wing_rail_world_edge": {
+        "file": "Gameplay/Databars/TemperedAwakening/wing_rail_world_edge.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "2a7025ad88c66f4f3fdd03c480cc916b1d53e80f0bc465c18d4aef46fe4d3294",
+        "role": "ordinary-rail"
+      },
       "Gameplay/Databars/LivingEmber/center_body": {
         "file": "Gameplay/Databars/LivingEmber/center_body.tga",
         "width": 64,
