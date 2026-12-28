@@ -652,6 +652,7 @@ function Review.GameplayCount(selection)
     if selection == "parity" then return 2 end
     if selection == "edge" then return 4 end
     if selection == "emberhud" or selection == "temperedhud" then return 11 end
+    if selection == "bronzehud" then return 13 end
     if selection == "providers" then return #providerPoses end
     if selection == "instruments" then return #instrumentPoses end
     if selection == "instrumentstates" then return #statePoses end
@@ -747,7 +748,7 @@ local function CaptureEdge(t, index, keep)
     return true
 end
 
-local function OwnerEmberRail()
+local function OwnerAdaptiveRail()
     local layout = D.GetLayout()
     for index, bar in ipairs(layout and layout.bars or {}) do
         if D.Layout.HasRailTerminals(bar) and D.HUDView(bar.id) then
@@ -758,14 +759,15 @@ local function OwnerEmberRail()
     end
 end
 
-function Review.CanCaptureEmber()
+function Review.CanCaptureCenterpiece()
     if R.SettingsCenter and R.SettingsCenter.IsShown() then return false, "Close Settings before reviewing the HUD." end
-    if not OwnerEmberRail() then return false, "Show a horizontal Data Bar with an adaptive centerpiece first." end
+    if not OwnerAdaptiveRail() then return false, "Show a horizontal Data Bar with an adaptive centerpiece first." end
     return true
 end
 
+local researchView
 local function AwakeningHUD(material, interrupt)
-    local authored, id, index = OwnerEmberRail()
+    local authored, id, index = OwnerAdaptiveRail()
     if not authored then return end
     local view, release
     local function Close()
@@ -774,42 +776,50 @@ local function AwakeningHUD(material, interrupt)
     end
     release = D.BeginHUDReview(function() Close(); if interrupt then interrupt() end end)
     if not release then return end
-    layoutView = layoutView or D.CreateView(UIParent, nil, { hud = true, capture = true })
-    view = layoutView
+    if material == "bronze" then
+        layoutView = layoutView or D.CreateView(UIParent, nil, { hud = true, capture = true })
+        view = layoutView
+    else
+        researchView = researchView or D.CreateView(UIParent, nil, { hud = true, capture = true, research = true })
+        view = researchView
+    end
     local copy = Bar(authored)
     copy.railMaterial, copy.dockOffset, copy.centerpieceOrientation = material, 0, "automatic"
-    local function Pose(dock, top, bottom)
+    local function Pose(dock, top, bottom, context)
         copy.dock = dock
         copy.style.topRim, copy.style.bottomRim = top and "on" or "off", bottom and "on" or "off"
         D.PlaceHUDView(view, copy, index)
         view.frame:Show()
         local cell = view:Find(id)
         if not cell then return end
-        local from, to = D.Adaptive.Preview(cell.instance, "city"), D.Adaptive.Preview(cell.instance, "raid")
-        view:SetReviewBar(copy, { [id] = to })
+        local start = material == "bronze" and "world" or "city"
+        local from = D.Adaptive.Preview(cell.instance, start)
+        local to = D.Adaptive.Preview(cell.instance, context or (material == "bronze" and "dungeon" or "raid"))
+        view:SetReviewBar(copy, { [id] = material == "bronze" and from or to })
         return cell, from, to
     end
     return view, Pose, Close, D.ResolveHUDPlacement(authored, index).dock or "top",
         function() return view ~= nil end
 end
 
-function Review.ReplayEmber(material)
-    local ready, reason = Review.CanCaptureEmber()
+function Review.ReplayCenterpiece(material, context)
+    local ready, reason = Review.CanCaptureCenterpiece()
     if not ready then R.Print("%s", reason); return end
     local _, pose, close, dock, active = AwakeningHUD(material or "living-ember")
     if not pose then return end
-    local cell, from, to = pose(dock, true, true)
+    local cell, from, to = pose(dock, true, true, context)
     if not cell then close(); return end
     C_Timer.After(.45, function()
         if active() and cell.frame:IsVisible() and not InCombatLockdown() then
-            cell:ReviewAwakening(from, to, { policy = R.Experience.Resolve("databars") })
+            cell:ReviewAwakening(from, to, { policy = R.Experience.Resolve("databars"), contentOnly = material == "bronze" })
         end
     end)
     C_Timer.After(2.6, close)
 end
 
 local function CaptureAwakeningHUD(t, index, keep, material)
-    local prefix = material == "tempered" and "tempered" or "ember"
+    local bronze = material == "bronze"
+    local prefix = bronze and "bronze" or material == "tempered" and "tempered" or "ember"
     local before = D.ReviewHUDState()
     local view, pose, close = AwakeningHUD(material, function() TL.DesignStudio.StopCapture("databars") end)
     if not view then return false end
@@ -824,10 +834,17 @@ local function CaptureAwakeningHUD(t, index, keep, material)
     end
     if not Shot(prefix .. "-background") then return false end
     t:Fact("db." .. prefix .. ".origin", "native gameplay renderer; copied saved rail; staged adaptive readings")
+    if bronze then
+        local passed, reason = PersistenceResult()
+        t:Fact("db.bronze.reload-verified", passed)
+        t:Fact("db.bronze.reload-detail", reason)
+    end
     for _, dock in ipairs({ "top", "bottom" }) do
         local flip = dock == "top"
         local reference
-        for i, pair in ipairs({ { true, true }, { false, true }, { true, false }, { false, false }, { false, false } }) do
+        local rims = { { true, true }, { false, true }, { true, false }, { false, false } }
+        if not bronze then rims[#rims + 1] = { false, false } end
+        for i, pair in ipairs(rims) do
             local cell, from, to = pose(dock, pair[1], pair[2])
             if not cell then return false end
             if i == 5 then
@@ -847,8 +864,9 @@ local function CaptureAwakeningHUD(t, index, keep, material)
                         local original = reference and reference.pieces[n]
                         t:Check(original and piece.ornamentPath == original.ornamentPath
                             and table.concat(piece.ornamentBounds, ",") == table.concat(original.ornamentBounds, ",")
-                            and table.concat(piece.ornamentUV, ",") == table.concat(original.ornamentUV, ","),
-                            "straight rims do not change the ornament artwork, bounds or UVs")
+                            and table.concat(piece.ornamentUV, ",") == table.concat(original.ornamentUV, ",")
+                            and piece.ornamentTint == original.ornamentTint and piece.ornamentOpacity == original.ornamentOpacity,
+                            "straight rims preserve the ornament artwork, bounds, UVs and color")
                     end
                     if piece.screenRim ~= nil then
                         t:Check(piece.screenRim == (flip and pair[1] or not flip and pair[2]), "physical screen rim visibility")
@@ -861,6 +879,12 @@ local function CaptureAwakeningHUD(t, index, keep, material)
                 local lit = i == 5 and not policy.reduced and policy.decorative and policy.illumination > 0
                 local light = surface and (material == "tempered" and surface.temperedHeat or surface.emberLight)
                 t:Check(light and (light > 0) == lit, "expected resting or peak brightness")
+                if bronze then
+                    t:Check(surface and surface.temperedHeat == 0 and surface.emberLight == 0,
+                        "no experimental surface animation in the production view")
+                    t:Check(surface and surface.material ~= "Tempered" and surface.material ~= "Living Ember"
+                        and surface.material ~= "Obsidian Forge", "production view uses Forged Bronze")
+                end
                 for _, row in ipairs(view:AnchorMeasurements() or {}) do
                     t:Fact(label .. ".anchor." .. row.key, ("%.2f,%.2f,%s"):format(row.requested, row.resolved, row.actual or "unavailable"))
                     t:Check(row.actual and math.abs(row.actual - row.resolved) <= 1.01, "instrument anchor remains within one physical pixel")
@@ -870,10 +894,47 @@ local function CaptureAwakeningHUD(t, index, keep, material)
             cell:CancelAwakening()
         end
     end
+    if bronze then
+        local effects = R.Experience.Effects
+        for _, context in ipairs({ "city", "dungeon" }) do
+            local cell, from, to = pose("top", true, true, context)
+            if not cell then return false end
+            local running = effects.Running()
+            cell:ReviewAwakening(from, to, { contentOnly = true, at = .075 })
+            if not Shot("bronze-crossfade-" .. context, "top", function()
+                local reading = cell:ReviewDetails()
+                t:Check(cell.sample.data.context == context, "incoming context is already available to actions")
+                if R.Experience.Reduced() then
+                    t:Check(not reading.readingFade and reading.incomingAlpha == 1, "global reduced motion snaps")
+                else
+                    t:Check(reading.readingFade and reading.outgoingAlpha > 0 and reading.incomingAlpha > 0
+                        and reading.incomingAlpha < 1, "outgoing and incoming readings overlap")
+                end
+                t:Check(effects.Running() == running, "content fade starts no decorative recipe")
+                return true
+            end) then return false end
+            cell:CancelAwakening()
+        end
+        local cell, from, city = pose("top", true, true, "city")
+        if not cell then return false end
+        cell:ReviewAwakening(from, city, { contentOnly = true, policy = { reduced = true } })
+        if not Shot("bronze-reduced-motion", "top", function()
+            local reading = cell:ReviewDetails()
+            t:Check(cell.sample.data.context == "city" and not reading.readingFade and reading.incomingAlpha == 1,
+                "reduced motion settles to the new reading")
+            return true
+        end) then return false end
+        if not cell:Review("inlineSearch") then return false end
+        if not Shot("bronze-city-search", "top", function()
+            t:Check(cell.inlineSearch == true, "the production city search field opens inside the plaque")
+            return true
+        end) then return false end
+        cell:CloseInteractions()
+    end
     close()
     local after = D.ReviewHUDState()
     t:Check(before.layout == after.layout and before.positions == after.positions and before.profile == after.profile,
-        "awakening review preserves the saved layout and profile")
+        "centerpiece review preserves the saved layout and profile")
     return true
 end
 
@@ -1155,6 +1216,7 @@ function Review.Gameplay(t, index, keep, selection)
     if selection == "edge" then return CaptureEdge(t, index, keep) end
     if selection == "emberhud" then return CaptureAwakeningHUD(t, index, keep, "living-ember") end
     if selection == "temperedhud" then return CaptureAwakeningHUD(t, index, keep, "tempered") end
+    if selection == "bronzehud" then return CaptureAwakeningHUD(t, index, keep, "bronze") end
     local before = D.ReviewHUDState()
     local release
     local function Cleanup()

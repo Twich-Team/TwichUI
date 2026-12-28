@@ -81,7 +81,7 @@ function G.Build(ctx, page)
     local function Put(f, x, y) f:SetPoint("TOPLEFT", x, -y); return f end
     local function Label(text, x, y) return Put(C.Text(ctx, page, "supporting", text, "supportText"), x, y) end
     local function View(y)
-        local view = D.CreateView(page, ctx, { review = true })
+        local view = D.CreateView(page, ctx, { review = true, research = true })
         Put(view.frame, 0, y)
         return view
     end
@@ -215,11 +215,11 @@ function G.Build(ctx, page)
         end
         local status = interrupt and "Interrupted · raid" or policy.reduced and "Reduced motion"
             or (not policy.decorative or policy.illumination <= 0) and "Decoration off" or ms and (ms .. " ms" .. stageLabel)
-            or contentOnly and (instant and "Instant" or "Reading fade")
+            or contentOnly and (instant and "Instant" or "Content crossfade")
             or material == "tempered" and "Tempered Awakening"
             or material == "living-ember" and "Forged Awakening III"
             or material == "obsidian" and "Forged Awakening II" or "Forged Awakening"
-        caption:SetText("Enlarged detail  ·  " .. status)
+        caption:SetText((contentOnly and "Enlarged detail  ·  " or "Deferred study  ·  ") .. status)
         hudLabel:SetText("HUD size  ·  " .. labels[material])
         compareLabel:SetText("At rest  ·  " .. labels[other])
         return detail.frame, cell
@@ -273,7 +273,7 @@ function G.Build(ctx, page)
     for i, spec in ipairs(rims) do
         local x, y = (i - 1) % 2 * 308, 26 + math.floor((i - 1) / 2) * 64
         Put(C.Text(ctx, matrix, "supporting", spec.label, "supportText"), x, y)
-        local view = D.CreateView(matrix, ctx, { review = true })
+        local view = D.CreateView(matrix, ctx, { review = true, research = true })
         Put(view.frame, x, y + 22)
         variants[i] = { view = view, spec = spec }
     end

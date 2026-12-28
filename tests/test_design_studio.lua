@@ -868,6 +868,36 @@ do
     view:SetSamples({ zone = { status = "ready", data = { zone = "Durotar" } } })
     Same(view:Find("instrument-5"):ReviewDetails().value, "Durotar")
     Same(view:Find("instrument-5"):ReviewDetails().glyph.key, "Gameplay/Databars/Refinement/Glyphs/location_gold_32")
+    local savedStudy = databars.Config.Normalize({ bars = { {
+        railMaterial = "tempered", presentation = "rail", arrangement = "continuous", height = 24,
+        instances = { { id = "adaptive", provider = "adaptive_centerpiece", adaptiveTransition = "tempered", width = 370 } },
+    } } }).bars[1]
+    local node = savedStudy.instances[1]
+    local world = databars.Adaptive.Preview(node, "world")
+    local city = databars.Adaptive.Preview(node, "city")
+    view.frame:SetWidth(960)
+    view:SetReviewBar(savedStudy, { [node.id] = world })
+    local bronze = view:Surface(1)
+    assert(bronze and bronze.kind == "connected" and bronze.material ~= "Tempered")
+    Same(savedStudy.railMaterial, "tempered", "production applies Bronze without rewriting the saved study")
+    Same(node.adaptiveTransition, "tempered")
+    local adaptive = assert(view:Find(node.id))
+    local effects = c.TwichUI.Experience.Effects
+    local previousPlay = effects.Play
+    local previousMotion = c.TwichUI.Experience.Motion
+    Load(c, ROOT .. "experience/Motion.lua")
+    effects.Play = function() error("production transition launched a decorative recipe") end
+    assert(adaptive:ReviewAwakening(world, city, { at = .075 }))
+    effects.Play = previousPlay
+    Same(adaptive.sample, city, "actions see the new reading immediately")
+    local fade = adaptive:ReviewDetails()
+    assert(fade.readingFade and fade.outgoingAlpha > 0 and fade.incomingAlpha > 0 and fade.incomingAlpha < 1)
+    adaptive:CancelAwakening()
+    Same(adaptive:ReviewDetails().incomingAlpha, 1)
+    assert(not adaptive:ReviewDetails().readingFade)
+    assert(adaptive:ReviewAwakening(world, city, { policy = { reduced = true } }))
+    assert(not adaptive:ReviewDetails().readingFade and adaptive.sample == city)
+    c.TwichUI.Experience.Motion = previousMotion
     local instrument = databars.Config.Normalize({bars={{arrangement="floating",height=36,presentation="instrument",
         instances={{provider="durability",id="instrument-12",width=154}}}}}).bars[1]
     view:SetBar(instrument)

@@ -889,8 +889,6 @@ local function Build(w)
     Choice("Flow", "orientation", { {"horizontal","Horizontal"}, {"vertical","Vertical"} }, OnBar)
     Choice("Centerpiece orientation", "centerpieceOrientation",
         { {"automatic","Automatic"}, {"upward","Upward"}, {"downward","Downward"}, {"flush","Flush"} }, Centerpiece)
-    Choice("Rail material", "railMaterial", { {"inherit", "Forged bronze"}, {"obsidian", "Obsidian Forge"}, {"living-ember", "Living Ember"}, {"tempered", "Tempered"} },
-        function() return OnBar() and D.Layout.HasRailTerminals(bar) end, false, "inherit")
     Choice("Terminal style", "terminalStyle",
         { {"automatic","Automatic"}, {"decorative","Decorative"}, {"flush","Flush"}, {"borderless","Borderless"} }, Terminals)
     Input("Height", "height", OnBar, true)
@@ -1221,7 +1219,7 @@ local function Build(w)
     local previewButton = stack:Frame(32, Here(function()
         return Adaptive() and C_AddOns and C_AddOns.DoesAddOnExist and C_AddOns.DoesAddOnExist("TwichUI_TestLab")
     end))
-    C.Button(ctx, previewButton, "Preview transitions", stack.width, "secondary", function()
+    C.Button(ctx, previewButton, "Preview content transition", stack.width, "secondary", function()
         if not Adaptive() or InCombatLockdown() then return end
         local instance = Selected()
         local target = adaptivePreview or "dungeon"
@@ -1235,24 +1233,12 @@ local function Build(w)
     Choice("Static fallback", "adaptiveFallback", { {"inherit", "Zone"}, {"local_clock", "Local clock"},
         {"money", "Gold"}, {"text", "Custom text"} }, Adaptive, false, "inherit")
     Input("Fallback text", "text", function() return Adaptive() and Selected().adaptiveFallback == "text" end)
-    Choice("Transitions", "adaptiveTransition", function()
-        local choices = { {"inherit", "Default · gentle fade"}, {"fade", "Fade readings only"}, {"instant", "Instant"} }
-        if bar and bar.railMaterial == "tempered" and D.Layout.HasRailTerminals(bar) then
-            choices[#choices + 1] = { "tempered", "Tempered Awakening · experimental" }
-        elseif Selected() and Selected().adaptiveTransition == "tempered" then
-            choices[#choices + 1] = { "tempered", "Fade · needs Tempered" }
-        end
-        if bar and bar.railMaterial == "living-ember" and D.Layout.HasRailTerminals(bar) then
-            choices[#choices + 1] = { "awakening3", "Awakening III · experimental" }
-        elseif Selected() and Selected().adaptiveTransition == "awakening3" then
-            choices[#choices + 1] = { "awakening3", "Fade · needs Living Ember" }
-        end
-        if bar and bar.railMaterial == "obsidian" and D.Layout.HasRailTerminals(bar) then
-            choices[#choices + 1] = { "awakening2", "Awakening II · experimental" }
-        elseif Selected() and Selected().adaptiveTransition == "awakening2" then
-            choices[#choices + 1] = { "awakening2", "Fade · needs Obsidian Forge" }
-        end
-        return Options(choices)
+    Field("Content transition", "adaptiveTransition", function(holder, write)
+        local control = C.Dropdown(ctx, holder, stack.width,
+            Options({ {"inherit", "Gentle crossfade"}, {"instant", "Instant"} }), "inherit", write)
+        local set = control.SetValue
+        function control:SetValue(value) set(self, value == "instant" and "instant" or "inherit") end
+        return control
     end, Adaptive, false, "inherit")
     stack:Heading("Enabled contexts", Here(Adaptive))
     for _, mode in ipairs(D.Adaptive.contexts) do

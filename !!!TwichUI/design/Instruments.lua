@@ -603,6 +603,8 @@ function C.InstrumentSurface(ctx, host)
                 worldRim = p.railWorld and p.railWorld:IsShown(),
                 ornament = p.ornament and p.ornament:IsShown(),
                 ornamentPath = p.ornament and p.ornament:GetTexture(),
+                ornamentTint = p.ornament and TintOf(p.ornament),
+                ornamentOpacity = p.ornament and p.ornament:GetAlpha(),
                 ornamentUV = p.ornament and { p.ornament:GetTexCoord() },
                 ornamentBounds = p.ornament and { p.ornament:GetWidth(), p.ornament:GetHeight(), p.x } }
             if p.piece then

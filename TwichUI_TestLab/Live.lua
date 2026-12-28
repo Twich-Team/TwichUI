@@ -724,9 +724,15 @@ SlashCmdList["TWICHUILAB"] = function(arg)
     elseif arg == "design capture databars materials" and TL.DesignStudio then
         Live.Request(TL.DesignStudio.Capture, "databars", "materials")
     elseif arg == "design replay databars ember" and TL.DatabarReview then
-        TL.DatabarReview.ReplayEmber()
+        TL.DatabarReview.ReplayCenterpiece()
     elseif arg == "design replay databars tempered" and TL.DatabarReview then
-        TL.DatabarReview.ReplayEmber("tempered")
+        TL.DatabarReview.ReplayCenterpiece("tempered")
+    elseif arg == "design replay databars city" and TL.DatabarReview then
+        TL.DatabarReview.ReplayCenterpiece("bronze", "city")
+    elseif arg == "design replay databars dungeon" and TL.DatabarReview then
+        TL.DatabarReview.ReplayCenterpiece("bronze", "dungeon")
+    elseif arg == "design capture databars bronzehud" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "bronzehud")
     elseif arg == "design capture databars temperedhud" and TL.DesignStudio then
         Live.Request(TL.DesignStudio.Capture, "databars", "temperedhud")
     elseif arg == "design capture databars emberhud" and TL.DesignStudio then

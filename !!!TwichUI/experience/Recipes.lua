@@ -304,7 +304,7 @@ end
 
 local playable, art = {}, {}
 
-F.Define("databars.awakening", { name = "Forged Awakening", status = "candidate",
+F.Define("databars.awakening", { name = "Forged Awakening", status = "experimental",
     description = "Paired shoulder light and an inward seam reveal on a wide instrument surface", surface = true, layers = {
         { art = "databars.awakening.kindle_point", path = "surface", life = .30, size = { 1, 1 }, count = 2 },
         { art = "databars.awakening.rim_sweep_gradient", path = "surface", delay = .12, life = .44, size = { 1, 1 }, count = 2 },
@@ -339,7 +339,7 @@ for _, part in ipairs({ "shoulder_left", "center", "shoulder_right" }) do
     end
     layers[#layers + 1] = { art = maps[1], maps = maps, path = "surface", count = 2, life = .85, size = { 1, 1 } }
 end
-F.Define(obsidian, { name = "Forged Awakening II", status = "candidate", surface = true,
+F.Define(obsidian, { name = "Forged Awakening II", status = "experimental", surface = true,
     description = "Paired pulses travel through the recessed Obsidian Forge channels", layers = layers })
 
 function F.ObsidianState(time)
@@ -380,7 +380,7 @@ for _, sprite in ipairs({
 end
 emberLayers[#emberLayers + 1] = { art = motes[1], maps = motes, path = "surface",
     count = 9, life = .51, delay = .26, stagger = .013, size = { .11, .14 }, particle = true }
-F.Define(ember, { name = "Forged Awakening III", status = "candidate", surface = true,
+F.Define(ember, { name = "Forged Awakening III", status = "experimental", surface = true,
     description = "Living Ember heats the metal, ignites and converges before cooling", layers = emberLayers })
 
 function F.LivingEmberState(time)
@@ -411,7 +411,7 @@ for _, part in ipairs(S.LivingEmberParts) do
         art = maps[1], maps = maps, path = "surface", count = 2, life = 1.1, size = { 1, 1 },
     }
 end
-F.Define(tempered, { name = "Tempered Awakening", status = "candidate", surface = true,
+F.Define(tempered, { name = "Tempered Awakening", status = "experimental", surface = true,
     description = "A complete bronze bevel heats to cherry and copper before returning to rest", layers = temperedLayers })
 
 function F.TemperedState(time)

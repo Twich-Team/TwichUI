@@ -81,7 +81,7 @@ local function Place(frame, parent, rect)
     frame:SetSize(rect.w, rect.h)
 end
 
-local function Cell(ctx, root, review, contextChanged, capture)
+local function Cell(ctx, root, review, contextChanged, capture, research)
     local frame = C.Frame(ctx, "Button", root)
     frame:Hide()
     local cell = { frame = frame, face = C.InstrumentSurface(ctx, frame) }
@@ -164,6 +164,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         if preview then
             if not review and not capture then return false end
         elseif review or not self.pointer or self.inputSuspended then return false end
+        if self.readingFade then self:CancelAwakening() end
         if tooltip then tooltip:Close() end
         if popover then popover:Close() end
         local left, right = SearchInsets()
@@ -418,6 +419,80 @@ local function Cell(ctx, root, review, contextChanged, capture)
             moves = true, rank = X.Motion.RANK.interaction, apply = function(_, opacity) apply(opacity) end,
             done = function() apply(1) end })
     end
+    local oldText, styleOldText, oldIcon
+    local function FinishReadingFade()
+        if not cell.readingFade then return end
+        cell.readingFade = nil
+        value:SetAlpha(1)
+        icon:SetAlpha(1)
+        oldText:Hide()
+        oldText:SetText("")
+        oldIcon:Hide()
+        oldIcon:SetTexture(nil)
+    end
+
+    local function CopyBox(source, target)
+        target:ClearAllPoints()
+        local point, relative, anchor, x, y = source:GetPoint(1)
+        if point then target:SetPoint(point, relative, anchor, x, y) end
+        target:SetSize(source:GetWidth(), source:GetHeight())
+        target:SetShown(source:IsShown() and point ~= nil)
+    end
+
+    local function FadeReading(nextSample, options)
+        local X = R.Experience
+        local motion = X and X.Motion
+        if not motion or X.Reduced() or ctx:Get("motion.reduced") or options and (options.instant
+            or options.policy and options.policy.reduced) or not options and cell.instance.adaptiveTransition == "instant" then
+            cell:CancelAwakening()
+            cell:CloseInteractions()
+            return false
+        end
+        cell:CancelAwakening()
+        cell:CloseInteractions()
+        motion.Cancel(cell, "city-search")
+        if not oldText then
+            oldText, styleOldText = C.InstrumentText(ctx, frame)
+            oldIcon = frame:CreateTexture(nil, "ARTWORK", nil, 2)
+        end
+        styleOldText(cell.rect.style, cell.textColor or "bodyText")
+        oldText:SetText(value:GetText() or "")
+        CopyBox(value, oldText)
+
+        local atlas = icon.GetAtlas and icon:GetAtlas()
+        if atlas and atlas ~= "" then oldIcon:SetAtlas(atlas) else oldIcon:SetTexture(icon:GetTexture()) end
+        local a, b, c, d, e, f, g, h = icon:GetTexCoord()
+        if h then oldIcon:SetTexCoord(a, b, c, d, e, f, g, h)
+        elseif d then oldIcon:SetTexCoord(a, b, c, d)
+        else oldIcon:SetTexCoord(0, 1, 0, 1) end
+        oldIcon:SetVertexColor(icon:GetVertexColor())
+        if oldIcon.SetDesaturated and icon.IsDesaturated then oldIcon:SetDesaturated(icon:IsDesaturated()) end
+        CopyBox(icon, oldIcon)
+
+        cell.readingFade = true
+        cell.sample = nextSample
+        cell:Paint()
+        cell:Pointer(cell.pointer)
+        local function Apply(_, elapsed)
+            if X.Reduced() or ctx:Get("motion.reduced") then elapsed = .18 end
+            local outgoing = 1 - motion.EASE.inout(math.min(1, elapsed / .12))
+            local incoming = motion.EASE.out(math.min(1, elapsed / .18))
+            oldText:SetAlpha(outgoing)
+            oldIcon:SetAlpha(outgoing)
+            value:SetAlpha(incoming)
+            icon:SetAlpha(incoming)
+            cell.readingFadeTime = elapsed
+        end
+        if options and type(options.at) == "number" then
+            Apply(frame, math.max(0, math.min(.18, options.at)))
+        else
+            local played = motion.Play(frame, "adaptive-reading", { duration = .18, to = .18,
+                ease = "linear", apply = Apply, done = FinishReadingFade })
+            if not played then FinishReadingFade() end
+        end
+        return true
+    end
+
     local function FinishAwakening()
         local transition = cell.awakening
         if not transition then return end
@@ -432,6 +507,10 @@ local function Cell(ctx, root, review, contextChanged, capture)
         cell:Pointer(cell.pointer)
     end
     function cell:CancelAwakening()
+        if self.readingFade then
+            R.Experience.Motion.Cancel(frame, "adaptive-reading")
+            FinishReadingFade()
+        end
         local transition = self.awakening
         if transition then
             local effects = R.Experience.Effects
@@ -453,8 +532,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
             return true
         end
         if not (self.instance.provider == "adaptive_centerpiece" and current and nextData and current.context ~= nextData.context
-            and (override or self.instance.adaptiveTransition ~= "instant" and not ctx:Get("motion.reduced"))
             and frame:IsVisible()) then return false end
+        if not (research and override and not override.contentOnly) then return FadeReading(nextSample, override) end
         local X = R.Experience
         local effects = X and X.Effects
         if not (effects and effects.AwakeningState) then return false end
@@ -466,16 +545,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
         self.awakening = transition
         local colors = surface.obsidian and forgeColors or awakeningColors
         local color = colors[nextData.context] or colors.world
-        local mode = self.instance.adaptiveTransition
         local ember = surface.finish == "living-ember"
         local tempered = surface.finish == "tempered"
-        local enabled = (tempered and mode == "tempered" or ember and mode == "awakening3" or surface.obsidian and mode == "awakening2")
-            and not review and not capture
-        if override and override.contentOnly or not override and not enabled then
-            FinishAwakening()
-            if not ctx:Get("motion.reduced") and not (override and override.instant) then AnimateSearch(self, ReadingAlpha) end
-            return true
-        end
         if tempered then
             transition.outgoing = self.sample
             self.sample = nextSample
@@ -517,14 +588,21 @@ local function Cell(ctx, root, review, contextChanged, capture)
         return self.awakening and self.awakening.outgoing or self.sample
     end
     function cell:PauseAwakening(pause)
-        if (review or capture) and self.awakening then R.Experience.Effects.Pause(self.awakening.handle, pause) end
+        if review or capture then
+            if self.awakening then R.Experience.Effects.Pause(self.awakening.handle, pause)
+            elseif self.readingFade then R.Experience.Motion.Pause(frame, "adaptive-reading", pause) end
+        end
     end
     function cell:ReviewAwakening(from, to, override)
         if not (review or capture) then return end
         self:CancelAwakening()
         self.sample = from
         self:Paint()
-        return self:Wake(to, override or {})
+        if self:Wake(to, override or {}) then return true end
+        self.sample = to
+        self:Paint()
+        self:Pointer(self.pointer)
+        return true
     end
 
     local function CanInteract()
@@ -911,11 +989,13 @@ local function Cell(ctx, root, review, contextChanged, capture)
 
     function cell:Layout(instance, rect)
         local old = self.rect
-        if self.instance ~= instance or old and (old.x ~= rect.x or old.y ~= rect.y or old.w ~= rect.w or old.h ~= rect.h) then
+        local scale = Theme.PixelsPerUnit(frame)
+        if self.instance ~= instance or old and (old.x ~= rect.x or old.y ~= rect.y or old.w ~= rect.w or old.h ~= rect.h
+            or self.layoutScale ~= scale) then
             self:CancelAwakening()
             self:CloseInteractions()
         end
-        self.instance, self.rect = instance, rect
+        self.instance, self.rect, self.layoutScale = instance, rect, scale
         if self.pointer and light then Hover("rest", true) end
         Place(frame, root, rect)
         self.face:Set(rect.housed and "bare" or rect.kind, rect.style, nil, nil, nil, nil, nil, nil, nil, not rect.housed)
@@ -963,6 +1043,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
             glyph = C.InstrumentIconDetails(frame, icon, self.iconKey, self.iconVariant, reason),
             progress = amount, fillPath = fillPath, filled = filled, icon = icon:IsShown(),
             truncated = value:IsShown() and value:IsTruncated(), trim = surface.trim, marker = alert:IsShown(),
+            readingFade = self.readingFade, readingFadeTime = self.readingFade and self.readingFadeTime,
+            outgoingAlpha = self.readingFade and oldText:GetAlpha() or 0, incomingAlpha = value:GetAlpha(),
             pressed = state == "pressed", hover = state == "hover", dungeon = self.dungeon ~= nil,
             tooltipStrata = tooltip and tooltip:GetFrameStrata(),
             menuStrata = popup and popup.menuStrata, menuClips = popup and popup.truncatedRows,
@@ -977,6 +1059,7 @@ end
 
 function D.CreateView(parent, ctx, options)
     options = options or {}
+    local research = options.research and R.TestLab and (options.review or options.capture)
     local root = C.Frame(ctx or Theme.New(), "Frame", parent)
     ctx = ctx or R.QuietForged.Context(root)
     root:Hide()
@@ -1121,7 +1204,7 @@ function D.CreateView(parent, ctx, options)
             if options.hud then frame:SetFrameStrata("BACKGROUND") end
             frame:SetFrameLevel(root:GetFrameLevel())
             frame.face:Set(rect.kind, rect.style, rect.centerWidth, rect.flipped, rect.flat, rect.terminals,
-                rect.centerShift, edge, placement and placement.ppu, true, bar.railMaterial)
+                rect.centerShift, edge, placement and placement.ppu, true, research and bar.railMaterial or nil)
             frame:Show()
         end
         for index = #layout.shells + 1, #surfaces do surfaces[index]:Hide() end
@@ -1141,7 +1224,7 @@ function D.CreateView(parent, ctx, options)
             local cell = view.cells[index]
             if rect then
                 if not cell then
-                    cell = Cell(ctx, root, options.review, options.hud and PointerChanged, options.capture)
+                    cell = Cell(ctx, root, options.review, options.hud and PointerChanged, options.capture, research)
                     view.cells[index] = cell
                 end
                 if cell.instance ~= instance then Stop(cell) end

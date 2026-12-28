@@ -959,8 +959,7 @@ function Studio.PreviewTransition(target, transition, bar)
     Studio.Show()
     Studio.Page("Forged Awakening")
     review.awakening({ from = target == "world" and "city" or "world", to = target,
-        bar = bar, material = bar and bar.railMaterial or "bronze",
-        contentOnly = transition ~= "awakening2" and transition ~= "awakening3" and transition ~= "tempered", instant = transition == "instant" })
+        bar = bar, material = "bronze", contentOnly = true, instant = transition == "instant" })
 end
 function Studio.Close() if root then root:Hide() end end
 function Studio.Frame() return root end
@@ -1279,7 +1278,7 @@ local function CapturePlan(mode, selection)
         if selection == "awakening" and Awakening then return Awakening.poses, mode end
         if selection == "temperedrims" and Awakening then return Awakening.rimPoses, mode end
         return (selection == "interactions" or selection == "providers" or selection == "instruments" or selection == "instrumentstates" or selection == "layouts"
-            or selection == "style" or selection == "parity" or selection == "edge" or selection == "adaptive" or selection == "emberhud" or selection == "temperedhud") and {} or Databars.poses, mode
+            or selection == "style" or selection == "parity" or selection == "edge" or selection == "adaptive" or selection == "emberhud" or selection == "temperedhud" or selection == "bronzehud") and {} or Databars.poses, mode
     end
     if mode == "spellcraft" and Spellcraft then
         if selection == "elemental" then return Spellcraft.elementalPoses, mode end
@@ -1928,8 +1927,8 @@ function Studio.Capture(mode, selection)
         local ready, reason = Databars.CanCaptureParity()
         if not ready then R.Print("%s", reason); return false end
     end
-    if mode == "databars" and (selection == "emberhud" or selection == "temperedhud") then
-        local ready, reason = Databars.CanCaptureEmber()
+    if mode == "databars" and (selection == "emberhud" or selection == "temperedhud" or selection == "bronzehud") then
+        local ready, reason = Databars.CanCaptureCenterpiece()
         if not ready then R.Print("%s", reason); return false end
     end
     if mode == "databars" and selection == "edge" then
