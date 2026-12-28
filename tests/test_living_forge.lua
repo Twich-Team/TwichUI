@@ -703,6 +703,32 @@ do
   F.CancelAll()
 end
 
+do
+  local owner, other = {}, {}
+  local latest, finished = nil, 0
+  local function Draw(phase) latest = phase end
+  local function Done() finished = finished + 1 end
+  local id = "databars.awakening"
+  Check(F.AwakeningState(.12).kindle == 1 and not F.AwakeningState(.224).incoming, "kindle leads the exchange")
+  Check(F.AwakeningState(.225).incoming and F.AwakeningState(.48).reading == 1, "readout swaps once and resolves")
+  local endState = F.AwakeningState(.85)
+  Check(endState.reading == 1 and endState.filament == 0 and endState.resolve == 0, "the final pose leaves no residual light")
+  local a = assert(F.Play(id, { owner = owner, surface = Draw, onDone = Done }))
+  local b = assert(F.Play(id, { owner = other, surface = function() end }))
+  Check(F.Running() == 2 and M.Count() == 2, "separate bars share one driver and keep separate effects")
+  M.Advance(.30)
+  Check(latest.incoming and latest.sweep > 0, "native clock reaches the incoming reading")
+  F.Cancel(a)
+  Check(finished == 1 and F.Running() == 1 and M.Count() == 1, "interrupting one bar settles it without affecting its sibling")
+  F.Cancel(b)
+  local h = assert(F.Play(id, { owner = owner, surface = Draw, preview = true, previewTime = .33 }))
+  Check(latest.time == .33 and M.Count() == 0, "held review frames do not start the motion driver")
+  F.Cancel(h)
+  X.Set("reducedMotion", true)
+  Check(F.Play(id, { owner = owner, surface = Draw }) == nil and F.Running() == 0, "reduced motion suppresses the surface recipe")
+  X.Set("reducedMotion", false)
+end
+
 -- the effect catalog and the art list are the code's own
 LIVING_FORGE_ROOT, LIVING_FORGE_CHECK = ROOT, true
 for path, text in pairs(assert(loadfile(ROOT .. "../tools/living_forge_catalog.lua"))()) do

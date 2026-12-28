@@ -304,9 +304,66 @@ end
 
 local playable, art = {}, {}
 
+F.Define("databars.awakening", { name = "Forged Awakening", status = "candidate",
+    description = "Paired shoulder light and an inward seam reveal on a wide instrument surface", surface = true, layers = {
+        { art = "databars.awakening.kindle_point", path = "surface", life = .30, size = { 1, 1 }, count = 2 },
+        { art = "databars.awakening.rim_sweep_gradient", path = "surface", delay = .12, life = .44, size = { 1, 1 }, count = 2 },
+        { art = "databars.awakening.reveal_veil", path = "surface", delay = .12, life = .38, size = { 1, 1 } },
+        { art = "databars.awakening.filament_long", path = "surface", delay = .225, life = .625, size = { 1, 1 }, count = 2 },
+        { art = "databars.awakening.micro_glint", path = "surface", delay = .33, life = .36, size = { 1, 1 } },
+    },
+})
+local function Segment(time, first, last)
+    return M.EASE.inout(max(0, min(1, (time - first) / (last - first))))
+end
+function F.AwakeningState(time)
+    local swap = time >= .225
+    return {
+        time = time, incoming = swap,
+        reading = swap and (.32 + .68 * Segment(time, .225, .48)) or (1 - .68 * Segment(time, .095, .225)),
+        kindle = Segment(time, 0, .12) * (1 - Segment(time, .12, .30)),
+        sweep = Segment(time, .12, .19) * (1 - Segment(time, .33, .56)),
+        travel = Segment(time, .12, .33),
+        veil = Segment(time, .12, .23) * (1 - Segment(time, .25, .50)),
+        filament = Segment(time, .225, .36) * (1 - Segment(time, .42, .85)),
+        resolve = Segment(time, .33, .50) * (1 - Segment(time, .50, .69)),
+    }
+end
+local function PlayOnSurface(id, opts)
+    local view = opts.preview and opts.policy or X.Resolve(opts.module)
+    if not opts.surface or view.reduced or not view.decorative or view.illumination <= 0 then return nil, "off" end
+    if F.Running() >= view.effects then return nil, "budget" end
+    F.CancelOwner(opts.owner)
+    local handle = { kind = "light", recipe = id, owner = opts.owner, textures = {} }
+    local intensity = min(1, view.illumination) * (opts.intensity or 1)
+    local function Apply(time)
+        local state = F.AwakeningState(time)
+        if opts.without then
+            for layer in pairs(opts.without) do
+                if layer ~= "incoming" and layer ~= "reading" and layer ~= "time" then state[layer] = 0 end
+            end
+        end
+        opts.surface(state, intensity)
+    end
+    F.Keep(handle)
+    if opts.preview and type(opts.previewTime) == "number" then
+        Apply(max(0, min(.85, opts.previewTime)))
+        handle.still = true
+        return handle
+    end
+    M.Play(handle, "recipe", { duration = .85 * view.time / X.Resolve().time, ease = "linear", rank = M.RANK.environment,
+        apply = function(_, value) Apply(X.Reduced() and .85 or value * .85) end,
+        done = function()
+            F.Drop(handle)
+            if opts.onDone then opts.onDone() end
+        end })
+    return handle
+end
+
 function F.Play(id, opts)
     local recipe = F.RECIPES[id]
     if not recipe then return nil, "unknown" end
+    if recipe.surface then return PlayOnSurface(id, opts) end
     local view = opts.preview and opts.previewReduced and X.Compose(opts.module, nil, true) or X.Resolve(opts.module)
     local still = opts.preview and type(opts.previewTime) == "number" and not recipe.travel and not opts.chain
     -- with decoration off only a travelling recipe still goes on, to say it arrived

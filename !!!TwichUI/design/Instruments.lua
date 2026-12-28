@@ -131,6 +131,7 @@ function C.InstrumentSurface(ctx, host)
             local p = parts[i]
             p.body:Hide(); p.grain:Hide(); p.rim:Hide()
             if p.topLip then p.topLip:Hide() end
+            if p.awake then for _, texture in pairs(p.awake) do texture:Hide() end end
         end
         if not framed then return end
         local rail = kind == "rail"
@@ -157,6 +158,7 @@ function C.InstrumentSurface(ctx, host)
             end
             Shape(ctx, host, p, name)
             local width = widths[i]
+            p.x = x
             local visible = width > 0 and h > 0
             local function Place(texture, below, height)
                 texture:ClearAllPoints()
@@ -233,6 +235,83 @@ function C.InstrumentSurface(ctx, host)
         layoutPixels, track = geometryPixels, barFace
         terminals = nextKind == "connected" and (terminalStyle or "decorative") or nil
         Paint()
+    end
+    function face:ClearAwakening()
+        for _, p in ipairs(parts) do
+            if p.awake then for _, texture in pairs(p.awake) do texture:Hide() end end
+        end
+    end
+    local function Effect(p, id)
+        p.awake = p.awake or {}
+        if p.awake[id] then return p.awake[id] end
+        local art = Layer(host, 3)
+        local assets = R.Experience and R.Experience.Assets
+        local spec = assets and assets.Get("databars.awakening." .. id)
+        if spec then art:SetTexture(assets.Path(spec)); art:SetBlendMode(spec.blend) end
+        p.awake[id] = art
+        return art
+    end
+    function face:DrawAwakening(state, color, strength)
+        if not count or state.time == 0 or state.time >= .85 or not style then self:ClearAwakening(); return end
+        local left, right
+        for i = 1, count do
+            local p = parts[i]
+            local belongs = p.name == "connected_center" or p.name:find("^connected_shoulder")
+                or p.name:find("^floating_") or p.name:find("^ribbon_")
+            if belongs then left, right = left or p.x, p.x + p.body:GetWidth() end
+        end
+        if not left or right <= left then self:ClearAwakening(); return end
+        local travel = state.travel * (right - left) / 2
+        -- Light walks in the exact coordinate space shared by the shoulder and
+        -- center slices, while masks inherit the same orientation and UV crop.
+        for i = 1, count do
+            local p = parts[i]
+            if p.x >= left and p.x < right then
+                local insideRim = flipped and style.topRim ~= "off" or not flipped and style.bottomRim ~= "off"
+                local onRim = p.rim:IsShown() and insideRim
+                local w, h = p.body:GetWidth(), p.body:GetHeight()
+                local midpoint = p.x + w / 2
+                local wave = math.max(0, 1 - math.min(math.abs(midpoint - left - travel), math.abs(midpoint - right + travel))
+                    / math.max(h, w * .68))
+                local shoulder = p.name:find("_shoulder_") or p.name:find("_left$") or p.name:find("_right$")
+                local layer = Effect(p, "rim")
+                layer:SetAllPoints(p.rim)
+                layer:SetTexture(p.rim:GetTexture())
+                layer:SetTexCoord(p.rim:GetTexCoord())
+                layer:SetBlendMode("ADD")
+                layer:SetVertexColor(unpack(color))
+                local edgeLight = onRim and strength * (.36 * state.sweep * wave + .22 * state.filament
+                    + (shoulder and .26 * state.kindle or .24 * state.resolve)) or 0
+                layer:SetAlpha(edgeLight); layer:SetShown(edgeLight > 0)
+                local function Masked(id, alpha, x, y, width, height)
+                    if not p.masked or alpha <= 0 or width <= 0 then
+                        if p.awake[id] then p.awake[id]:Hide() end
+                        return
+                    end
+                    local texture = Effect(p, id)
+                    if texture.awakeningMask ~= p.mask and texture.AddMaskTexture then
+                        if texture.awakeningMask then texture:RemoveMaskTexture(texture.awakeningMask) end
+                        texture:AddMaskTexture(p.mask)
+                        texture.awakeningMask = p.mask
+                    end
+                    if not texture.awakeningMask then return end
+                    texture:ClearAllPoints()
+                    texture:SetPoint("CENTER", p.body, "BOTTOMLEFT", x, y)
+                    texture:SetSize(width, height)
+                    texture:SetVertexColor(unpack(color))
+                    texture:SetAlpha(alpha * strength)
+                    texture:Show()
+                end
+                local lipY = h * (flipped and .77 or .23)
+                Masked("reveal_veil", p.body:IsShown() and .07 * state.veil or 0, w / 2, h / 2, w, h)
+                Masked("kindle_point", shoulder and onRim and .45 * state.kindle or 0, w / 2, lipY, h * .48, h * .48)
+                Masked("rim_sweep_gradient", onRim and .36 * state.sweep * wave or 0, w / 2, lipY, w, h * .20)
+                Masked("filament_long", onRim and .20 * state.filament or 0, w / 2, lipY, w, h * .45)
+                Masked("micro_glint", not shoulder and onRim and .42 * state.resolve or 0, w / 2, lipY, h * .55, h * .44)
+            elseif p.awake then
+                for _, texture in pairs(p.awake) do texture:Hide() end
+            end
+        end
     end
     function face:Details()
         if not count or count == 0 then return {} end

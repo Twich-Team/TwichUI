@@ -49,7 +49,7 @@ local HINT_G = "Type a name, a role like innkeeper, an item a merchant sells, or
 
 local installed = false
 local box, edit, list, rows
-local inlineOwner, inlineClosed, openingMap
+local inlineOwner, inlineClosed, openingMap, inlineRim
 local open = false
 local results, total, query = {}, 0, ""
 local spot                                           -- where you were when these results were made
@@ -640,7 +640,7 @@ function SB.Refresh()
     if T and T.Refresh then T.Refresh() end
 end
 
-function SB.OpenInline(host, closed)
+function SB.OpenInline(host, closed, preview)
     if not SB.CanInline() or (InCombatLockdown and InCombatLockdown()) or host:GetWidth() < MIN_W + 20 then return false end
     if inlineOwner == host then SB.CloseInline(host); return true end
     if inlineOwner then SB.CloseInline(inlineOwner) end
@@ -657,8 +657,18 @@ function SB.OpenInline(host, closed)
     box:SetFrameLevel(host:GetFrameLevel() + 2)
     edit:SetText("")
     box:Show()
-    edit:SetFocus()
+    if not preview then edit:SetFocus() end
     return true
+end
+
+function SB.StyleInline(host, ctx, animate)
+    if inlineOwner ~= host then return end
+    for _, edge in ipairs(box.line) do edge:Hide() end
+    if not inlineRim then
+        inlineRim = R.DesignComponents.Slice(ctx, box, "Controls/text_field", FIELD_H, "BORDER")
+    end
+    inlineRim:SetShown(true)
+    if animate then animate(box, function(opacity) box:SetAlpha(opacity) end) end
 end
 
 function SB.CloseInline(host)
@@ -666,6 +676,10 @@ function SB.CloseInline(host)
     local closed = inlineClosed
     inlineOwner, inlineClosed = nil, nil
     CloseList(false)
+    if R.Experience and R.Experience.Motion then R.Experience.Motion.Cancel(box, "city-search") end
+    if inlineRim then inlineRim:SetShown(false) end
+    for _, edge in ipairs(box.line) do edge:Show() end
+    box:SetAlpha(1)
     box:Hide()
     list:SetClampedToScreen(false)
     edit:SetText("")

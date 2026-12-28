@@ -32,8 +32,13 @@ D.RegisterProvider("xp", {
     format = function(instance, data)
         if data.capped then return "Max level" end
         local percent = ("%d%%"):format(math.floor(100 * data.amount / data.total))
-        if instance.format == "compact" or not data.level then return percent end
-        return ("Level %d  ·  %s"):format(data.level, percent)
+        local fields = {}
+        if data.level and instance.xpLevel ~= "off" and (instance.format ~= "compact" or instance.xpLevel == "on") then
+            fields[#fields + 1] = ("Level %d"):format(data.level)
+        end
+        if instance.xpAmount == "on" then fields[#fields + 1] = ("%d / %d"):format(data.amount, data.total) end
+        if instance.xpPercent ~= "off" then fields[#fields + 1] = percent end
+        return table.concat(fields, "  ·  ")
     end,
 })
 

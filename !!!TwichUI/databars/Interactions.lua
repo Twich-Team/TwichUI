@@ -244,7 +244,7 @@ local function Bags(cell, data, _, expanded)
         if item then
             section[1] = Reading(item.facts.name or item.link, ("%d items"):format(item.count))
             section[2] = MoneyReading("Estimated vendor value", cell.bagProposal.estimated)
-            section[3] = Reading("Confirm to pick up the stack. You can return it to the bag.")
+            section[3] = Reading("Pickup only. Return it to the bag or use the game prompt.")
         else
             section[1] = Reading("No eligible known-value junk stack found.")
         end

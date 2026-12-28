@@ -16,11 +16,11 @@ invisible); `BLEND` pictures cover what is behind them.
 | `smoke` | candidate (`media\living-forge\smoke.tga`) | a soft puff of steam or smoke, no hard edges | 128 x 128 | the effect | BLEND | none | ready.mist |
 | `coin` | candidate (`media\living-forge\coin.tga`) | a gold coin making one full turn | 8 frames of 64 x 64 (512 x 64) | its own colors | BLEND | 8 x 1, 8 frames | coins |
 | `orb` | candidate (`media\living-forge\orb.tga`) | a bright orb with structure inside, for travelling energy | 128 x 128 | the effect | ADD | none | orb |
-| `databars.awakening.kindle_point` | candidate (`media\design-v1\Gameplay\Databars\Supplemental\Awakening\kindle_point.tga`) |  |  | the effect | ADD | none | nothing yet |
-| `databars.awakening.rim_sweep_gradient` | candidate (`media\design-v1\Gameplay\Databars\Supplemental\Awakening\rim_sweep_gradient.tga`) |  |  | the effect | ADD | none | nothing yet |
-| `databars.awakening.filament_long` | candidate (`media\design-v1\Gameplay\Databars\Supplemental\Awakening\filament_long.tga`) |  |  | the effect | ADD | none | nothing yet |
-| `databars.awakening.reveal_veil` | candidate (`media\design-v1\Gameplay\Databars\Supplemental\Awakening\reveal_veil.tga`) |  |  | the effect | ADD | none | nothing yet |
-| `databars.awakening.micro_glint` | candidate (`media\design-v1\Gameplay\Databars\Supplemental\Awakening\micro_glint.tga`) |  |  | the effect | ADD | none | nothing yet |
+| `databars.awakening.kindle_point` | candidate (`media\design-v1\Gameplay\Databars\Supplemental\Awakening\kindle_point.tga`) |  |  | the effect | ADD | none | databars.awakening |
+| `databars.awakening.rim_sweep_gradient` | candidate (`media\design-v1\Gameplay\Databars\Supplemental\Awakening\rim_sweep_gradient.tga`) |  |  | the effect | ADD | none | databars.awakening |
+| `databars.awakening.filament_long` | candidate (`media\design-v1\Gameplay\Databars\Supplemental\Awakening\filament_long.tga`) |  |  | the effect | ADD | none | databars.awakening |
+| `databars.awakening.reveal_veil` | candidate (`media\design-v1\Gameplay\Databars\Supplemental\Awakening\reveal_veil.tga`) |  |  | the effect | ADD | none | databars.awakening |
+| `databars.awakening.micro_glint` | candidate (`media\design-v1\Gameplay\Databars\Supplemental\Awakening\micro_glint.tga`) |  |  | the effect | ADD | none | databars.awakening |
 | `spellcraft.effects.corner_bloom` | candidate (`media\Spellcraft\Imbuement\corner_bloom.tga`) | broad feathered neutral socket illumination | 64 x 64 | the effect | ADD | none | spellcraft.holy, spellcraft.shadow, spellcraft.fire, spellcraft.frost, spellcraft.nature, spellcraft.arcane, spellcraft.blood, spellcraft.poison |
 | `spellcraft.effects.light_core` | candidate (`media\Spellcraft\Imbuement\light_core.tga`) | short hot point and halo | 32 x 32 | the effect | ADD | none | spellcraft.fire, spellcraft.blood |
 | `spellcraft.effects.micro_glint` | candidate (`media\Spellcraft\Imbuement\micro_glint.tga`) | fine transient star highlight | 64 x 64 | the effect | ADD | none | spellcraft.holy, spellcraft.frost, spellcraft.arcane |

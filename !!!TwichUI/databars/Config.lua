@@ -157,7 +157,7 @@ end
 local enabledValue = { on = true, off = true }
 local instrumentSwitches = { profession = { "professionName", "professionSkill", "professionMaximum" },
     watched_reputation = { "reputationName", "reputationRank", "reputationPercent", "reputationAmount", "progressBar", "contentWidth" },
-    currency = { "currencyAttention", "progressBar" }, xp = { "progressBar" }, bags = { "freeSlot" } }
+    currency = { "currencyAttention", "progressBar" }, xp = { "progressBar", "xpLevel", "xpAmount", "xpPercent", "contentWidth" }, bags = { "freeSlot" } }
 
 local function NormalizeInstance(row, provider, id)
     local instance = {

@@ -17,6 +17,10 @@ local function MetricArt(metric, size)
     local key = C.SupplementalGlyph(metricIcons[metric], size)
     return key and Theme.Asset(key)
 end
+local awakeningColors = {
+    world = { .86, .72, .49 }, city = { .94, .82, .60 }, dungeon = { .91, .67, .33 },
+    raid = { .91, .60, .34 }, encounter = { .91, .60, .34 }, activity = { .55, .72, .76 },
+}
 local coordinateProvider = { provider = "coordinates" }
 local function Compact(provider, data, validity, text, format)
     if validity ~= "ready" then
@@ -42,6 +46,7 @@ local function Compact(provider, data, validity, text, format)
         if format == "total" then return tostring(data.total) end
         return ("%d/%d"):format(data.amount, data.total)
     end
+    if provider == "currency" and data.cap then return ("%d/%d"):format(data.amount, data.cap) end
     if provider == "item_quantity" or provider == "currency" then return tostring(data.amount) end
     if provider == "xp" or provider == "watched_reputation" then
         return data.capped and "Max" or ("%d%%"):format(math.floor(100 * data.amount / data.total))
@@ -82,7 +87,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
     alert:Hide()
     local light, statusLight, divider, progress, satinTrack, customTrack
     local state, tooltip, menu, details, popover, copy, art, artSize, artTint, faceState
-    local alpha, contentFade = 1, nil
+    local alpha = 1
     local cellFade = ctx:Fader(frame, function(value)
         frame:SetAlpha(value)
         local changed = (alpha > 0) ~= (value > 0)
@@ -91,7 +96,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
     end, 1)
     local extraStops, extraSamples = {}, {}
     local secure, UpdateSecure, RefreshInteractions, OpenReadout, Invoke
-    local citySearch, popoverConfig
+    local citySearch, popoverConfig, AnimateSearch
 
     local function Inset()
         local kind, style = cell.rect.kind, cell.rect.style
@@ -129,17 +134,23 @@ local function Cell(ctx, root, review, contextChanged, capture)
         end
     end
 
-    function cell:OpenInlineSearch()
+    function cell:OpenInlineSearch(preview)
         local search = R.NpcSearchBar
-        if review or Locked() or not (self.citySearch and self.pointer and not self.inputSuspended
-            and search and search.OpenInline) then return false end
+        if Locked() or not (search and search.OpenInline and self.citySearch) then return false end
+        if preview then
+            if not review and not capture then return false end
+        elseif review or not self.pointer or self.inputSuspended then return false end
         if tooltip then tooltip:Close() end
         if search.OpenInline(frame, function()
             self.inlineSearch = nil
-            if frame:IsShown() then self:Paint() end
-        end) then
+            if frame:IsShown() then
+                self:Paint()
+                AnimateSearch(self, function(opacity) value:SetAlpha(opacity); icon:SetAlpha(opacity) end)
+            end
+        end, preview) then
             self.inlineSearch = true
             self:Paint()
+            if search.StyleInline then search.StyleInline(frame, ctx, AnimateSearch) end
             return true
         end
         return false
@@ -216,7 +227,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         local tint = style.iconColor or style.iconTint
         if nextArt ~= art or style.iconSize ~= artSize or tint ~= artTint or finish ~= self.artFinish or self.geometry ~= rect then
             self.iconKey, self.iconVariant = C.PaintInstrumentIcon(ctx, frame, icon, nextArt, style.iconSize,
-                tint, nextArt and fallback, finish)
+                tint, nextArt and (nativeIcon or fallback), finish)
             self.artFinish = finish
             art, artSize, artTint = nextArt, style.iconSize, tint
             self.hasArt = icon:IsShown()
@@ -311,18 +322,101 @@ local function Cell(ctx, root, review, contextChanged, capture)
         if RefreshInteractions then RefreshInteractions() end
     end
 
-    function cell:TransitionReading(before, after)
-        if not (self.instance.provider == "adaptive_centerpiece" and self.instance.adaptiveTransition ~= "instant"
-            and before and after and before.context ~= after.context and not ctx:Get("motion.reduced")) then return end
-        if not contentFade then
-            contentFade = ctx:Fader(frame, function(opacity) value:SetAlpha(opacity); icon:SetAlpha(opacity) end, 1)
+    local function ReadingAlpha(opacity)
+        value:SetAlpha(opacity)
+        icon:SetAlpha(opacity)
+        if citySearch then citySearch:SetAlpha(opacity) end
+    end
+    function AnimateSearch(owner, apply)
+        local X = R.Experience
+        if not X or not X.Motion then apply(1); return end
+        X.Motion.Cancel(owner, "city-search")
+        X.Motion.Play(owner, "city-search", { from = .45, to = 1, duration = .24,
+            moves = true, rank = X.Motion.RANK.interaction, apply = function(_, opacity) apply(opacity) end,
+            done = function() apply(1) end })
+    end
+    local function FinishAwakening()
+        local transition = cell.awakening
+        if not transition then return end
+        cell.awakening = nil
+        if transition.surface.awakeningOwner == cell then
+            transition.surface.awakeningOwner = nil
+            transition.surface:ClearAwakening()
         end
-        contentFade:Set(.45)
-        ctx:Motion(contentFade, 1, "hover")
+        cell.sample = transition.next
+        ReadingAlpha(1)
+        cell:Paint()
+        cell:Pointer(cell.pointer)
+    end
+    function cell:CancelAwakening()
+        local transition = self.awakening
+        if transition then
+            local effects = R.Experience.Effects
+            effects.Cancel(transition.handle)
+            FinishAwakening()
+        end
+    end
+    function cell:Wake(nextSample, override)
+        local current, nextData = self.sample and self.sample.data, nextSample and nextSample.data
+        if self.awakening and not override then
+            self.awakening.next = nextSample
+            if not nextData or self.awakening.context ~= nextData.context then self:CancelAwakening() end
+            return true
+        end
+        if not (self.instance.provider == "adaptive_centerpiece" and current and nextData and current.context ~= nextData.context
+            and (override or self.instance.adaptiveTransition ~= "instant" and not ctx:Get("motion.reduced"))
+            and frame:IsVisible()) then return false end
+        local X = R.Experience
+        local effects = X and X.Effects
+        if not (effects and effects.AwakeningState) then return false end
+        self:CancelAwakening()
+        self:CloseInteractions()
+        X.Motion.Cancel(self, "city-search")
+        local surface = self.centerSurface or self.face
+        local transition = { next = nextSample, context = nextData.context, surface = surface }
+        self.awakening = transition
+        local color = awakeningColors[nextData.context] or awakeningColors.world
+        if not override and self.instance.adaptiveTransition == "fade" then
+            FinishAwakening()
+            AnimateSearch(self, ReadingAlpha)
+            return true
+        end
+        transition.handle = effects.Play("databars.awakening", { owner = self, module = "databars",
+            preview = override ~= nil, previewTime = override and override.at, policy = override and override.policy,
+            without = override and override.without, intensity = override and override.intensity,
+            surface = function(phase, strength)
+                if self.awakening ~= transition then return end
+                self.awakeningPhase = phase.time
+                if phase.incoming and self.sample ~= transition.next then
+                    self.sample = transition.next
+                    self:Paint()
+                    self:Pointer(self.pointer)
+                end
+                ReadingAlpha(phase.reading)
+                if not surface.awakeningOwner or surface.awakeningOwner == self then
+                    surface.awakeningOwner = self
+                    surface:DrawAwakening(phase, color, strength)
+                end
+            end,
+            onDone = FinishAwakening,
+        })
+        if not transition.handle then FinishAwakening() end
+        return true
+    end
+    function cell:PauseAwakening(pause)
+        if (review or capture) and self.awakening then R.Experience.Effects.Pause(self.awakening.handle, pause) end
+    end
+    function cell:ReviewAwakening(from, to, override)
+        if not (review or capture) then return end
+        self:CancelAwakening()
+        self.sample = from
+        self:Paint()
+        return self:Wake(to, override or {})
     end
 
     local function CanInteract()
-        return not cell.inputSuspended and cell.pointer and alpha > 0 and cell.instance and cell.instance.provider ~= "separator" and cell.instance.provider ~= "spacer"
+        return (not cell.awakening or cell.sample == cell.awakening.next)
+            and not cell.inputSuspended and cell.pointer and alpha > 0 and cell.instance and cell.instance.provider ~= "separator" and cell.instance.provider ~= "spacer"
     end
     local function ActionEnabled(id)
         if id == "menu" then
@@ -433,7 +527,10 @@ local function Cell(ctx, root, review, contextChanged, capture)
         model.title, model.primary, model.summary = Plain(model.title), Plain(model.primary), Plain(model.summary)
         model.pattern = cell.instance.provider == "micro_menu" and "menu"
             or (expanded and "popover" or (model.primary or #(model.sections or {}) > 1) and "data" or "compact")
-        if cell.samplePreview and capture then model.summary = model.summary or "Review sample" end
+        if cell.samplePreview and capture then
+            model.sections = model.sections or {}
+            table.insert(model.sections, 1, { { label = "Review sample" } })
+        end
         local provider = cell.instance.provider
         if D.ReadingArtwork then model.icon = D.ReadingArtwork(cell.instance, cell.sample and cell.sample.data) or model.icon end
         model.icon = model.icon or fallbackIcons[provider]
@@ -578,7 +675,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         if Locked() or not CanInteract() or not ActionEnabled(id) then return end
         local action = D.ActionInfo(id)
         if action.secure then return end
-        if not review then
+        if not review and not cell.samplePreview then
             if not hasFeedback and R.Experience.Audio then R.Experience.Audio.Play("click") end
             action.run(cell, button)
         end
@@ -641,7 +738,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
     local armed, armedItem
     function UpdateSecure(interact)
         if review or Locked() then return end
-        local item = interact and D.SecureItem(cell) or nil
+        local item = interact and not cell.samplePreview and D.SecureItem(cell) or nil
         local left = item and D.ActionInfo(D.ResolveClick(cell.instance, "LeftButton", cell.sample))
         local right = item and D.ActionInfo(D.ResolveClick(cell.instance, "RightButton", cell.sample))
         left, right = left and left.secure, right and right.secure
@@ -672,12 +769,15 @@ local function Cell(ctx, root, review, contextChanged, capture)
         cell.over = nil
         if light then Hover("rest", true) end
         if statusLight then statusLight("dormant", true); faceState = nil end
+        cell:CancelAwakening()
+        if R.Experience and R.Experience.Motion then R.Experience.Motion.Cancel(cell, "city-search") end
         cell:CloseInteractions()
     end)
 
     function cell:Layout(instance, rect)
         local old = self.rect
         if self.instance ~= instance or old and (old.x ~= rect.x or old.y ~= rect.y or old.w ~= rect.w or old.h ~= rect.h) then
+            self:CancelAwakening()
             self:CloseInteractions()
         end
         self.instance, self.rect = instance, rect
@@ -700,6 +800,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
     end
     function cell:Review(stateWanted, action)
         if not (review or capture) then return end
+        if stateWanted == "bagProposal" and self.samplePreview then self.bagProposal = action; return true end
+        if stateWanted == "inlineSearch" then return self:OpenInlineSearch(true) end
         if stateWanted == "tooltip" then Hover("hover", true); return Tooltip() end
         if stateWanted == "menu" then Hover("hover", true); return Menu() end
         if stateWanted == "actionHover" then return popover and popover:IsShown() and popover:ReviewActionHover(action) end
@@ -749,7 +851,8 @@ function D.CreateView(parent, ctx, options)
     local Layout, layoutQueued, measurement, formatMeasurement
     local function Measure(cell)
         local node = cell.instance
-        if node.provider ~= "watched_reputation" or node.contentWidth == "off" or node.width then return end
+        if node.width or not (node.provider == "watched_reputation" and node.contentWidth ~= "off"
+            or node.provider == "xp" and node.contentWidth == "on") then return end
         local text = D.Present(node, cell.sample)
         text = Plain(text) or ""
         if cell.measuredText == text and cell.measuredStyle == cell.rect.style.font and cell.measuredSize == cell.rect.style.fontSize
@@ -801,6 +904,7 @@ function D.CreateView(parent, ctx, options)
         end
     end
     local function Stop(cell)
+        cell:CancelAwakening()
         if cell.stop then cell.stop(); cell.stop = nil end
         if cell.stopCoordinates then cell.stopCoordinates(); cell.stopCoordinates = nil end
         if cell.stopDungeon then cell.stopDungeon(); cell.stopDungeon = nil end
@@ -822,11 +926,10 @@ function D.CreateView(parent, ctx, options)
                 or node.dungeon and samples.dungeon)
         elseif not cell.stop then
             local function Changed(sample)
-                local before = cell.sample and cell.sample.data
+                if node.provider == "adaptive_centerpiece" and cell:Wake(sample) then return end
                 cell.sample = sample
                 Measure(cell)
                 cell:Paint()
-                cell:TransitionReading(before, sample and sample.data)
                 cell:Pointer(cell.pointer)
                 if cell.presence and cell.presence.mode == "relevant" then ContextCell(cell) end
             end
@@ -900,6 +1003,8 @@ function D.CreateView(parent, ctx, options)
                 cell.presence = D.InstrumentPresence(bar, instance)
                 cell.inputSuspended = inputSuspended
                 cell.frame:SetFrameLevel(root:GetFrameLevel() + (rect.kind == "centerpiece" and 3 or 2))
+                local housing = rect.housed and layout.shells[1] and layout.shells[1].kind == "connected" and surfaces[1].face or nil
+                if cell.centerSurface ~= housing then cell:CancelAwakening(); cell.centerSurface = housing end
                 cell:Layout(instance, rect)
                 cell:Pointer(shown and (presence or 1) > 0)
                 if shown then Start(cell) end
@@ -941,6 +1046,7 @@ function D.CreateView(parent, ctx, options)
         inputSuspended = suspended or nil
         SetRootPointer()
         for _, cell in pairs(active) do
+            if suspended then cell:CancelAwakening() end
             cell.inputSuspended = inputSuspended
             cell:Pointer(cell.pointer)
         end
@@ -949,6 +1055,11 @@ function D.CreateView(parent, ctx, options)
         bar = nextBar
         SetRootPointer()
         Layout()
+    end
+    function view:SetReviewBar(nextBar, nextSamples)
+        if not (options.review or options.capture) then return end
+        samples, sampleAll = nextSamples, nil
+        self:SetBar(nextBar)
     end
     function view:SetPlacement(nextBar, place, world)
         bar, placement, worldPlacement = nextBar, place, world

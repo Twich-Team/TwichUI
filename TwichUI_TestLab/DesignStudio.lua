@@ -5,6 +5,7 @@ local D, C = R.DesignTheme, R.DesignComponents
 local Spellcraft = TL.SpellcraftReview
 local Databars = TL.DatabarReview
 local Materials = TL.StatusBarGallery
+local Awakening = TL.AwakeningGallery
 local function NewStudio(NAME)
 local Studio = {}
 local review = {}
@@ -12,6 +13,7 @@ local pages = { "Foundations", "Containers", "Controls", "Data Display", "Gamepl
 if Spellcraft then table.insert(pages, 6, "Spellcraft") end
 if Databars and Databars.Available() then table.insert(pages, 6, "Instruments") end
 if Materials then table.insert(pages, 7, "Status Bar Materials") end
+if Awakening then table.insert(pages, 7, "Forged Awakening") end
 local builders, built, nav, resetPaths = {}, {}, {}, {}
 local ctx, root, scroll, content, compare, navScroll, navBody, feedback, exportPanel, exportText
 local footer, lower, title, subtitle
@@ -773,6 +775,14 @@ if Materials then
     end
 end
 
+if Awakening then
+    builders["Forged Awakening"] = function(p)
+        local height
+        review.awakening, height = Awakening.Build(ctx, p)
+        return height
+    end
+end
+
 builders["Living Forge"] = function(p) return TL.LivingForge.Build(ctx, p) end
 local function LivingPage(p,build)
     if not (R.Experience and R.AuraweaveAppearance and R.TimeflowView) then
@@ -975,6 +985,10 @@ function Studio.ReviewPose(pose)
     Studio.Page(pose.page)
     local grid = review.grid
     local details, animated
+    if pose.awakeningPose then
+        local fixture = review.awakening(pose.awakeningPose)
+        return root, built[pose.page], fixture, scroll
+    end
     if pose.materialPose then
         local fixture, bars = review.materials(pose.materialPose)
         return root, built[pose.page], fixture, scroll, bars
@@ -1254,7 +1268,8 @@ local focusedPoses = {
 local function CapturePlan(mode, selection)
     if mode == "databars" and Databars and Databars.Available() then
         if selection == "materials" and Materials then return Materials.poses, mode end
-        return (selection == "interactions" or selection == "providers" or selection == "instruments" or selection == "layouts"
+        if selection == "awakening" and Awakening then return Awakening.poses, mode end
+        return (selection == "interactions" or selection == "providers" or selection == "instruments" or selection == "instrumentstates" or selection == "layouts"
             or selection == "style" or selection == "parity" or selection == "edge" or selection == "adaptive") and {} or Databars.poses, mode
     end
     if mode == "spellcraft" and Spellcraft then
@@ -1267,7 +1282,7 @@ local function CapturePlan(mode, selection)
 end
 local function GameplayCount(mode, selection)
     if mode == "databars" then
-        if selection == "materials" then return 0 end
+        if selection == "materials" or selection == "awakening" then return 0 end
         return Databars.GameplayCount(selection)
     end
     local probe = TL.SpellcraftProbe
@@ -1692,6 +1707,20 @@ local function RunPoses(t, first, last)
             if pose.id:match("^editor%-progress%-") then selectedFields=progressField end
             if pose.spellcraft then component:CheckFixture(t, factPrefix) end
             if pose.databar then component:CheckFixture(t, factPrefix) end
+            if pose.awakeningPose then
+                t:Fact(factPrefix .. ".motion.preview", pose.awakeningPose.reduced and "reduced motion" or "held production recipe")
+                t:Fact(factPrefix .. ".motion.nominal.ms", pose.awakeningPose.ms)
+                local time, context, search, active = component.awakeningReview()
+                t:Fact(factPrefix .. ".motion.context", context)
+                if pose.awakeningPose.search then t:Check(search, "shared search field is visible") end
+                if pose.awakeningPose.reduced or pose.awakeningPose.interrupt then
+                    t:Check(not active and context == (pose.awakeningPose.interrupt and "raid" or (pose.awakeningPose.to or "dungeon")),
+                        "the latest reading settles without an active effect")
+                elseif not R.Experience.Reduced() and R.Experience.Get("decorative") then
+                    t:Check(active and math.abs(time * 1000 - pose.awakeningPose.ms) < 1,
+                        "the production recipe reached the requested held phase")
+                end
+            end
             SpecimenDetails(t,i,samples,viewport,selectedFields)
             return true, stableBefore
         end

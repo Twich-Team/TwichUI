@@ -36,7 +36,7 @@ D.RegisterSource("professions", {
 D.RegisterProvider("profession", {
     source = "professions", label = "Profession", category = "Resources",
     format = function(instance, data)
-        for _, profession in ipairs(data.learned) do
+        for _, profession in ipairs(data.learned or {}) do
             if profession.id == instance.professionID then
                 local value = instance.professionName ~= "off" and profession.name or nil
                 local skill
@@ -50,7 +50,7 @@ D.RegisterProvider("profession", {
         return instance.professionID and "Profession not learned" or "Choose profession", "empty"
     end,
     icon = function(instance, data)
-        for _, profession in ipairs(data.learned) do if profession.id == instance.professionID then return profession.icon end end
+        for _, profession in ipairs(data.learned or {}) do if profession.id == instance.professionID then return profession.icon end end
     end,
 })
 

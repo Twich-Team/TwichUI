@@ -401,6 +401,33 @@ local instrumentPoses = {
         quickAccess = true, customizedMenu = true, actionHover = "unlock" },
 }
 
+local statePoses = {}
+local function SamplePose(name, provider, sample, fields, interaction)
+    statePoses[#statePoses + 1] = { interaction = interaction or "tooltip", id = "instrument-8",
+        name = name, provider = provider, example = Ready(sample), fields = fields }
+    return statePoses[#statePoses]
+end
+for _, pair in ipairs({ { 71, "below" }, { 150, "near" }, { 165, "at" } }) do
+    local count, label = pair[1], pair[2]
+    SamplePose("currency-" .. label .. "-cap", "currency",
+        { name = "Tarnished Undermine Real", amount = count, cap = 165, capAmount = count, icon = 133799 },
+        { format = "compact" }).cue = count == 165 and "critical" or count >= 150 and "warning" or "none"
+end
+local faction = { name = "Durotar Supply and Logistics", rank = "Honored", amount = 900, total = 12000 }
+SamplePose("reputation-percent-only", "watched_reputation", faction,
+    { width = false, display = "text", reputationName = "off", reputationRank = "off" }).expectedText = "7%"
+SamplePose("reputation-progress-and-standing", "watched_reputation", faction,
+    { width = 238, reputationAmount = "on" })
+local learned = { learned = { { id = 197, name = "Tailoring", icon = 136249, skill = 251, maximum = 300 } } }
+SamplePose("profession-forged", "profession", learned, { professionID = 197 })
+SamplePose("profession-native", "profession", learned, { professionID = 197, professionIconMode = "native" })
+SamplePose("hearthstone-cooldown", "hearthstone", { name = "Hearthstone", destination = "Undercity", remaining = 127, icon = 134414 })
+SamplePose("hearthstone-ready", "hearthstone", { name = "Hearthstone", destination = "Undercity", remaining = 0, icon = 134414 })
+SamplePose("item-click-options", "item_quantity", { name = "Review consumable", amount = 5, icon = 134829 },
+    { leftClick = "item", rightClick = "use_item", itemID = 118 }, "menu")
+SamplePose("full-bag-candidate", "bags", { amount = 80, total = 80, free = 0 }, { freeSlot = "on" }, "menu").proposal = {
+    item = { count = 5, facts = { name = "Review grey junk" } }, estimated = 125,
+}
 local function KnownCurrency()
     local api = C_CurrencyInfo
     if not (api and api.GetCurrencyListSize and api.GetCurrencyListInfo) then return end
@@ -564,6 +591,7 @@ function Review.GameplayCount(selection)
     if selection == "edge" then return 4 end
     if selection == "providers" then return #providerPoses end
     if selection == "instruments" then return #instrumentPoses end
+    if selection == "instrumentstates" then return #statePoses end
     if selection == "layouts" then return #Review.LayoutFixtures() + (D.VisibleHUD() and 2 or 0) end
     if selection == "style" then return 2 end
     return #interactionPoses + (selection == "interactions" and 0 or #gameplayPoses)
@@ -775,6 +803,7 @@ local function GameplayPose(t, index, view, pose, parity)
                 local first = D.BrokerOptions()[1]
                 item.brokerName = first and first.value
             end
+            for key, value in pairs(pose.fields or {}) do item[key] = value or nil end
         elseif item.id == pose.id and pose.plainLocation then
             item.dungeon = nil
         end
@@ -798,8 +827,7 @@ local function GameplayPose(t, index, view, pose, parity)
     view.frame:SetPoint("TOP", UIParent, "TOP", 0, -top)
     view.frame:SetSize(D.HUDSize(bar, top, dock))
     view:SetDock(dock)
-    view:SetSamples(pose.example and { [pose.id] = pose.example } or nil)
-    view:SetBar(bar)
+    view:SetReviewBar(bar, pose.example and { [pose.id] = pose.example } or nil)
     view.frame:Show()
 
     local function Visible()
@@ -818,7 +846,10 @@ local function GameplayPose(t, index, view, pose, parity)
             and (not cell.sample or cell.sample.status == "loading") then
             return false, "waiting for live instrument reading"
         end
-        if not cell:ReviewDetails()[pose.interaction] then cell:Review(pose.interaction) end
+        if not cell:ReviewDetails()[pose.interaction] then
+            if pose.proposal then cell:Review("bagProposal", pose.proposal) end
+            cell:Review(pose.interaction)
+        end
         if cell:ReviewDetails()[pose.interaction] then
             if pose.actionHover and not hovered then hovered = cell:Review("actionHover", pose.actionHover) end
             if not pose.actionHover or hovered then return true end
@@ -839,6 +870,13 @@ local function GameplayPose(t, index, view, pose, parity)
             local cell = view:Find(pose.id)
             t:Fact(key .. ".interaction", pose.example and "staged popup with labeled sample" or "staged popup with live readings")
             t:Fact(key .. ".reading.status", cell.sample and cell.sample.status or "static or unconfigured")
+            if pose.cue then
+                local actual = D.Attention(cell.instance, cell.sample.data) or "none"
+                t:Check(actual == pose.cue, "expected cap state is active")
+                t:Fact(key .. ".cap.cue", actual)
+            end
+            if pose.expectedText then t:Check(cell.fullValue == pose.expectedText, "expected inline text is rendered") end
+            if pose.proposal then t:Check(cell.bagProposal == pose.proposal, "synthetic junk confirmation is displayed") end
             if pose.example and pose.example.data.pending ~= nil then
                 local pending = pose.example.data.pending
                 t:Check(cell.fullValue == (pending and "New mail" or "No new mail"), "mail state rendered from the fixture")
@@ -929,6 +967,8 @@ function Review.Gameplay(t, index, keep, selection)
         completed = Capture(providerPoses)
     elseif selection == "instruments" then
         completed = Capture(instrumentPoses)
+    elseif selection == "instrumentstates" then
+        completed = Capture(statePoses)
     elseif selection == "style" then
         completed = Capture({ interactionPoses[1], interactionPoses[7] })
     elseif selection == "layouts" then

@@ -824,6 +824,11 @@ local function Build(w)
     Toggle("Current / maximum", "reputationAmount", reputation, "off")
     Toggle("Percentage", "reputationPercent", reputation)
     Choice("Sizing", "contentWidth", { { "on", "Fit content" }, { "off", "Use layout width" } }, reputation, false, "on")
+    local experience = IsProvider("xp")
+    Toggle("Level", "xpLevel", experience)
+    Toggle("Current / maximum XP", "xpAmount", experience, "off")
+    Toggle("XP percentage", "xpPercent", experience)
+    Choice("XP sizing", "contentWidth", { { "on", "Fit content" }, { "off", "Use layout width" } }, experience, false, "off")
     local otherProgress = IsProvider("xp", "currency")
     local function CanShowProgress() return reputation() or otherProgress() end
     Choice("Progress", "progressBar", { { "inherit", "Match presentation" }, { "on", "Show progress bar" }, { "off", "Hide progress bar" } },
@@ -957,10 +962,11 @@ local function Build(w)
     local Adaptive = IsProvider("adaptive_centerpiece")
     local manual = { { "inherit", "Automatic" }, { "fallback", "Static fallback" } }
     local priority = { { "inherit", "Encounter, then instance" } }
-    local examples = { { "inherit", "Configured default" }, { "fallback", "Static fallback" } }
+    local examples = { { "inherit", "Live readings" }, { "fallback", "Sample · Static fallback" } }
     for _, mode in ipairs(D.Adaptive.contexts) do
         local entry = { mode[1], mode[2] }
-        manual[#manual + 1], priority[#priority + 1], examples[#examples + 1] = entry, entry, entry
+        manual[#manual + 1], priority[#priority + 1] = entry, entry
+        examples[#examples + 1] = { mode[1], "Sample · " .. mode[2] }
     end
     local previewField = stack:Field("Preview scenario", Here(Adaptive), function(holder)
         return C.Dropdown(ctx, holder, stack.width, Options(examples), "inherit", function(value)
@@ -974,7 +980,8 @@ local function Build(w)
     Choice("Static fallback", "adaptiveFallback", { {"inherit", "Zone"}, {"local_clock", "Local clock"},
         {"money", "Gold"}, {"text", "Custom text"} }, Adaptive, false, "inherit")
     Input("Fallback text", "text", function() return Adaptive() and Selected().adaptiveFallback == "text" end)
-    Choice("Transitions", "adaptiveTransition", { {"inherit", "Fade readings"}, {"instant", "Instant"} }, Adaptive, false, "inherit")
+    Choice("Transitions", "adaptiveTransition", { {"inherit", "Forged Awakening"}, {"fade", "Fade readings only"},
+        {"instant", "Instant"} }, Adaptive, false, "inherit")
     stack:Heading("Enabled contexts", Here(Adaptive))
     for _, mode in ipairs(D.Adaptive.contexts) do
         Choice(mode[2], mode[3], { {"inherit", "Enabled"}, {"off", "Disabled"} }, Adaptive, false, "inherit")

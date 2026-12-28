@@ -51,3 +51,32 @@ Size targets below are physical pixels at normal scale. The renderer chooses the
 7. Physically test the city search from a closed map. Search an existing vendor or a known item, use the keyboard to open the result on the map, and use Escape and an outside click on subsequent searches. Observe dungeon and raid transitions with Adventure tracking and battlegrounds with the actual scoreboard. Capture restricted or missing data where the client reports it.
 
 Offline and simulator review cover fixture logic and rendering. The owner starts the Forever screenshot sweep and performs physical input and protected-action checks.
+
+## Forged Awakening and status materials
+
+The native 21-pose baseline from development revision `102eb647be52` was reviewed at 3440 × 1440 and effective UI scale 0.64. Its report matched all screenshot epochs, recorded no blocked TwichUI actions, and had no BugGrabber reading. It exposed duplicated Clock and Profession values, oversized Gold and Reputation headlines, memory listings in KiB, and identical live Mail states in both sample poses. The new suite asserts the sample reaches the actual instrument before capture and records the mail state separately.
+
+The shared readout component uses compact information, structured readings, interactive popovers and a denser Quick Access treatment. Primary values use Quiet Forged control typography. Quick Access shows current toggle state as a separate value and can be navigated with Up/Down, Enter, Space and Escape. Observatory memory ranks raw sampled KiB, formats KiB/MiB/GiB, and places the diagnostic actions before the long list. Bag slot review is offered on a full bar with that option enabled, requires explicit confirmation and still leaves deletion to the game's own cursor workflow.
+
+The supplemental kit provides learned-profession artwork, Hearthstone readiness and cooldown artwork, separate mail shapes, utility states, and Adaptive search and metric glyphs. Profession and travel may use the native artwork. Currency artwork routes on the readable names known from the approved kit; a renamed or localized unknown currency keeps its native icon. Currency display uses actual caps from the source. The Settings card keeps the owner-supplied artwork and the existing cropped 1024 × 512 BLP conversion.
+
+The shared registry exposes Forged Satin, Gilded Enamel, Living Vitals, Quiet Ink, Living Ink, Enchanted Ink and Refined Satin. The Style Engine resolves their stable IDs and registers the fills with LibSharedMedia. The status bar retains native fill geometry. Dark track and optional finish are independent layers, and the finish attaches only to the occupied fill. Data Bars use the materials for condition, progression and memory comparisons. Existing Auraweave choices remain available and the material IDs can be selected through the shared texture registry. No broad default migration is included.
+
+Forged Awakening uses the Living Forge shared motion driver, effect budget, and cancellation lifecycle. The surface adapter follows the actual connected shoulder and center slices, keeps the authored rim silhouette, and applies additional light only where the existing masks allow it. The context readout changes at the authored 225 ms point and can commit immediately on interruption, reduced motion, a budget refusal, or Competitive policy. Normal data updates use the existing provider cadence. City search uses the same Map Toolbar field and results, with a compact entrance and exit fade. No decorative animation runs while the centerpiece rests.
+
+### Review commands
+
+| Command in Forever | Evidence |
+|---|---|
+| `/tuilab design capture databars instruments` | 21 refined tooltips and menus. Captures combine actual readable client state and explicitly labeled mail specimens. |
+| `/tuilab design capture databars instrumentstates` | Currency below, near and at cap, compact reputation, forged and native profession icons, Hearthstone states, tracked-item readout and full-bag confirmation. These use isolated specimens and cannot dispatch item or inventory actions. |
+| `/tuilab design capture databars materials` | Seven identical-specification rows and representative examples, with empty, 65%, full and reduced-motion poses. |
+| `/tuilab design capture databars awakening` | Held 0/120/330/560/850 ms frames, settled contexts, reduced motion, the borrowed City field and interruption recovery. |
+| `/tuilab design capture databars adaptive` | Observed live HUD when available, then the Designer's labeled scenarios. |
+| `/tuilab design capture databars edge` and `/tuilab design capture databars parity` | Artwork-alignment and owner HUD/Designer regression runs. Close Unlock Mode and apply the intended saved configuration first. |
+
+Open **Design Studio → Forged Awakening** or **Living Forge → Awakening** to choose source and destination, motion policy, held stage and visible effect layers, replay, pause and compare real playback. Open **Status Bar Materials** to adjust the tint, percentage, height, track and finish. Use the Living Ink preview for the directional finish and compare it with the reduced-motion variant. A held screenshot documents state and geometry. Judge timing and continuity with replay or a recording.
+
+Do a run at the actual 1920 × 1080 display mode and another on the ultrawide with representative UI scales. Click **Reload UI** after every run and wait for the Databars watcher to finish pairing and exporting the originals before starting the next. From WSL, `python3 tools/watch_spellcraft_review.py --mode databars` starts the watcher if needed. To export a ZIP for the Overseer, run `./tools/package_design_review.py --mode databars --format zip --originals`.
+
+Manual owner verification still covers physical dragging and snapping, draft undo/redo, reload persistence, secure left/right item activation, external broker buttons, bag pickup and return, and real instance or battleground transitions. City search must take focus on a physical click, transfer the chosen result to the map, and restore the resting readout after Escape or an outside click. For the two screen edges, compare visible artwork pixels rather than frame coordinates. The [native review guide](native-review.md) describes the pixel comparison and evidence export.
