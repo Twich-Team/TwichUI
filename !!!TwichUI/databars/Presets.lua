@@ -25,17 +25,17 @@ end
 local curated = {
     { id = "combat", name = "Combat Lens", layout = D.CombatLens },
     { id = "utility", name = "Compact Utility", bar = {
-        width = 570, height = 30, spacing = 6, arrangement = "floating", presentation = "instrument",
+        width = 570, height = 30, spacing = 6, arrangement = "floating", presentation = "instrument", placement = "anchored",
         instances = { { provider = "bags" }, { provider = "durability" }, { provider = "money", format = "compact" },
             { provider = "micro_menu", display = "icon" } },
     } },
     { id = "minimal", name = "Minimal Datatexts", bar = {
-        width = 560, height = 24, spacing = 10, arrangement = "floating", presentation = "bare",
+        width = 560, height = 24, spacing = 10, arrangement = "floating", presentation = "bare", placement = "anchored",
         instances = { { provider = "local_clock", display = "text" }, { provider = "fps", display = "text" },
             { provider = "world_latency", display = "text" }, { provider = "zone", display = "text" } },
     } },
     { id = "progression", name = "Progression Ribbons", bar = {
-        width = 540, height = 46, spacing = 10, arrangement = "floating", presentation = "ribbon",
+        width = 540, height = 46, spacing = 10, arrangement = "floating", presentation = "ribbon", placement = "anchored",
         instances = { { provider = "xp", group = "left" }, { provider = "watched_reputation", group = "right" } },
     } },
 }

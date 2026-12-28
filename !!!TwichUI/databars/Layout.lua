@@ -97,12 +97,42 @@ local function ConstrainedInsets(bar, length)
     return left * scale, right * scale
 end
 
-function L.PlacementAt(bar, plan, x, y, moving)
-    local axis = bar.orientation == "vertical" and y or x
+-- Resolve the drag in authored units, including the fractional distance
+-- represented by the offset. Snap tolerance is supplied by the editor in
+-- logical units so it remains constant on screen as the canvas zooms.
+function L.PlacementAt(bar, plan, x, y, moving, tolerance)
+    local vertical = bar.orientation == "vertical"
+    local axis = vertical and y or x
     local start, length = plan.contentStart or 0, plan.contentLength or 0
     if length <= 0 then return end
     if bar.placement == "anchored" then
-        return { anchor = math.floor(100 * math.max(0, math.min(1, (axis - start) / length)) + .5) }
+        local at = math.max(start, math.min(start + length, axis))
+        local distance, guide = tolerance or 0, nil
+        local snap = tolerance and tolerance > 0 and bar.snapGuides ~= "off"
+        local function Near(candidate, kind)
+            local delta = math.abs(at - candidate)
+            if snap and delta < distance and candidate >= start and candidate <= start + length then
+                distance, guide = delta, { at = candidate, kind = kind }
+            end
+        end
+        Near(start, "Edge"); Near(start + length, "Edge"); Near(start + length / 2, "Center")
+        local divisions = bar.snapGuides == "tenths" and 10 or bar.snapGuides == "quarters" and 4
+        if divisions then
+            for i = 1, divisions - 1 do Near(start + length * i / divisions, "Guide") end
+        end
+        local current = plan.nodes[moving]
+        local cluster = type(moving) == "string" and tonumber(moving:match("^cluster:(%d+)$"))
+            or current and current.instance.cluster
+        for _, entry in ipairs(plan.ordered or {}) do
+            if entry.instance.id ~= moving and (not cluster or entry.instance.cluster ~= cluster) then
+                Near(entry.start, "Instrument edge")
+                Near(entry.start + entry.length, "Instrument edge")
+            end
+        end
+        at = guide and guide.at or at
+        local fraction = math.floor(100 * (at - start) / length + .5)
+        return { anchor = fraction, offset = math.floor(at - start - length * fraction / 100 + .5),
+            at = at, guide = guide and guide.kind }
     end
     for _, entry in ipairs(plan.ordered or {}) do
         if entry.instance.id ~= moving and axis < entry.start + entry.length / 2 then
@@ -110,6 +140,45 @@ function L.PlacementAt(bar, plan, x, y, moving)
         end
     end
     return { at = start + length }
+end
+
+-- Adopt the coordinates from the current production plan. The caller works
+-- on a draft and can cancel or undo this conversion before writing a profile.
+function L.ConvertToFree(bar, plan, length)
+    if bar.placement == "anchored" or length <= 0 then return false end
+    local left, right = ConstrainedInsets(bar, length)
+    local extent = length - left - right
+    if extent <= 0 then return false end
+    local vertical = bar.orientation == "vertical"
+    local seen, shell = {}, plan.shells[1]
+    local function Position(at)
+        local pct = math.max(0, math.min(100, math.floor((at - left) * 100 / extent + .5)))
+        return pct, math.max(-512, math.min(512, math.floor(at - left - extent * pct / 100 + .5)))
+    end
+    for _, node in ipairs(bar.instances) do
+        local rect = plan.nodes[node.id]
+        if rect then
+            local at = vertical and rect.y + rect.h / 2 or rect.x + rect.w / 2
+            if node.group == "center" and rect.housed and shell and shell.kind == "connected" then
+                bar.centerAnchor, bar.centerOffset = Position(shell.x + shell.w / 2 + (shell.centerShift or 0))
+            elseif node.cluster and plan.clusters and plan.clusters[node.cluster] then
+                if not seen[node.cluster] then
+                    local place = plan.clusters[node.cluster]
+                    at = place.start + place.length / 2
+                    bar.clusters = bar.clusters or {}
+                    local cluster = bar.clusters[node.cluster] or { style = {} }
+                    bar.clusters[node.cluster], cluster.alignment = cluster, "center"
+                    cluster.anchor, cluster.offset = Position(at)
+                    seen[node.cluster] = true
+                end
+            else
+                node.anchor, node.offset = Position(at)
+                node.positionAlign = "center"
+            end
+        end
+    end
+    bar.placement = "anchored"
+    return true
 end
 
 local function Positioned(bar, items, width, height, defaults, ppu, railWidth, dock, viewportOffset, flipped, flush)
@@ -149,9 +218,10 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
         if not unit then
             local setting = type(id) == "number" and bar.clusters and bar.clusters[id]
             local defaultAnchor = node.group == "right" and 100 or node.group == "center" and 50 or 0
-            unit = { cells = {}, order = index, center = center, setting = setting,
+            unit = { cells = {}, order = index, center = center, setting = setting, id = id,
+                gap = setting and setting.spacing and math.max(setting.spacing, bar.dividers and 8 or 0) or gap,
                 point = center and (bar.centerAnchor or 50) or setting and setting.anchor or node.anchor or defaultAnchor,
-                offset = center and 0 or setting and setting.offset or node.offset or 0,
+                offset = center and (bar.centerOffset or 0) or setting and setting.offset or node.offset or 0,
                 align = center and "center" or setting and setting.alignment or node.positionAlign or "center" }
             units[#units + 1] = unit
             if id then clusters[id] = unit end
@@ -170,8 +240,8 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
     end
     for _, unit in ipairs(units) do
         local housing = unit.center and 2 * shoulder or 0
-        unit.minimum = Length(unit.cells, gap, "minimum") + housing
-        unit.width = Length(unit.cells, gap, "width") + housing
+        unit.minimum = Length(unit.cells, unit.gap, "minimum") + housing
+        unit.width = Length(unit.cells, unit.gap, "width") + housing
         if unit.flex and unit.setting and unit.setting.width then
             unit.width = math.max(unit.width, unit.setting.width)
         end
@@ -229,7 +299,7 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
         position = unit.start + unit.length + gap
     end
 
-    local nodes, shells, dividers, ordered = {}, {}, {}, {}
+    local nodes, shells, dividers, ordered, clusterBounds = {}, {}, {}, {}, {}
     local function Shell(start, span, depth, kind, style, centerWidth, centerShift)
         local x, y, w, h = Box(start, span, depth)
         if kind == "connected" and flush then
@@ -262,8 +332,13 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
             Shell(unit.start, unit.length, thickness, bar.presentation,
                 D.Config.Style(defaults, bar.style, unit.setting and unit.setting.style))
         end
+        if type(unit.id) == "number" then
+            local x, y, w, h = Box(unit.start, unit.length, housed and wingHeight or thickness)
+            clusterBounds[unit.id] = { x = x, y = y, w = w, h = h, start = unit.start, length = unit.length,
+                axis = unit.start + unit.length * (unit.align == "start" and 0 or unit.align == "finish" and 1 or .5) }
+        end
         local content = math.max(0, unit.length - padding * 2)
-        local consumed = Allocate(unit.cells, content, gap)
+        local consumed = Allocate(unit.cells, content, unit.gap)
         local expansion = unit.flex and math.max(0, content - consumed) / unit.flex or 0
         local extra = 0
         for i, entry in ipairs(unit.cells) do
@@ -285,12 +360,12 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
             nodes[node.id] = entry
             ordered[#ordered + 1] = entry
             if bar.dividers and i > 1 and node.provider ~= "separator" and unit.cells[i - 1].instance.provider ~= "separator" then
-                local x, y, w, h = Box(start - gap / 2 - 2, 4, depth)
+                local x, y, w, h = Box(start - unit.gap / 2 - 2, 4, depth)
                 dividers[#dividers + 1] = { x = x, y = y, w = w, h = h, vertical = vertical }
             end
         end
     end
-    return { nodes = nodes, shells = shells, dividers = dividers, ordered = ordered,
+    return { nodes = nodes, shells = shells, dividers = dividers, ordered = ordered, clusters = clusterBounds,
         contentStart = left, contentLength = available }
 end
 

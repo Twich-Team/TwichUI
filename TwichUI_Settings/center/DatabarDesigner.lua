@@ -52,8 +52,9 @@ end
 
 local function Build(w)
     local ctx, width = w.ctx, w.width
+    local stackedHeader = width < 1070
     local gap, left, right, top, height = V.GUTTER, width < 920 and 150 or 176,
-        width < 920 and 204 or 236, 46, 540
+        width < 920 and 204 or 236, stackedHeader and 84 or 46, 540
     local canvasX = left + gap
     w.hasWorkspace = true
     w:SetHeight(top + height)
@@ -79,6 +80,8 @@ local function Build(w)
         end
         return target.clusters and target.clusters[id]
     end
+    local function ClusterKey(id) return type(id) == "number" and ("cluster:" .. id) or nil end
+    local function ClusterID(key) return type(key) == "string" and tonumber(key:match("^cluster:(%d+)$")) or nil end
     local function ScopeName(value)
         local cluster = Cluster(bar, value)
         return type(value) == "number" and (cluster and cluster.name or ("Cluster %d"):format(value)) or groups[value]
@@ -92,15 +95,26 @@ local function Build(w)
     local function Snapshot()
         local ui = TwichUIDB and TwichUIDB.ui
         return { available = ui ~= nil, ui = ui, raw = draftLayout or ui and ui.databars,
-            saved = ui and ui.databars, profile = R.Profiles.Current(), bar = barID }
+            saved = ui and ui.databars, profile = R.Profiles.Current(), bar = barID,
+            instrument = selection, group = groupScope, inspector = inspector }
     end
     local function Same(a, b)
         return a.ui == b.ui and a.raw == b.raw and a.profile == b.profile
     end
+    local function BeginDraft()
+        if not CanWrite() or draftLayout then return end
+        draftStart = Snapshot()
+        draftLayout = D.GetLayout()
+        draftSeed = draftLayout
+        return draftLayout ~= nil
+    end
     local history = V.History({
         snapshot = Snapshot, same = Same, canWrite = CanWrite,
         restore = function(_, previous)
-            if WriteLayout(previous.raw) then barID = previous.bar; return true end
+            if WriteLayout(previous.raw) then
+                barID, selection, groupScope, inspector = previous.bar, previous.instrument, previous.group, previous.inspector
+                return true
+            end
             return false
         end,
     })
@@ -110,8 +124,9 @@ local function Build(w)
             if not draft then return end
             local changed, newBar, newSelection = change(draft, Find(draft.bars, barID))
             if changed and WriteLayout(draft) then
-                barID, selection = newBar or barID, newSelection
-                if newBar or newSelection then groupScope = nil end
+                barID, selection = newBar or barID, newSelection or selection
+                if newBar then selection = newSelection end
+                if newSelection then groupScope = nil end
             end
         end)
         refresh()
@@ -138,7 +153,7 @@ local function Build(w)
         Edit(function(draft)
             local id = D.Config.NextID(draft, "bar")
             draft.bars[#draft.bars + 1] = {
-                id = id, name = "New bar", width = 620, height = 28, spacing = 6, arrangement = "floating", placement = "flow",
+                id = id, name = "New bar", width = 620, height = 28, spacing = 6, arrangement = "floating", placement = "anchored",
                 presentation = "instrument", instances = {},
             }
             return true, id
@@ -147,6 +162,14 @@ local function Build(w)
     local function Place(id, side, before, destination)
         Edit(function(draft, target)
             if not target then return false end
+            local clusterID = ClusterID(id)
+            if clusterID and destination and destination.anchor then
+                local cluster = D.Config.DatabarCluster(target, clusterID)
+                if cluster.anchor == destination.anchor and (cluster.offset or 0) == (destination.offset or 0) then return false end
+                cluster.anchor, cluster.offset = destination.anchor, destination.offset
+                selection, groupScope, inspector = nil, clusterID, "layout"
+                return true
+            end
             local instance = Find(target.instances, id)
             if not instance and D.providers[id] then
                 instance = NewInstrument(id, D.Config.NextID(draft, "instrument"))
@@ -154,7 +177,16 @@ local function Build(w)
             if not instance then return false end
             local changed
             if Positioned(target) and (destination or not Find(target.instances, id) or target.placement == "flow") then
-                changed = D.Config.PositionInstrument(target, instance, destination or { before = before })
+                local point = destination or { before = before }
+                if not destination and target.placement == "anchored" and not Find(target.instances, id) then
+                    local plan = view:Geometry()
+                    local last = plan and plan.ordered and plan.ordered[#plan.ordered]
+                    if last then
+                        local axis = last.start + last.length + target.spacing + (instance.width or 104) / 2
+                        point = D.Layout.PlacementAt(target, plan, axis, axis, id) or point
+                    end
+                end
+                changed = D.Config.PositionInstrument(target, instance, point)
             else
                 changed = D.Config.PlaceInstrument(target, instance, side, before)
             end
@@ -169,8 +201,10 @@ local function Build(w)
             end
         end)
     end
-    local function Select(id)
-        selection, groupScope, inspector = id, nil, id and "content" or "layout"
+    local function Select(id, section)
+        local key = ClusterID(id) or (id and id:match("^group:(%a+)$"))
+        selection, groupScope = not key and id or nil, key
+        inspector = section or (selection and "content" or type(key) == "string" and "style" or "layout")
         refresh()
     end
     local function Name(instance)
@@ -213,7 +247,13 @@ local function Build(w)
             end
         end
         view.frame:SetSize(previewWidth, previewHeight)
-        view:SetDock(dock)
+        local authoredDock = bar and bar.dock
+        if not authoredDock and bar and TwichUIDB and TwichUIDB.ui and D.PlainTable(TwichUIDB.ui.databarPositions) then
+            local position = TwichUIDB.ui.databarPositions[bar.id]
+            if D.PlainTable(position) then authoredDock = position.dock end
+        end
+        local previewDock = dock or (authoredDock == "top" or authoredDock == "bottom") and authoredDock or nil
+        view:SetDock(previewDock, nil, bar and bar.safeArea == "full" and (bar.dockOffset or 0) == 0)
         view:SetBar(bar)
         view:SetSamples(readings)
         view.frame:SetShown(bar ~= nil)
@@ -227,15 +267,31 @@ local function Build(w)
         for _, instance in ipairs(bar.instances) do
             local rect = geometry.nodes[instance.id]
             if rect then
-                out[#out + 1] = { key = instance.id, title = Name(instance), x = rect.x, y = rect.y,
+                local position = bar.orientation == "vertical" and rect.y or rect.x
+                local span = bar.orientation == "vertical" and stage.contentHeight or stage.contentWidth
+                local description = ("%s  ·  %d%%  ·  %d px"):format(Name(instance),
+                    math.floor(100 * position / math.max(1, span) + .5), math.floor(rect.w + .5))
+                out[#out + 1] = { key = instance.id, title = description, x = rect.x, y = rect.y,
                     w = rect.w, h = rect.h, drag = CanWrite() and instance.id or nil,
+                    caption = scale < .72 and Positioned(bar) and bar.orientation ~= "vertical"
+                        and instance.provider ~= "spacer" and instance.provider ~= "separator" and Name(instance) or nil,
                     tab = instance.provider == "spacer" and (instance.flexible and "Flexible spacer" or "Spacer")
                         or instance.provider == "separator" and "Separator" or nil,
                     resize = CanWrite() and { value = instance.width or math.floor(rect.w + .5), min = 1, max = 4096,
                         label = "%d px" } or nil }
             end
         end
-        if not Positioned(bar) and bar.orientation ~= "vertical" then
+        if Positioned(bar) then
+            for id = 1, 8 do
+                local rect = geometry.clusters[id]
+                if rect then
+                    local key = ClusterKey(id)
+                    out[#out + 1] = { key = key, title = ScopeName(id), tab = ScopeName(id),
+                        x = rect.x, y = rect.y, w = rect.w, h = rect.h, outline = rect,
+                        drag = CanWrite() and bar.placement == "anchored" and key or nil }
+                end
+            end
+        elseif bar.orientation ~= "vertical" then
             -- These targets stay in the viewport when the rail pans or zooms.
             local padding, gap = 12, 8
             local wide = (stage.width - padding * 2 - gap * 2) / 3
@@ -256,15 +312,18 @@ local function Build(w)
         end
         local height, width = stage.contentHeight, stage.contentWidth
         local vertical = bar.orientation == "vertical"
-        if x < 0 or x > width or y < -26 / stage.scale or y > height + 26 / stage.scale then return end
+        local below = Positioned(bar) and not vertical and stage.scale < .72 and 102 or 26
+        if x < 0 or x > width or y < -26 / stage.scale or y > height + below / stage.scale then return end
         if Positioned(bar) then
-            local point = D.Layout.PlacementAt(bar, view:Geometry(), x, y, id)
+            local tolerance = IsAltKeyDown and IsAltKeyDown() and 0 or 8 / stage.scale
+            local point = D.Layout.PlacementAt(bar, view:Geometry(), x, y, id, tolerance)
             if not point then return end
             local axis = point.at or (vertical and y or x)
             point.line, point.x, point.y, point.h = vertical and "h" or "v",
                 vertical and 0 or math.max(0, math.min(width, axis)),
                 vertical and math.max(0, math.min(height, axis)) or 0, height
-            point.text = point.anchor and ("%d%% along the bar"):format(point.anchor) or "Insert instrument"
+            point.text = point.anchor and ("%d%% along the bar%s"):format(point.anchor,
+                point.guide and ("  ·  " .. point.guide) or "") or "Insert instrument"
             return point
         end
         local insertion, sameInstrument = D.Layout.Insertion(bar, view:Geometry().nodes, x, y, id)
@@ -285,8 +344,33 @@ local function Build(w)
         if CanWrite() and bar and x and inside then return DestinationAt(id, x, y) end
     end
     local function ShowDrop(destination, id)
+        if Positioned(bar) then
+            if resultPanel then resultPanel:Hide() end
+            if destination then
+                local candidate = R.Persist.DeepCopy(bar)
+                local clusterID = ClusterID(id)
+                local item = not clusterID and (Find(candidate.instances, id) or NewInstrument(id, "drop-preview"))
+                if clusterID and destination.anchor then
+                    local cluster = D.Config.DatabarCluster(candidate, clusterID)
+                    cluster.anchor, cluster.offset = destination.anchor, destination.offset
+                elseif item then D.Config.PositionInstrument(candidate, item, destination) end
+                local width, height = view.frame:GetWidth(), view.frame:GetHeight()
+                local plan = D.Layout.Plan(candidate, width, height, C.InstrumentStyle,
+                    R.DesignTheme.PixelsPerUnit(view.frame), nil, dock or candidate.dock)
+                local box = clusterID and plan.clusters[clusterID] or item and plan.nodes[item.id]
+                if box then
+                    destination.zone = { box.x, box.y, box.w, box.h }
+                    local at = box.axis or (candidate.orientation == "vertical" and box.y + box.h / 2 or box.x + box.w / 2)
+                    local span = candidate.orientation == "vertical" and box.h or box.w
+                    if destination.anchor and math.abs(at - destination.at) > math.max(span / 2 + 2, 8 / stage.scale) then
+                        destination.text = destination.text .. "  ·  shifted to fit"
+                    end
+                else destination.text = destination.text .. "  ·  needs more space" end
+            end
+            stage:ShowDestination(destination, id)
+            return
+        end
         stage:ShowDestination(destination, id)
-        if Positioned(bar) then return end
         if destination and lastDrop and lastDrop.bar == bar and lastDrop.id == id and lastDrop.side == destination.side
             and lastDrop.before == destination.before and lastDrop.dock == dock then return end
         lastDrop = nil
@@ -347,8 +431,14 @@ local function Build(w)
     end
 
     stage = V.Stage(w, w, canvasX, top, width - canvasX - right - gap, height, {
-        measure = Preview, nodes = Nodes, margins = { 16, 80 }, maxFit = 1.5,
-        select = function(node) Select(node and not node.slot and node.key or nil) end,
+        measure = Preview, nodes = Nodes, margins = { 30, 110 }, maxFit = 1.8,
+        ruler = function()
+            if Positioned(bar) then
+                local plan = view:Geometry()
+                if plan then return bar.orientation == "vertical", plan.contentStart, plan.contentLength, bar.snapGuides end
+            end
+        end,
+        select = function(node) Select(node and node.key or nil) end,
         resize = function(node, value, commit)
             if not commit and CanWrite() and bar then
                 if not resizeBase then resizeBase = Snapshot() end
@@ -367,7 +457,7 @@ local function Build(w)
             else refresh() end
         end,
         menu = function(node)
-            if not node or node.slot or not CanWrite() then return {} end
+            if not node or node.slot or ClusterID(node.key) or not CanWrite() then return {} end
             local id = node.key
             local otherBars = {}
             for _, target in ipairs(layout.bars) do
@@ -416,6 +506,8 @@ local function Build(w)
         describe = function(id)
             local instance = bar and Find(bar.instances, id)
             local provider = instance and instance.provider or id
+            local cluster = ClusterID(id)
+            if cluster then return ScopeName(cluster), R.Icons.Path("settingsLayout", 24) end
             return D.providers[provider] and D.providers[provider].label or id, Icon(provider)
         end,
         stamp = Snapshot, same = function(a, b) return Same(a, b) and a.bar == b.bar end,
@@ -455,7 +547,7 @@ local function Build(w)
     end, nil, function(value)
         if value ~= "instrument" then
             selection, groupScope = nil, (groups[value] or type(value) == "number") and value or nil
-            inspector = type(groupScope) == "number" and "layout" or groupScope and "style" or "layout"
+            inspector = "layout"
             refresh()
         end
     end, { current = function() return Selected() and "instrument" or groupScope or "bar" end })
@@ -468,7 +560,7 @@ local function Build(w)
         return function() return inspector == section and (not shown or shown()) end
     end
     local tabs = C.Segmented(ctx, panel, right - 24,
-        Options({ {"content", "Content"}, {"type", "Type"}, {"style", "Style"}, {"layout", "Layout"} }),
+        Options({ {"content", "Content"}, {"style", "Appearance"}, {"layout", "Position"} }),
         inspector, function(value) inspector = value; stack:Top(); refresh() end)
     U.Place(tabs, panel, 12, 78, right - 24)
     local function PlaceInspectorControls()
@@ -506,7 +598,7 @@ local function Build(w)
         Field(label, key, function(holder, write)
             local limits = { spacing = {0, styled and 32 or 128}, padding = {0, 32}, height = {12, 128},
                 width = {1, 4096}, leftInset = {0, 512}, rightInset = {0, 512},
-                anchor = {0, 100}, centerAnchor = {0, 100}, offset = {-512, 512},
+                anchor = {0, 100}, centerAnchor = {0, 100}, offset = {-512, 512}, centerOffset = {-512, 512}, dockOffset = {0, 512},
                 fontSize = {8, 28}, iconSize = {8, 48}, opacity = {0, 100} }
             local range = limits[key] or {1, 2147483647}
             local lower, upper = range[1], range[2]
@@ -553,17 +645,28 @@ local function Build(w)
     local function EdgeInsets() return AdvancedBar() and bar.safeArea ~= "full" end
     local align = { {"start", "Start"}, {"center", "Center"}, {"finish", "End"} }
     Input("Bar name", "name", OnBar)
-    Choice("Positioning", "placement", { {"classic","Classic groups"}, {"flow","Sequential"}, {"anchored","Free positioning"} }, OnBar, false, "classic")
-    Choice("Safe area", "safeArea", { {"automatic","Automatic avoidance"}, {"manual","Manual insets"}, {"full","Use full rail"} }, AdvancedBar, false, "automatic")
+    Choice("Docking", "dock", { {"inherit","Use Unlock placement"}, {"top","Top edge"}, {"bottom","Bottom edge"},
+        {"floating","Floating"} }, function() return OnBar() and bar.orientation ~= "vertical" end, false, "inherit")
+    Input("Dock offset", "dockOffset", function()
+        return OnBar() and bar.orientation ~= "vertical" and (bar.dock == "top" or bar.dock == "bottom")
+    end, true)
+    Choice("Safe area", "safeArea", { {"inherit","Use layout default"}, {"automatic","Automatic avoidance"},
+        {"manual","Manual insets"}, {"full","Use full rail"} }, OnBar, false, "inherit")
+    Choice("Snap guides", "snapGuides", { {"nearby","Edges, center and instruments"}, {"quarters","Every 25%"},
+        {"tenths","Every 10%"}, {"off","Off"} }, function() return OnBar() and bar.placement == "anchored" end, false, "nearby")
+    stack:Text("Hold Alt while dragging to place between guides.", "supporting",
+        Here(function() return OnBar() and bar.placement == "anchored" and bar.snapGuides ~= "off" end))
     Input("Left edge inset", "leftInset", EdgeInsets, true)
     Input("Right edge inset", "rightInset", EdgeInsets, true)
     Input("Centerpiece anchor (%)", "centerAnchor", function() return AdvancedBar() and Centerpiece() end, true)
+    Input("Centerpiece offset", "centerOffset", function() return AdvancedBar() and Centerpiece() end, true)
     Input("Cluster name", "name", ClusterScope)
     Input("Cluster anchor (%)", "anchor", AnchoredCluster, true)
     Input("Cluster offset", "offset", AnchoredCluster, true)
     Input("Cluster width", "width", ClusterScope, true)
+    Input("Cluster spacing", "spacing", ClusterScope, true)
     Choice("Cluster alignment", "alignment", align, AnchoredCluster, false, "center")
-    stack:Text("Edit the cluster in the scope menu. Clustered instruments move together.", "supporting", Here(InCluster))
+    stack:Text("Select the cluster label to edit its position. Clustered instruments move together.", "supporting", Here(InCluster))
     stack:Text("Edit the centerpiece anchor under Bar defaults.", "supporting", Here(function() return InPositionedCenter() == true end))
     Choice("Anchor alignment", "positionAlign", align, AnchoredInstrument, false, "center")
     Input("Anchor along bar (%)", "anchor", AnchoredInstrument, true)
@@ -612,10 +715,20 @@ local function Build(w)
         if part then groupField.control:SetValue(part.group) end
         groupField.control:SetEnabled(CanWrite())
     end
+    buildingSection = "style"
     Choice("Presentation", "presentation", { {"inherit","Use bar arrangement"}, {"bare","Bare datatext"}, {"instrument","Instrument"},
         {"centerpiece","Centerpiece"}, {"ribbon","Progress ribbon"} }, OnInstrument, false, "inherit")
+    buildingSection = "layout"
     Input("Width", "width", OnInstrument, true)
     buildingSection = "content"
+    stack:Text("Select a readout on the canvas to change its content and actions.", "supporting", Here(OnBar))
+    local members = stack:Text("", "supporting", Here(ClusterScope))
+    paints[#paints + 1] = function()
+        if not ClusterScope() then return end
+        local names = {}
+        for _, node in ipairs(bar.instances) do if node.cluster == groupScope then names[#names + 1] = Name(node) end end
+        members:SetText(#names > 0 and table.concat(names, "  ·  ") or "Assign instruments to this cluster from their Position tab.")
+    end
     Choice("Readout", "display", { {"both","Icon and text"}, {"icon","Icon"}, {"text","Text"} }, OnInstrument, false, "both")
     Input("Custom text", "text", function() local node = Selected(); return node ~= nil and node.provider == "custom_text" end)
     local function IsProvider(first, second)
@@ -765,11 +878,23 @@ local function Build(w)
     Color("Icon color", "iconColor", "accentText")
     Color("Progress color", "fillColor", "frameAccent", ProgressStyle)
     Color("Separator tint", "trimColor", "frameAccent", function() return OnInstrument() and Selected().provider == "separator" end)
-    buildingSection = "type"
+    buildingSection = "style"
     Media("Font family and weight", "font", "font", {})
     Input("Font size", "fontSize", nil, true, true)
     Color("Text color", "textColor", "bodyText")
     buildingSection = "content"
+    Choice("Tooltip detail", "tooltip", { {"inherit","Use provider default"}, {"normal","Details"}, {"compact","Compact"}, {"off","Off"} },
+        OnInstrument, false, "inherit")
+    local function ClickOptions()
+        local list = Options({ {"inherit","Use provider default"}, {"none","No action"}, {"menu","Open instrument menu"} })
+        for _, id in ipairs(Selected() and D.Actions(Selected()) or {}) do
+            list[#list + 1] = { value = id, label = D.ActionInfo(id).label }
+        end
+        return list
+    end
+    local function HasActions() return OnInstrument() and #(D.Actions(Selected()) or {}) > 0 end
+    Choice("Left click", "leftClick", ClickOptions, HasActions, false, "inherit")
+    Choice("Right click", "rightClick", ClickOptions, HasActions, false, "inherit")
     local behavior = stack:Frame(32, Here(OnInstrument))
     local behaviorLink = C.Button(ctx, behavior, "Interaction behavior", stack.width, "secondary", function()
         S.DatabarSelection = { bar = barID, instrument = selection }
@@ -782,6 +907,21 @@ local function Build(w)
         end
         owner.databarConfirm:Open()
     end
+    buildingSection = "style"
+    local inherit = stack:Frame(32, Here(function() return OnInstrument() or groupScope ~= nil end))
+    local resetAppearance = C.Button(ctx, inherit, "Reset to inherited", stack.width, "secondary", function()
+        Edit(function(_, target)
+            if not target then return false end
+            local cluster = Cluster(target, groupScope)
+            local item = selection and Find(target.instances, selection) or cluster
+            if item then item.style = {}
+            elseif groupScope and target.groups[groupScope] then target.groups[groupScope] = {}
+            else return false end
+            return true, nil, selection
+        end)
+    end)
+    resetAppearance:SetPoint("TOPLEFT")
+    paints[#paints + 1] = function() resetAppearance:SetEnabled(CanWrite()) end
     buildingSection = "layout"
     local function LayoutAction(label, action)
         local holder = stack:Frame(32, Here(OnBar))
@@ -842,39 +982,51 @@ local function Build(w)
         previewSize = value ~= "current" and value or nil
         refresh(); stage:Fit()
     end)
-    U.Place(previewPicker, w, 428, 0, 154)
-    draftButton = U.Button(w, "Edit draft", 592, 0, 110, function()
-        if CanWrite() then
-            draftStart = Snapshot()
-            draftLayout = D.GetLayout()
-            draftSeed = draftLayout
-            refresh()
-        end
+    local mode = C.Dropdown(ctx, w, 154,
+        Options({ {"anchored", "Free positioning"}, {"flow", "Sequential"}, {"classic", "Classic groups"} }),
+        nil, function(value)
+            if not (CanWrite() and bar and value ~= (bar.placement or "classic")) then return end
+            Select(nil)
+            if value ~= "anchored" then Write("placement", value); return end
+            local plan = view:Geometry()
+            local length = bar.orientation == "vertical" and view.frame:GetHeight() or view.frame:GetWidth()
+            if plan and (draftLayout or BeginDraft()) then
+                Edit(function(_, target) return D.Layout.ConvertToFree(target, plan, length) end)
+            end
+        end)
+    U.Place(mode, w, 428, 0, 154)
+    local draftX, draftY = stackedHeader and 0 or 592, stackedHeader and 38 or 0
+    draftButton = U.Button(w, "Edit draft", draftX, draftY, 110, function()
+        if BeginDraft() then refresh() end
     end, "secondary", 32)
-    applyDraft = U.Button(w, "Apply draft", 592, 0, 110, function()
+    applyDraft = U.Button(w, "Apply draft", draftX, draftY, 110, function()
         if not (CanWrite() and draftLayout and draftStart) then return end
         local now = Snapshot()
         if now.saved ~= draftStart.saved or now.ui ~= draftStart.ui or now.profile ~= draftStart.profile then
             R.Print("The live Databars changed. Cancel this draft and start from the current layout.")
             return
         end
-        local proposed = draftLayout
+        local proposed, initial, seed = draftLayout, draftStart, draftSeed
         draftLayout, draftStart, draftSeed = nil, nil, nil
-        Edit(function(saved)
+        if not Edit(function(saved)
             saved.bars, saved.nextSerial = proposed.bars, proposed.nextSerial
             return true, barID, selection
-        end)
+        end) then
+            draftLayout, draftStart, draftSeed = proposed, initial, seed
+            refresh()
+        end
     end, "primary", 32)
-    cancelDraft = U.Button(w, "Cancel draft", 712, 0, 110, function()
+    cancelDraft = U.Button(w, "Cancel draft", draftX + 120, draftY, 110, function()
         local initial = draftStart
         draftLayout, draftStart, draftSeed = nil, nil, nil
-        barID, selection, groupScope = initial and initial.bar, nil, nil
+        if initial then
+            barID, selection, groupScope, inspector = initial.bar, initial.instrument, initial.group, initial.inspector
+        end
         refresh()
     end, "secondary", 32)
+    local liveLabel = U.Text(w, "", "supporting", draftX + 242, draftY + 7, 94)
     local unlock = U.Button(w, "Unlock Mode", width - 132, 0, 132, function() R.Unlock.Open() end, "secondary", 32)
     C.Tooltip(ctx, unlock, { title = "Unlock Mode", text = "Place your bars on the game screen." })
-    local dockPicker = C.Dropdown(ctx, w, 154, Options({ {"top","Top docked"}, {"bottom","Bottom docked"}, {"floating","Floating"} }),
-        "floating", function(value) dock = value ~= "floating" and value or nil; refresh() end)
     local toolsX, toolsY, toolsWidth = stage:Chrome(2)
     context = V.ContextBar(w, w, toolsX, toolsY, toolsWidth, 118)
     context:Scope(function()
@@ -887,7 +1039,7 @@ local function Build(w)
     local focus = V.ToolButton(ctx, w, "zoomIn", FocusInstrument,
         { text = "Focus", label = "Focus instrument", body = "Bring the selected instrument closer. Choose Fit to see the whole bar." })
     context:Add(focus, { group = "scope", shown = function() return not peek end,
-        enabled = function() return selection ~= nil and stage.byKey[selection] ~= nil end })
+        enabled = function() return stage:Selected() ~= nil and stage.byKey[stage:Selected()] ~= nil end })
     for _, tool in ipairs({ { id = "earlier", direction = -1 }, { id = "later", direction = 1 }, { id = "remove" } }) do
         local id, direction = tool.id, tool.direction
         local button = V.ToolButton(ctx, w, id, function()
@@ -896,7 +1048,7 @@ local function Build(w)
         context:Add(button, { group = "instrument", shown = function() return not peek end,
             enabled = function() return CanWrite() and OnInstrument() end })
     end
-    context:Add(dockPicker, { group = "preview", side = "end", width = 154 })
+    context:Add(previewPicker, { group = "preview", side = "end", width = 154 })
     context.frame:SetFrameLevel(stage.frame:GetFrameLevel() + 80)
     local function Arrange()
         local full = peek or expanded
@@ -927,6 +1079,9 @@ local function Build(w)
         add:SetEnabled(CanWrite() and layout ~= nil)
         delete:SetEnabled(CanWrite() and barID ~= nil)
         local drafting = draftLayout ~= nil and not reviewLayout
+        liveLabel:SetText(drafting and "Draft editing" or "Live editing")
+        mode:SetValue(bar and (bar.placement or "classic"))
+        mode:SetEnabled(CanWrite() and bar ~= nil)
         draftButton:SetShown(not drafting)
         draftButton:SetEnabled(CanWrite() and layout ~= nil)
         applyDraft:SetShown(drafting)
@@ -941,7 +1096,7 @@ local function Build(w)
         scope:SetEnabled(bar ~= nil)
         for _, paint in ipairs(paints) do paint() end
         stack:Layout()
-        stage:Select(selection)
+        stage:Select(selection or ClusterKey(groupScope) or (groupScope and "group:" .. groupScope))
         stage:Refresh()
         library:Paint(function(provider)
             local present = false
@@ -966,7 +1121,6 @@ local function Build(w)
             barID, selection, dock, groupScope = previous.bar, previous.instrument, previous.dock, previous.group
             inspector, previewSize = previous.inspector, previous.previewSize
             previewPicker:SetValue(previewSize or "current")
-            dockPicker:SetValue(dock or "floating")
             if previous.expanded ~= (expanded == true) then toolbar:SetMaximized(previous.expanded) end
             if previous.peek ~= (peek == true) then toolbar:SetPreview(previous.peek) end
         end
@@ -980,7 +1134,6 @@ local function Build(w)
         reviewLayout = D.CombatLens()
         stack:Top()
         barID, dock = reviewLayout.bars[1].id, nil
-        dockPicker:SetValue("floating")
         Select(nil)
         stage:Fit()
     end
@@ -998,6 +1151,11 @@ local function Build(w)
         refresh()
         stage:Fit()
         return view:Geometry().nodes[selection] ~= nil
+    end
+    w.review.positionedCluster = function()
+        if not w.review.positionedLayout() then return false end
+        Select(ClusterKey(1))
+        return groupScope == 1 and stage:Selected() == ClusterKey(1)
     end
     w.review.multiInstrumentCenter = function()
         ReviewBar()

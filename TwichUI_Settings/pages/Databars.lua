@@ -22,13 +22,13 @@ local function SelectedBar()
 end
 
 K.Page({
-    key = "databars", name = "Databars", icon = "diagOperations", group = "interface", order = 10,
+    key = "databars", name = "Data Bars", icon = "diagOperations", group = "interface", order = 10,
     tab = "Behavior",
-    description = "Choose when Databars appear and how their instruments respond.",
+    description = "Choose when Data Bars appear and how their instruments respond.",
     keywords = "databars forged instruments combat lens rail centerpiece dock floating orientation terminal caps",
     build = function()
         K.Header("Display")
-        K.Toggle("databars", "Show Databars", "Show your information bars on the screen.")
+        K.Toggle("databars", "Show Data Bars", "Show your information bars on the screen.")
         local barRow = K.Choice("databarOrientationBar", "Instrument bar", "Choose a bar with a centerpiece.", K.STRING, nil,
             function()
                 local bar = SelectedBar()

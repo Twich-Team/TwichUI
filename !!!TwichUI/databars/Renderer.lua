@@ -599,7 +599,7 @@ function D.CreateView(parent, ctx, options)
     root:Hide()
     local view = { frame = root, cells = {} }
     local surfaces, dividers, active = {}, {}, {}
-    local bar, dock, samples, presence, shown, inputSuspended, viewportOffset
+    local bar, dock, samples, presence, shown, inputSuspended, viewportOffset, edgeContact
     local live = {}
     local function ContextCell(cell, still)
         live.over = HoverPresence(cell.presence) and (cell.over or cell.interactionPinned) or nil
@@ -681,10 +681,15 @@ function D.CreateView(parent, ctx, options)
                 frame.face = C.InstrumentSurface(ctx, frame)
                 surfaces[index] = frame
             end
+            local edge = edgeContact and index == 1 and bar.arrangement == "continuous" and not rect.vertical and dock
+            if edge then
+                rect.h = Theme.SnapLength(rect.h, Theme.PixelsPerUnit(root))
+                rect.y = edge == "top" and 0 or root:GetHeight() - rect.h
+            end
             Place(frame, root, rect)
             if options.hud then frame:SetFrameStrata("BACKGROUND") end
             frame:SetFrameLevel(root:GetFrameLevel())
-            frame.face:Set(rect.kind, rect.style, rect.centerWidth, rect.flipped, rect.flat, rect.terminals, rect.centerShift)
+            frame.face:Set(rect.kind, rect.style, rect.centerWidth, rect.flipped, rect.flat, rect.terminals, rect.centerShift, edge)
             frame:Show()
         end
         for index = #layout.shells + 1, #surfaces do surfaces[index]:Hide() end
@@ -761,9 +766,9 @@ function D.CreateView(parent, ctx, options)
         SetRootPointer()
         Layout()
     end
-    function view:SetDock(nextDock, offset)
-        if dock == nextDock and viewportOffset == offset then return end
-        dock, viewportOffset = nextDock, offset
+    function view:SetDock(nextDock, offset, flushEdge)
+        if dock == nextDock and viewportOffset == offset and edgeContact == flushEdge then return end
+        dock, viewportOffset, edgeContact = nextDock, offset, flushEdge
         Layout()
     end
     function view:SetSamples(nextSamples)

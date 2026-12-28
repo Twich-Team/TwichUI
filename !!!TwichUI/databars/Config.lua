@@ -1,4 +1,4 @@
--- Plain layout data for the designer and the runtime. Positions belong to Unlock Mode.
+-- Plain layout data for the designer and the runtime. Unlock Mode owns free screen coordinates.
 -- Normalize returns a detached copy and never writes a profile.
 local D = TwichUI.Databars
 local C = { VERSION = 2 }
@@ -15,6 +15,8 @@ local formats = { compact = true, free = true, weighted = true, ["24h"] = true, 
 local arrangements = { continuous = true, groups = true, floating = true }
 local placements = { classic = true, flow = true, anchored = true }
 local safeAreas = { automatic = true, manual = true, full = true }
+local docking = { top = true, bottom = true, floating = true }
+local snapGuides = { off = true, nearby = true, quarters = true, tenths = true }
 local positionAlignments = { start = true, center = true, finish = true }
 local alignments = { LEFT = true, CENTER = true, RIGHT = true }
 local materials = { off = true, charcoal_panel = true, charcoal_leather = true, worked_iron = true, warm_charcoal_bronze = true, forged = true }
@@ -217,8 +219,12 @@ function C.Normalize(raw)
                 arrangement = Choice(row.arrangement, arrangements, "continuous"),
                 placement = Choice(row.placement, placements),
                 safeArea = Choice(row.safeArea, safeAreas),
+                dock = Choice(row.dock, docking),
+                dockOffset = D.Whole(row.dockOffset, 0, 512),
+                snapGuides = Choice(row.snapGuides, snapGuides),
                 leftInset = D.Whole(row.leftInset, 0, 512),
                 centerAnchor = D.Whole(row.centerAnchor, 0, 100),
+                centerOffset = D.Whole(row.centerOffset, -512, 512),
                 height = D.Whole(row.height, 12, 128) or 26,
                 spacing = D.Whole(row.spacing, 0, 128) or 0,
                 width = D.Whole(row.width, 40, 4096),
@@ -238,6 +244,7 @@ function C.Normalize(raw)
                         anchor = D.Whole(rawCluster.anchor, 0, 100),
                         offset = D.Whole(rawCluster.offset, -512, 512),
                         width = D.Whole(rawCluster.width, 1, 4096),
+                        spacing = D.Whole(rawCluster.spacing, 0, 128),
                         alignment = Choice(rawCluster.alignment, positionAlignments),
                         style = NormalizeStyle(rawCluster.style),
                     }
@@ -271,13 +278,17 @@ end
 
 function D.GetLayout()
     local ui = TwichUIDB and TwichUIDB.ui
-    return ui and (ui.databars == nil and D.CombatLens() or C.Normalize(ui.databars))
+    if not ui then return end
+    if ui.databars == nil then return D.CombatLens() end
+    return C.Normalize(ui.databars)
 end
 
 -- Designer writes replace one normalized layout. Unlock positions and ownership are stored separately.
 function D.SetLayout(raw, resetPositionFor)
     local ui = TwichUIDB and TwichUIDB.ui
-    if not ui or (InCombatLockdown and InCombatLockdown()) then return false end
+    local persist = TwichUI.Persist
+    if not ui or (persist and persist.IsHeld and persist.IsHeld("TwichUIDB"))
+        or (InCombatLockdown and InCombatLockdown()) then return false end
     if raw ~= nil and not D.PlainTable(raw) then return false end
     if ui.databars ~= nil and not C.Normalize(ui.databars) then return false end
     local layout = raw ~= nil and C.Normalize(raw)
@@ -327,6 +338,12 @@ function C.PlaceInstrument(bar, instance, side, before)
     return true
 end
 
+function C.DatabarCluster(bar, id)
+    bar.clusters = bar.clusters or {}
+    bar.clusters[id] = bar.clusters[id] or { style = {} }
+    return bar.clusters[id]
+end
+
 function C.PositionInstrument(bar, instance, destination)
     local from, into
     for index, node in ipairs(bar.instances) do
@@ -335,16 +352,14 @@ function C.PositionInstrument(bar, instance, destination)
     end
     if destination.before and not into then return false end
     if destination.anchor ~= nil then
-        local target, key = instance, "anchor"
+        local target, key, offsetKey = instance, "anchor", "offset"
         if instance.group == "center" and D.Layout.HasRailTerminals(bar) then
-            target, key = bar, "centerAnchor"
+            target, key, offsetKey = bar, "centerAnchor", "centerOffset"
         elseif instance.cluster then
-            bar.clusters = bar.clusters or {}
-            bar.clusters[instance.cluster] = bar.clusters[instance.cluster] or { style = {} }
-            target = bar.clusters[instance.cluster]
+            target = C.DatabarCluster(bar, instance.cluster)
         end
-        local changed = target[key] ~= destination.anchor
-        target[key] = destination.anchor
+        local changed = target[key] ~= destination.anchor or (target[offsetKey] or 0) ~= (destination.offset or 0)
+        target[key], target[offsetKey] = destination.anchor, destination.offset
         if not from then bar.instances[#bar.instances + 1] = instance end
         return changed or not from
     end

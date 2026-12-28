@@ -117,7 +117,7 @@ end
 
 function C.InstrumentSurface(ctx, host)
     local face, parts = {}, {}
-    local kind, style, center, flipped, flat, terminals, widths, count, tileKey, shift
+    local kind, style, center, flipped, flat, terminals, widths, count, tileKey, shift, edge
     local function Paint()
         local framed = kind and kind ~= "bare"
         if not framed and not parts[1] then count = 0; return end
@@ -134,6 +134,13 @@ function C.InstrumentSurface(ctx, host)
         local material, border = style.material ~= "off", style.border ~= "off" and terminals ~= "borderless"
         tileKey = "Materials/" .. (D.Materials[style.material] and style.material or "warm_charcoal_bronze")
         local x, topUV, bottomUV = 0, flipped and 1 or 0, flipped and 0 or 1
+        if edge and kind == "connected" then
+            -- V4 has an antialiased outer texel on its 64 px canvas.
+            -- Sample inside it at the physical edge, leaving other UVs intact.
+            local inset = 1.5 / 64
+            if edge == "top" then topUV = flipped and 1 - inset or inset
+            else bottomUV = flipped and inset or 1 - inset end
+        end
         for i, name in ipairs(names) do
             local p = parts[i]
             if not p then
@@ -185,15 +192,15 @@ function C.InstrumentSurface(ctx, host)
         end
     end
     ctx:Bind(host, Paint)
-    function face:Set(nextKind, nextStyle, centerWidth, reflected, flush, terminalStyle, centerShift)
-        kind, style, center, flipped, flat, shift = nextKind, nextStyle, centerWidth, reflected, flush, centerShift
+    function face:Set(nextKind, nextStyle, centerWidth, reflected, flush, terminalStyle, centerShift, contactEdge)
+        kind, style, center, flipped, flat, shift, edge = nextKind, nextStyle, centerWidth, reflected, flush, centerShift, contactEdge
         terminals = nextKind == "connected" and (terminalStyle or "decorative") or nil
         Paint()
     end
     function face:Details()
         if not count or count == 0 then return {} end
         local first, ppu = parts[1], D.PixelsPerUnit(host)
-        local info = { kind = kind, flipped = flipped, flat = flat, terminals = terminals, pieces = {}, ppu = ppu,
+        local info = { kind = kind, flipped = flipped, flat = flat, terminals = terminals, edge = edge, pieces = {}, ppu = ppu,
             material = style.material ~= "off" and tileKey, materialPath = first.grain:GetTexture(),
             trim = first.rim:IsShown() and first.key,
             path = first.rim:GetTexture(), tint = TintOf(first.rim), repeatsX = 0, cap = 0, rightCap = 0 }

@@ -6,6 +6,7 @@
 ## RequiredDeps: !!!TwichUI
 ## LoadOnDemand: 1
 ## SavedVariables: TwichUITestLabEvidenceDB
+## SavedVariablesPerCharacter: TwichUITestLabDatabarPersistence
 ## X-License: MIT (code); see !!!TwichUI\LICENSE
 ## Category: Development
 

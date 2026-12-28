@@ -746,6 +746,8 @@ do
     TwichUI.DesignTheme = { Tokens = { spacing = { sm = 6 } } }
     TwichUI.Ownership = { Register = function() end }
     TwichUI.Profiles = { OnApply = function() end }
+    local init
+    function TwichUI:OnInit(callback) init = callback end
     EllesmereUIDataBarsBar1 = Bounds(0, 14, true)
     EABBar_MainBar = Bounds(20, 52, true)
     EABBar_Bar2 = Bounds(54, 88, true)
@@ -755,6 +757,17 @@ do
     assert(D.DockInset("bottom") == 20, "existing Ellesmere databar edge inset")
     assert(D.DockInset("bottom", 24) == 94, "bottom dock clears the adjoining visible action bars")
     assert(D.DockInset("top") == 0, "bottom action bars do not move the top dock")
+    assert(D.ResolveDockOffset({ dock = "bottom", dockOffset = 0, safeArea = "full" }, "bottom", 24, false) == 0,
+        "explicit flush placement overrides nearby controls")
+    assert(D.ResolveDockOffset({ dock = "bottom", dockOffset = 4, safeArea = "automatic" }, "bottom", 24, true) == 94,
+        "automatic avoidance remains available with explicit docking")
+    local refresh, calls = D.Refresh, 0
+    D.Refresh = function() calls = calls + 1 end
+    init()
+    assert(calls == 0, "HUD waits until the first world entry")
+    Event("PLAYER_ENTERING_WORLD")
+    assert(calls == 1 and not events.PLAYER_ENTERING_WORLD, "HUD refreshes once on startup without a switch change")
+    D.Refresh = refresh
 end
 
 do
@@ -793,6 +806,21 @@ do
         assert(plan.shells[1].w == width and math.abs(plan.shells[1].centerShift) < 1)
         local cursor = D.Layout.PlacementAt(anchored, plan, width * .73, 0)
         assert(cursor.anchor == 73)
+        assert(L.PlacementAt(anchored, plan, 4, 0, clock.id, 8).guide == "Edge")
+        assert(L.PlacementAt(anchored, plan, width / 2 + 3, 0, clock.id, 8).anchor == 50)
+        assert(L.PlacementAt(anchored, plan, plan.nodes[gold.id].x - 3, 0, clock.id, 8).guide == "Instrument edge")
+        anchored.snapGuides = "quarters"
+        assert(L.PlacementAt(anchored, plan, width / 4 + 3, 0, clock.id, 8).guide == "Guide")
+        assert(not L.PlacementAt(anchored, plan, width / 4 + 3, 0, clock.id, 0).guide)
+    end
+
+    local legacy = Fixture("classic", { clock, zone, gold })
+    local old = L.Plan(legacy, 1920, L.Height(legacy), defaults, 1, 1920, "top")
+    assert(L.ConvertToFree(legacy, old, 1920) and legacy.placement == "anchored")
+    local converted = Fit(legacy, 1920)
+    for _, instance in ipairs(legacy.instances) do
+        assert(math.abs(old.nodes[instance.id].x - converted.nodes[instance.id].x) <= 1,
+            "legacy conversion preserves the visible instrument positions")
     end
 
     local fixed, stretch = Node(5, "spacer", 34), Node(6, "spacer", 22)

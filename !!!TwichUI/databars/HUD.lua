@@ -247,43 +247,56 @@ function D.HUDSize(bar, topInset, dock)
     return width, height
 end
 
+function D.ResolveDockOffset(bar, dock, height, saved)
+    local explicit = bar.dock == dock
+    local offset = explicit and (bar.dockOffset or 0) or 0
+    local automatic = bar.safeArea == "automatic" or not bar.safeArea and not explicit
+        and (dock == "bottom" or not saved)
+    if automatic then offset = math.max(offset, D.DockInset(dock, dock == "bottom" and height or nil)) end
+    return offset
+end
+
 local function Position(bar, index)
     local x, top = Default(bar, index)
     local positions = UI() and UI().databarPositions
     local saved = type(positions) == "table" and positions[bar.id]
     local screenHeight, height = UIParent:GetHeight(), HUDHeight(bar)
-    local dock
-    if type(saved) == "table" then
-        x, top = D.Number(saved.x) or x, D.Number(saved.top) or top
-        if bar.fullWidth or D.Layout.HasHorizontalCenterpiece(bar) then
+    local hasSaved = D.PlainTable(saved)
+    if hasSaved then x, top = D.Number(saved.x) or x, D.Number(saved.top) or top end
+    local dock = bar.dock
+    if not dock and (bar.fullWidth or D.Layout.HasHorizontalCenterpiece(bar)) then
+        if hasSaved then
             if saved.dock == "top" or saved.dock == "bottom" then dock = saved.dock
             elseif saved.dock == nil then dock = D.Layout.Dock(top, height, screenHeight, 1) end
-            if dock == "top" then
-                top = bar.safeArea == "automatic" and D.DefaultTop() or 0
-            elseif dock == "bottom" then top = screenHeight - height - D.DockInset("bottom", height) end
-        end
-    elseif index == 1 and (bar.fullWidth or D.Layout.HasHorizontalCenterpiece(bar)) then
-        dock = "top"
+        elseif index == 1 then dock = "top" end
+    end
+    if dock == "floating" or bar.orientation == "vertical" then dock = nil end
+    local offset
+    if dock then
+        offset = math.min(math.max(0, screenHeight - height),
+            R.DesignTheme.SnapLength(D.ResolveDockOffset(bar, dock, height, hasSaved),
+                R.DesignTheme.PixelsPerUnit(UIParent)))
+        top = dock == "top" and offset or screenHeight - height - offset
     end
     top = math.max(0, math.min(screenHeight - height, top))
     local width, _, shift = D.HUDBounds(bar, top, dock)
     local free = math.max(0, (UIParent:GetWidth() - width) / 2)
-    return bar.fullWidth and shift or math.max(-free, math.min(free, x)), top, width, height, dock, shift
+    return bar.fullWidth and shift or math.max(-free, math.min(free, x)), top, width, height, dock, shift, offset
 end
 
-local function Place(view, bar, index)
-    local x, top, w, h, dock, shift = Position(bar, index)
+function D.PlaceHUDView(view, bar, index)
+    local x, top, w, h, dock, shift, offset = Position(bar, index)
     view.frame:ClearAllPoints()
-    if dock == "bottom" then view.frame:SetPoint("BOTTOM", UIParent, "BOTTOM", x, UIParent:GetHeight() - h - top)
+    if dock == "bottom" then view.frame:SetPoint("BOTTOM", UIParent, "BOTTOM", x, offset)
     else view.frame:SetPoint("TOP", UIParent, "TOP", x, -top) end
     view.frame:SetSize(w, h)
-    view:SetDock(dock, shift)
+    view:SetDock(dock, shift, offset == 0 and bar.safeArea == "full")
 end
 
 Resize = function()
     if not authored then return end
     if Locked() then Defer(Resize); return end
-    for index, bar in ipairs(authored.bars) do Place(views[index], bar, index) end
+    for index, bar in ipairs(authored.bars) do D.PlaceHUDView(views[index], bar, index) end
 end
 
 local function LayoutFor(id)
@@ -296,7 +309,10 @@ local function Unlock(bar)
     if registered[id] then registered[id].name = bar.name; return end
     registered[id] = U.Register({
         id = "twichui.databar." .. id, name = bar.name, icon = "workspaceInterface", category = "Interface", page = KEY,
-        available = function() return byID[id] and host:IsShown() end,
+        available = function()
+            local active = LayoutFor(id)
+            return active and active.dock ~= "top" and active.dock ~= "bottom" and byID[id] and host:IsShown()
+        end,
         position = function()
             local layout, index = LayoutFor(id)
             if not layout then return 0, 0 end
@@ -403,7 +419,7 @@ function D.Refresh()
         view:SetInputSuspended(reviewLease ~= nil)
         view:SetBar(bar)
         view:SetContext(nil, nil, true)
-        Place(view, bar, index)
+        D.PlaceHUDView(view, bar, index)
         view.frame:Show()
         Unlock(bar)
     end
@@ -431,9 +447,19 @@ function D.Command(arg)
 end
 
 R.Ownership.Register({
-    id = KEY, name = "Databars", providers = { { "twichui", "TwichUI" }, { "off", "Hidden" } },
+    id = KEY, name = "Data Bars", providers = { { "twichui", "TwichUI" }, { "off", "Hidden" } },
     note = "Displays TwichUI information instruments alongside the game's interface.",
     get = function() return R:Enabled(KEY) and "twichui" or "off" end,
     set = function(value) return R:SetEnabled(KEY, value == "twichui") end,
 })
 R.Profiles.OnApply("layout", KEY, D.Refresh)
+
+-- Switches records the loaded value as already applied. An enabled bar needs
+-- its own startup entry after profile selection and the first world layout.
+R:OnInit(function()
+    local function Start()
+        R:Off("PLAYER_ENTERING_WORLD", Start)
+        if not host or not host:IsShown() then D.Refresh() end
+    end
+    R:On("PLAYER_ENTERING_WORLD", Start)
+end)

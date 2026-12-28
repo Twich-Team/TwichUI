@@ -1037,11 +1037,13 @@ do
     end
     assert(lab.DesignStudio.Capture("databars", "layouts"))
     assert(finished)
-    Same(captureFacts["capture.expected"], "5")
+    Same(captureFacts["capture.expected"], "7")
     Same(captureFacts["capture.hud.configuration-preserved"], "true")
     Same(captureFacts["capture.hud.visibility-restored"], "true")
     Same(capturedPanels[1], "rail-edge-to-edge")
     Same(capturedPanels[5], "floating-and-vertical")
+    Same(capturedPanels[6], "flush-top-dock")
+    Same(capturedPanels[7], "flush-bottom-dock")
 
     local cleanup
     lab.Live.Capture = function() error("interrupted capture") end

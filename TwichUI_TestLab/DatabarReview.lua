@@ -9,6 +9,43 @@ local gameplayView, layoutView, floatingView
 local referenceAnchor, referenceTooltip, referenceMenu
 
 function Review.Available() return D and D.CreateView ~= nil end
+
+local function PersistenceState()
+    local hud = D.ReviewHUDState()
+    if not hud.profile or not hud.layout or not hud.enabled or not D.VisibleHUD() then return end
+    local serialize, checksum = LibStub("LibSerialize"), LibStub("LibDeflate")
+    local function Digest(value)
+        local bytes = serialize:SerializeEx({ stable = true }, value)
+        return ("%d:%d"):format(#bytes, checksum:Adler32(bytes))
+    end
+    return { profile = Digest(hud.profile), layout = Digest(hud.layout), positions = Digest(hud.positions) }
+end
+
+local markedThisSession
+local function PersistenceResult()
+    local before = TwichUITestLabDatabarPersistence
+    if type(before) ~= "table" then return false, "Run /tuilab databars mark with your saved HUD visible first." end
+    if markedThisSession then return false, "Reload the UI or log in again before checking." end
+    local current = PersistenceState()
+    if not current then return false, "The saved and enabled HUD is not visible after startup." end
+    if current.profile ~= before.profile then return false, "The active profile changed." end
+    if current.layout ~= before.layout then return false, "The authored layout changed." end
+    if current.positions ~= before.positions then return false, "The saved bar positions changed." end
+    return true, "The enabled HUD is visible with its original profile, layout and positions after startup."
+end
+
+function Review.Persistence(command)
+    if command == "mark" then
+        local state = PersistenceState()
+        if not state then R.Print("Databars persistence: show an enabled, saved HUD before marking it."); return end
+        TwichUITestLabDatabarPersistence, markedThisSession = state, true
+        R.Print("Databars persistence marked. Run /reload, then /tuilab databars check.")
+    else
+        local passed, message = PersistenceResult()
+        R.Print((passed and "Databars persistence passed: " or "Databars persistence: ") .. message)
+    end
+end
+
 local function Ready(data) return { status = "ready", data = data } end
 local resting = {
     local_clock = Ready({ hour = 8, minute = 55 }),
@@ -382,19 +419,27 @@ function Review.LayoutFixtures()
         { "asymmetric-clusters-current-width", asymmetric },
         { "asymmetric-clusters-1080-layout", asymmetric, 1920 },
         { "floating-and-vertical", vertical, nil, true },
+        { "flush-top-dock", edge, nil, nil, "top" },
+        { "flush-bottom-dock", edge, nil, nil, "bottom" },
     }
 end
 
 local function LayoutPose(t, index, view, pose)
-    local label, bar, physicalWidth, companion = unpack(pose)
+    local label, bar, physicalWidth, companion, dock = unpack(pose, 1, 5)
     local screen = UIParent:GetWidth()
     local actual = GetPhysicalScreenSize and GetPhysicalScreenSize() or screen
     local target = physicalWidth and math.min(screen, screen * physicalWidth / actual) or screen
     local width = bar.fullWidth and target or bar.width
-    view.frame:ClearAllPoints()
-    view.frame:SetPoint("TOP", UIParent, "TOP", companion and -130 or 0, -UIParent:GetHeight() * .23)
-    view.frame:SetSize(width, D.Layout.Height(bar))
-    view:SetDock(nil)
+    if dock then
+        bar = Bar(bar)
+        bar.dock, bar.dockOffset = dock, 0
+        D.PlaceHUDView(view, bar, 1)
+    else
+        view.frame:ClearAllPoints()
+        view.frame:SetPoint("TOP", UIParent, "TOP", companion and -130 or 0, -UIParent:GetHeight() * .23)
+        view.frame:SetSize(width, D.Layout.Height(bar))
+        view:SetDock(nil)
+    end
     view:SetBar(bar)
     view.frame:Show()
     local other
@@ -425,6 +470,16 @@ local function LayoutPose(t, index, view, pose)
             t:Fact(key .. ".placement", bar.placement)
             t:Fact(key .. ".instrument-count", count)
             t:Fact(key .. ".physical-preview-width", physicalWidth and math.min(actual, physicalWidth) or actual)
+            if dock then
+                local point, relative, relativePoint, _, y = view.frame:GetPoint(1)
+                local expected = dock == "top" and "TOP" or "BOTTOM"
+                local surface = view:Surface(1)
+                t:Check(point == expected and relative == UIParent and relativePoint == expected and y == 0,
+                    "HUD is physically anchored at zero offset")
+                t:Check(surface and surface.edge == dock, "connected artwork is trimmed to meet the screen edge")
+                t:Fact(key .. ".screen-edge", dock)
+                t:Fact(key .. ".dock-offset", y)
+            end
             if label == "rail-edge-to-edge" then
                 t:Check(math.abs(plan.ordered[1].x) < .01 and math.abs(endOfPrevious - width) < .01, "both edges are occupied")
             elseif label == "fixed-and-flexible-spacers" then
@@ -623,6 +678,11 @@ function Review.Gameplay(t, index, keep, selection)
         completed = Capture({ interactionPoses[1], interactionPoses[7] })
     elseif selection == "layouts" then
         layoutView = layoutView or D.CreateView(UIParent, nil, { capture = true })
+        if type(TwichUITestLabDatabarPersistence) == "table" then
+            local passed, message = PersistenceResult()
+            t:Fact("db.layout.reload-verified", passed)
+            t:Fact("db.layout.reload-result", message)
+        end
         completed = true
         for _, pose in ipairs(Review.LayoutFixtures()) do
             if LayoutPose(t, index, layoutView, pose) == false then completed = false; break end

@@ -1362,12 +1362,14 @@ function M.SettingsCleanPlan(focused)
     end
     -- Two views for visual approval of the Canvas panel surfaces: a tall library and inspector, and a full inspector.
     if focused=="databardesigner" then
+        Pose("interface", "databars-settings-card", "category:interface")
         Pose("interface", "instrument-designer", "databarDesigner", "selectWholeBar")
         Pose("interface", "instrument-inspector", "databarDesigner", "selectInstrument")
         Pose("interface", "instrument-drop-preview", "databarDesigner", "dragToCenter")
         Pose("interface", "instrument-center-group", "databarDesigner", "multiInstrumentCenter")
         Pose("interface", "instrument-position-at-1080", "databarDesigner", "positionedLayout", nil, nil, nil, 1920)
         Pose("interface", "instrument-position-at-ultrawide", "databarDesigner", "positionedLayout", nil, nil, nil, 3440)
+        Pose("interface", "instrument-cluster-inspector", "databarDesigner", "positionedCluster")
         Pose("interface", "instrument-item-selector", "databarDesigner", "itemPicker")
         Pose("interface", "instrument-currency-selector", "databarDesigner", "currencyPicker")
         Pose("interface", "instrument-behavior", "databars", "behaviorWorkspace")

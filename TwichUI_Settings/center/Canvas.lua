@@ -278,6 +278,7 @@ end
 --   nodes(scale) -> list                 everything selectable, bottom to top. A node, in content units:
 --       key, title, x, y, w, h           identity, spoken name and rectangle
 --       tab = text                       selected by a label above the rectangle
+--       caption = text                   fixed-size second target below a small rectangle
 --       handle = text                    selected and dragged by a handle left of the rectangle
 --       tools = true                     a menu button right of the rectangle
 --       slot = text                      an empty place, drawn as an outlined zone
@@ -328,6 +329,56 @@ function V.Stage(w, parent, x, y, width, height, spec)
         if pw then f:SetSize(math.max(1, pw), math.max(1, ph)) end
     end
     local function Raise(f, level) f:SetFrameLevel(base + 60 + level) end
+
+    -- Opt-in percentage guides for axis-based editors. The ruler stays in
+    -- viewport coordinates, so ticks and labels move with pan and zoom.
+    local ruler
+    if spec.ruler then
+        ruler = { frame = CreateFrame("Frame", nil, over), marks = {}, edges = {} }
+        ruler.frame:SetAllPoints()
+        Raise(ruler.frame, 0)
+        for i = 1, 4 do ruler.edges[i] = C.Fill(ctx, ruler.frame, "focus", .36, "ARTWORK") end
+        for i = 0, 10 do
+            ruler.marks[i] = {
+                tick = C.Fill(ctx, ruler.frame, "focus", .64, "ARTWORK"),
+                line = C.Fill(ctx, ruler.frame, "focus", .17, "ARTWORK"),
+                label = C.Text(ctx, ruler.frame, "supporting", "", "supportText"),
+            }
+        end
+    end
+    local function PaintRuler()
+        if not ruler then return end
+        local vertical, from, length, guides = spec.ruler()
+        local visible = stage.editing and length ~= nil and length > 0
+        ruler.frame:SetShown(visible)
+        if not visible then return end
+        local x, y, w, h = stage.left, stage.top, stage.contentWidth * stage.scale, stage.contentHeight * stage.scale
+        Put(ruler.edges[1], x, y, w, 1); Put(ruler.edges[2], x, y + h, w, 1)
+        Put(ruler.edges[3], x, y, 1, h); Put(ruler.edges[4], x + w, y, 1, h)
+        local divisions = guides == "tenths" and 10 or guides == "quarters" and 4 or 2
+        for index = 0, 10 do
+            local mark = ruler.marks[index]
+            local show = index <= divisions
+            mark.tick:SetShown(show); mark.label:SetShown(show); mark.line:SetShown(show and guides ~= "off")
+            if show then
+                local percent = index * 100 / divisions
+                local step = (from + length * percent / 100) * stage.scale
+                mark.label:SetText(("%d%%"):format(percent))
+                mark.label:SetJustifyH("CENTER")
+                local inset = vertical and -44 or 0
+                if vertical then
+                    Put(mark.label, x + inset, y + step - 8, 32, 16)
+                    Put(mark.tick, x - 11, y + step, 8, 1)
+                    Put(mark.line, x, y + step, w, 1)
+                else
+                    local labelX = math.max(0, math.min(stage.width - 42, x + step - 21))
+                    Put(mark.label, labelX, y + h + 13, 42, 16)
+                    Put(mark.tick, x + step, y + h + 2, 1, 8)
+                    Put(mark.line, x + step, y, 1, h)
+                end
+            end
+        end
+    end
 
     local ring, glow = V.SelectionOverlay(ctx, over, "selection"), V.SelectionOverlay(ctx, over, "hover")
     local inner = V.SelectionOverlay(ctx, over, "selection")
@@ -550,6 +601,24 @@ function V.Stage(w, parent, x, y, width, height, spec)
     -----------------------------------------------------------------------
     -- Hit areas. Pooled by node key; geometry is clipped here because the pointer ignores drawing clips.
     -----------------------------------------------------------------------
+    local function BindHit(hit, key)
+        hit:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        hit:RegisterForDrag("LeftButton")
+        hit:SetScript("OnClick", function(_, button)
+            local current = stage.byKey[key]
+            if not current or Busy() then return end
+            spec.select(current, button)
+            if button == "RightButton" then stage:OpenMenu(stage.byKey[key] or current) end
+        end)
+        hit:SetScript("OnDragStart", function(self)
+            local current = stage.byKey[key]
+            if current and current.drag and drag then drag.Start(self, current.drag) else StartPan() end
+        end)
+        hit:SetScript("OnDragStop", function(self) StopPan(); if drag then drag.Stop(self) end end)
+        hit:HookScript("OnEnter", function() if not Busy() then Hover(key) end end)
+        hit:HookScript("OnLeave", function() if hovered == key then Hover(nil) end end)
+        hit:HookScript("OnHide", function() if hovered == key then hovered = nil; glow:Hide() end end)
+    end
     local function NewHit(node)
         local hit
         if node.handle then
@@ -571,25 +640,48 @@ function V.Stage(w, parent, x, y, width, height, spec)
                 hit.label = C.Text(ctx, hit, "supporting", "", "bodyText"); hit.label:SetPoint("CENTER"); hit.label:SetWordWrap(false)
             end
         end
-        local key = node.key
-        hit:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        hit:RegisterForDrag("LeftButton")
-        hit:SetScript("OnClick", function(_, button)
-            local current = stage.byKey[key]
-            if not current or Busy() then return end
-            spec.select(current, button)
-            if button == "RightButton" then stage:OpenMenu(stage.byKey[key] or current) end
-        end)
-        hit:SetScript("OnDragStart", function(self)
-            local current = stage.byKey[key]
-            if current and current.drag and drag then drag.Start(self, current.drag) else StartPan() end
-        end)
-        hit:SetScript("OnDragStop", function(self) StopPan(); if drag then drag.Stop(self) end end)
-        hit:HookScript("OnEnter", function() if not Busy() then Hover(key) end end)
-        hit:HookScript("OnLeave", function() if hovered == key then Hover(nil) end end)
-        hit:HookScript("OnHide", function() if hovered == key then hovered = nil; glow:Hide() end end)
-        hits[key] = hit
+        BindHit(hit, node.key)
+        hits[node.key] = hit
         return hit
+    end
+    local function PlaceCaptions(nodes)
+        if not spec.ruler then return end
+        local candidates, rows = {}, {}
+        for _, node in ipairs(nodes) do
+            local hit = hits[node.key]
+            if hit.caption then hit.caption:Hide() end
+            if node.caption then candidates[#candidates + 1] = node end
+        end
+        table.sort(candidates, function(a, b) return a.x < b.x end)
+        for _, node in ipairs(candidates) do
+            local nx, _, nw = Rect(node)
+            local center = nx + nw / 2
+            if center >= 0 and center <= stage.width then
+                local hit = hits[node.key]
+                local caption = hit.caption
+                if not caption then
+                    caption = CreateFrame("Button", nil, over)
+                    Raise(caption, 13)
+                    C.Fill(ctx, caption, "panelBackground", .95)
+                    caption.text = C.Text(ctx, caption, "supporting", "", "accentText")
+                    caption.text:SetPoint("CENTER")
+                    BindHit(caption, node.key)
+                    hit.caption = caption
+                end
+                caption.text:SetText(node.caption)
+                local width = C.TextWidth(caption.text) + 16
+                local x = math.max(4, math.min(stage.width - width - 4, center - width / 2))
+                for row = 1, 3 do
+                    local y = stage.top + stage.contentHeight * stage.scale + 34 + (row - 1) * 23
+                    if x >= (rows[row] or 0) and y + 20 < stage.height - 32 then
+                        Put(caption, x, y, width, 20)
+                        caption:Show()
+                        rows[row] = x + width + 4
+                        break
+                    end
+                end
+            end
+        end
     end
     local function PlaceHit(node, order)
         local hit = hits[node.key] or NewHit(node)
@@ -651,6 +743,7 @@ function V.Stage(w, parent, x, y, width, height, spec)
 
         over:SetShown(self.editing)
         grid:SetShown(self.editing)
+        PaintRuler()
         self.nodes = self.editing and spec.nodes(scale) or {}
         self.byKey = {}
         local bottom = self.top + fh * scale
@@ -663,9 +756,14 @@ function V.Stage(w, parent, x, y, width, height, spec)
             end
         end
         for key, hit in pairs(hits) do
-            if not self.byKey[key] then hit:Hide(); if hit.tools then hit.tools:Hide() end end
+            if not self.byKey[key] then
+                hit:Hide()
+                if hit.tools then hit.tools:Hide() end
+                if hit.caption then hit.caption:Hide() end
+            end
         end
         if not self.editing then return end
+        PlaceCaptions(self.nodes)
 
         local node = selected and self.byKey[selected]
         Outline(ring, node)
