@@ -45,8 +45,10 @@ local function Geometry(kind, width, height, ppu, center, flat, terminals, shift
             return straightFlat, { width }
         end
         local left, right = D.SnapLength(height * 187/140, ppu), D.SnapLength(height * 184/140, ppu)
-        local wing = D.SnapLength(math.max(cap, math.min(width - center - cap, (width - center) / 2 + (shift or 0))), ppu) - cap
         local flat = D.SnapLength(center - left - right, ppu)
+        local centerX = width / 2 + (shift or 0)
+        local start = math.max(cap, math.min(width - left - flat - right - cap, centerX - left - flat / 2))
+        local wing = D.SnapLength(start, ppu) - cap
         local otherWing = width - 2 * cap - wing - flat - left - right
         if decorative then return connected, { cap, wing, left, flat, right, otherWing, cap } end
         return straightRail, { wing, left, flat, right, otherWing }
@@ -117,13 +119,13 @@ end
 
 function C.InstrumentSurface(ctx, host)
     local face, parts = {}, {}
-    local kind, style, center, flipped, flat, terminals, widths, count, tileKey, shift, edge
+    local kind, style, center, flipped, flat, terminals, widths, count, tileKey, shift, edge, layoutPixels
     local function Paint()
         local framed = kind and kind ~= "bare"
         if not framed and not parts[1] then count = 0; return end
         local w, h, ppu = host:GetWidth(), host:GetHeight(), D.PixelsPerUnit(host)
         local names
-        if framed then names, widths = Geometry(kind, w, h, ppu, center, flat, terminals, shift) end
+        if framed then names, widths = Geometry(kind, w, h, layoutPixels or ppu, center, flat, terminals, shift) end
         count = names and #names or 0
         for i = count + 1, #parts do
             local p = parts[i]
@@ -192,8 +194,9 @@ function C.InstrumentSurface(ctx, host)
         end
     end
     ctx:Bind(host, Paint)
-    function face:Set(nextKind, nextStyle, centerWidth, reflected, flush, terminalStyle, centerShift, contactEdge)
+    function face:Set(nextKind, nextStyle, centerWidth, reflected, flush, terminalStyle, centerShift, contactEdge, geometryPixels)
         kind, style, center, flipped, flat, shift, edge = nextKind, nextStyle, centerWidth, reflected, flush, centerShift, contactEdge
+        layoutPixels = geometryPixels
         terminals = nextKind == "connected" and (terminalStyle or "decorative") or nil
         Paint()
     end
@@ -225,6 +228,12 @@ function C.InstrumentSurface(ctx, host)
             info.center = info.pieces[(count + 1) / 2].width
         else info.lip = first.rim:GetHeight() end
         return info
+    end
+    function face:ConnectedCenter()
+        if kind ~= "connected" or flat then return end
+        for i = 1, count do
+            if parts[i].name == "connected_center" then return parts[i].body:GetCenter() end
+        end
     end
     return face
 end

@@ -90,9 +90,12 @@ local function CenterSpace(groups, gap)
     return Length(groups.center, gap, "width")
 end
 
-local function ConstrainedInsets(bar, length)
+local function ConstrainedInsets(bar, length, placement)
     if bar.safeArea == "full" then return 0, 0 end
     local left, right = bar.leftInset or 0, bar.rightInset or 0
+    if placement and bar.orientation ~= "vertical" then
+        left, right = math.max(left, placement.safeLeft or 0), math.max(right, placement.safeRight or 0)
+    end
     local scale = math.min(1, math.max(0, length - 1) / math.max(1, left + right))
     return left * scale, right * scale
 end
@@ -103,7 +106,7 @@ end
 function L.PlacementAt(bar, plan, x, y, moving, tolerance)
     local vertical = bar.orientation == "vertical"
     local axis = vertical and y or x
-    local start, length = plan.contentStart or 0, plan.contentLength or 0
+    local start, length = 0, plan.anchorLength or 0
     if length <= 0 then return end
     if bar.placement == "anchored" then
         local at = math.max(start, math.min(start + length, axis))
@@ -134,6 +137,7 @@ function L.PlacementAt(bar, plan, x, y, moving, tolerance)
         return { anchor = fraction, offset = math.floor(at - start - length * fraction / 100 + .5),
             at = at, guide = guide and guide.kind }
     end
+    start, length = plan.contentStart or 0, plan.contentLength or 0
     for _, entry in ipairs(plan.ordered or {}) do
         if entry.instance.id ~= moving and axis < entry.start + entry.length / 2 then
             return { before = entry.instance.id, at = entry.start }
@@ -144,16 +148,14 @@ end
 
 -- Adopt the coordinates from the current production plan. The caller works
 -- on a draft and can cancel or undo this conversion before writing a profile.
-function L.ConvertToFree(bar, plan, length)
+function L.ConvertToFree(bar, plan, length, originDelta)
     if bar.placement == "anchored" or length <= 0 then return false end
-    local left, right = ConstrainedInsets(bar, length)
-    local extent = length - left - right
-    if extent <= 0 then return false end
     local vertical = bar.orientation == "vertical"
     local seen, shell = {}, plan.shells[1]
     local function Position(at)
-        local pct = math.max(0, math.min(100, math.floor((at - left) * 100 / extent + .5)))
-        return pct, math.max(-512, math.min(512, math.floor(at - left - extent * pct / 100 + .5)))
+        at = at + (originDelta or 0)
+        local pct = math.max(0, math.min(100, math.floor(at * 100 / length + .5)))
+        return pct, math.max(-512, math.min(512, math.floor(at - length * pct / 100 + .5)))
     end
     for _, node in ipairs(bar.instances) do
         local rect = plan.nodes[node.id]
@@ -181,10 +183,10 @@ function L.ConvertToFree(bar, plan, length)
     return true
 end
 
-local function Positioned(bar, items, width, height, defaults, ppu, railWidth, dock, viewportOffset, flipped, flush)
+local function Positioned(bar, items, width, height, defaults, ppu, railWidth, dock, viewportOffset, flipped, flush, placement)
     local vertical = bar.orientation == "vertical"
     local length, cross = vertical and height or width, vertical and width or height
-    local left, right = ConstrainedInsets(bar, length)
+    local left, right = ConstrainedInsets(bar, length, placement)
     local available = length - left - right
     local gap = math.max(bar.spacing, bar.dividers and 8 or 0)
     local thickness = vertical and math.min(cross, bar.width or 180) or math.min(cross, bar.height)
@@ -250,7 +252,7 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
             unit.priority = math.max(unit.priority, entry.priority)
         end
         if unit.center then unit.priority = math.huge end
-        unit.desired = left + available * unit.point / 100 + unit.offset
+        unit.desired = length * unit.point / 100 + unit.offset
     end
     local anchored = bar.placement == "anchored"
     if anchored then
@@ -271,35 +273,60 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
         for _, unit in ipairs(units) do flex = flex + (unit.flex or 0) end
     end
     local spare = flex > 0 and math.max(0, available - used) / flex or 0
-    local position = left
-    for _, unit in ipairs(units) do
+    local position, centerIndex = left, nil
+    for i, unit in ipairs(units) do
         unit.length = unit.length + (unit.flex or 0) * spare
         local fraction = unit.align == "start" and 0 or unit.align == "finish" and 1 or .5
-        local wanted = unit.desired - unit.length * fraction
+        unit.wanted = unit.desired - unit.length * fraction
         if unit.center then
-            wanted = math.max(shellStart + cap, math.min(shellStart + shellLength - cap - unit.length, wanted))
+            unit.wanted = math.max(shellStart + cap, math.min(shellStart + shellLength - cap - unit.length, unit.wanted))
+            centerIndex = i
         end
-        unit.start = anchored and math.max(position, wanted) or position
+        unit.start = anchored and math.max(position, unit.wanted) or position
         position = unit.start + unit.length + gap
     end
-    local ending = length - right
-    for i = #units, 1, -1 do
-        local unit = units[i]
-        unit.start = math.min(unit.start, ending - unit.length)
-        ending = unit.start - gap
+    local function Pack(group, start, finish)
+        for i = #group, 1, -1 do
+            local unit = group[i]
+            unit.start = math.min(unit.wanted, finish - unit.length)
+            finish = unit.start - gap
+        end
+        for _, unit in ipairs(group) do
+            unit.start = math.max(unit.start, start)
+            start = unit.start + unit.length + gap
+        end
     end
-    position = left
+    if anchored and centerIndex then
+        -- The connected housing owns its anchor. Fit crowded readouts into
+        -- the remaining space on each side using the ordinary width priorities.
+        local center, finish = units[centerIndex], length - right
+        center.start = math.max(left, math.min(finish - center.length, center.wanted))
+        local function FitSide(first, last, start, stop, combined)
+            local group = {}
+            for i = first, last do group[#group + 1] = units[i] end
+            Allocate(group, math.max(0, stop - start), gap)
+            for _, unit in ipairs(group) do
+                local fraction = unit.align == "start" and 0 or unit.align == "finish" and 1 or .5
+                unit.wanted = unit.desired - unit.length * fraction
+                combined[#combined + 1] = unit
+            end
+            Pack(group, start, stop)
+        end
+        local arranged = {}
+        FitSide(1, centerIndex - 1, left, center.start - gap, arranged)
+        arranged[#arranged + 1] = center
+        FitSide(centerIndex + 1, #units, center.start + center.length + gap, finish, arranged)
+        units = arranged
+    elseif anchored then Pack(units, left, length - right) end
     for i, unit in ipairs(units) do
-        unit.start = math.max(unit.start, position)
         if unit.flex and anchored and not (unit.setting and unit.setting.width) and not unit.center then
             local nextUnit = units[i + 1]
             local endOfUnit = nextUnit and nextUnit.start - gap or length - right
             unit.length = math.max(unit.length, endOfUnit - unit.start)
         end
-        position = unit.start + unit.length + gap
     end
 
-    local nodes, shells, dividers, ordered, clusterBounds = {}, {}, {}, {}, {}
+    local nodes, shells, dividers, ordered, clusterBounds, anchors = {}, {}, {}, {}, {}, {}
     local function Shell(start, span, depth, kind, style, centerWidth, centerShift)
         local x, y, w, h = Box(start, span, depth)
         if kind == "connected" and flush then
@@ -364,12 +391,23 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
                 dividers[#dividers + 1] = { x = x, y = y, w = w, h = h, vertical = vertical }
             end
         end
+        if anchored and #unit.cells > 0 then
+            local fraction = unit.align == "start" and 0 or unit.align == "finish" and 1 or .5
+            local first, last = unit.cells[1].instance.id, unit.cells[#unit.cells].instance.id
+            anchors[#anchors + 1] = { key = unit.center and "centerpiece" or unit.id and ("cluster-" .. unit.id) or first,
+                first = first, last = last, fraction = fraction, percent = unit.point, offset = unit.offset,
+                requested = unit.desired, resolved = unit.start + fraction * unit.length }
+        end
     end
     return { nodes = nodes, shells = shells, dividers = dividers, ordered = ordered, clusters = clusterBounds,
-        contentStart = left, contentLength = available }
+        contentStart = left, contentLength = available, anchorLength = length, anchors = anchors }
 end
 
-function L.Plan(bar, width, height, defaults, ppu, railWidth, dock, viewportOffset)
+function L.PlanPlacement(bar, place, defaults)
+    return L.Plan(bar, place.width, place.height, defaults, place.ppu, place.railWidth, place.dock, place.shift, place)
+end
+
+function L.Plan(bar, width, height, defaults, ppu, railWidth, dock, viewportOffset, placement)
     local vertical = bar.orientation == "vertical"
     local orientation = bar.centerpieceOrientation or "automatic"
     if orientation == "automatic" then orientation = dock == "top" and "downward" or "upward" end
@@ -408,7 +446,7 @@ function L.Plan(bar, width, height, defaults, ppu, railWidth, dock, viewportOffs
             minimum = minimum, priority = override }
     end
     if positioned then
-        return Positioned(bar, items, width, height, defaults, ppu, railWidth, dock, viewportOffset, flipped, flush)
+        return Positioned(bar, items, width, height, defaults, ppu, railWidth, dock, viewportOffset, flipped, flush, placement)
     end
     -- Vertical bars stack upright, individually capped rows. Never rotate the
     -- artwork or derive cap length from the width of the entire column.

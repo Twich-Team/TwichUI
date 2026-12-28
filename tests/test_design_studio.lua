@@ -939,6 +939,12 @@ do
     bar.safeArea = "full"
     local full, _, center = databars.HUDBounds(bar, 33)
     Same(full, 1280); Same(center, 0)
+    bar.safeArea, bar.dock = "automatic", "top"
+    local placed = databars.ResolveHUDPlacement(bar, 1)
+    Same(placed.width, 1280, "automatic avoidance retains the full docked canvas")
+    Same(placed.left, 0, "the docked origin stays at the screen edge")
+    assert(placed.safeRight > placed.safeLeft, "the production placement records the right-side obstruction")
+    bar.dock = nil
     bar.placement, bar.safeArea = nil, nil
     auras:Hide()
     assert(databars.HUDSize(bar, 33) > span, "hidden replacement releases the inset")

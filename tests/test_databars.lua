@@ -841,7 +841,7 @@ do
     })
     for _, width in ipairs({1920, 3440}) do
         local plan = Fit(multi, width)
-        local clusterStart = 12 + (width - 37) * .16
+        local clusterStart = width * .16
         assert(math.abs(plan.nodes[clock.id].x - clusterStart) < .01 and plan.nodes[clock.id].style.padding == 4)
         assert(math.abs(plan.nodes[fps.id].x - plan.nodes[clock.id].x - plan.nodes[clock.id].w - 6) < .01)
         assert(plan.shells[1].centerShift > 20 and plan.nodes[zone.id].housed)
@@ -850,6 +850,27 @@ do
     local editable = multi.instances[1]
     assert(D.Config.PositionInstrument(multi, editable, { anchor = 24 }) and multi.clusters[1].anchor == 24)
     assert(D.Config.Normalize({ bars = { multi } }).bars[1].clusters[1].anchor == 24)
+    for _, width in ipairs({ 1600, 2866.6667 }) do
+        local owner = D.CombatLens().bars[1]
+        owner.fullWidth, owner.instances[4].width = true, 374
+        local safeRight = width * .22
+        local classic = { width = width - 2 * safeRight, height = L.Height(owner), ppu = 1.2,
+            railWidth = width, dock = "top", shift = 0 }
+        local free = { width = width, height = classic.height, ppu = classic.ppu,
+            railWidth = width, dock = "top", shift = 0, safeLeft = 6, safeRight = safeRight }
+        assert(L.ConvertToFree(owner, L.PlanPlacement(owner, classic, defaults), free.width, safeRight))
+        assert(owner.centerAnchor == 50 and owner.centerOffset == 0)
+        for _, dock in ipairs({ "top", "bottom" }) do
+            free.dock = dock
+            local placed = L.PlanPlacement(owner, free, defaults)
+            local shell = placed.shells[1]
+            assert(math.abs(shell.x + shell.w / 2 + shell.centerShift - width / 2) < .001,
+                "22 percent right-side avoidance does not turn the owner's converted 50 percent anchor into 39 percent")
+            for _, row in ipairs(placed.anchors) do
+                if row.key == "centerpiece" then assert(math.abs(row.resolved - width / 2) < .001) end
+            end
+        end
+    end
     local vertical = Fixture("anchored", { clock, gold }, { fullWidth = false, orientation = "vertical", arrangement = "floating", width = 180 })
     local plan = D.Layout.Plan(vertical, 180, 340, defaults, 1)
     assert(plan.nodes[clock.id].y == 0 and plan.nodes[gold.id].y + plan.nodes[gold.id].h == 340)

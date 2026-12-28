@@ -600,6 +600,7 @@ function D.CreateView(parent, ctx, options)
     local view = { frame = root, cells = {} }
     local surfaces, dividers, active = {}, {}, {}
     local bar, dock, samples, presence, shown, inputSuspended, viewportOffset, edgeContact
+    local placement, settingPlacement, worldPlacement
     local live = {}
     local function ContextCell(cell, still)
         live.over = HoverPresence(cell.presence) and (cell.over or cell.interactionPinned) or nil
@@ -670,8 +671,9 @@ function D.CreateView(parent, ctx, options)
         end
     end
     local function Layout()
-        if Locked() or not bar or root:GetWidth() <= 0 or root:GetHeight() <= 0 then return end
-        local layout = D.Layout.Plan(bar, root:GetWidth(), root:GetHeight(), DEFAULT, Theme.PixelsPerUnit(root),
+        if settingPlacement or Locked() or not bar or root:GetWidth() <= 0 or root:GetHeight() <= 0 then return end
+        local layout = placement and D.Layout.PlanPlacement(bar, placement, DEFAULT)
+            or D.Layout.Plan(bar, root:GetWidth(), root:GetHeight(), DEFAULT, Theme.PixelsPerUnit(root),
             options.hud and UIParent:GetWidth(), dock, viewportOffset)
         view.layout = layout
         for index, rect in ipairs(layout.shells) do
@@ -683,13 +685,14 @@ function D.CreateView(parent, ctx, options)
             end
             local edge = edgeContact and index == 1 and bar.arrangement == "continuous" and not rect.vertical and dock
             if edge then
-                rect.h = Theme.SnapLength(rect.h, Theme.PixelsPerUnit(root))
+                rect.h = Theme.SnapLength(rect.h, placement and placement.ppu or Theme.PixelsPerUnit(root))
                 rect.y = edge == "top" and 0 or root:GetHeight() - rect.h
             end
             Place(frame, root, rect)
             if options.hud then frame:SetFrameStrata("BACKGROUND") end
             frame:SetFrameLevel(root:GetFrameLevel())
-            frame.face:Set(rect.kind, rect.style, rect.centerWidth, rect.flipped, rect.flat, rect.terminals, rect.centerShift, edge)
+            frame.face:Set(rect.kind, rect.style, rect.centerWidth, rect.flipped, rect.flat, rect.terminals,
+                rect.centerShift, edge, placement and placement.ppu)
             frame:Show()
         end
         for index = #layout.shells + 1, #surfaces do surfaces[index]:Hide() end
@@ -766,8 +769,18 @@ function D.CreateView(parent, ctx, options)
         SetRootPointer()
         Layout()
     end
+    function view:SetPlacement(nextBar, place, world)
+        bar, placement, worldPlacement = nextBar, place, world
+        dock, viewportOffset, edgeContact = place.dock, place.shift, place.edge
+        settingPlacement = true
+        root:SetSize(place.width, place.height)
+        settingPlacement = nil
+        SetRootPointer()
+        Layout()
+    end
     function view:SetDock(nextDock, offset, flushEdge)
-        if dock == nextDock and viewportOffset == offset and edgeContact == flushEdge then return end
+        if not placement and dock == nextDock and viewportOffset == offset and edgeContact == flushEdge then return end
+        placement = nil
         dock, viewportOffset, edgeContact = nextDock, offset, flushEdge
         Layout()
     end
@@ -820,6 +833,40 @@ function D.CreateView(parent, ctx, options)
         root:HookScript("OnLeave", Reveal)
     end
     function view:Geometry() return view.layout end
+    function view:AnchorMeasurements()
+        if not (placement and view.layout and view.layout.anchors) then return end
+        local vertical = bar.orientation == "vertical"
+        local origin = vertical and placement.top or placement.left
+        local rootEdge = vertical and root:GetTop() or root:GetLeft()
+        if not rootEdge then return end
+        local renderedOrigin, scale = origin, 1
+        if worldPlacement then
+            scale = root:GetEffectiveScale() / UIParent:GetEffectiveScale()
+            renderedOrigin = vertical and UIParent:GetTop() - rootEdge * scale or rootEdge * scale - UIParent:GetLeft()
+        end
+        local rows = {}
+        for _, anchor in ipairs(view.layout.anchors) do
+            local first, last = active[anchor.first], active[anchor.last]
+            local a, b
+            if first and last then
+                if vertical then
+                    local top, bottom = first.frame:GetTop(), last.frame:GetBottom()
+                    if top and bottom then a, b = rootEdge - top, rootEdge - bottom end
+                else
+                    local left, right = first.frame:GetLeft(), last.frame:GetRight()
+                    if left and right then a, b = left - rootEdge, right - rootEdge end
+                    if anchor.key == "centerpiece" and surfaces[1] then
+                        local center = surfaces[1].face:ConnectedCenter()
+                        if center then a, b = center - rootEdge, center - rootEdge end
+                    end
+                end
+            end
+            rows[#rows + 1] = { key = anchor.key, percent = anchor.percent, offset = anchor.offset,
+                requested = (origin + anchor.requested) * placement.ppu, resolved = (origin + anchor.resolved) * placement.ppu,
+                actual = a and (renderedOrigin + (a + (b - a) * anchor.fraction) * scale) * placement.ppu }
+        end
+        return rows
+    end
     function view:Surface(index)
         local shell = surfaces[index]
         if shell and shell:IsShown() then return shell.face:Details() end

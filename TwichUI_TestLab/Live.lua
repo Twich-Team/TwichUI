@@ -642,6 +642,9 @@ Live.captures = {
     { id = "design-databars-layouts", label = "Databars layout freedom", command = "design capture databars layouts",
         about = "Captures responsive scratch arrangements and the owner's HUD before and after.",
         start = function() Call("DesignStudio", "Capture", "databars", "layouts") end },
+    { id = "design-databars-parity", label = "Data Bars placement parity", command = "design capture databars parity",
+        about = "Compares the same applied Data Bar on the HUD and in Settings, with physical anchor measurements.",
+        start = function() Call("DesignStudio", "Capture", "databars", "parity") end },
     { id = "design-databars-style", label = "Databars floating style", command = "design capture databars style",
         about = "Captures the Gold tooltip and Quick Access menu.",
         start = function() Call("DesignStudio", "Capture", "databars", "style") end },
@@ -696,6 +699,8 @@ SlashCmdList["TWICHUILAB"] = function(arg)
         Live.Request(TL.DesignStudio.Capture, "databars", "providers")
     elseif arg == "design capture databars layouts" and TL.DesignStudio then
         Live.Request(TL.DesignStudio.Capture, "databars", "layouts")
+    elseif arg == "design capture databars parity" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "parity")
     elseif arg == "design capture databars style" and TL.DesignStudio then
         Live.Request(TL.DesignStudio.Capture, "databars", "style")
     elseif arg == "databars mark" and TL.DatabarReview then TL.DatabarReview.Persistence("mark")

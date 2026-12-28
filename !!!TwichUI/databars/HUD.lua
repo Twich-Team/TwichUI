@@ -119,6 +119,11 @@ function D.VisibleHUD()
     end
 end
 
+function D.HUDView(id)
+    local view = byID[id]
+    if view and view.frame:IsVisible() and view.frame:GetEffectiveAlpha() > 0 then return view end
+end
+
 -- The scratch view owns its own providers. The gameplay HUD remains shown and
 -- subscribed; the lease only suppresses its pixels and input while capturing.
 function D.BeginHUDReview(onInterrupted)
@@ -206,25 +211,35 @@ local function ObserveMeter(frame)
     frame:HookScript("OnDragStop", MeterChanged)
 end
 
-local function HUDHeight(bar)
-    return math.max(1, math.min(D.Layout.Height(bar), UIParent:GetHeight() - 2 * R.DesignTheme.Tokens.spacing.sm))
+function D.HUDViewport(physicalWidth, physicalHeight)
+    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+    local ppu = R.DesignTheme.PixelsPerUnit(UIParent)
+    return { width = physicalWidth and physicalWidth / ppu or width,
+        height = physicalHeight and physicalHeight / ppu or height, ppu = ppu }
 end
 
-function D.HUDBounds(bar, topInset, dock)
+local function HUDHeight(bar, viewport)
+    return math.max(1, math.min(D.Layout.Height(bar), viewport.height - 2 * R.DesignTheme.Tokens.spacing.sm))
+end
+
+function D.HUDBounds(bar, topInset, dock, viewport)
+    viewport = viewport or D.HUDViewport()
     local margin = R.DesignTheme.Tokens.spacing.sm
-    local screenWidth, screenHeight = UIParent:GetWidth(), UIParent:GetHeight()
-    local height = HUDHeight(bar)
+    local screenWidth, screenHeight = viewport.width, viewport.height
+    local height = HUDHeight(bar, viewport)
     local left, right = margin, margin
     local safeArea = bar.safeArea or (bar.placement and bar.placement ~= "classic" and "automatic" or "classic")
     if bar.fullWidth and (safeArea == "automatic" or safeArea == "classic") then
-        local top = (D.Number(UIParent:GetTop()) or screenHeight) - (topInset or margin)
-        local bottom = top - height
+        local liveWidth, liveHeight = UIParent:GetWidth(), UIParent:GetHeight()
+        local heightRatio = liveHeight / screenHeight
+        local top = (D.Number(UIParent:GetTop()) or liveHeight) - (topInset or margin) * heightRatio
+        local bottom = top - height * heightRatio
         local function Include(frame)
-            left, right = IncludeEdge(frame, top, bottom, screenWidth, margin, left, right)
+            left, right = IncludeEdge(frame, top, bottom, liveWidth, margin, left, right)
         end
         Include(MinimapCluster); Include(BuffFrame); Include(DebuffFrame)
         Include(_G.EllesmereUIPlayerAuraBars_Buffs); Include(_G.EllesmereUIPlayerAuraBars_Debuffs)
-        if dock == "bottom" or bottom <= margin then
+        if dock == "bottom" or (topInset or margin) + height >= screenHeight - margin then
             for index = 1, 8 do
                 local frame = MeterWindow(index)
                 ObserveMeter(frame)
@@ -232,10 +247,16 @@ function D.HUDBounds(bar, topInset, dock)
             end
         end
         local limit = math.max(margin, screenWidth * .29)
-        left, right = math.min(left, limit), math.min(right, limit)
+        local ratio = screenWidth / liveWidth
+        left, right = math.min(left * ratio, limit), math.min(right * ratio, limit)
         if safeArea == "classic" then left, right = math.max(left, right), math.max(left, right) end
     elseif bar.fullWidth then
         left, right = 0, 0
+    end
+    -- A free docked rail owns the whole viewport. Avoidance can restrict
+    -- individual readouts, but cannot move the rail's coordinate origin.
+    if bar.fullWidth and bar.placement == "anchored" and dock and bar.orientation ~= "vertical" then
+        return screenWidth, height, 0, left, right
     end
     local maxWidth = screenWidth - left - right
     local width = bar.fullWidth and maxWidth or (bar.width or (bar.orientation == "vertical" and 180 or 620))
@@ -256,11 +277,12 @@ function D.ResolveDockOffset(bar, dock, height, saved)
     return offset
 end
 
-local function Position(bar, index)
+function D.ResolveHUDPlacement(bar, index, viewport)
+    viewport = viewport or D.HUDViewport()
     local x, top = Default(bar, index)
     local positions = UI() and UI().databarPositions
     local saved = type(positions) == "table" and positions[bar.id]
-    local screenHeight, height = UIParent:GetHeight(), HUDHeight(bar)
+    local screenHeight, height = viewport.height, HUDHeight(bar, viewport)
     local hasSaved = D.PlainTable(saved)
     if hasSaved then x, top = D.Number(saved.x) or x, D.Number(saved.top) or top end
     local dock = bar.dock
@@ -275,22 +297,24 @@ local function Position(bar, index)
     if dock then
         offset = math.min(math.max(0, screenHeight - height),
             R.DesignTheme.SnapLength(D.ResolveDockOffset(bar, dock, height, hasSaved),
-                R.DesignTheme.PixelsPerUnit(UIParent)))
+                viewport.ppu))
         top = dock == "top" and offset or screenHeight - height - offset
     end
     top = math.max(0, math.min(screenHeight - height, top))
-    local width, _, shift = D.HUDBounds(bar, top, dock)
-    local free = math.max(0, (UIParent:GetWidth() - width) / 2)
-    return bar.fullWidth and shift or math.max(-free, math.min(free, x)), top, width, height, dock, shift, offset
+    local width, _, shift, left, right = D.HUDBounds(bar, top, dock, viewport)
+    local free = math.max(0, (viewport.width - width) / 2)
+    x = bar.fullWidth and shift or math.max(-free, math.min(free, x))
+    return { x = x, left = free + x, top = top, width = width, height = height, dock = dock, offset = offset,
+        ppu = viewport.ppu, railWidth = bar.fullWidth and (dock or bar.placement ~= "anchored") and viewport.width or nil,
+        shift = shift, safeLeft = left, safeRight = right, edge = offset == 0 and bar.safeArea == "full" }
 end
 
 function D.PlaceHUDView(view, bar, index)
-    local x, top, w, h, dock, shift, offset = Position(bar, index)
+    local place = D.ResolveHUDPlacement(bar, index)
     view.frame:ClearAllPoints()
-    if dock == "bottom" then view.frame:SetPoint("BOTTOM", UIParent, "BOTTOM", x, offset)
-    else view.frame:SetPoint("TOP", UIParent, "TOP", x, -top) end
-    view.frame:SetSize(w, h)
-    view:SetDock(dock, shift, offset == 0 and bar.safeArea == "full")
+    if place.dock == "bottom" then view.frame:SetPoint("BOTTOM", UIParent, "BOTTOM", place.x, place.offset)
+    else view.frame:SetPoint("TOP", UIParent, "TOP", place.x, -place.top) end
+    view:SetPlacement(bar, place, true)
 end
 
 Resize = function()
@@ -316,20 +340,20 @@ local function Unlock(bar)
         position = function()
             local layout, index = LayoutFor(id)
             if not layout then return 0, 0 end
-            local x, top, _, h = Position(layout, index)
-            return x, UIParent:GetHeight() / 2 - top - h / 2
+            local place = D.ResolveHUDPlacement(layout, index)
+            return place.x, UIParent:GetHeight() / 2 - place.top - place.height / 2
         end,
         setPosition = function(x, y)
             local layout, index = LayoutFor(id)
             local ui = UI()
             if not layout or not ui then return end
-            local _, currentTop, _, h, currentDock = Position(layout, index)
+            local place = D.ResolveHUDPlacement(layout, index)
             if type(ui.databarPositions) ~= "table" then ui.databarPositions = {} end
             local screenHeight = UIParent:GetHeight()
-            local top = screenHeight / 2 - y - h / 2
+            local top = screenHeight / 2 - y - place.height / 2
             local dock = (layout.fullWidth or D.Layout.HasHorizontalCenterpiece(layout))
-                and (D.Layout.Dock(top, h, screenHeight, U.SNAP_DISTANCE) or "floating") or nil
-            if dock == "floating" and currentDock == "bottom" and math.abs(top - currentTop) < 1 then
+                and (D.Layout.Dock(top, place.height, screenHeight, U.SNAP_DISTANCE) or "floating") or nil
+            if dock == "floating" and place.dock == "bottom" and math.abs(top - place.top) < 1 then
                 dock = "bottom"
             end
             ui.databarPositions[id] = { x = x, top = top, dock = dock }
@@ -343,7 +367,7 @@ local function Unlock(bar)
         end,
         size = function()
             local layout, index = LayoutFor(id)
-            if layout then local _, _, width, height = Position(layout, index); return width, height end
+            if layout then local place = D.ResolveHUDPlacement(layout, index); return place.width, place.height end
             return 1, 1
         end,
         frames = function() return byID[id] and { byID[id].frame } or {} end,
@@ -364,6 +388,8 @@ local function StopHost()
     Context.Forget(D)
     Anchors.Release(D)
     R:Off("PLAYER_ENTERING_WORLD", Resize)
+    R:Off("DISPLAY_SIZE_CHANGED", MeterChanged)
+    R:Off("UI_SCALE_CHANGED", MeterChanged)
     R:Off("PLAYER_REGEN_DISABLED", D.CloseInteractions)
     R:Off("PLAYER_REGEN_ENABLED", RefreshInteractionBounds)
 end
@@ -376,6 +402,8 @@ end
 local function Show()
     if not authored then return end
     R:On("PLAYER_ENTERING_WORLD", Resize)
+    R:On("DISPLAY_SIZE_CHANGED", MeterChanged)
+    R:On("UI_SCALE_CHANGED", MeterChanged)
     R:On("PLAYER_REGEN_DISABLED", D.CloseInteractions)
     R:On("PLAYER_REGEN_ENABLED", RefreshInteractionBounds)
     RegisterAnchors()
@@ -417,9 +445,8 @@ function D.Refresh()
         local view = views[index] or D.CreateView(host, ctx, { hud = true })
         views[index], byID[bar.id] = view, view
         view:SetInputSuspended(reviewLease ~= nil)
-        view:SetBar(bar)
-        view:SetContext(nil, nil, true)
         D.PlaceHUDView(view, bar, index)
+        view:SetContext(nil, nil, true)
         view.frame:Show()
         Unlock(bar)
     end

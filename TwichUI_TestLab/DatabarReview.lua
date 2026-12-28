@@ -39,6 +39,9 @@ function Review.Persistence(command)
     if command == "mark" then
         local state = PersistenceState()
         if not state then R.Print("Databars persistence: show an enabled, saved HUD before marking it."); return end
+        local settings = R.SettingsCenter
+        local workspace = settings and settings.Workspace()
+        state.converted = workspace and workspace.DatabarConversion and workspace.DatabarConversion()
         TwichUITestLabDatabarPersistence, markedThisSession = state, true
         R.Print("Databars persistence marked. Run /reload, then /tuilab databars check.")
     else
@@ -502,10 +505,84 @@ local function OwnerShot(t, index, label)
 end
 
 function Review.GameplayCount(selection)
+    if selection == "parity" then return 2 end
     if selection == "providers" then return #providerPoses end
     if selection == "layouts" then return #Review.LayoutFixtures() + (D.VisibleHUD() and 2 or 0) end
     if selection == "style" then return 2 end
     return #interactionPoses + (selection == "interactions" and 0 or #gameplayPoses)
+end
+
+local function OwnerFreeBar()
+    local layout = D.GetLayout()
+    for index, bar in ipairs(layout and layout.bars or {}) do
+        if bar.placement == "anchored" and D.Layout.HasHorizontalCenterpiece(bar) and D.HUDView(bar.id) then return bar, index end
+    end
+end
+
+function Review.CanCaptureParity()
+    if R.SettingsCenter and R.SettingsCenter.IsShown() then
+        return false, "Close Settings before capturing the applied Data Bars layout."
+    end
+    if not OwnerFreeBar() then return false, "Show an applied Free positioning bar with a centerpiece before capturing parity." end
+    return true
+end
+
+local function AnchorFacts(t, view, readings)
+    t:Check(readings and #readings > 0, view .. " has measured anchors")
+    local byKey = {}
+    for _, reading in ipairs(readings or {}) do
+        byKey[reading.key] = reading
+        t:Fact("db.parity." .. view .. "." .. reading.key,
+            ("%d,%d,%.2f,%.2f,%s"):format(reading.percent, reading.offset, reading.requested, reading.resolved,
+                reading.actual and ("%.2f"):format(reading.actual) or "unavailable"))
+        t:Check(reading.actual and math.abs(reading.actual - reading.resolved) <= 1.01,
+            view .. " " .. reading.key .. " is within one pixel of its resolved anchor")
+    end
+    return byKey
+end
+
+local function CaptureParity(t, index, keep)
+    local bar, barIndex = OwnerFreeBar()
+    if not bar then t:Check(false, "an applied Free positioning bar is visible"); return false end
+    local hud = D.HUDView(bar.id)
+    local before = D.ReviewHUDState()
+    t:Fact("db.parity.fields", "percent,offset,requested-pixels,resolved-pixels,rendered-pixels")
+    local passed = PersistenceResult()
+    t:Fact("db.parity.reload-verified", passed)
+    local mark = TwichUITestLabDatabarPersistence
+    t:Fact("db.parity.classic-draft-applied", passed and mark.converted == bar.id or false)
+    local function Visible() return D.HUDView(bar.id) == hud end
+    local live
+    local placement = D.ResolveHUDPlacement(bar, barIndex)
+    local badge = { report = true, badgeAtBottom = placement.dock ~= "bottom" }
+    if not TL.Live.Capture(t, index, "owner-live-applied-data-bar", nil, Visible, true, function()
+        live = AnchorFacts(t, "hud", hud:AnchorMeasurements())
+        local center = live.centerpiece
+        if center and center.percent == 50 and center.offset == 0 and bar.fullWidth and placement.dock then
+            local width = GetPhysicalScreenSize()
+            t:Check(center.actual and math.abs(center.actual - width / 2) <= 1.01, "live centerpiece is at the screen midpoint")
+        end
+        return true
+    end, "db.parity.hud", badge) then return false end
+    if not R:OpenSettings("databarDesigner") then return false end
+    local settings, privacy = R.SettingsCenter, R.SettingsCenter.reviewPrivacy
+    settings.reviewPrivacy = true
+    keep(function() settings.Close(); settings.reviewPrivacy = privacy end)
+    if not settings.ReviewState("livePlacement", bar.id) then return false end
+    return TL.Live.Capture(t, index + 1, "owner-designer-with-live-data-bar", nil,
+        function() return Visible() and settings.IsShown() and settings.Selected() == "databarDesigner" end, true, function()
+            local canvas = AnchorFacts(t, "canvas", settings.Workspace().DatabarPlacementMeasurements())
+            for key, reading in pairs(live) do
+                local other = canvas[key]
+                t:Check(other and math.abs(other.resolved - reading.resolved) <= .01
+                    and other.actual and reading.actual and math.abs(other.actual - reading.actual) <= 1.01,
+                    "Designer and live placement agree for " .. key)
+            end
+            local after = D.ReviewHUDState()
+            t:Check(before.layout == after.layout and before.positions == after.positions and before.profile == after.profile,
+                "the comparison preserves the owner's saved layout and positions")
+            return true
+        end, "db.parity.canvas", badge)
 end
 
 local function CloseReference()
@@ -647,6 +724,7 @@ local function GameplayPose(t, index, view, pose, parity)
 end
 
 function Review.Gameplay(t, index, keep, selection)
+    if selection == "parity" then return CaptureParity(t, index, keep) end
     local before = D.ReviewHUDState()
     local release
     local function Cleanup()

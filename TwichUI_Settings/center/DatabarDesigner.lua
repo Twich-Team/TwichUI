@@ -59,9 +59,9 @@ local function Build(w)
     w.hasWorkspace = true
     w:SetHeight(top + height)
     local stage, view, toolbar, context, library, drag, barPicker, refresh
-    local layout, bar, barID, selection, dock, peek, expanded
+    local layout, bar, barID, selection, placement, peek, expanded
     local groupScope, inspector = nil, "layout"
-    local draftLayout, draftStart, draftSeed, previewSize
+    local draftLayout, draftStart, draftSeed, previewSize, appliedConversion
     local draftButton, applyDraft, cancelDraft
     local function Positioned(target) return target and (target.placement == "flow" or target.placement == "anchored") end
     local function ReadLayout() return draftLayout and R.Persist.DeepCopy(draftLayout) or D.GetLayout() end
@@ -211,18 +211,14 @@ local function Build(w)
         local spec = instance and D.providers[instance.provider]
         return spec and spec.label or "Unavailable instrument"
     end
+    local function Resolve(target, size)
+        local index = 1
+        for i, entry in ipairs(layout.bars) do if entry.id == target.id then index = i; break end end
+        return D.ResolveHUDPlacement(target, index, D.HUDViewport(size, size == 1920 and 1080 or size == 3440 and 1440 or nil))
+    end
     local function Preview()
         local bar = resizedBar or bar
-        local screenWidth = UIParent:GetWidth()
-        if Positioned(bar) then
-            if previewSize then
-                local physical = GetPhysicalScreenSize and GetPhysicalScreenSize()
-                screenWidth = previewSize * screenWidth / (physical and physical > 0 and physical or screenWidth)
-            end
-        else screenWidth = math.min(screenWidth, math.max(560, stage.width + 28)) end
-        local previewWidth = bar and (bar.fullWidth and screenWidth or bar.width or (bar.orientation == "vertical" and 180 or 620)) or 620
-        previewWidth = math.min(previewWidth, screenWidth)
-        local previewHeight = bar and D.Layout.Height(bar) or 34
+        placement = bar and Resolve(bar, Positioned(bar) and previewSize or nil)
         readings = {}
         for id, sample in pairs(samples) do readings[id] = sample end
         for _, instance in ipairs(bar and bar.instances or {}) do
@@ -246,18 +242,11 @@ local function Build(w)
                 end
             end
         end
-        view.frame:SetSize(previewWidth, previewHeight)
-        local authoredDock = bar and bar.dock
-        if not authoredDock and bar and TwichUIDB and TwichUIDB.ui and D.PlainTable(TwichUIDB.ui.databarPositions) then
-            local position = TwichUIDB.ui.databarPositions[bar.id]
-            if D.PlainTable(position) then authoredDock = position.dock end
-        end
-        local previewDock = dock or (authoredDock == "top" or authoredDock == "bottom") and authoredDock or nil
-        view:SetDock(previewDock, nil, bar and bar.safeArea == "full" and (bar.dockOffset or 0) == 0)
-        view:SetBar(bar)
+        if placement then view:SetPlacement(bar, placement) end
         view:SetSamples(readings)
         view.frame:SetShown(bar ~= nil)
-        return previewWidth, previewHeight, UIParent:GetEffectiveScale() / stage.frame:GetEffectiveScale()
+        return placement and placement.width or 620, placement and placement.height or 34,
+            UIParent:GetEffectiveScale() / stage.frame:GetEffectiveScale()
     end
     local function Nodes(scale)
         local out = {}
@@ -354,9 +343,7 @@ local function Build(w)
                     local cluster = D.Config.DatabarCluster(candidate, clusterID)
                     cluster.anchor, cluster.offset = destination.anchor, destination.offset
                 elseif item then D.Config.PositionInstrument(candidate, item, destination) end
-                local width, height = view.frame:GetWidth(), view.frame:GetHeight()
-                local plan = D.Layout.Plan(candidate, width, height, C.InstrumentStyle,
-                    R.DesignTheme.PixelsPerUnit(view.frame), nil, dock or candidate.dock)
+                local plan = D.Layout.PlanPlacement(candidate, placement, C.InstrumentStyle)
                 local box = clusterID and plan.clusters[clusterID] or item and plan.nodes[item.id]
                 if box then
                     destination.zone = { box.x, box.y, box.w, box.h }
@@ -372,17 +359,18 @@ local function Build(w)
         end
         stage:ShowDestination(destination, id)
         if destination and lastDrop and lastDrop.bar == bar and lastDrop.id == id and lastDrop.side == destination.side
-            and lastDrop.before == destination.before and lastDrop.dock == dock then return end
+            and lastDrop.before == destination.before and lastDrop.placement == placement then return end
         lastDrop = nil
         if resultPanel then resultPanel:Hide() end
         if not (destination and bar) then return end
-        lastDrop = { bar = bar, id = id, side = destination.side, before = destination.before, dock = dock }
+        lastDrop = { bar = bar, id = id, side = destination.side, before = destination.before, placement = placement }
 
         local draft = R.Persist.DeepCopy(bar)
         local instance = Find(draft.instances, id) or NewInstrument(id, "drop-preview")
         if not instance or not D.Config.PlaceInstrument(draft, instance, destination.side, destination.before) then return end
-        local width, height = view.frame:GetWidth(), D.Layout.Height(draft)
-        local plan = D.Layout.Plan(draft, width, height, C.InstrumentStyle, R.DesignTheme.PixelsPerUnit(view.frame), nil, dock)
+        local proposed = Resolve(draft, nil)
+        local width, height = proposed.width, proposed.height
+        local plan = D.Layout.PlanPlacement(draft, proposed, C.InstrumentStyle)
         local before, after = view:Geometry().shells[1], plan.shells[1]
         local wasConnected = before and before.kind == "connected" or false
         local connected = after and after.kind == "connected" or false
@@ -402,9 +390,7 @@ local function Build(w)
         U.Place(resultPanel, stage.frame, inset, stage.height - 146, previewWidth, previewHeight)
         resultTitle:SetText(connected and "Centerpiece after drop" or "Rail after drop")
         resultView.frame:SetScale(math.min(stage.scale, (previewWidth - 24) / width, 29 / height))
-        resultView.frame:SetSize(width, height)
-        resultView:SetDock(dock)
-        resultView:SetBar(draft)
+        resultView:SetPlacement(draft, proposed)
         resultView:SetSamples(readings)
         resultView.frame:Show()
         resultPanel:Show()
@@ -435,7 +421,7 @@ local function Build(w)
         ruler = function()
             if Positioned(bar) then
                 local plan = view:Geometry()
-                if plan then return bar.orientation == "vertical", plan.contentStart, plan.contentLength, bar.snapGuides end
+                if plan then return bar.orientation == "vertical", 0, plan.anchorLength, bar.snapGuides end
             end
         end,
         select = function(node) Select(node and node.key or nil) end,
@@ -988,10 +974,16 @@ local function Build(w)
             if not (CanWrite() and bar and value ~= (bar.placement or "classic")) then return end
             Select(nil)
             if value ~= "anchored" then Write("placement", value); return end
-            local plan = view:Geometry()
-            local length = bar.orientation == "vertical" and view.frame:GetHeight() or view.frame:GetWidth()
-            if plan and (draftLayout or BeginDraft()) then
-                Edit(function(_, target) return D.Layout.ConvertToFree(target, plan, length) end)
+            if draftLayout or BeginDraft() then
+                Edit(function(_, target)
+                    local source = Resolve(target, nil)
+                    local free = R.Persist.DeepCopy(target)
+                    free.placement = "anchored"
+                    local dest = Resolve(free, nil)
+                    local vertical = target.orientation == "vertical"
+                    return D.Layout.ConvertToFree(target, D.Layout.PlanPlacement(target, source, C.InstrumentStyle),
+                        vertical and dest.height or dest.width, vertical and source.top - dest.top or source.left - dest.left)
+                end)
             end
         end)
     U.Place(mode, w, 428, 0, 154)
@@ -1007,6 +999,8 @@ local function Build(w)
             return
         end
         local proposed, initial, seed = draftLayout, draftStart, draftSeed
+        local original = Find((D.Config.Normalize(initial.saved) or D.CombatLens()).bars, barID)
+        local adjusted = Find(proposed.bars, barID)
         draftLayout, draftStart, draftSeed = nil, nil, nil
         if not Edit(function(saved)
             saved.bars, saved.nextSerial = proposed.bars, proposed.nextSerial
@@ -1014,6 +1008,8 @@ local function Build(w)
         end) then
             draftLayout, draftStart, draftSeed = proposed, initial, seed
             refresh()
+        elseif original and original.placement ~= "anchored" and adjusted and adjusted.placement == "anchored" then
+            appliedConversion = { id = barID, profile = now.profile }
         end
     end, "primary", 32)
     cancelDraft = U.Button(w, "Cancel draft", draftX + 120, draftY, 110, function()
@@ -1112,13 +1108,18 @@ local function Build(w)
         toolbar:Paint()
     end
     w.refreshers[#w.refreshers + 1] = refresh
+    local function DisplayChanged()
+        if w:IsVisible() then C_Timer.After(0, function() if w:IsVisible() then refresh() end end) end
+    end
+    R:On("DISPLAY_SIZE_CHANGED", DisplayChanged)
+    R:On("UI_SCALE_CHANGED", DisplayChanged)
     w:HookScript("OnHide", function()
         drag.Cancel()
         ctx:ClosePopovers()
         if priorSelection then
             local previous = priorSelection
             priorSelection, reviewLayout = nil, nil
-            barID, selection, dock, groupScope = previous.bar, previous.instrument, previous.dock, previous.group
+            barID, selection, groupScope = previous.bar, previous.instrument, previous.group
             inspector, previewSize = previous.inspector, previous.previewSize
             previewPicker:SetValue(previewSize or "current")
             if previous.expanded ~= (expanded == true) then toolbar:SetMaximized(previous.expanded) end
@@ -1127,15 +1128,32 @@ local function Build(w)
     end)
     local function ReviewBar()
         drag.Cancel()
-        priorSelection = priorSelection or { bar = barID, instrument = selection, dock = dock,
+        priorSelection = priorSelection or { bar = barID, instrument = selection,
             peek = peek == true, expanded = expanded == true, group = groupScope, inspector = inspector, previewSize = previewSize }
         if peek then toolbar:SetPreview(false) end
         if expanded then toolbar:SetMaximized(false) end
         reviewLayout = D.CombatLens()
         stack:Top()
-        barID, dock = reviewLayout.bars[1].id, nil
+        barID = reviewLayout.bars[1].id
         Select(nil)
         stage:Fit()
+    end
+    function w.DatabarConversion()
+        return appliedConversion and appliedConversion.profile == R.Profiles.Current() and appliedConversion.id or nil
+    end
+    function w.DatabarPlacementMeasurements()
+        return view:AnchorMeasurements()
+    end
+    w.review.livePlacement = function(id)
+        if draftLayout or not layout or not Find(layout.bars, id) then return false end
+        priorSelection = { bar = barID, instrument = selection, peek = peek == true, expanded = expanded == true,
+            group = groupScope, inspector = inspector, previewSize = previewSize }
+        if peek then toolbar:SetPreview(false) end
+        previewSize, barID = nil, id
+        previewPicker:SetValue("current")
+        Select(nil)
+        stage:Fit()
+        return true
     end
     w.review.selectWholeBar = function() ReviewBar(); return true end
     w.review.positionedLayout = function(size)
