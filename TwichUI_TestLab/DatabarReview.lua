@@ -538,8 +538,8 @@ local function CaptureAdaptive(t, index, keep)
             t:Fact("db.adaptive.live.reading", data.text)
             return true
         end
-        if not TL.Live.Capture(t, index, "adaptive-observed-live-hud", nil, Visible, true, Facts,
-            "db.adaptive.live", { report = true, badgeAtBottom = true }) then return false end
+        if TL.Live.Capture(t, index, "adaptive-observed-live-hud", nil, Visible, true, Facts,
+            "db.adaptive.live", { report = true, badgeAtBottom = true }) == false then return false end
         index = index + 1
     end
     local before = D.ReviewHUDState()
@@ -552,8 +552,8 @@ local function CaptureAdaptive(t, index, keep)
         if not settings.ReviewState("adaptiveContext", mode) then return false end
         local key = "db.adaptive.example." .. mode
         t:Fact(key .. ".origin", "simulated context in native Designer")
-        if not TL.Live.Capture(t, index, "adaptive-simulated-" .. mode, nil, Visible, true, nil, key,
-            { report = true, badgeAtBottom = true }) then return false end
+        if TL.Live.Capture(t, index, "adaptive-simulated-" .. mode, nil, Visible, true, nil, key,
+            { report = true, badgeAtBottom = true }) == false then return false end
         index = index + 1
     end
     local after = D.ReviewHUDState()
@@ -591,7 +591,7 @@ local function CaptureEdge(t, index, keep)
     t:Fact("db.edge.owner-dock", placement.dock)
     t:Fact("db.edge.owner-placement", placement.docking)
     t:Fact("db.edge.owner-offset", placement.offset)
-    if not Shot(index, "owner-edge-" .. placement.dock, Visible, placement.dock) then return false end
+    if Shot(index, "owner-edge-" .. placement.dock, Visible, placement.dock) == false then return false end
     local release = D.BeginHUDReview(function() TL.DesignStudio.StopCapture("databars") end)
     if not release then return false end
     local function Cleanup()
@@ -599,14 +599,14 @@ local function CaptureEdge(t, index, keep)
         release()
     end
     keep(Cleanup)
-    if not Shot(index + 1, "edge-background", function() return D.ReviewHUDState().alpha == 0 end, placement.dock) then return false end
+    if Shot(index + 1, "edge-background", function() return D.ReviewHUDState().alpha == 0 end, placement.dock) == false then return false end
     layoutView = layoutView or D.CreateView(UIParent, nil, { hud = true, capture = true })
     local copy = Bar(bar)
     for i, dock in ipairs({ "top", "bottom" }) do
         copy.dock, copy.dockOffset = dock, 0
         D.PlaceHUDView(layoutView, copy, 1)
         layoutView.frame:Show()
-        if not Shot(index + 1 + i, "designer-dock-" .. dock, function() return layoutView.frame:IsVisible() end, dock) then return false end
+        if Shot(index + 1 + i, "designer-dock-" .. dock, function() return layoutView.frame:IsVisible() end, dock) == false then return false end
     end
     Cleanup()
     local after = D.ReviewHUDState()
@@ -658,7 +658,7 @@ local function CaptureParity(t, index, keep)
     local live
     local placement = D.ResolveHUDPlacement(bar, barIndex)
     local badge = { report = true, badgeAtBottom = placement.dock ~= "bottom" }
-    if not TL.Live.Capture(t, index, "owner-live-applied-data-bar", nil, Visible, true, function()
+    if TL.Live.Capture(t, index, "owner-live-applied-data-bar", nil, Visible, true, function()
         live = AnchorFacts(t, "hud", hud:AnchorMeasurements())
         local center = live.centerpiece
         if center and center.percent == 50 and center.offset == 0 and bar.fullWidth and placement.dock then
@@ -666,7 +666,7 @@ local function CaptureParity(t, index, keep)
             t:Check(center.actual and math.abs(center.actual - width / 2) <= 1.01, "live centerpiece is at the screen midpoint")
         end
         return true
-    end, "db.parity.hud", badge) then return false end
+    end, "db.parity.hud", badge) == false then return false end
     if not R:OpenSettings("databarDesigner") then return false end
     local settings, privacy = R.SettingsCenter, R.SettingsCenter.reviewPrivacy
     settings.reviewPrivacy = true

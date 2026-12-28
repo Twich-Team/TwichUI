@@ -1064,6 +1064,54 @@ do
     cleanup()
     Same(reviewTimer, nil, "capture error cleanup releases the HUD")
 
+    local ownerLayout = databars.CombatLens()
+    local ownerBar = ownerLayout.bars[1]
+    ownerBar.dock, ownerBar.dockOffset = "top", 0
+    local alpha, ownerView = 1, {}
+    databars.GetLayout = function() return ownerLayout end
+    databars.HUDView = function(id) if id == ownerBar.id and alpha > 0 then return ownerView end end
+    databars.ReviewHUDState = function() return { layout = ownerLayout, profile = "Test profile", alpha = alpha } end
+    databars.BeginHUDReview = function()
+        alpha = 0
+        return function() alpha = 1 end
+    end
+    lab.Live.Capture = function(_, i, name, _, visible, _, check)
+        assert(visible(), "edge pose is visible")
+        if check then assert(check()) end
+        capturedPanels[i] = name
+        -- Native Live.Capture returns nil after an acknowledged screenshot.
+    end
+    finished, capturedPanels = false, {}
+    assert(lab.DesignStudio.Capture("databars", "edge"))
+    assert(finished)
+    Same(captureFacts["capture.expected"], "4")
+    Same(table.concat(capturedPanels, ","), "owner-edge-top,edge-background,designer-dock-top,designer-dock-bottom")
+    Same(alpha, 1, "the edge sweep restores the owner's HUD")
+
+    local anchor = { key = "instrument-2", percent = 0, offset = 0, requested = 0, resolved = 0, actual = 0 }
+    ownerView.AnchorMeasurements = function() return { anchor } end
+    ownerBar.placement = "anchored"
+    local settingsOpen
+    c.TwichUI.SettingsCenter = {
+        IsShown = function() return settingsOpen end, Close = function() settingsOpen = nil end,
+        ReviewState = function() return true end, Selected = function() return "databarDesigner" end,
+        Workspace = function() return { DatabarPlacementMeasurements = ownerView.AnchorMeasurements } end,
+    }
+    c.TwichUI.OpenSettings = function() settingsOpen = true; return true end
+    finished, capturedPanels = false, {}
+    assert(lab.DesignStudio.Capture("databars", "parity"))
+    assert(finished and not settingsOpen)
+    Same(table.concat(capturedPanels, ","), "owner-live-applied-data-bar,owner-designer-with-live-data-bar")
+
+    ownerBar.instances[1].provider = "adaptive_centerpiece"
+    local observed = { sample = { status = "ready", data = { context = "world", text = "Durotar" } } }
+    ownerView.Find = function() return observed end
+    finished, capturedPanels = false, {}
+    assert(lab.DesignStudio.Capture("databars", "adaptive"))
+    assert(finished and not settingsOpen)
+    Same(#capturedPanels, 8)
+    Same(capturedPanels[1], "adaptive-observed-live-hud")
+    Same(capturedPanels[8], "adaptive-simulated-fallback")
 end
 
 do
