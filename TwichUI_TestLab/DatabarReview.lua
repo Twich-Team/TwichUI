@@ -318,6 +318,8 @@ end
 
 local gameplayPoses = {
     { dock = "top" }, { dock = "bottom" }, {}, { dock = "top", interaction = "tooltip", id = "instrument-6" },
+}
+local interactionPoses = {
     { dock = "top", interaction = "tooltip", id = "instrument-8", name = "gold-tooltip" },
     { dock = "bottom", interaction = "menu", id = "instrument-8", name = "gold-popover" },
     { dock = "top", interaction = "tooltip", id = "instrument-7", name = "durability-tooltip" },
@@ -326,7 +328,10 @@ local gameplayPoses = {
     { dock = "bottom", interaction = "menu", id = "instrument-3", name = "performance-clock-popover" },
     { interaction = "menu", id = "instrument-10", name = "quick-access", quickAccess = true },
 }
-Review.gameplayCount = #gameplayPoses
+
+function Review.GameplayCount(selection)
+    return #interactionPoses + (selection == "interactions" and 0 or #gameplayPoses)
+end
 
 local function GameplayPose(t, index, view, pose)
     local dock = pose.dock
@@ -350,13 +355,21 @@ local function GameplayPose(t, index, view, pose)
     view.frame:Show()
 
     local function Visible()
-        if not (view.frame:IsVisible() and not InCombatLockdown()) then return false end
+        return view.frame:IsVisible() and not InCombatLockdown()
+    end
+    local function Ready()
         if not pose.interaction then return true end
         local cell = view:Find(pose.id)
-        if not (cell and (pose.quickAccess or cell.sample and cell.sample.status == "ready")) then return false end
-        return cell:ReviewDetails()[pose.interaction] or cell:Review(pose.interaction)
+        if not cell then return false, "instrument anchor unavailable" end
+        if not pose.quickAccess and (not cell.sample or cell.sample.status == "loading") then
+            return false, "waiting for live instrument reading"
+        end
+        if cell:ReviewDetails()[pose.interaction] then return true end
+        if cell:Review(pose.interaction) and cell:ReviewDetails()[pose.interaction] then return true end
+        return false, "waiting for instrument panel"
     end
     local function Check()
+        if not Ready() then return false end
         local clips, ready = 0, 0
         local plan = view:Geometry()
         local shell, surface = plan.shells[1], view:Surface(1)
@@ -407,10 +420,10 @@ local function GameplayPose(t, index, view, pose)
         return true
     end
     return TL.Live.Capture(t, index, "combat-lens-native-" .. position, nil, Visible, true, Check, key,
-        { seconds = .7, frames = 3, timeout = 3, report = true, badgeAtBottom = true })
+        { seconds = .7, frames = 3, timeout = 5, ready = Ready, report = true, badgeAtBottom = true })
 end
 
-function Review.Gameplay(t, index, keep)
+function Review.Gameplay(t, index, keep, selection)
     local live = D.VisibleHUD()
     local host = live and live.frame:GetParent()
     gameplayView = gameplayView or D.CreateView(UIParent, nil, { hud = true, capture = true })
@@ -419,8 +432,13 @@ function Review.Gameplay(t, index, keep)
         if host then host:Show() end
     end)
     if host then host:Hide() end
-    for offset, position in ipairs(gameplayPoses) do
-        if GameplayPose(t, index + offset - 1, gameplayView, position) == false then return false end
+    local function Capture(poses)
+        for _, position in ipairs(poses) do
+            if GameplayPose(t, index, gameplayView, position) == false then return false end
+            index = index + 1
+        end
+        return true
     end
-    return true
+    if not Capture(interactionPoses) then return false end
+    return selection == "interactions" or Capture(gameplayPoses)
 end

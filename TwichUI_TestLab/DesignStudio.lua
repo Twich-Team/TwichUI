@@ -1238,7 +1238,9 @@ local focusedPoses = {
     FocusedPose("range-upper-hover"), FocusedPose("color-picker-open"), FocusedPose("color-picker-expanded"), FocusedPose("color-picker-repositioned"),
 }
 local function CapturePlan(mode, selection)
-    if mode == "databars" and Databars and Databars.Available() then return Databars.poses, mode end
+    if mode == "databars" and Databars and Databars.Available() then
+        return selection == "interactions" and {} or Databars.poses, mode
+    end
     if mode == "spellcraft" and Spellcraft then
         if selection == "elemental" then return Spellcraft.elementalPoses, mode end
         if selection == "acceptance" then return Spellcraft.acceptancePoses, mode end
@@ -1248,7 +1250,7 @@ local function CapturePlan(mode, selection)
     return poses, "full"
 end
 local function GameplayCount(mode, selection)
-    if mode == "databars" then return Databars.gameplayCount end
+    if mode == "databars" then return Databars.GameplayCount(selection) end
     local probe = TL.SpellcraftProbe
     if mode ~= "spellcraft" or not probe then return 0 end
     if selection == "acceptance" then return probe.CurrentButton() and 1 or 0 end
@@ -1477,7 +1479,8 @@ local function RunPoses(t, first, last)
         if session.mode == "databars" then
             local version, build = GetBuildInfo()
             t:Fact("client.version", version); t:Fact("client.build", build)
-            t:Fact("capture.fixture", "Combat Lens with isolated sample data")
+            t:Fact("capture.selection", session.selection or "full")
+            if #session.poses > 0 then t:Fact("capture.fixture", "Combat Lens with isolated sample data") end
             t:Fact("capture.gameplay", "live provider subscriptions on the current gameplay scene")
         end
         if session.mode == "spellcraft" then
@@ -1680,7 +1683,7 @@ local function RunPoses(t, first, last)
         if session.gameplay > 0 then
             CaptureStudio.Close()
             if session.mode == "databars" then
-                if Databars.Gameplay(t, last + 1, function(close) session.closeDatabars = close end) == false then return end
+                if Databars.Gameplay(t, last + 1, function(close) session.closeDatabars = close end, session.selection) == false then return end
             else
                 local probe = TL.SpellcraftProbe
                 local capture = session.gameplay == 2 and probe.CaptureGameplay or probe.CaptureCurrent
@@ -1778,7 +1781,7 @@ if D and C and TL.Category and TL.Live then
     end
     if Databars and Databars.Available() then
         TL.Case{ id="design-studio.databars", cat="design-studio", class="owned", budget=65,
-            run=function(t) RunPoses(t,1,#Databars.poses) end }
+            run=function(t) RunPoses(t,1,session and #session.poses or #Databars.poses) end }
     end
 end
 function Studio.Capture(mode, selection)

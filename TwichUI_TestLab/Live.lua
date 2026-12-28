@@ -630,9 +630,12 @@ Live.captures = {
         start = function() Call("BindingSettingsReview", "Start") end },
     { id = "design-spellcraft", label = "Spellcraft socket comparison", command = "design capture spellcraft",
         about = "Socket relief and Awakening comparisons, with live gameplay bars when available.", start = function() Call("DesignStudio", "Capture", "spellcraft") end },
-    { id = "design-databars", label = "Forged Instruments", command = "design capture databars",
+    { id = "design-databars", label = "Data Bars", command = "design capture databars",
         about = "Photographs the production renderer in Design Studio and on the current gameplay scene.",
         start = function() Call("DesignStudio", "Capture", "databars") end },
+    { id = "design-databars-interactions", label = "Data Bars interactions", command = "design capture databars interactions",
+        about = "Photographs the live Gold, equipment, performance and quick-access panels.",
+        start = function() Call("DesignStudio", "Capture", "databars", "interactions") end },
     { id = "hover", label = "Pointer observation", command = "modern hover",
         about = "Waits for you: move the pointer as the prompt asks.", start = function() Call("NativeHover", "Start") end },
     { id = "auction-inputs", label = "Auction House input states", command = "modern inputs",
@@ -678,6 +681,8 @@ SlashCmdList["TWICHUILAB"] = function(arg)
     elseif arg == "design stop" and TL.DesignStudio then TL.DesignStudio.StopCapture()
     elseif arg == "design capture spellcraft settings" and TL.BindingSettingsReview then Live.Request(TL.BindingSettingsReview.Start)
     elseif arg == "design capture databars" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "databars")
+    elseif arg == "design capture databars interactions" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "interactions")
     elseif arg == "design databars" and TL.DesignStudio then
         TL.DesignStudio.Show()
         TL.DesignStudio.Page("Instruments")

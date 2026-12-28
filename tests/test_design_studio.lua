@@ -927,6 +927,42 @@ do
     assert(databars.HUDSize(bar, 100) > span, "only overlapping rows reserve space")
     auras:Hide()
     assert(databars.HUDSize(bar, 33) > span, "hidden replacement releases the inset")
+
+    local lab = c.TwichUI.TestLab
+    local reviewPanels = lab.DatabarReview
+    local queued, capturedPanels, cleanup = {}, {}, nil
+    local values = {
+        money = { copper = 2483612 }, durability = { lowest = 28, amount = 110, total = 200,
+            slots = { { slot = 1, percent = 82 }, { slot = 5, percent = 28 } } },
+        fps = { amount = 162 }, world_latency = { home = 38, world = 46 },
+        local_clock = { hour = 8, minute = 55 }, server_clock = { hour = 9, minute = 55 },
+    }
+    databars.Subscribe = function(instance, deliver)
+        local value = values[instance.provider]
+        if value then queued[deliver] = { status = "ready", data = value } end
+        return function() queued[deliver] = nil end
+    end
+    databars.Peek = function() end
+    lab.Live.Capture = function(_, i, name, _, visible, _, _, _, options)
+        assert(visible(), "the HUD is visible before its first sample")
+        if not name:find("quick-access", 1, true) then
+            local ready, reason = options.ready()
+            Same(ready, false, "the first sample is asynchronous")
+            Same(reason, "waiting for live instrument reading")
+        end
+        for deliver, sample in pairs(queued) do queued[deliver] = nil; deliver(sample) end
+        assert(options.ready(), "the real renderer opens the panel once the live sample arrives: " .. name)
+        assert(options.ready(), "the panel stays open across readiness samples: " .. name)
+        capturedPanels[i] = name
+        return true
+    end
+    assert(reviewPanels.Gameplay({}, 1, function(fn) cleanup = fn end, "interactions"))
+    cleanup()
+    Same(#capturedPanels, reviewPanels.GameplayCount("interactions"))
+    Same(#capturedPanels, 7)
+    Same(capturedPanels[1], "combat-lens-native-top-gold-tooltip")
+    Same(capturedPanels[7], "combat-lens-native-floating-quick-access")
+    Same(next(queued), nil, "capture teardown releases any pending samples")
 end
 print("PASSED: Design Studio theme, assets, layouts, control states, expansion pages and reuse")
 
