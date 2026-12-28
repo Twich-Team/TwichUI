@@ -26,31 +26,160 @@ function D.Professions()
     return rows
 end
 
+-- Recipe IDs are discovery hints only. The player's own learned recipe
+-- and a successful cooldown read are both required before displaying Ready.
+local major = {
+    [197] = { 18560 }, -- Mooncloth
+    [171] = { 11479, 11480, 17187, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566 },
+}
+local observed = {}
+local function Query(fn, ...)
+    if type(fn) ~= "function" then return end
+    local ok, value = pcall(fn, ...)
+    if ok and D.Readable(value) then return value end
+end
+
+local function RecipeSource(api)
+    return api and not (InCombatLockdown and InCombatLockdown())
+        and Query(api.IsTradeSkillLinked) == false and Query(api.IsTradeSkillGuild) == false
+        and Query(api.IsNPCCrafting) == false and Query(api.IsDataSourceChanging) ~= true
+end
+
+local function ReadCooldown(api, id, row, confirmed)
+    if not api or type(api.GetRecipeCooldown) ~= "function" then return "Unavailable" end
+    local ok, seconds, _, charges, maximum = pcall(api.GetRecipeCooldown, id)
+    if not ok or not D.Readable(seconds) or not D.Readable(charges) or not D.Readable(maximum) then return "Unknown" end
+    if Whole(charges, 1, 1000) then
+        row.ends = nil
+        return "Ready"
+    end
+    if Number(seconds) and seconds > 0 then
+        row.ends = GetTime() + seconds
+        return "Cooling", math.ceil(seconds)
+    end
+    if (seconds == 0 or confirmed and seconds == nil) and not (Whole(maximum, 1, 1000) and charges == 0) then
+        row.ends = nil
+        return "Ready"
+    end
+    return "Unknown"
+end
+
+local function Discover(api, skills)
+    if not RecipeSource(api) then return end
+    local base = Query(api.GetBaseProfessionInfo)
+    local open = D.PlainTable(base) and Whole(base.professionID, 1, 2147483647)
+    for _, skill in ipairs(skills) do
+        local id = skill.id
+        local list = observed[id] or {}
+        observed[id] = list
+        local function Inspect(recipe, known)
+            if not Whole(recipe, 1, 2147483647) then return end
+            local info = Query(api.GetRecipeInfo, recipe)
+            if not D.PlainTable(info) or not D.Readable(info.learned) then return end
+            if info.learned == false then list[recipe] = nil; return end
+            if not info.learned or not Text(info.name) then return end
+            local row = list[recipe] or {}
+            if not known and not list[recipe] and not (D.Readable(info.hasCooldown) and info.hasCooldown) then
+                local status = ReadCooldown(api, recipe, row, false)
+                if status ~= "Cooling" and status ~= "Ready" then return end
+            end
+            row.id, row.name = recipe, info.name
+            list[recipe] = row
+        end
+        for _, recipe in ipairs(major[id] or {}) do Inspect(recipe, true) end
+        if open == id and Query(api.IsTradeSkillReady) ~= false then
+            local ids = Query(api.GetFilteredRecipeIDs)
+            if D.PlainTable(ids) then
+                for i = 1, math.min(#ids, 4096) do Inspect(ids[i]) end
+            end
+        end
+    end
+end
+
+local function RefreshRecipes(_, state)
+    state.discover = true
+    return true
+end
+
+local function ProfessionSample(_, state)
+    local skills, api, now, delay = D.Professions(), C_TradeSkillUI, GetTime()
+    state = state or {}
+    if state.discover ~= false then Discover(api, skills); state.discover = false end
+    local own = RecipeSource(api)
+    local base = own and Query(api.GetBaseProfessionInfo)
+    local open = D.PlainTable(base) and Whole(base.professionID, 1, 2147483647)
+    for _, skill in ipairs(skills) do
+        local rows = {}
+        skill.cooldowns = rows
+        skill.missing = api and api.GetRecipeCooldown and "Unknown" or "Unavailable"
+        for id, recipe in pairs(observed[skill.id] or {}) do
+            local info = own and Query(api.GetRecipeInfo, id)
+            local learned = D.PlainTable(info) and D.Readable(info.learned) and info.learned
+            local status, remaining = "Unknown"
+            -- A nil duration is meaningful only in a confirmed own list.
+            -- Outside it, never turn an elapsed observation into Ready.
+            if learned then
+                status, remaining = ReadCooldown(api, id, recipe, open == skill.id)
+            end
+            if status == "Unknown" and recipe.ends and recipe.ends > now then
+                status, remaining = "Cooling", math.ceil(recipe.ends - now)
+            end
+            local value = status
+            if remaining then
+                value = remaining >= 3600 and ("%dh %02dm"):format(math.floor(remaining / 3600), math.floor(remaining / 60) % 60)
+                    or ("%d:%02d"):format(math.floor(remaining / 60), remaining % 60)
+                delay = math.min(delay or 60, remaining >= 3600 and (remaining % 60 + 1) or 1)
+            end
+            rows[#rows + 1] = { id = id, name = recipe.name, status = status, value = value }
+        end
+        table.sort(rows, function(a, b) return a.name < b.name end)
+    end
+    return "ready", { learned = skills }, nil, delay
+end
+
 D.RegisterSource("professions", {
-    world = true, provenance = "GetProfessions / GetProfessionInfo",
-    events = { SKILL_LINES_CHANGED = true, TRADE_SKILL_LIST_UPDATE = true },
+    world = true, provenance = "GetProfessions / GetProfessionInfo / C_TradeSkillUI.GetRecipeCooldown",
+    events = { SKILL_LINES_CHANGED = RefreshRecipes, TRADE_SKILL_LIST_UPDATE = RefreshRecipes,
+        TRADE_SKILL_SHOW = RefreshRecipes, TRADE_SKILL_CLOSE = true, PLAYER_REGEN_ENABLED = RefreshRecipes,
+        BAG_UPDATE_COOLDOWN = true },
     available = function() return GetProfessions and GetProfessionInfo end,
-    read = function() return "ready", { learned = D.Professions() } end,
+    read = ProfessionSample,
 })
+
+function D.LearnedProfession(instance, data)
+    local skills = data and data.learned or {}
+    if not instance.professionID and #skills == 1 then return skills[1] end
+    for _, skill in ipairs(skills) do if skill.id == instance.professionID then return skill end end
+end
+
+function D.SelectedCooldown(instance, skill)
+    if not instance.recipeID then return end
+    for _, row in ipairs(skill.cooldowns or {}) do if row.id == instance.recipeID then return row end end
+    return { name = "Cooldown", value = skill.missing or "Unknown" }
+end
 
 D.RegisterProvider("profession", {
     source = "professions", label = "Profession", category = "Resources",
     format = function(instance, data)
-        for _, profession in ipairs(data.learned or {}) do
-            if profession.id == instance.professionID then
-                local value = instance.professionName ~= "off" and profession.name or nil
-                local skill
-                if profession.skill and instance.professionSkill ~= "off" then skill = tostring(profession.skill) end
-                if profession.maximum and instance.professionMaximum ~= "off" then
-                    skill = skill and (skill .. " / " .. profession.maximum) or ("Max " .. profession.maximum)
-                end
-                return value and skill and (value .. " · " .. skill) or value or skill or ""
-            end
+        local profession = D.LearnedProfession(instance, data)
+        if not profession then return instance.professionID and "Not learned" or "Choose skill", "empty" end
+        local parts, skill = {}
+        if instance.professionName ~= "off" then parts[1] = profession.name end
+        if profession.skill and instance.professionSkill ~= "off" then skill = tostring(profession.skill) end
+        if profession.maximum and instance.professionMaximum ~= "off" then
+            skill = skill and (skill .. " / " .. profession.maximum) or ("Max " .. profession.maximum)
         end
-        return instance.professionID and "Profession not learned" or "Choose profession", "empty"
+        if skill then parts[#parts + 1] = skill end
+        local cd = D.SelectedCooldown(instance, profession)
+        if cd then
+            if instance.recipeName ~= "off" then parts[#parts + 1] = cd.name end
+            if instance.recipeStatus ~= "off" then parts[#parts + 1] = cd.value end
+        end
+        return table.concat(parts, " · ")
     end,
     icon = function(instance, data)
-        for _, profession in ipairs(data.learned or {}) do if profession.id == instance.professionID then return profession.icon end end
+        local skill = D.LearnedProfession(instance, data)
+        return skill and skill.icon
     end,
 })
 

@@ -445,6 +445,7 @@ Source("mail", {
     end,
 })
 Provider("mail", { source = "mail", label = "Mail", category = "Social",
+    icon = function() return "Interface\\Icons\\INV_Letter_15" end,
     format = function(_, data) return data.pending and "New mail" or "No new mail" end })
 Provider("micro_menu", { label = "Micro menu", category = "Utilities", format = function() return "Menu" end })
 Provider("module_launcher", { label = "Module launcher", category = "Utilities", format = function(instance)

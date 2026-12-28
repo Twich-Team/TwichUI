@@ -90,16 +90,13 @@ actions.hearth.secure, actions.use_item.secure = true, true
 Native("reload_ui", "Reload UI", "ReloadUI")
 
 local function Learned(cell)
-    local data = cell.sample and cell.sample.data
-    for _, skill in ipairs(data and data.learned or {}) do
-        if skill.id == cell.instance.professionID then return skill end
-    end
+    return D.LearnedProfession(cell.instance, cell.sample and cell.sample.data)
 end
 Action("profession", "Open profession", function(cell)
     return Learned(cell) and (C_TradeSkillUI and C_TradeSkillUI.OpenTradeSkill or ToggleProfessionsBook)
 end, function(cell)
     local open = C_TradeSkillUI and C_TradeSkillUI.OpenTradeSkill
-    if open and open(cell.instance.professionID) then return end
+    if open and open(Learned(cell).id) then return end
     if ToggleProfessionsBook then ToggleProfessionsBook()
     elseif R.Print then R.Print("The client did not open a window for this profession.") end
 end)
@@ -142,18 +139,26 @@ actions.restedxp.state = function()
 end
 Settings("support", "Support", "support")
 local legacyMenu = { { "unlock", "Unlock Mode" }, { "quiet", "Quiet Screen" }, { "leave", "Leave me alone" },
-    { "spoken", "Spoken notifications" }, { "devlab", "Developer Lab" }, { "sharing", "Share guild location" },
-    { "invisible", "Guild location invisible" }, { "glsettings", "Guild Locations settings" } }
+    { "spoken", "Spoken notifications" }, { "devlab", "Developer Lab" }, { "sharing", "Guild location sharing" },
+    { "glsettings", "Guild Locations settings" } }
 local function Legacy(id)
     local menu = R.SettingsBrokerMenu
-    if menu and menu.ReadoutAction then return menu.ReadoutAction(id) end
+    if not (menu and menu.ReadoutAction) then return end
+    if id == "sharing" then
+        local gl = R.GuildLoc
+        if not (gl and gl.State) then return end
+        local state = gl.State()
+        local act, enabled, _, reason = menu.ReadoutAction(state == "sharing" and "invisible" or "sharing")
+        return act, enabled, reason or (state == "sharing" and "Sharing" or "Invisible")
+    end
+    return menu.ReadoutAction(id)
 end
 for _, option in ipairs(legacyMenu) do
     local id = option[1]
     Action(id, option[2], function()
         local act, enabled = Legacy(id)
         return act and enabled
-    end, function() local act = Legacy(id); if act then act() end end)
+    end, function() local act, enabled = Legacy(id); if act and enabled then act() end end)
     actions[id].state = function() local _, _, state = Legacy(id); return state end
 end
 Action("copy", "Copy coordinates", function(cell)
@@ -460,13 +465,15 @@ end
 Define("dungeon", { "dungeon_run", "adventure", "details" }, nil,
     { {"full", "Run, progress and time"}, {"name", "Run name"}, {"progress", "Progress"}, {"time", "Time"} })
 if D.Adaptive then
-    Define("adaptive_centerpiece", { "map", "search", "dungeon_run", "navigation", "details", "gold", "calendar" }, nil, nil, nil,
+    Action("quick_access", "Open Quick Access", function() return true end, function(cell) cell:QuickAccess() end)
+    Define("adaptive_centerpiece", { "quick_access", "map", "search", "dungeon_run", "navigation", "details", "gold", "calendar" }, nil, nil, nil,
         function(data)
             local id = data and data.action
             if id == "search" and not SearchAvailable() then return "map" end
             if id == "dungeon_run" and not AdventureAvailable() then return "details" end
             return id or "details"
         end)
+    D.providers.adaptive_centerpiece.interaction.right = "quick_access"
 end
 
 local nativeDestinations = { title = "Game", { "equipment", "classPortrait", "Character" }, { "spellbook", "journeyChronicle" },
@@ -477,10 +484,22 @@ local addonDestinations = { title = "TwichUI", { "adventure", "workspaceAdventur
 local utilityDestinations = { title = "Utilities", { "spoken", "social" }, { "restedxp", "xp" },
     { "quiet", "workspaceSystem" }, { "leave", "workspaceSystem" }, { "performance", "diagOperations" },
     { "support", "diagOperations" }, { "devlab", "diagOperations" }, { "sharing", "location" },
-    { "invisible", "location" }, { "glsettings", "social" }, { "reload_ui", "workspaceSystem" } }
+    { "glsettings", "social" }, { "reload_ui", "workspaceSystem" } }
 addonDestinations[#addonDestinations + 1] = { "unlock", "settingsLayout" }
 D.MicroGroups = { "Game", "TwichUI", "Utilities" }
 local defaults, menuCommands = {}, {}
+local optional = { bags = true, map = true, guild = true, calendar = true, layout = true, spoken = true,
+    restedxp = true, performance = true, support = true, glsettings = true }
+function D.MenuVisible(id) return id ~= "devlab" or Legacy(id) ~= nil end
+function D.MenuLabel(id) return menuCommands[id][3] or actions[id].label end
+
+-- Each Micro Menu retains its own customization. Adaptive follows the
+-- first Micro Menu on its bar. The bar owns the fallback when none exists.
+function D.MenuOwner(bar, node)
+    if node and node.provider == "micro_menu" then return node end
+    for _, part in ipairs(bar.instances) do if part.provider == "micro_menu" then return part end end
+    return bar
+end
 local microSpec = D.providers.micro_menu.interaction
 microSpec.actions = {}
 for group, commands in ipairs({ nativeDestinations, addonDestinations, utilityDestinations }) do
@@ -494,15 +513,22 @@ end
 function D.NormalizeMicroEntries(raw)
     if not D.PlainTable(raw) then return end
     local entries, seen = {}, {}
-    for i = 1, #defaults do
+    -- The first privacy position survives migration. Keep the combined
+    -- entry hidden only if neither legacy action was visible.
+    for i = 1, #defaults + 1 do
         local row = raw[i]
-        if D.PlainTable(row) and D.Readable(row.id) and menuCommands[row.id] and not seen[row.id] then
-            entries[#entries + 1] = { id = row.id, group = D.Whole(row.group, 1, #D.MicroGroups) or 1, hidden = row.hidden == true or nil }
-            seen[row.id] = true
+        if D.PlainTable(row) and D.Readable(row.id) then
+            local id = row.id == "invisible" and "sharing" or row.id
+            if menuCommands[id] and not seen[id] then
+                local entry = { id = id, group = D.Whole(row.group, 1, #D.MicroGroups) or 1, hidden = row.hidden == true or nil }
+                entries[#entries + 1], seen[id] = entry, entry
+            elseif id == "sharing" and row.hidden ~= true then seen[id].hidden = nil end
         end
     end
     for _, row in ipairs(defaults) do
-        if not seen[row.id] then entries[#entries + 1] = { id = row.id, group = row.group } end
+        if not seen[row.id] then
+            entries[#entries + 1] = { id = row.id, group = row.group, hidden = optional[row.id] }
+        end
     end
     return entries
 end
@@ -546,7 +572,15 @@ if D.providers.profession then
         local skill = Learned(cell)
         local reading = skill and skill.skill and (skill.maximum and ("%d / %d"):format(skill.skill, skill.maximum)
             or tostring(skill.skill))
-        return skill and { title = skill.name, icon = skill.icon, sections = reading and { { Reading("Skill", reading) } } }
+        local rows = reading and { Reading("Skill", reading) } or {}
+        if skill and cell.instance.recipeID then
+            local selected = D.SelectedCooldown(cell.instance, skill)
+            rows[#rows + 1] = Reading(selected.name, selected.value)
+            for _, cd in ipairs(skill.cooldowns or {}) do
+                if cd.id ~= cell.instance.recipeID and #rows < 8 then rows[#rows + 1] = Reading(cd.name, cd.value) end
+            end
+        end
+        return skill and { title = skill.name, icon = skill.icon, sections = { rows } }
             or { title = "Profession", primary = cell.fullValue }
     end, { { "profession", "launcher" } })
 end
@@ -602,7 +636,7 @@ function D.ReadoutCommands(instance, sample)
         local groups = {}
         for group, title in ipairs(D.MicroGroups) do groups[group] = { title = title } end
         for _, row in ipairs(D.MicroEntries(instance)) do
-            if not row.hidden then
+            if not row.hidden and D.MenuVisible(row.id) then
                 local cmd = menuCommands[row.id]
                 local action = actions[row.id]
                 local state = action.state and action.state()

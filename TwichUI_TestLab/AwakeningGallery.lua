@@ -22,7 +22,7 @@ G.poses[#G.poses + 1] = { page = "Forged Awakening", id = "awakening-interrupted
 
 function G.Build(ctx, page)
     local from, to, preset, reduced, strength = "world", "dungeon", "refined", false, 100
-    local mask = {}
+    local mask, contentOnly, instant = {}, false, false
     local bar = D.Config.Normalize({ bars = { {
         arrangement = "continuous", presentation = "rail", height = 32, instances = {
             { provider = "adaptive_centerpiece", group = "center", presentation = "centerpiece", width = 510 },
@@ -46,7 +46,7 @@ function G.Build(ctx, page)
         if from == to then source = D.Adaptive.Preview(node, to == "world" and "city" or "world") end
         local policy = R.Experience.Compose("databars", preset, reduced or R.Experience.Reduced())
         cell:CloseInteractions()
-        cell:ReviewAwakening(source, target, { at = ms and ms / 1000, policy = policy, without = mask, intensity = strength / 100 })
+        cell:ReviewAwakening(source, target, { contentOnly = contentOnly and not ms, instant = instant or reduced, at = ms and ms / 1000, policy = policy, without = mask, intensity = strength / 100 })
         if interrupt then cell:Wake(D.Adaptive.Preview(node, "raid")) end
         if search then cell:Review("inlineSearch") end
         frame.awakeningReview = function()
@@ -55,7 +55,8 @@ function G.Build(ctx, page)
         end
         caption:SetText(interrupt and "Interrupted preview · raid reading takes over"
             or ms and ("Simulated contexts · %d ms%s"):format(ms, reduced and " · reduced motion" or "")
-            or "Simulated contexts · live playback")
+            or contentOnly and (instant and "HUD · instant" or "HUD · reading transition")
+            or "Experimental Awakening · simulated contexts")
         return frame, cell
     end
     local function Menu(label, options, value, change, x)
@@ -95,7 +96,14 @@ function G.Build(ctx, page)
     end
     Put(C.Button(ctx, page, "Open city search", 148, "secondary", function() to = "city"; targets:SetValue(to); Show(850, true) end), 0, 379)
     Put(C.Button(ctx, page, "Close city search", 148, "secondary", function() Show(850) end), 160, 379)
+    local hud = Put(C.Check(ctx, page, "Use HUD transition on replay", false, function(on)
+        contentOnly = on
+        Show()
+    end, false, { plain = true }), 320, 379)
+    hud:SetWidth(260)
     return function(pose)
+        contentOnly, instant = pose.contentOnly == true, pose.instant == true
+        hud:SetValue(contentOnly)
         from, to, preset, reduced = pose.from or "world", pose.to or "dungeon", pose.preset or "refined", pose.reduced or false
         sources:SetValue(from); targets:SetValue(to); policies:SetValue(preset); reduce:SetValue(reduced)
         return Show(pose.ms, pose.search, pose.interrupt)

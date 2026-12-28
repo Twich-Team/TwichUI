@@ -112,7 +112,7 @@ function GetInventoryItemDurability(slot)
     if row then return row[1], row[2] end
 end
 
-for _, file in ipairs({ "Registry", "Snapshots", "Native", "Progress", "Extras", "Adaptive", "Interactions", "Config", "Layout", "Presets" }) do
+for _, file in ipairs({ "Registry", "Snapshots", "Native", "Progress", "Extras", "Artwork", "Adaptive", "Interactions", "Config", "Layout", "Presets" }) do
     dofile(ROOT .. file .. ".lua")
 end
 local D = TwichUI.Databars
@@ -195,6 +195,43 @@ do
     local text, status, icon = D.Present({ provider = "profession", professionID = 356, professionName = "off" }, snapshot)
     assert(text == "20 / 75" and status == "ready" and icon == 84)
     assert(select(2, D.Present({ provider = "profession", professionID = 99 }, snapshot)) == "empty")
+    local current, linked, seconds = true, false, 3670
+    C_TradeSkillUI = {
+        GetBaseProfessionInfo = function() return { professionID = 171 } end,
+        IsTradeSkillLinked = function() return linked end,
+        IsNPCCrafting = function() return false end, IsTradeSkillGuild = function() return false end,
+        GetFilteredRecipeIDs = function() return { 11479, 555, 666 } end,
+        GetRecipeInfo = function(id)
+            if current and (id == 11479 or id == 555 or id == 666) then
+                return { learned = id ~= 666, name = "Recipe " .. id }
+            end
+        end,
+        GetRecipeCooldown = function(id) return id == 555 and 60 or seconds end,
+    }
+    local state = {}
+    local function ReadSkill()
+        local status, data = D.sources.professions.read(nil, state)
+        assert(status == "ready")
+        return data.learned[1]
+    end
+    local selected = { provider = "profession", professionID = 171, recipeID = 11479 }
+    local skill = ReadSkill()
+    assert(#skill.cooldowns == 2 and D.SelectedCooldown(selected, skill).value == "1h 01m")
+    assert(D.Present(selected, { status = "ready", data = { learned = { skill } } }):find("Recipe 11479", 1, true))
+    local unconfigured = { provider = "profession" }
+    assert(D.LearnedProfession(unconfigured, { learned = { skill } }) == skill)
+    assert(not D.LearnedProfession(unconfigured, snapshot.data))
+    assert(D.ReadingArtwork(unconfigured, { learned = { skill } }) == "forged_profession_alchemy")
+    local oldTime = now
+    now, current = now + 4000, false
+    assert(D.SelectedCooldown(selected, ReadSkill()).value == "Unknown", "elapsed observation cannot imply readiness")
+    current, seconds, linked = true, nil, true
+    assert(D.SelectedCooldown(selected, ReadSkill()).value == "Unknown", "other player's recipes ignored")
+    linked = false
+    assert(D.SelectedCooldown(selected, ReadSkill()).value == "Ready")
+    C_TradeSkillUI.GetRecipeCooldown = nil
+    assert(D.SelectedCooldown(selected, ReadSkill()).value == "Unavailable")
+    C_TradeSkillUI, now = nil, oldTime
     GetProfessions, GetProfessionInfo = nil, nil
 
     local travel = { provider = "hearthstone" }
@@ -234,6 +271,46 @@ do
     local menu = D.ReadoutCommands(bar.instances[1])
     assert(menu[1][1][1] == "settings" and menu[1][2][1] == "unlock")
     for _, group in ipairs(menu) do for _, row in ipairs(group) do assert(row[1] ~= "map") end end
+
+    local adaptive = { provider = "adaptive_centerpiece" }
+    assert(D.ResolveClick(adaptive, "RightButton") == "quick_access")
+    adaptive.rightClick = "map"
+    assert(D.ResolveClick(adaptive, "RightButton") == "map")
+    assert(D.MenuOwner(bar, adaptive) == bar.instances[1])
+    local custom = D.Config.Normalize({ bars = { { instances = { adaptive,
+        { provider = "mail", style = { icon = 112 }, mailPresentIcon = 123 },
+        { provider = "profession", professionID = 197, recipeID = 18560, recipeName = "off" } },
+        menuEntries = { { id = "invisible", group = 2 }, { id = "sharing", group = 3 }, { id = "map", group = 1 } } } } })
+    local owner = D.Config.Normalize(custom).bars[1]
+    assert(D.MenuOwner(owner, owner.instances[1]) == owner)
+    local entries, sharing = D.MicroEntries(owner), 0
+    for _, entry in ipairs(entries) do
+        assert(entry.id ~= "invisible")
+        if entry.id == "sharing" then sharing = sharing + 1 end
+    end
+    assert(sharing == 1 and entries[1].group == 2 and not entries[2].hidden)
+    local mail, profession = owner.instances[2], owner.instances[3]
+    assert(mail.style.icon == 112 and D.ReadingArtwork(mail, { pending = true }) == 123)
+    assert(D.ReadingArtwork({provider="mail"}, {pending=false}) == "forged_mail_absent")
+    assert(D.ReadingArtwork({provider="mail"}, {pending=true}) == "forged_mail_present")
+    assert(profession.professionID == 197 and profession.recipeID == 18560 and profession.recipeName == "off")
+    local privacy = "sharing"
+    TwichUI.GuildLoc = { State = function() return privacy end }
+    TwichUI.SettingsBrokerMenu = { ReadoutAction = function(id)
+        return function() privacy = id end, privacy ~= "off", nil, privacy == "off" and "Off" or nil
+    end }
+    local toggle = D.ActionInfo("sharing")
+    assert(toggle.state() == "Sharing" and privacy == "sharing")
+    toggle.run()
+    assert(privacy == "invisible" and toggle.state() == "Invisible")
+    toggle.run()
+    assert(privacy == "sharing")
+    privacy = "off"
+    assert(not toggle.available() and toggle.state() == "Off")
+    TwichUI.GuildLoc, TwichUI.SettingsBrokerMenu = nil, nil
+    local curated = D.ReadoutCommands({ provider = "micro_menu" })
+    assert(#curated[1] == 3 and #curated[2] == 4 and #curated[3] == 4)
+    assert(curated[1][3][1] == "friends" and curated[3][4][1] == "reload_ui")
 
     local currency = { provider = "currency", currencyNearCap = 75 }
     assert(D.Attention(currency, { cap = 80, capAmount = 60 }) == "warning")

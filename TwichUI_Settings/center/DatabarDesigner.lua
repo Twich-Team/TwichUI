@@ -46,10 +46,142 @@ end
 local function NewInstrument(provider, id)
     if not D.providers[provider] then return end
     local instance = { id = id, provider = provider, group = "left", style = {} }
+    if provider == "profession" then
+        local skills = D.Professions()
+        if #skills == 1 then instance.professionID = skills[1].id end
+    end
     if provider == "xp" or provider == "watched_reputation" then instance.presentation = "ribbon" end
     if provider == "adaptive_centerpiece" then instance.presentation, instance.group = "centerpiece", "center" end
     if provider == "custom_text" then instance.text, instance.display = "Custom text", "text" end
     return instance
+end
+
+-- One compact editor for both entry points. Rows never execute the action
+-- they represent. Only the normal history/draft writer changes the menu.
+local function MenuEditor(w, slot, width, source, change, writable, preview)
+    local ctx, panel, paint = w.ctx
+    local button = C.Button(ctx, slot, "Edit Quick Access", width, "secondary", function() panel:Toggle() end)
+    button:SetPoint("TOPLEFT")
+    panel = V.Popover(w, button, 376, 444)
+    U.Text(panel, "Quick Access", "heading", 12, 10, 192)
+    local show = C.Button(ctx, panel, "Preview menu", 140, "secondary", function()
+        panel:Hide()
+        preview()
+    end)
+    U.Place(show, panel, 223, 7, 140)
+    U.Text(panel, "Drag to reorder or select a row to move it.", "supporting", 12, 47, 350)
+    local scroll, body = C.Scroll(ctx, panel, "compact")
+    local search = C.Input(ctx, panel, 350, "", function()
+        if paint then scroll:SetVerticalScroll(0); paint() end
+    end)
+    U.Place(search, panel, 12, 70, 350)
+    local hint = U.Text(panel, "Search visible and available entries", "supporting", 24, 77, 318)
+    U.Place(scroll, panel, 12, 110, 330, 282)
+    body:SetWidth(330)
+    local rows, headings, targets = {}, {}, {}
+    for i = 1, 4 do headings[i] = U.Text(body, D.MicroGroups[i] or "Available", "controlLabel", 0, 0, 328) end
+    local function Move(id, group, target, after)
+        change(function(entries)
+            local row, index
+            for i, item in ipairs(entries) do
+                if item.id == id then row, index = item, i; break end
+            end
+            if not row or id == target then return false end
+            table.remove(entries, index)
+            row.group, row.hidden = group or row.group, nil
+            local at = #entries + 1
+            for i, item in ipairs(entries) do
+                if item.id == target then at = i + (after and 1 or 0); break end
+            end
+            table.insert(entries, at, row)
+        end)
+    end
+    local drag = V.Drag(w, {
+        stamp = source, same = function(a, b) return a == b and writable() end,
+        describe = function(id) return D.MenuLabel(id) end,
+        find = function()
+            if not scroll:IsMouseOver() then return end
+            local _, y = GetCursorPosition()
+            for _, entry in ipairs(targets) do
+                if entry.frame:IsMouseOver() then
+                    entry.after = y / entry.frame:GetEffectiveScale() < select(2, entry.frame:GetCenter())
+                    return entry
+                end
+            end
+        end,
+        show = function(target)
+            for _, row in pairs(rows) do row.name:SetSelected(target and target.frame == row or false) end
+        end,
+        drop = function(id, target) Move(id, target.group, target.id, target.after) end,
+    })
+    local function MakeRow(id)
+        local row = C.Frame(ctx, "Frame", body)
+        local menu
+        row.name = C.Button(ctx, row, D.MenuLabel(id), 286, "instrumentMenu", function()
+            if not menu then
+                menu = C.ContextMenu(ctx, row.name, 194, function()
+                    local options = {}
+                    for i, label in ipairs(D.MicroGroups) do
+                        options[i] = { label = "Move to " .. label, action = function() Move(id, i) end }
+                    end
+                    return options
+                end)
+            end
+            menu:OpenMenu()
+        end)
+        row.name:SetPoint("LEFT")
+        drag.Bind(row.name, id)
+        row.toggle = C.Button(ctx, row, "+", 34, "secondary", function()
+            change(function(entries)
+                for _, item in ipairs(entries) do
+                    if item.id == id then item.hidden = not item.hidden or nil; return end
+                end
+            end)
+        end)
+        row.toggle:SetPoint("RIGHT")
+        rows[id] = row
+        return row
+    end
+    local restore = C.Button(ctx, panel, "Restore defaults", 178, "secondary", function()
+        change(function(entries)
+            wipe(entries)
+            for i, item in ipairs(D.MicroEntries({})) do entries[i] = item end
+        end)
+    end)
+    U.Place(restore, panel, 12, 402, 178)
+    U.Place(C.Button(ctx, panel, "Done", 100, "primary", function() panel:Hide() end), panel, 262, 402, 100)
+    paint = function()
+        local owner = source()
+        button:SetEnabled(owner ~= nil and writable())
+        if not owner or not writable() then panel:Hide(); return end
+        if not panel:IsShown() then return end
+        local query, y = search:GetText():lower(), 0
+        hint:SetShown(query == "")
+        wipe(targets)
+        for _, row in pairs(rows) do row:Hide() end
+        local entries = D.MicroEntries(owner)
+        for group, heading in ipairs(headings) do
+            U.Place(heading, body, 2, y, 326, 24)
+            if group < 4 then targets[#targets + 1] = { frame = heading, group = group } end
+            y = y + 24
+            for _, entry in ipairs(entries) do
+                if (entry.hidden and 4 or entry.group) == group and D.MenuVisible(entry.id)
+                    and D.MenuLabel(entry.id):lower():find(query, 1, true) then
+                    local row = rows[entry.id] or MakeRow(entry.id)
+                    row.toggle:SetLabel(entry.hidden and "+" or "−")
+                    U.Place(row, body, 0, y, 328, 32)
+                    row:Show()
+                    if not entry.hidden then targets[#targets + 1] = { frame = row, id = entry.id, group = group } end
+                    y = y + 34
+                end
+            end
+        end
+        body:SetHeight(y)
+        scroll:RefreshLayout()
+    end
+    panel:HookScript("OnShow", paint)
+    panel:HookScript("OnHide", function() drag.Cancel(); search:ClearFocus() end)
+    return paint
 end
 
 local function Build(w)
@@ -145,6 +277,7 @@ local function Build(w)
                 or cluster or item
             if values[field] == value then return false end
             values[field] = value
+            if field == "professionID" then values.recipeID = nil end
             if selection and Positioned(target) and field == "presentation" and value == "centerpiece" then
                 item.group = "center"
             end
@@ -161,6 +294,7 @@ local function Build(w)
             return true, id
         end)
     end
+    local revealProfession
     local function Place(id, side, before, destination)
         Edit(function(draft, target)
             if not target then return false end
@@ -173,6 +307,8 @@ local function Build(w)
             local instance = Find(target.instances, id)
             if not instance and D.providers[id] then
                 instance = NewInstrument(id, D.Config.NextID(draft, "instrument"))
+                if id == "micro_menu" and D.MenuOwner(target) == target then instance.menuEntries = target.menuEntries end
+                inspector = "content"
             end
             if not instance then return false end
             local changed
@@ -180,9 +316,22 @@ local function Build(w)
                 local point = destination or { before = before }
                 if not destination and target.placement == "anchored" and not Find(target.instances, id) then
                     local plan = view:Geometry()
-                    local last = plan and plan.ordered and plan.ordered[#plan.ordered]
-                    if last then
-                        local axis = last.start + last.length + target.spacing + (instance.width or 104) / 2
+                    -- Start a new reading in the largest free interval. A
+                    -- click must not displace a pin or stack every new item
+                    -- behind the minimap on an already crowded wing.
+                    if plan and instance.group ~= "center" then
+                        local cursor = plan.contentStart
+                        local limit = cursor + plan.contentLength
+                        local best, axis = -1, plan.anchorLength / 2
+                        local function Gap(stop)
+                            stop = math.min(stop, limit)
+                            if stop - cursor > best then best, axis = stop - cursor, (cursor + stop) / 2 end
+                        end
+                        for _, rect in ipairs(plan.ordered) do
+                            Gap(rect.start - (rect.insetLeft or 0))
+                            cursor = math.max(cursor, rect.start + rect.length + (rect.insetRight or 0))
+                        end
+                        Gap(limit)
                         point = D.Layout.PlacementAt(target, plan, axis, axis, id) or point
                     end
                 end
@@ -192,12 +341,19 @@ local function Build(w)
             end
             if changed then return true, nil, instance.id end
         end)
+        if id == "profession" and revealProfession and Selected() then revealProfession() end
     end
     local function Remove(id)
         Edit(function(_, target)
             if not target then return false end
             for index, instance in ipairs(target.instances) do
-                if instance.id == id then table.remove(target.instances, index); return true end
+                if instance.id == id then
+                    table.remove(target.instances, index)
+                    if instance.provider == "micro_menu" and D.MenuOwner(target) == target then
+                        target.menuEntries = instance.menuEntries
+                    end
+                    return true
+                end
             end
         end)
     end
@@ -258,6 +414,7 @@ local function Build(w)
         if not bar then return out end
         local geometry = view:Geometry()
         if not geometry then return out end
+        local overflow, columns = 0, math.max(1, math.floor(stage.width / 156))
         for _, instance in ipairs(bar.instances) do
             local rect = geometry.nodes[instance.id]
             if rect then
@@ -273,6 +430,15 @@ local function Build(w)
                         or instance.provider == "separator" and "Separator" or nil,
                     resize = CanWrite() and { value = instance.width or math.floor(rect.w + .5), min = 1, max = 4096,
                         label = "%d px" } or nil }
+            elseif bar.placement == "anchored" then
+                -- Even a reading omitted by collision fitting needs a real
+                -- drag origin. Keep these tabs fixed in the viewport.
+                out[#out + 1] = { key = instance.id, title = Name(instance) .. " · drag onto the rail",
+                    tab = "Off rail · " .. Name(instance), drag = CanWrite() and instance.id or nil,
+                    x = (8 + overflow % columns * 156 - stage.left) / scale,
+                    y = (62 + math.floor(overflow / columns) * 24 - stage.top) / scale,
+                    w = 140 / scale, h = 20 / scale, overflow = true }
+                overflow = overflow + 1
             end
         end
         if Positioned(bar) then
@@ -307,6 +473,13 @@ local function Build(w)
         local height, width = stage.contentHeight, stage.contentWidth
         local vertical = bar.orientation == "vertical"
         local below = Positioned(bar) and not vertical and stage.scale < .72 and 102 or 26
+        -- Include the entire fit margin. At zoom, the outermost canvas
+        -- gutters remain usable as explicit start/end drop targets.
+        if bar.placement == "anchored" and not vertical then
+            local fx = stage.left + x * stage.scale
+            if fx <= 10 or x <= 0 then x = 0
+            elseif fx >= stage.width - 10 or x >= width then x = width end
+        end
         local edgeTolerance = Positioned(bar) and 8 / stage.scale or 0
         if x < -edgeTolerance or x > width + edgeTolerance or y < -26 / stage.scale or y > height + below / stage.scale then return end
         x = math.max(0, math.min(width, x))
@@ -318,7 +491,8 @@ local function Build(w)
             point.line, point.x, point.y, point.h = vertical and "h" or "v",
                 vertical and 0 or math.max(0, math.min(width, axis)),
                 vertical and math.max(0, math.min(height, axis)) or 0, height
-            point.text = point.anchor and ("%d%% along the bar%s"):format(point.anchor,
+            point.text = point.edge and not vertical and (point.edge == "finish" and "Pin to right edge" or "Pin to left edge")
+                or point.anchor and ("%d%% along the bar%s"):format(point.anchor,
                 point.guide and ("  ·  " .. point.guide) or "") or "Insert instrument"
             return point
         end
@@ -469,7 +643,16 @@ local function Build(w)
                     end }
                 end
             end
+            local item = Find(bar.instances, id)
+            local canPin = bar.placement == "anchored" and bar.orientation ~= "vertical"
+                and not (item.group == "center" and D.Layout.HasRailTerminals(bar))
             return {
+                { label = "Pin to left edge", disabled = not canPin, action = function()
+                    Place(id, nil, nil, { anchor = 0, offset = 0, edge = "start" })
+                end },
+                { label = "Pin to right edge", disabled = not canPin, action = function()
+                    Place(id, nil, nil, { anchor = 100, offset = 0, edge = "finish" })
+                end },
                 { label = "Move earlier", action = function() Shift(id, -1) end },
                 { label = "Move later", action = function() Shift(id, 1) end },
                 { label = "Move to bar", children = otherBars, disabled = #otherBars == 0 },
@@ -488,12 +671,15 @@ local function Build(w)
         end,
         idle = function()
             if not bar then return "Create a bar to start composing." end
+            if bar.placement == "anchored" and bar.orientation ~= "vertical" then
+                return "Drag to either edge to pin. Right-click for placement options."
+            end
             return "Drag instruments to place them. Select an instrument to edit it."
         end,
         zoomed = function() if toolbar then toolbar:Paint() end end,
     })
     view = D.CreateView(stage.box, ctx, { review = true, livePreview = true, geometryChanged = function()
-        if w:IsVisible() and not stage:Resizing() and not drag.Active() then stage:Refresh() end
+        if w:IsVisible() and not stage:Resizing() and not drag.Source() then stage:Refresh() end
     end })
     view.frame:SetPoint("CENTER")
     drag = V.Drag(w, {
@@ -796,7 +982,7 @@ local function Build(w)
         Choice(label, key, { { "on", "Show" }, { "off", "Hide" } }, shown, false, default or "on")
     end
     local profession = IsProvider("profession")
-    Field("Profession", "professionID", function(holder, write)
+    local professionField = Field("Profession", "professionID", function(holder, write)
         local function OptionsForCharacter()
             local options = { { value = "inherit", label = "Clear selection" } }
             local node, found = Selected(), false
@@ -812,6 +998,28 @@ local function Build(w)
         return C.Dropdown(ctx, holder, stack.width, OptionsForCharacter, nil, write,
             { searchable = true, showIcon = true, emptyLabel = "Choose a learned profession" })
     end, profession)
+    revealProfession = function() stack:Reveal(professionField) end
+    Field("Crafting cooldown", "recipeID", function(holder, write)
+        return C.Dropdown(ctx, holder, stack.width, function()
+            local options = { { value = "inherit", label = "Off" } }
+            local node = Selected()
+            local sample = node and D.Peek(node)
+            local skill = sample and D.LearnedProfession(node, sample.data)
+            local found
+            for _, row in ipairs(skill and skill.cooldowns or {}) do
+                options[#options + 1] = { value = row.id, label = row.name:gsub("|", "||") }
+                if row.id == node.recipeID then found = true end
+            end
+            if node and node.recipeID and not found then
+                options[#options + 1] = { value = node.recipeID, label = "Unknown recipe", disabled = true }
+            end
+            return options
+        end, "inherit", write, { searchable = true })
+    end, profession, false, "inherit")
+    stack:Text("Open your profession to discover learned cooldowns. Unknown means no confirmed reading.", "supporting", Here(profession))
+    local function TrackingRecipe() return profession() and Selected().recipeID ~= nil end
+    Toggle("Recipe name", "recipeName", TrackingRecipe)
+    Toggle("Cooldown state", "recipeStatus", TrackingRecipe)
     local artworkMode = { { "inherit", "Forged artwork" }, { "native", "Native icon" } }
     Choice("Profession artwork", "professionIconMode", artworkMode, profession, false, "inherit")
     Choice("Travel artwork", "travelIconMode", artworkMode, IsProvider("hearthstone"), false, "inherit")
@@ -975,12 +1183,24 @@ local function Build(w)
         end)
     end)
     stack:Text("The canvas uses sample readings for the selected scenario.", "supporting", Here(Adaptive))
+    local previewButton = stack:Frame(32, Here(function()
+        return Adaptive() and C_AddOns and C_AddOns.DoesAddOnExist and C_AddOns.DoesAddOnExist("TwichUI_TestLab")
+    end))
+    C.Button(ctx, previewButton, "Preview transitions", stack.width, "secondary", function()
+        if not Adaptive() or InCombatLockdown() then return end
+        local instance = Selected()
+        local target = adaptivePreview or "dungeon"
+        if target == "fallback" then target = "city" end
+        if R.DesignTheme.OpenStudio() and R.TestLab and R.TestLab.DesignStudio then
+            R.TestLab.DesignStudio.PreviewTransition(target, instance.adaptiveTransition)
+        end
+    end):SetPoint("TOPLEFT")
     Choice("Context mode", "adaptiveMode", manual, Adaptive, false, "inherit")
     Choice("When contexts overlap", "adaptivePriority", priority, Adaptive, false, "inherit")
     Choice("Static fallback", "adaptiveFallback", { {"inherit", "Zone"}, {"local_clock", "Local clock"},
         {"money", "Gold"}, {"text", "Custom text"} }, Adaptive, false, "inherit")
     Input("Fallback text", "text", function() return Adaptive() and Selected().adaptiveFallback == "text" end)
-    Choice("Transitions", "adaptiveTransition", { {"inherit", "Forged Awakening"}, {"fade", "Fade readings only"},
+    Choice("Transitions", "adaptiveTransition", { {"inherit", "Default · gentle fade"}, {"fade", "Fade readings only"},
         {"instant", "Instant"} }, Adaptive, false, "inherit")
     stack:Heading("Enabled contexts", Here(Adaptive))
     for _, mode in ipairs(D.Adaptive.contexts) do
@@ -1031,75 +1251,28 @@ local function Build(w)
         end
         shortcuts:SetText("Left · " .. Label("LeftButton") .. "\nRight · " .. Label("RightButton"))
     end
-    local isMicro = IsProvider("micro_menu")
-    local microID
-    local function MenuEntry()
-        local node = Selected()
-        local entries = node and D.MicroEntries(node) or {}
-        for _, entry in ipairs(entries) do if entry.id == microID then return entry end end
-        return entries[1]
-    end
-    local function ChangeEntry(change)
+    local function MenuChange(change)
         Edit(function(_, target)
-            local node = Find(target.instances, selection)
-            local current = MenuEntry()
-            if not node or not current then return false end
-            local entries = D.MicroEntries(node)
-            for i, entry in ipairs(entries) do
-                if entry.id == current.id then
-                    if not change(entries, entry, i) then return false end
-                    node.menuEntries = entries
-                    return true, nil, node.id
-                end
-            end
-            return false
+            local node = target and Find(target.instances, selection)
+            if not node then return false end
+            local owner = D.MenuOwner(target, node)
+            local entries = D.MicroEntries(owner)
+            if change(entries) == false then return false end
+            owner.menuEntries = entries
+            return true, nil, node.id
         end)
     end
-    local menuEntry = InspectorField("Menu entry", isMicro, function(holder)
-        return C.Dropdown(ctx, holder, stack.width, function()
-            local options = {}
-            for _, entry in ipairs(Selected() and D.MicroEntries(Selected()) or {}) do
-                options[#options + 1] = { value = entry.id, label = D.ActionInfo(entry.id).label .. (entry.hidden and " (hidden)" or "") }
-            end
-            return options
-        end, nil, function(id) microID = id; refresh() end, { searchable = true, placeholder = "Search menu entries" })
-    end)
-    local menuGroup = InspectorField("Entry group", isMicro, function(holder)
-        local options = {}
-        for id, label in ipairs(D.MicroGroups) do options[#options + 1] = { value = id, label = label } end
-        return C.Dropdown(ctx, holder, stack.width, options, 1, function(group)
-            ChangeEntry(function(_, entry) entry.group = group; return true end)
-        end)
-    end)
-    local menuVisible = InspectorField("Entry visibility", isMicro, function(holder)
-        return C.Check(ctx, holder, "Show in menu", true, function(visible)
-            ChangeEntry(function(_, entry) entry.hidden = not visible or nil; return true end)
-        end, false, { width = stack.width })
-    end)
-    local reorder = stack:Frame(32, Here(isMicro))
-    for index, button in ipairs({ { "Move earlier", -1 }, { "Move later", 1 } }) do
-        local step, width = button[2], (stack.width - 6) / 2
-        local control = C.Button(ctx, reorder, button[1], width, "secondary", function()
-            ChangeEntry(function(entries, entry, at)
-                local nextIndex = at + step
-                while entries[nextIndex] and entries[nextIndex].group ~= entry.group do nextIndex = nextIndex + step end
-                if not entries[nextIndex] then return false end
-                entries[at], entries[nextIndex] = entries[nextIndex], entries[at]
-                return true
-            end)
-        end)
-        control:SetPoint("TOPLEFT", (index - 1) * (width + 6), 0)
-        paints[#paints + 1] = function() control:SetEnabled(CanWrite()) end
+    local function MenuSource()
+        local node = Selected()
+        if node and (node.provider == "micro_menu" or node.provider == "adaptive_centerpiece") then
+            return D.MenuOwner(bar, node)
+        end
     end
-    paints[#paints + 1] = function()
-        if not isMicro() then return end
-        local entry = MenuEntry()
-        menuEntry.control:Refresh()
-        menuEntry.control:SetValue(entry and entry.id)
-        menuGroup.control:SetValue(entry and entry.group)
-        menuVisible.control:SetValue(entry and not entry.hidden)
-        for _, field in ipairs({ menuEntry, menuGroup, menuVisible }) do field.control:SetEnabled(CanWrite()) end
-    end
+    local menuSlot = stack:Frame(32, Here(function() return MenuSource() ~= nil end))
+    paints[#paints + 1] = MenuEditor(w, menuSlot, stack.width, MenuSource, MenuChange, CanWrite, function()
+        local cell = view:Find(selection)
+        if cell then cell:Review("quickAccess") end
+    end)
     local behavior = stack:Frame(32, Here(OnInstrument))
     local behaviorLink = C.Button(ctx, behavior, "Interaction behavior", stack.width, "secondary", function()
         S.DatabarSelection = { bar = barID, instrument = selection }
@@ -1328,7 +1501,7 @@ local function Build(w)
             for _, part in ipairs(bar and bar.instances or {}) do
                 if part.provider == provider then
                     present = true
-                    if stage.byKey[part.id] or peek then return true, "In use. Click or drag to add another.", true end
+                    if stage.byKey[part.id] and not stage.byKey[part.id].overflow or peek then return true, "In use. Click or drag to add another.", true end
                 end
             end
             return present, present and "Outside the current preview. Click or drag to add another." or nil
@@ -1374,6 +1547,7 @@ local function Build(w)
     function w.DatabarPlacementMeasurements()
         return view:AnchorMeasurements()
     end
+    w.review.databarStage = function() return stage, library end
     w.review.livePlacement = function(id)
         if draftLayout or not layout or not Find(layout.bars, id) then return false end
         priorSelection = { bar = barID, instrument = selection, peek = peek == true, expanded = expanded == true,

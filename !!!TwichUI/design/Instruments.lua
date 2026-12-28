@@ -10,6 +10,29 @@ C.InstrumentStyle = {
     alignment = "CENTER", border = "forged", opacity = 1,
 }
 
+-- A borderless instrument field inside the shoulder-free reading area.
+-- The shared search service restores its toolbar offsets when dismissed.
+function C.InstrumentSearch(ctx, host, box, edit, left, right)
+    local height = math.min(20, host:GetHeight() - 4)
+    local size = math.min(14, height)
+    box:SetHeight(height)
+    box:SetPoint("LEFT", host, "LEFT", left, 0)
+    box:SetPoint("RIGHT", host, "RIGHT", -right, 0)
+    box.bg:Hide()
+    for _, edge in ipairs(box.line) do edge:Hide() end
+    local glyph = box.magnifier or box:CreateTexture(nil, "ARTWORK")
+    box.magnifier = glyph
+    C.PaintInstrumentIcon(ctx, host, glyph, "forged_search", size, "accentText")
+    glyph:SetPoint("LEFT", 0, 0)
+    box.clear:SetHeight(height)
+    for _, field in ipairs({ edit, box.hint }) do
+        field:ClearAllPoints()
+        field:SetPoint("TOPLEFT", box, "TOPLEFT", size + 5, 0)
+        field:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -18, 0)
+    end
+    box.hint:SetText(box:GetWidth() < 205 and "Find…" or "Find NPCs or vendors…")
+end
+
 local function Color(ctx, role)
     return { ctx:Color(role) }
 end

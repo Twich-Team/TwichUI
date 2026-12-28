@@ -729,6 +729,26 @@ local function CaptureParity(t, index, keep)
     local badge = { report = true, badgeAtBottom = placement.dock ~= "bottom" }
     if TL.Live.Capture(t, index, "owner-live-applied-data-bar", nil, Visible, true, function()
         live = AnchorFacts(t, "hud", hud:AnchorMeasurements())
+        -- Checking against the resolved point alone used to bless an
+        -- endpoint displaced by automatic avoidance. Inspect the outermost
+        -- independent pin on each side against the authored bar bounds too.
+        if bar.orientation ~= "vertical" then
+            local pins = {}
+            for _, node in ipairs(bar.instances) do
+                if not node.cluster and node.group ~= "center" and (node.offset or 0) == 0 then
+                    if node.anchor == 0 and node.positionAlign == "start" then pins.left = pins.left or node end
+                    if node.anchor == 100 and node.positionAlign == "finish" then pins.right = node end
+                end
+            end
+            for side, node in pairs(pins) do
+                local inset = bar.safeArea == "full" and 0 or bar[side .. "Inset"] or 0
+                local expected = (placement.left + (side == "left" and inset or placement.width - inset)) * placement.ppu
+                local actual = live[node.id] and live[node.id].actual
+                t:Fact("db.parity." .. side .. ".pin", ("%s,%s,%.2f,%s"):format(node.provider, node.id, expected,
+                    actual and ("%.2f"):format(actual) or "absent"))
+                t:Check(actual and math.abs(actual - expected) <= 1.01, side .. " pin meets its authored edge")
+            end
+        end
         local center = live.centerpiece
         if center and center.percent == 50 and center.offset == 0 and bar.fullWidth and placement.dock then
             local width = GetPhysicalScreenSize()
@@ -810,7 +830,8 @@ local function GameplayPose(t, index, view, pose, parity)
     end
     D.Config.PlaceInstrument(bar, { id = "instrument-9", provider = "server_clock", style = {}, display = "text" }, "center")
     if pose.quickAccess then
-        local menu = { id = "instrument-10", provider = "micro_menu", style = {}, display = "icon" }
+        -- Keep the subject present when automatic avoidance compresses the dock.
+        local menu = { id = "instrument-10", provider = "micro_menu", style = {}, display = "icon", priority = 100 }
         if pose.customizedMenu then
             menu.menuEntries = { { id = "settings", group = 1 }, { id = "map", group = 1, hidden = true },
                 { id = "unlock", group = 1 }, { id = "reload_ui", group = 2 } }

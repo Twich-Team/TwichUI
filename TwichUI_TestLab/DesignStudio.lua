@@ -954,6 +954,13 @@ function Studio.Show()
     if not root then Build() end
     root:Show()
 end
+function Studio.PreviewTransition(target, transition)
+    if not Awakening then return end
+    Studio.Show()
+    Studio.Page("Forged Awakening")
+    review.awakening({ from = target == "world" and "city" or "world", to = target,
+        contentOnly = true, instant = transition == "instant" })
+end
 function Studio.Close() if root then root:Hide() end end
 function Studio.Frame() return root end
 function Studio.Stats()

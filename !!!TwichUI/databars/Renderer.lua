@@ -1,5 +1,5 @@
 -- The same frame factory serves live HUD roots and isolated Design Studio specimens.
--- Live updates repaint values only. Geometry is solved when a layout or its available size changes.
+-- Only content-sized readings queue a new layout when their measured width changes.
 local R = TwichUI
 local D = R.Databars
 local C, Theme = R.DesignComponents, R.DesignTheme
@@ -98,6 +98,14 @@ local function Cell(ctx, root, review, contextChanged, capture)
     local secure, UpdateSecure, RefreshInteractions, OpenReadout, Invoke
     local citySearch, popoverConfig, AnimateSearch
 
+    local function SearchInsets()
+        local rect = cell.rect
+        local caps = 0
+        if not rect.insetLeft and rect.kind ~= "bare" and rect.kind ~= "rail" then
+            caps = C.SliceCap(rect.w, rect.h, rect.kind == "ribbon" and .82 or .72, Theme.PixelsPerUnit(frame))
+        end
+        return (rect.insetLeft or caps) + rect.style.padding, (rect.insetRight or caps) + rect.style.padding
+    end
     local function Inset()
         local kind, style = cell.rect.kind, cell.rect.style
         local extra = cell.citySearch and not cell.inlineSearch and 20 or 0
@@ -141,16 +149,18 @@ local function Cell(ctx, root, review, contextChanged, capture)
             if not review and not capture then return false end
         elseif review or not self.pointer or self.inputSuspended then return false end
         if tooltip then tooltip:Close() end
+        if popover then popover:Close() end
+        local left, right = SearchInsets()
         if search.OpenInline(frame, function()
             self.inlineSearch = nil
             if frame:IsShown() then
                 self:Paint()
                 AnimateSearch(self, function(opacity) value:SetAlpha(opacity); icon:SetAlpha(opacity) end)
             end
-        end, preview) then
+        end, preview, left, right, ctx) then
             self.inlineSearch = true
             self:Paint()
-            if search.StyleInline then search.StyleInline(frame, ctx, AnimateSearch) end
+            AnimateSearch(self, function(opacity) search.InlineAlpha(frame, opacity) end)
             return true
         end
         return false
@@ -161,8 +171,10 @@ local function Cell(ctx, root, review, contextChanged, capture)
         if not instance or not rect or instance.provider == "separator" or instance.provider == "spacer" then return end
         local style, data = rect.style, sample and sample.data
         local search = R.NpcSearchBar
+        local leftPad, rightPad = 0, 0
+        if instance.provider == "adaptive_centerpiece" then leftPad, rightPad = SearchInsets() end
         local city = instance.provider == "adaptive_centerpiece" and data and data.inlineSearch
-            and rect.w >= 110 and (self.samplePreview or search and search.CanInline and search.CanInline())
+            and rect.w - leftPad - rightPad >= 90 and rect.h >= 16 and (self.samplePreview or search and search.CanInline and search.CanInline())
         self.citySearch = city
         if not city and self.inlineSearch and search then search.CloseInline(frame) end
         if city and not citySearch then
@@ -181,9 +193,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
             citySearch:SetShown(city and not self.inlineSearch or false)
             citySearch:EnableMouse(city and not review and self.pointer and not self.inputSuspended or false)
             if city then
-                local _, right = Inset()
                 citySearch:ClearAllPoints()
-                citySearch:SetPoint("RIGHT", frame, "RIGHT", -(right - 20), 0)
+                citySearch:SetPoint("RIGHT", frame, "RIGHT", -rightPad, 0)
             end
         end
         local rawState = sample and sample.status == "ready" and D.Attention(instance, data)
@@ -196,6 +207,18 @@ local function Cell(ctx, root, review, contextChanged, capture)
             condensed, short, title = provider.compact(data)
             base = title or base
         end
+        if data and instance.provider == "mail" then
+            short = data.pending and "New" or "None"
+        elseif data and instance.provider == "profession" then
+            local skill = D.LearnedProfession(instance, data)
+            local cd = skill and D.SelectedCooldown(instance, skill)
+            if cd and instance.recipeStatus ~= "off" then
+                condensed, short = cd.name .. " · " .. cd.value, cd.value
+            elseif skill then
+                condensed = text:gsub(" / ", "/")
+                short = instance.professionSkill ~= "off" and skill.skill and tostring(skill.skill) or skill.name
+            else short = instance.professionID and "Missing" or "Choose" end
+        end
         if self.dungeon then
             text, short = DungeonText(self.dungeon, instance.format)
             condensed = text:gsub("(%d) / (%d)", "%1/%2")
@@ -207,7 +230,9 @@ local function Cell(ctx, root, review, contextChanged, capture)
         local fallback = self.dungeon and "dungeon" or fallbackIcons[instance.provider]
         local themed, finish = style.icon, style.iconFinish
         local supplied = D.ReadingArtwork and D.ReadingArtwork(instance, data)
-        if instance.provider == "mail" then themed = supplied or themed
+        if instance.provider == "mail" then
+            local override = data and (data.pending and instance.mailPresentIcon or not data.pending and instance.mailEmptyIcon)
+            themed = override or themed or supplied
         elseif instance.currencyIconMode == "native" or instance.professionIconMode == "native" or instance.travelIconMode == "native" then
             themed = nil
         else themed = themed or supplied end
@@ -242,7 +267,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
             self.textStyle, self.textColor = style, color
         end
         -- Fit whole strings using the assigned native font, including user-selected
-        -- fonts and locale fallback. No live reading changes the width of another cell.
+        -- fonts and locale fallback. Use the current resolved cell as the hard limit.
         local left, right = Inset()
         local budget = rect.w - left - right - (alertShown and alert:GetWidth() + style.spacing or 0) - 2
         local iconWidth = iconShown and style.iconSize + style.spacing or 0
@@ -274,8 +299,14 @@ local function Cell(ctx, root, review, contextChanged, capture)
                 if not Fits(short, available) then
                     iconShown = false
                     if not Fits(text, budget) and not Fits(base, budget) and not Fits(short, budget) then
-                        local marker = validity == "restricted" and "Lock" or "—"
-                        if not Fits(marker, budget) then value:SetText("") end
+                        if self.hasArt and (budget >= style.iconSize or rect.compactIcon)
+                            and (rect.compactIcon or instance.provider == "mail" or instance.provider == "profession") then
+                            iconShown, showText = true, false
+                            if budget < style.iconSize then alertShown = false; alert:Hide() end
+                        else
+                            local marker = validity == "restricted" and "Lock" or "—"
+                            if not Fits(marker, budget) then value:SetText("") end
+                        end
                     end
                 end
             end
@@ -303,6 +334,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         end
         if progress then progress:SetShown(hasProgress) end
         local changed = self.geometry ~= rect or self.iconShown ~= iconShown or self.alertShown ~= alertShown
+            or self.wasIconAlone ~= self.iconAlone
             or self.hasProgress ~= hasProgress
         if (iconShown or alertShown) and showText and not hasProgress then
             local free = math.max(0, budget - (iconShown and iconWidth or 0) - C.TextWidth(value))
@@ -311,6 +343,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
             if extra ~= self.extra then self.extra, changed = extra, true end
         else self.extra = 0 end
         if changed then
+            self.wasIconAlone = self.iconAlone
             PositionContent(iconShown, alertShown, hasProgress)
             self.geometry, self.iconShown, self.alertShown, self.hasProgress = rect, iconShown, alertShown, hasProgress
         end
@@ -376,9 +409,10 @@ local function Cell(ctx, root, review, contextChanged, capture)
         local transition = { next = nextSample, context = nextData.context, surface = surface }
         self.awakening = transition
         local color = awakeningColors[nextData.context] or awakeningColors.world
-        if not override and self.instance.adaptiveTransition == "fade" then
+        -- The emissive layers are experimental and confined to Studio.
+        if not override or override.contentOnly then
             FinishAwakening()
-            AnimateSearch(self, ReadingAlpha)
+            if not ctx:Get("motion.reduced") and not (override and override.instant) then AnimateSearch(self, ReadingAlpha) end
             return true
         end
         transition.handle = effects.Play("databars.awakening", { owner = self, module = "databars",
@@ -523,16 +557,21 @@ local function Cell(ctx, root, review, contextChanged, capture)
     end
     local function Readout(expanded)
         local compact = not expanded and cell.instance.tooltip == "compact"
-        local model = D.Readout(cell, cell.samplePreview, compact, expanded)
+        local current = cell.instance
+        if expanded and cell.quick then
+            local owner = D.MenuOwner(cell.bar, current)
+            current = { provider = "micro_menu", menuEntries = owner.menuEntries }
+        end
+        local model = D.Readout(current == cell.instance and cell or { instance = current }, cell.samplePreview, compact, expanded)
         model.title, model.primary, model.summary = Plain(model.title), Plain(model.primary), Plain(model.summary)
-        model.pattern = cell.instance.provider == "micro_menu" and "menu"
+        model.pattern = current.provider == "micro_menu" and "menu"
             or (expanded and "popover" or (model.primary or #(model.sections or {}) > 1) and "data" or "compact")
         if cell.samplePreview and capture then
             model.sections = model.sections or {}
             table.insert(model.sections, 1, { { label = "Review sample" } })
         end
-        local provider = cell.instance.provider
-        if D.ReadingArtwork then model.icon = D.ReadingArtwork(cell.instance, cell.sample and cell.sample.data) or model.icon end
+        local provider = current.provider
+        if D.ReadingArtwork then model.icon = D.ReadingArtwork(current, cell.sample and cell.sample.data) or model.icon end
         model.icon = model.icon or fallbackIcons[provider]
         for _, section in ipairs(model.sections or {}) do
             for _, row in ipairs(section) do row.label, row.value = Plain(row.label), Plain(row.value) end
@@ -550,7 +589,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
             end
             if #shortcuts > 0 then model.sections[#model.sections + 1] = shortcuts end
         else
-            local commands = D.ReadoutCommands(cell.instance, cell.sample)
+            local commands = D.ReadoutCommands(current, cell.sample)
             if cell.bagProposal then
                 commands = cell.bagProposal.item and { { { "bag_pickup", "bags" }, { "bag_cancel", "launcher" } } }
                     or { { { "bag_cancel", "launcher" } } }
@@ -560,7 +599,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
                 for _, command in ipairs(group) do
                     local id, key, label = command[1], command[2], command[3]
                     local available = ActionEnabled(id)
-                    if available or not model.pattern or model.pattern ~= "menu" or capture then
+                    if cell.quick and review then available = not not D.ActionInfo(id).available(cell) end
+                    if available or model.pattern ~= "menu" or capture or id == "sharing" and command[4] then
                         section[#section + 1] = { id = id, label = label or D.ActionInfo(id).label, icon = (D.ActionArtwork and D.ActionArtwork(id, command[4])) or key,
                             state = command[4], disabled = not available,
                             run = function()
@@ -625,7 +665,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
             end)
             popover:HookScript("OnHide", function()
                 if ctx.instrumentPopover == popover then ctx.instrumentPopover = nil end
-                cell.interactionPinned = nil
+                cell.interactionPinned, cell.quick = nil, nil
                 StopDetails()
                 if contextChanged then contextChanged(cell) end
             end)
@@ -675,10 +715,19 @@ local function Cell(ctx, root, review, contextChanged, capture)
         if Locked() or not CanInteract() or not ActionEnabled(id) then return end
         local action = D.ActionInfo(id)
         if action.secure then return end
-        if not review and not cell.samplePreview then
+        if not review and not capture and not cell.samplePreview then
             if not hasFeedback and R.Experience.Audio then R.Experience.Audio.Play("click") end
             action.run(cell, button)
         end
+    end
+    function cell:QuickAccess()
+        if Locked() or not CanInteract() then return false end
+        if popover and popover:IsShown() then popover:Close(); return true end
+        if tooltip then tooltip:Close() end
+        self.quick = true
+        local opened = OpenReadout()
+        if not opened then self.quick = nil end
+        return opened
     end
     local function Menu()
         if Locked() or not CanInteract() or not ActionEnabled("menu") then return false end
@@ -737,17 +786,24 @@ local function Cell(ctx, root, review, contextChanged, capture)
 
     local armed, armedItem
     function UpdateSecure(interact)
-        if review or Locked() then return end
+        if review or capture or Locked() then return end
         local item = interact and not cell.samplePreview and D.SecureItem(cell) or nil
         local left = item and D.ActionInfo(D.ResolveClick(cell.instance, "LeftButton", cell.sample))
         local right = item and D.ActionInfo(D.ResolveClick(cell.instance, "RightButton", cell.sample))
         left, right = left and left.secure, right and right.secure
         local nextArmed = left and (right and 3 or 1) or right and 2 or 0
-        local nextItem = nextArmed > 0 and item or nil
+        -- Match the Forever camping bar: pass the localized carried item
+        -- name to SecureCmdItemParse, with an item string for quantity rows.
+        local nextItem = nextArmed > 0 and (cell.instance.provider == "hearthstone"
+            and cell.sample.data.name or ("item:" .. item)) or nil
+        if secure and nextArmed > 0 and secure:GetFrameLevel() ~= frame:GetFrameLevel() + 1 then
+            secure:SetFrameLevel(frame:GetFrameLevel() + 1)
+        end
         if nextArmed == (armed or 0) and nextItem == armedItem then return end
         if not secure then
             secure = C.Frame(ctx, "Button", frame, nil, "SecureActionButtonTemplate")
             secure:SetAllPoints(frame)
+            secure:EnableMouse(true)
             secure:SetFrameLevel(frame:GetFrameLevel() + 1)
             secure:RegisterForClicks("LeftButtonUp", "RightButtonUp")
             secure:SetAttribute("useOnKeyDown", false)
@@ -760,7 +816,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         if armed and armed > 0 then UnregisterStateDriver(secure, "visibility") end
         secure:SetAttribute("type1", left and "item" or nil)
         secure:SetAttribute("type2", right and "item" or nil)
-        secure:SetAttribute("item", nextItem and ("item:" .. nextItem) or nil)
+        secure:SetAttribute("item", nextItem)
         armed, armedItem = nextArmed, nextItem
         if armed > 0 then RegisterStateDriver(secure, "visibility", "[combat] hide; show")
         else secure:Hide() end
@@ -803,6 +859,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         if stateWanted == "bagProposal" and self.samplePreview then self.bagProposal = action; return true end
         if stateWanted == "inlineSearch" then return self:OpenInlineSearch(true) end
         if stateWanted == "tooltip" then Hover("hover", true); return Tooltip() end
+        if stateWanted == "quickAccess" then return self:QuickAccess() end
         if stateWanted == "menu" then Hover("hover", true); return Menu() end
         if stateWanted == "actionHover" then return popover and popover:IsShown() and popover:ReviewActionHover(action) end
         Hover(stateWanted, true)
@@ -853,7 +910,8 @@ function D.CreateView(parent, ctx, options)
     local function Measure(cell)
         local node = cell.instance
         if node.width or not (node.provider == "watched_reputation" and node.contentWidth ~= "off"
-            or node.provider == "xp" and node.contentWidth == "on") then return end
+            or node.provider == "xp" and node.contentWidth == "on"
+            or node.provider == "profession" or node.provider == "mail" or node.provider == "money" and node.positionAlign == "finish") then return end
         local text = D.Present(node, cell.sample)
         text = Plain(text) or ""
         if cell.measuredText == text and cell.measuredStyle == cell.rect.style.font and cell.measuredSize == cell.rect.style.fontSize
@@ -950,6 +1008,9 @@ function D.CreateView(parent, ctx, options)
         end
         Measure(cell)
         cell:Paint()
+        -- Subscribe can return a ready cached sample without a callback.
+        -- Arm (or disarm a reused cell) after binding that sample as well.
+        cell:Pointer(cell.pointer)
         if options.review and cell.sample and cell.sample.interaction then
             if cell.sample.interaction == "rest" then cell:Review("pressed") end
             cell:Review(cell.sample.interaction)
@@ -1001,6 +1062,7 @@ function D.CreateView(parent, ctx, options)
                     view.cells[index] = cell
                 end
                 if cell.instance ~= instance then Stop(cell) end
+                cell.bar = bar
                 cell.presence = D.InstrumentPresence(bar, instance)
                 cell.inputSuspended = inputSuspended
                 cell.frame:SetFrameLevel(root:GetFrameLevel() + (rect.kind == "centerpiece" and 3 or 2))

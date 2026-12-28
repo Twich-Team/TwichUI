@@ -345,6 +345,23 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
         local function FitSide(first, last, start, stop, combined)
             local group = {}
             for i = first, last do group[#group + 1] = units[i] end
+            -- Before dropping a reading on a crowded wing, allow a
+            -- recognizable glyph to carry it. Text-only choices stay text.
+            if Length(group, gap, "minimum") > stop - start then
+                for _, unit in ipairs(group) do
+                    for _, entry in ipairs(unit.cells) do
+                        local node, style = entry.instance, entry.style
+                        if entry.kind == "bare" and node.display ~= "text" and style.icon ~= "off"
+                            and (node.provider == "hearthstone" or node.provider == "bags"
+                                or node.provider == "durability" or node.provider == "currency"
+                                or node.provider == "mail" or node.provider == "profession") then
+                            entry.minimum = math.min(entry.minimum, style.iconSize + 2 * style.padding + 2)
+                            entry.compactIcon = true
+                        end
+                    end
+                    unit.minimum = Length(unit.cells, unit.gap, "minimum")
+                end
+            end
             Allocate(group, math.max(0, stop - start), gap)
             for _, unit in ipairs(group) do
                 local fraction = unit.align == "start" and 0 or unit.align == "finish" and 1 or .5

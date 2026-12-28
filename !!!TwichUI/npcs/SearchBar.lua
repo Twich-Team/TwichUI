@@ -49,7 +49,7 @@ local HINT_G = "Type a name, a role like innkeeper, an item a merchant sells, or
 
 local installed = false
 local box, edit, list, rows
-local inlineOwner, inlineClosed, openingMap, inlineRim
+local inlineOwner, inlineClosed, openingMap
 local open = false
 local results, total, query = {}, 0, ""
 local spot                                           -- where you were when these results were made
@@ -325,7 +325,7 @@ local function Build(bar)
     box.clear:SetScript("OnLeave", function(self) Paint(self.text, Pal().textDim); GameTooltip:Hide() end)
     box.clear:SetScript("OnClick", function()
         edit:SetText("")                      -- programmatic: OnTextChanged is told it wasn't typed
-        PutAway()
+        if inlineOwner then CloseList(true) else PutAway() end
         edit:SetFocus()
         SB.Show()
     end)
@@ -353,7 +353,7 @@ local function Build(bar)
     end)
     edit:SetScript("OnEditFocusLost", function()
         -- a click on a row reaches the row first: keep the list while the pointer is on it
-        if openingMap or list:IsShown() and list:IsMouseOver() then return end
+        if openingMap or list:IsShown() and list:IsMouseOver() or inlineOwner and box.clear:IsMouseOver() then return end
         if inlineOwner then Dismiss() else CloseList(true) end
     end)
     edit:SetScript("OnTextChanged", function(self, user)
@@ -640,8 +640,9 @@ function SB.Refresh()
     if T and T.Refresh then T.Refresh() end
 end
 
-function SB.OpenInline(host, closed, preview)
-    if not SB.CanInline() or (InCombatLockdown and InCombatLockdown()) or host:GetWidth() < MIN_W + 20 then return false end
+function SB.OpenInline(host, closed, preview, left, right, ctx)
+    left, right = left or 10, right or 10
+    if not SB.CanInline() or (InCombatLockdown and InCombatLockdown()) or host:GetWidth() < MIN_W + left + right or host:GetHeight() < 16 then return false end
     if inlineOwner == host then SB.CloseInline(host); return true end
     if inlineOwner then SB.CloseInline(inlineOwner) end
     if not box then Build(host) end
@@ -652,8 +653,13 @@ function SB.OpenInline(host, closed, preview)
     list:SetParent(host)
     list:SetClampedToScreen(true)
     box:ClearAllPoints()
-    box:SetPoint("LEFT", host, "LEFT", 10, 0)
-    box:SetPoint("RIGHT", host, "RIGHT", -10, 0)
+    R.DesignComponents.InstrumentSearch(ctx, host, box, edit, left, right)
+    if not preview then
+        box:RegisterEvent("GLOBAL_MOUSE_DOWN")
+        box:SetScript("OnEvent", function()
+            if not box:IsMouseOver() and not (list:IsShown() and list:IsMouseOver()) then Dismiss() end
+        end)
+    end
     box:SetFrameLevel(host:GetFrameLevel() + 2)
     edit:SetText("")
     box:Show()
@@ -661,14 +667,8 @@ function SB.OpenInline(host, closed, preview)
     return true
 end
 
-function SB.StyleInline(host, ctx, animate)
-    if inlineOwner ~= host then return end
-    for _, edge in ipairs(box.line) do edge:Hide() end
-    if not inlineRim then
-        inlineRim = R.DesignComponents.Slice(ctx, box, "Controls/text_field", FIELD_H, "BORDER")
-    end
-    inlineRim:SetShown(true)
-    if animate then animate(box, function(opacity) box:SetAlpha(opacity) end) end
+function SB.InlineAlpha(host, opacity)
+    if inlineOwner == host then box:SetAlpha(opacity) end
 end
 
 function SB.CloseInline(host)
@@ -677,7 +677,19 @@ function SB.CloseInline(host)
     inlineOwner, inlineClosed = nil, nil
     CloseList(false)
     if R.Experience and R.Experience.Motion then R.Experience.Motion.Cancel(box, "city-search") end
-    if inlineRim then inlineRim:SetShown(false) end
+    box:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+    box:SetScript("OnEvent", nil)
+    box.magnifier:Hide()
+    box.bg:Show()
+    box:SetHeight(FIELD_H)
+    box.clear:SetHeight(FIELD_H)
+    edit:ClearAllPoints()
+    edit:SetPoint("TOPLEFT", box, "TOPLEFT", 6, 0)
+    edit:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -18, 0)
+    box.hint:ClearAllPoints()
+    box.hint:SetPoint("LEFT", box, "LEFT", 6, 0)
+    box.hint:SetPoint("RIGHT", box, "RIGHT", -18, 0)
+    box.hint:SetText(Guild() and PLACEHOLDER_G or PLACEHOLDER)
     for _, edge in ipairs(box.line) do edge:Show() end
     box:SetAlpha(1)
     box:Hide()

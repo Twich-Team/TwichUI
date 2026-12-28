@@ -868,12 +868,19 @@ end
 do
   local host, closed, placed = c.CreateFrame("Frame"), 0, 0
   host:SetWidth(200)
-  R.DesignComponents = { PlaceFloating = function(_, anchor) assert(anchor:GetParent() == host); placed = placed + 1 end }
+  R.DesignComponents = { InstrumentSearch = function(_, owner, frame, _, left, right)
+      assert(owner == host and left == 10 and right == 10)
+      frame.magnifier = frame:CreateTexture()
+    end, PlaceFloating = function(_, anchor) assert(anchor:GetParent() == host); placed = placed + 1 end }
   c.ToggleWorldMap = openMap
   closeMap()
   local field = edit()
   assert(SB.OpenInline(host, function() closed = closed + 1 end))
   assert(SB.Snapshot().focused and box():GetParent() == host and not WMF:IsShown())
+  typeInto("guard"); FlushTimers()
+  local clear = field:GetParent().clear
+  clear.scripts.OnClick(clear)
+  assert(SB.Snapshot().focused and field:GetText() == "" and closed == 0)
   field.scripts.OnEscapePressed(field)
   assert(closed == 1 and not SB.Open() and not field:HasFocus() and not WMF:IsShown())
   assert(SB.OpenInline(host, function() closed = closed + 1 end) and edit() == field)

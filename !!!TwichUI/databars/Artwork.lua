@@ -25,11 +25,10 @@ function D.ReadingArtwork(instance, data)
         return (data.pending and instance.mailPresentIcon or not data.pending and instance.mailEmptyIcon)
             or (prefix .. (data.pending and "mail_present" or "mail_absent"))
     elseif provider == "profession" and instance.professionIconMode ~= "native" then
-        for _, profession in ipairs(data.learned or {}) do
-            if profession.id == instance.professionID then
-                local name = professions[profession.id]
-                return prefix .. (name and ("profession_" .. name) or "profession_generic")
-            end
+        local profession = D.LearnedProfession(instance, data)
+        if profession then
+            local name = professions[profession.id]
+            return prefix .. (name and ("profession_" .. name) or "profession_generic")
         end
     elseif provider == "hearthstone" and instance.travelIconMode ~= "native" and (not instance.itemID or instance.itemID == 6948) then
         return prefix .. (data.remaining == 0 and "hearth_ready" or "hearth_cooldown")

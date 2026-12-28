@@ -155,7 +155,7 @@ local function Reserve(layout, used)
 end
 
 local enabledValue = { on = true, off = true }
-local instrumentSwitches = { profession = { "professionName", "professionSkill", "professionMaximum" },
+local instrumentSwitches = { profession = { "professionName", "professionSkill", "professionMaximum", "recipeName", "recipeStatus" },
     watched_reputation = { "reputationName", "reputationRank", "reputationPercent", "reputationAmount", "progressBar", "contentWidth" },
     currency = { "currencyAttention", "progressBar" }, xp = { "progressBar", "xpLevel", "xpAmount", "xpPercent", "contentWidth" }, bags = { "freeSlot" } }
 
@@ -187,6 +187,7 @@ local function NormalizeInstance(row, provider, id)
     for _, field in ipairs(instrumentSwitches[provider] or {}) do instance[field] = Choice(row[field], enabledValue) end
     if provider == "profession" then
         instance.professionID = D.Whole(row.professionID, 1, 2147483647)
+        instance.recipeID = D.Whole(row.recipeID, 1, 2147483647)
         instance.professionIconMode = Choice(row.professionIconMode, { native = true })
     end
     if provider == "hearthstone" then instance.travelIconMode = Choice(row.travelIconMode, { native = true }) end
@@ -269,6 +270,7 @@ function C.Normalize(raw)
                 presence = Presence(row.presence),
                 style = NormalizeStyle(row.style), groups = {},
             }
+            if D.NormalizeMicroEntries then bar.menuEntries = D.NormalizeMicroEntries(row.menuEntries) end
             local clusters = List(row.clusters)
             for id = 1, 8 do
                 local rawCluster = clusters[id]
