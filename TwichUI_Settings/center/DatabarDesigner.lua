@@ -889,6 +889,8 @@ local function Build(w)
     Choice("Flow", "orientation", { {"horizontal","Horizontal"}, {"vertical","Vertical"} }, OnBar)
     Choice("Centerpiece orientation", "centerpieceOrientation",
         { {"automatic","Automatic"}, {"upward","Upward"}, {"downward","Downward"}, {"flush","Flush"} }, Centerpiece)
+    Choice("Rail material", "railMaterial", { {"inherit", "Forged bronze"}, {"obsidian", "Obsidian Forge"} },
+        function() return OnBar() and D.Layout.HasRailTerminals(bar) end, false, "inherit")
     Choice("Terminal style", "terminalStyle",
         { {"automatic","Automatic"}, {"decorative","Decorative"}, {"flush","Flush"}, {"borderless","Borderless"} }, Terminals)
     Input("Height", "height", OnBar, true)
@@ -1207,7 +1209,7 @@ local function Build(w)
         local target = adaptivePreview or "dungeon"
         if target == "fallback" then target = "city" end
         if R.DesignTheme.OpenStudio() and R.TestLab and R.TestLab.DesignStudio then
-            R.TestLab.DesignStudio.PreviewTransition(target, instance.adaptiveTransition)
+            R.TestLab.DesignStudio.PreviewTransition(target, instance.adaptiveTransition, bar)
         end
     end):SetPoint("TOPLEFT")
     Choice("Context mode", "adaptiveMode", manual, Adaptive, false, "inherit")
@@ -1215,8 +1217,15 @@ local function Build(w)
     Choice("Static fallback", "adaptiveFallback", { {"inherit", "Zone"}, {"local_clock", "Local clock"},
         {"money", "Gold"}, {"text", "Custom text"} }, Adaptive, false, "inherit")
     Input("Fallback text", "text", function() return Adaptive() and Selected().adaptiveFallback == "text" end)
-    Choice("Transitions", "adaptiveTransition", { {"inherit", "Default · gentle fade"}, {"fade", "Fade readings only"},
-        {"instant", "Instant"} }, Adaptive, false, "inherit")
+    Choice("Transitions", "adaptiveTransition", function()
+        local choices = { {"inherit", "Default · gentle fade"}, {"fade", "Fade readings only"}, {"instant", "Instant"} }
+        if bar and bar.railMaterial == "obsidian" and D.Layout.HasRailTerminals(bar) then
+            choices[#choices + 1] = { "awakening2", "Awakening II · experimental" }
+        elseif Selected() and Selected().adaptiveTransition == "awakening2" then
+            choices[#choices + 1] = { "awakening2", "Fade · needs Obsidian Forge" }
+        end
+        return Options(choices)
+    end, Adaptive, false, "inherit")
     stack:Heading("Enabled contexts", Here(Adaptive))
     for _, mode in ipairs(D.Adaptive.contexts) do
         Choice(mode[2], mode[3], { {"inherit", "Enabled"}, {"off", "Disabled"} }, Adaptive, false, "inherit")
@@ -1333,7 +1342,7 @@ local function Build(w)
     end)
     LayoutAction("Reset bar appearance", function(owner)
         Confirm(owner, "Reset bar appearance?", "This clears the bar defaults. Group and instrument overrides stay in place.", function()
-            Edit(function(_, target) target.style = {}; target.terminalStyle, target.centerpieceOrientation = nil, nil; return true end)
+            Edit(function(_, target) target.style = {}; target.terminalStyle, target.centerpieceOrientation, target.railMaterial = nil, nil, nil; return true end)
         end)
     end)
     buildingSection = "style"

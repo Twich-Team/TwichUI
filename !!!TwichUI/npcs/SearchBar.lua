@@ -400,6 +400,10 @@ end
 -- Draws the list for the current results (or the one line that stands in for them).
 function SB.Show()
     if not (list and edit) then return end
+    if inlineOwner and SR.Clean(edit:GetText() or "") == "" then
+        CloseList(true)
+        return
+    end
     local pal = Pal()
     local pad = list.pad or Skin(list)
     local rowH = RowHeight()

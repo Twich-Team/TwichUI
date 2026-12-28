@@ -51,7 +51,25 @@ class DatabarArtwork(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(data).hexdigest(), row["sha256"])
                 pixels = data[18:]
                 assets[key] = [pixels[start:start + width * 4] for start in range(0, len(pixels), width * 4)]
-        self.assertEqual(sum("/Supplemental/" not in key for key in assets), 153)
+        forge = "Gameplay/Databars/ObsidianForge/"
+        self.assertEqual(sum("/Supplemental/" not in key and not key.startswith(forge) for key in assets), 153)
+        self.assertEqual(sum(key.startswith(forge) for key in assets), 38)
+        for part in ("center", "wing", "shoulder_left", "shoulder_right"):
+            base = forge + part + "_"
+            for role in ("body", "rim", "rim_neutral"):
+                original = "Gameplay/Databars/Refinement/Frames/connected_" + part + "_" + role
+                self.assertEqual(b"".join(assets[base + role])[3::4], b"".join(assets[original])[3::4])
+            if part in ("center", "wing"):
+                for row, detail in zip(assets[base + "body"], assets[base + "body_detail"]):
+                    self.assertEqual(detail[3::4], row[3::4] * 8)
+            if part == "wing":
+                continue
+            body = assets[base + ("body_detail" if part == "center" else "body")]
+            frames = [170, 230, 290, 345, 560, 680, 420 if part == "center" else 100]
+            for layer in ["channel_dormant"] + ["pulse_" + str(ms) for ms in frames]:
+                overlay = assets[base + layer]
+                self.assertEqual(len(overlay[0]), len(body[0]))
+                self.assertFalse(any(a and not b for a, b in zip(b"".join(overlay)[3::4], b"".join(body)[3::4])))
         frames = "Gameplay/Databars/Frames/"
         for part, height in (("shade", 32), ("lip", 8)):
             rows = assets[frames + "quiet_rail_" + part]

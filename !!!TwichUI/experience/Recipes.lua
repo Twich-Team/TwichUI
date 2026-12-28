@@ -329,6 +329,32 @@ function F.AwakeningState(time)
         resolve = Segment(time, .33, .50) * (1 - Segment(time, .50, .69)),
     }
 end
+-- Each of the three registered segments reuses two texture slots.
+local obsidian = "databars.obsidian.awakening2"
+local layers = {}
+for _, part in ipairs({ "shoulder_left", "center", "shoulder_right" }) do
+    local maps = {}
+    for _, frame in ipairs(S.ObsidianFrames) do
+        if frame[part] then maps[#maps + 1] = frame[part] end
+    end
+    layers[#layers + 1] = { art = maps[1], maps = maps, path = "surface", count = 2, life = .85, size = { 1, 1 } }
+end
+F.Define(obsidian, { name = "Forged Awakening II", status = "candidate", surface = true,
+    description = "Paired pulses travel through the recessed Obsidian Forge channels", layers = layers })
+
+function F.ObsidianState(time)
+    local frames = S.ObsidianFrames
+    local i = 2
+    while i < #frames and time > frames[i].time do i = i + 1 end
+    local previous, following = frames[i - 1], frames[i]
+    local incoming = time >= .25
+    return {
+        time = time, incoming = incoming,
+        reading = incoming and (.32 + .68 * Segment(time, .25, .42)) or (1 - .68 * Segment(time, .095, .25)),
+        previous = previous, following = following, mix = Segment(time, previous.time, following.time),
+    }
+end
+
 local function PlayOnSurface(id, opts)
     local view = opts.preview and opts.policy or X.Resolve(opts.module)
     if not opts.surface or not opts.owner or view.reduced or not view.decorative or view.illumination <= 0 then return nil, "off" end
@@ -336,8 +362,9 @@ local function PlayOnSurface(id, opts)
     F.CancelOwner(opts.owner)
     local handle = { kind = "light", recipe = id, owner = opts.owner, textures = {} }
     local intensity = min(1, view.illumination) * (opts.intensity or 1)
+    local sample = id == obsidian and F.ObsidianState or F.AwakeningState
     local function Apply(time)
-        local state = F.AwakeningState(time)
+        local state = sample(time)
         if opts.without then
             for layer in pairs(opts.without) do
                 if layer ~= "incoming" and layer ~= "reading" and layer ~= "time" then state[layer] = 0 end
@@ -349,6 +376,7 @@ local function PlayOnSurface(id, opts)
     if opts.preview and type(opts.previewTime) == "number" then
         Apply(max(0, min(.85, opts.previewTime)))
         handle.still = true
+        handle.onDone = opts.onDone
         return handle
     end
     M.Play(handle, "recipe", { duration = .85 * view.time / X.Resolve().time, ease = "linear", rank = M.RANK.environment,

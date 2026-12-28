@@ -877,10 +877,12 @@ do
   local field = edit()
   assert(SB.OpenInline(host, function() closed = closed + 1 end))
   assert(SB.Snapshot().focused and box():GetParent() == host and not WMF:IsShown())
+  assert(not SB.Open() and placed == 0, "inline search waits for a query")
   typeInto("guard"); FlushTimers()
+  assert(SB.Open() and placed > 0)
   local clear = field:GetParent().clear
   clear.scripts.OnClick(clear)
-  assert(SB.Snapshot().focused and field:GetText() == "" and closed == 0)
+  assert(SB.Snapshot().focused and field:GetText() == "" and closed == 0 and not SB.Open())
   field.scripts.OnEscapePressed(field)
   assert(closed == 1 and not SB.Open() and not field:HasFocus() and not WMF:IsShown())
   assert(SB.OpenInline(host, function() closed = closed + 1 end) and edit() == field)

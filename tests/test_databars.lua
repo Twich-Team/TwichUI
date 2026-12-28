@@ -218,6 +218,12 @@ do
     local skill = ReadSkill()
     assert(#skill.cooldowns == 2 and D.SelectedCooldown(selected, skill).value == "1h 01m")
     assert(D.Present(selected, { status = "ready", data = { learned = { skill } } }):find("Recipe 11479", 1, true))
+    local forge = D.Config.Normalize({ bars = { { railMaterial = "obsidian", instances = {
+        { provider = "adaptive_centerpiece", adaptiveTransition = "awakening2" },
+    } } } })
+    local restored = D.Config.Normalize(forge).bars[1]
+    assert(restored.railMaterial == "obsidian" and restored.instances[1].adaptiveTransition == "awakening2")
+    assert(not D.CombatLens().bars[1].railMaterial)
     local unconfigured = { provider = "profession" }
     assert(D.LearnedProfession(unconfigured, { learned = { skill } }) == skill)
     assert(not D.LearnedProfession(unconfigured, snapshot.data))

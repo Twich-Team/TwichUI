@@ -21,6 +21,27 @@ invisible); `BLEND` pictures cover what is behind them.
 | `databars.awakening.filament_long` | candidate (`media\design-v1\Gameplay\Databars\Supplemental\Awakening\filament_long.tga`) |  |  | the effect | ADD | none | databars.awakening |
 | `databars.awakening.reveal_veil` | candidate (`media\design-v1\Gameplay\Databars\Supplemental\Awakening\reveal_veil.tga`) |  |  | the effect | ADD | none | databars.awakening |
 | `databars.awakening.micro_glint` | candidate (`media\design-v1\Gameplay\Databars\Supplemental\Awakening\micro_glint.tga`) |  |  | the effect | ADD | none | databars.awakening |
+| `databars.obsidian.shoulder_left_pulse_100` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\shoulder_left_pulse_100.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.shoulder_right_pulse_100` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\shoulder_right_pulse_100.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.shoulder_left_pulse_170` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\shoulder_left_pulse_170.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.shoulder_right_pulse_170` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\shoulder_right_pulse_170.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.center_pulse_170` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\center_pulse_170.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.shoulder_left_pulse_230` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\shoulder_left_pulse_230.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.shoulder_right_pulse_230` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\shoulder_right_pulse_230.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.center_pulse_230` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\center_pulse_230.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.shoulder_left_pulse_290` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\shoulder_left_pulse_290.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.shoulder_right_pulse_290` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\shoulder_right_pulse_290.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.center_pulse_290` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\center_pulse_290.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.shoulder_left_pulse_345` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\shoulder_left_pulse_345.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.shoulder_right_pulse_345` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\shoulder_right_pulse_345.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.center_pulse_345` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\center_pulse_345.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.center_pulse_420` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\center_pulse_420.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.shoulder_left_pulse_560` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\shoulder_left_pulse_560.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.shoulder_right_pulse_560` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\shoulder_right_pulse_560.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.center_pulse_560` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\center_pulse_560.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.shoulder_left_pulse_680` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\shoulder_left_pulse_680.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.shoulder_right_pulse_680` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\shoulder_right_pulse_680.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.obsidian.center_pulse_680` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\center_pulse_680.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
 | `spellcraft.effects.corner_bloom` | candidate (`media\Spellcraft\Imbuement\corner_bloom.tga`) | broad feathered neutral socket illumination | 64 x 64 | the effect | ADD | none | spellcraft.holy, spellcraft.shadow, spellcraft.fire, spellcraft.frost, spellcraft.nature, spellcraft.arcane, spellcraft.blood, spellcraft.poison |
 | `spellcraft.effects.light_core` | candidate (`media\Spellcraft\Imbuement\light_core.tga`) | short hot point and halo | 32 x 32 | the effect | ADD | none | spellcraft.fire, spellcraft.blood |
 | `spellcraft.effects.micro_glint` | candidate (`media\Spellcraft\Imbuement\micro_glint.tga`) | fine transient star highlight | 64 x 64 | the effect | ADD | none | spellcraft.holy, spellcraft.frost, spellcraft.arcane |

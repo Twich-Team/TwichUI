@@ -954,12 +954,13 @@ function Studio.Show()
     if not root then Build() end
     root:Show()
 end
-function Studio.PreviewTransition(target, transition)
+function Studio.PreviewTransition(target, transition, bar)
     if not Awakening then return end
     Studio.Show()
     Studio.Page("Forged Awakening")
     review.awakening({ from = target == "world" and "city" or "world", to = target,
-        contentOnly = true, instant = transition == "instant" })
+        bar = bar, material = bar and bar.railMaterial or "bronze",
+        contentOnly = transition ~= "awakening2", instant = transition == "instant" })
 end
 function Studio.Close() if root then root:Hide() end end
 function Studio.Frame() return root end
@@ -1717,13 +1718,29 @@ local function RunPoses(t, first, last)
             if pose.awakeningPose then
                 t:Fact(factPrefix .. ".motion.preview", pose.awakeningPose.reduced and "reduced motion" or "held production recipe")
                 t:Fact(factPrefix .. ".motion.nominal.ms", pose.awakeningPose.ms)
-                local time, context, search, active = component.awakeningReview()
+                local time, context, search, active, surface = component.awakeningReview()
+                local poseData = pose.awakeningPose
+                local obsidian = poseData.material ~= "bronze"
+                t:Check(surface and (surface.material == "Obsidian Forge") == obsidian, "selected rail material is visible")
+                if obsidian and surface then
+                    local channels, light = 0, 0
+                    for _, piece in ipairs(surface.pieces) do
+                        if piece.channel then channels = channels + 1 end
+                        light = light + (piece.pulse or 0)
+                    end
+                    t:Fact(factPrefix .. ".motion.pulse", light)
+                    t:Check(channels == 3 and surface.flipped == (poseData.dock ~= "bottom"),
+                        "both shoulders and center use the selected orientation")
+                    local lit = active and poseData.ms > 0 and poseData.ms < 850
+                    t:Check((light > 0) == lit, "pulse coverage matches the held phase")
+                end
                 t:Fact(factPrefix .. ".motion.context", context)
                 if pose.awakeningPose.search then t:Check(search, "shared search field is visible") end
-                if pose.awakeningPose.reduced or pose.awakeningPose.interrupt then
+                local policy = R.Experience.Compose("databars", poseData.preset or "refined", poseData.reduced or R.Experience.Reduced())
+                if policy.reduced or not policy.decorative or policy.illumination <= 0 or poseData.interrupt then
                     t:Check(not active and context == (pose.awakeningPose.interrupt and "raid" or (pose.awakeningPose.to or "dungeon")),
                         "the latest reading settles without an active effect")
-                elseif not R.Experience.Reduced() and R.Experience.Get("decorative") then
+                else
                     t:Check(active and math.abs(time * 1000 - pose.awakeningPose.ms) < 1,
                         "the production recipe reached the requested held phase")
                 end

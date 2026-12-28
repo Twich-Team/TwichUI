@@ -32,11 +32,13 @@ local function Build()
         local sprites, particles, seconds = F.Cost(id)
         local art, seen, cues = {}, {}, {}
         for _, l in ipairs(recipe.layers) do
-            if not seen[l.art] then
-                seen[l.art] = true
-                art[#art + 1] = l.art
-                users[l.art] = users[l.art] or {}
-                table.insert(users[l.art], id)
+            for _, asset in ipairs(l.maps or { l.art }) do
+                if not seen[asset] then
+                    seen[asset] = true
+                    art[#art + 1] = asset
+                    users[asset] = users[asset] or {}
+                    table.insert(users[asset], id)
+                end
             end
         end
         for _, cue in ipairs(recipe.cues or {}) do cues[#cues + 1] = cue.category .. " at " .. cue.at end

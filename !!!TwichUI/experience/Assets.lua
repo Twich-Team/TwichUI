@@ -84,3 +84,30 @@ for _, name in ipairs({ "kindle_point", "rim_sweep_gradient", "filament_long", "
         width = 128, height = height, blend = "ADD", tint = true, status = "candidate",
     })
 end
+
+-- The kit's authored frame times. Empty segments have no map at that time.
+S.ObsidianFrames = {}
+local function ForgeFrame(ms, shoulders, center)
+    local frame = { time = ms / 1000 }
+    S.ObsidianFrames[#S.ObsidianFrames + 1] = frame
+    local function Map(part, width)
+        local name = part .. "_pulse_" .. ms
+        frame[part] = "databars.obsidian." .. name
+        S.Define(frame[part], {
+            file = [[media\design-v1\Gameplay\Databars\ObsidianForge\]] .. name .. ".tga",
+            width = width, height = 64, blend = "ADD", tint = true, status = "candidate",
+        })
+    end
+    if shoulders then Map("shoulder_left", 128); Map("shoulder_right", 128) end
+    if center then Map("center", 512) end
+end
+ForgeFrame(0, false, false)
+ForgeFrame(100, true, false)
+ForgeFrame(170, true, true)
+ForgeFrame(230, true, true)
+ForgeFrame(290, true, true)
+ForgeFrame(345, true, true)
+ForgeFrame(420, false, true)
+ForgeFrame(560, true, true)
+ForgeFrame(680, true, true)
+ForgeFrame(850, false, false)

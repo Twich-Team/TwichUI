@@ -41,6 +41,9 @@ end
 -- the invariant spans can grow. UVs continue through every seam in physical px.
 local TILE = 128
 local ART = "Gameplay/Databars/Refinement/Frames/"
+local OBSIDIAN = "Gameplay/Databars/ObsidianForge/"
+local forgeParts = { connected_center = "center", connected_wing = "wing",
+    connected_shoulder_left = "shoulder_left", connected_shoulder_right = "shoulder_right" }
 local connected = { "connected_left", "connected_wing", "connected_shoulder_left", "connected_center",
     "connected_shoulder_right", "connected_wing", "connected_right" }
 local flatRail = { "connected_left", "connected_wing", "connected_right" }
@@ -88,6 +91,7 @@ local function Assign(ctx, texture, key, repeatUV)
         accepted = texture:SetTexture(path, "REPEAT", "REPEAT")
     else accepted = texture:SetTexture(path) end
     ctx.assets[key] = accepted == false and "rejected" or "assigned; visual check pending"
+    return accepted ~= false
 end
 
 local function Layer(host, sub)
@@ -97,10 +101,19 @@ local function Layer(host, sub)
     return art
 end
 
-local function Shape(ctx, host, part, name)
-    if part.name == name then return end
-    part.name = name
+local function Shape(ctx, host, part, name, piece)
+    if part.name == name and part.piece == piece then return end
+    part.name, part.piece = name, piece
     if part.masked then part.grain:RemoveMaskTexture(part.mask); part.masked = false end
+    if piece then
+        local body = OBSIDIAN .. piece .. "_body"
+        local detail = piece == "center" or piece == "wing"
+        if not (detail and D.Asset(body .. "_detail") and Assign(ctx, part.body, body .. "_detail")) then
+            Assign(ctx, part.body, body)
+        end
+        -- The kit already contains the shaped body grain and channel alpha.
+        return
+    end
     local rail = name == "rail"
     Assign(ctx, part.body, rail and FRAME .. "quiet_rail_shade" or ART .. name .. "_body")
     if rail or not host.CreateMaskTexture or not part.grain.AddMaskTexture then return end
@@ -141,7 +154,16 @@ local function RimLighting(part, flipped, tint, alpha)
 end
 
 function C.InstrumentSurface(ctx, host)
-    local face, parts = {}, {}
+    local face, parts, pulses = {}, {}, {}
+    local function ClearPulses()
+        for _, pair in pairs(pulses) do
+            for _, slot in pairs(pair) do
+                slot.art:Hide()
+                slot.art:SetTexture(nil)
+                slot.key = nil
+            end
+        end
+    end
     local kind, style, center, flipped, flat, terminals, widths, count, tileKey, shift, edge, layoutPixels, track
     local function Paint()
         local framed = kind and kind ~= "bare"
@@ -153,6 +175,7 @@ function C.InstrumentSurface(ctx, host)
         for i = count + 1, #parts do
             local p = parts[i]
             p.body:Hide(); p.grain:Hide(); p.rim:Hide()
+            if p.channel then p.channel:Hide() end
             if p.topLip then p.topLip:Hide() end
             if p.awake then for _, texture in pairs(p.awake) do texture:Hide() end end
         end
@@ -179,7 +202,8 @@ function C.InstrumentSurface(ctx, host)
                 p = { body = Layer(host, 0), grain = Layer(host, 1), rim = Layer(host, 2) }
                 parts[i] = p
             end
-            Shape(ctx, host, p, name)
+            local piece = face.obsidian and forgeParts[name] or nil
+            Shape(ctx, host, p, name, piece)
             local width = widths[i]
             p.x = x
             local visible = width > 0 and h > 0
@@ -189,13 +213,15 @@ function C.InstrumentSurface(ctx, host)
                 texture:SetSize(math.max(.001, width), math.max(.001, height))
             end
             Place(p.body, 0, h)
+            p.topUV, p.bottomUV = topUV, bottomUV
             p.body:SetTexCoord(0, 1, topUV, bottomUV)
             if p.masked then p.mask:SetTexCoord(0, 1, topUV, bottomUV) end
             p.body:SetShown(visible and material)
             p.body:SetVertexColor(r, g, b)
             p.body:SetAlpha(opacity)
             local trimTint = not rail and style.trimColor
-            local key = rail and FRAME .. "quiet_rail_lip" or ART .. name .. (trimTint and "_rim_neutral" or "_rim")
+            local base = piece and OBSIDIAN .. piece or ART .. name
+            local key = rail and FRAME .. "quiet_rail_lip" or base .. (trimTint and "_rim_neutral" or "_rim")
             if key ~= p.key then Assign(ctx, p.rim, key); p.key = key end
             local rimTop, rimBottom, trimY, trimHeight = topUV, bottomUV, 0, h
             local top = not track or style.topRim ~= "off"
@@ -213,7 +239,19 @@ function C.InstrumentSurface(ctx, host)
             p.rim:SetTexCoord(0, 1, rimTop, rimBottom)
             p.rim:SetShown(visible and border and (top or bottom))
             local alpha = style.border == "quiet" and .58 or 1
-            RimLighting(p, flipped, trimTint, alpha)
+            RimLighting(p, flipped and not piece, trimTint, alpha)
+            if piece and piece ~= "wing" then
+                if not p.channel then p.channel = Layer(host, 3) end
+                if p.channelPiece ~= piece then
+                    Assign(ctx, p.channel, base .. "_channel_dormant")
+                    p.channelPiece = piece
+                end
+                p.channel:SetAllPoints(p.body)
+                p.channel:SetTexCoord(0, 1, topUV, bottomUV)
+                p.channel:SetVertexColor(r, g, b)
+                p.channel:SetAlpha(opacity)
+                p.channel:SetShown(visible and material)
+            elseif p.channel then p.channel:Hide() end
             local straightTop = rail and track and style.topRim == "on"
             if straightTop and not p.topLip then
                 p.topLip = Layer(host, 2)
@@ -235,7 +273,7 @@ function C.InstrumentSurface(ctx, host)
             local bottom = inset and D.SnapLength(h * .16, ppu) or 0
             local height = inset and (name == "connected_wing" and h * .27 or h * .64) or h
             if flipped then bottom = h - height - bottom end
-            local draw = visible and material and (not inset or span ~= nil)
+            local draw = visible and material and not piece and (not inset or span ~= nil)
             p.grain:SetShown(draw)
             if draw then
                 if p.tile ~= tileKey then Assign(ctx, p.grain, tileKey, true); p.tile = tileKey end
@@ -253,13 +291,21 @@ function C.InstrumentSurface(ctx, host)
         end
     end
     ctx:Bind(host, Paint)
-    function face:Set(nextKind, nextStyle, centerWidth, reflected, flush, terminalStyle, centerShift, contactEdge, geometryPixels, barFace)
+    function face:Set(nextKind, nextStyle, centerWidth, reflected, flush, terminalStyle, centerShift, contactEdge, geometryPixels, barFace, railMaterial)
+        local obsidian = nextKind == "connected" and railMaterial == "obsidian"
+        if self.awakeningOwner and (kind ~= nextKind or flipped ~= reflected or center ~= centerWidth
+            or self.obsidian ~= obsidian or flat ~= flush or edge ~= contactEdge or shift ~= centerShift
+            or terminals ~= terminalStyle or layoutPixels ~= geometryPixels) then
+            self.awakeningOwner:CancelAwakening()
+        end
+        self.obsidian = obsidian
         kind, style, center, flipped, flat, shift, edge = nextKind, nextStyle, centerWidth, reflected, flush, centerShift, contactEdge
         layoutPixels, track = geometryPixels, barFace
         terminals = nextKind == "connected" and (terminalStyle or "decorative") or nil
         Paint()
     end
     function face:ClearAwakening()
+        ClearPulses()
         for _, p in ipairs(parts) do
             if p.awake then for _, texture in pairs(p.awake) do texture:Hide() end end
         end
@@ -274,8 +320,49 @@ function C.InstrumentSurface(ctx, host)
         p.awake[id] = art
         return art
     end
+    local function Pulse(p, pair, index, key, alpha, color)
+        local slot = pair[index]
+        if not key or alpha <= 0 then
+            if slot then slot.art:Hide() end
+            return
+        end
+        if not slot then
+            slot = { art = Layer(host, 4) }
+            pair[index] = slot
+        end
+        local art = slot.art
+        if slot.key ~= key then
+            local assets = R.Experience.Assets
+            local spec = assets.Get(key)
+            slot.key = nil
+            if not spec or art:SetTexture(assets.Path(spec)) == false then art:Hide(); return end
+            art:SetBlendMode(spec.blend)
+            art:SetAllPoints(p.body)
+            art:SetTexCoord(0, 1, p.topUV, p.bottomUV)
+            slot.key = key
+        end
+        art:SetVertexColor(unpack(color))
+        art:SetAlpha(alpha)
+        art:Show()
+    end
+    local function ObsidianPulse(state, color, strength)
+        for i = 1, count do
+            local p = parts[i]
+            if p.piece and p.piece ~= "wing" then
+                local pair = pulses[p.piece]
+                if not pair then pair = {}; pulses[p.piece] = pair end
+                local light = p.body:IsShown() and strength * p.body:GetAlpha() or 0
+                Pulse(p, pair, 1, state.previous[p.piece], light * (1 - state.mix), color)
+                Pulse(p, pair, 2, state.following[p.piece], light * state.mix, color)
+            end
+        end
+    end
     function face:DrawAwakening(state, color, strength)
         if not count or state.time == 0 or state.time >= .85 or not style then self:ClearAwakening(); return end
+        if self.obsidian then
+            if state.previous then ObsidianPulse(state, color, strength) end
+            return
+        end
         local left, right
         for i = 1, count do
             local p = parts[i]
@@ -340,7 +427,8 @@ function C.InstrumentSurface(ctx, host)
         if not count or count == 0 then return {} end
         local first, ppu = parts[1], D.PixelsPerUnit(host)
         local info = { kind = kind, flipped = flipped, flat = flat, terminals = terminals, edge = edge, pieces = {}, ppu = ppu,
-            material = style.material ~= "off" and tileKey, materialPath = first.grain:GetTexture(),
+            material = style.material ~= "off" and (self.obsidian and "Obsidian Forge" or tileKey),
+            materialPath = self.obsidian and first.body:GetTexture() or first.grain:GetTexture(),
             trim = first.rim:IsShown() and first.key,
             path = first.rim:GetTexture(), tint = TintOf(first.rim), repeatsX = 0, cap = 0, rightCap = 0 }
         for i = 1, count do
@@ -348,6 +436,14 @@ function C.InstrumentSurface(ctx, host)
             local piece = { name = p.name, width = p.body:GetWidth(), height = p.body:GetHeight(),
                 rim = p.key, path = p.rim:GetTexture(), trimShown = p.rim:IsShown(), tint = TintOf(p.rim), masked = p.masked == true,
                 maskCount = p.grain.GetNumMaskTextures and p.grain:GetNumMaskTextures() }
+            if p.piece then
+                piece.body = p.body:GetTexture()
+                piece.channel = p.channel and p.channel:IsShown() and p.channel:GetTexture()
+                piece.pulse = 0
+                for _, slot in pairs(pulses[p.piece] or {}) do
+                    if slot.art:IsShown() then piece.pulse = piece.pulse + slot.art:GetAlpha() end
+                end
+            end
             if p.grain:IsShown() then
                 local left, top, _, _, right, _, _, bottom = p.grain:GetTexCoord()
                 piece.readback = right ~= nil and bottom ~= nil

@@ -618,6 +618,234 @@
     "runtimeRoot": "!!!TwichUI/media/design-v1",
     "encoding": "TGA type 2, BGRA32, straight alpha, top-left, POT",
     "assets": {
+      "Gameplay/Databars/ObsidianForge/center_body_detail": {
+        "file": "Gameplay/Databars/ObsidianForge/center_body_detail.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "c4636b55b9164ab351ab35f8630499dfa458c4b950a75282350f02ddbebce891"
+      },
+      "Gameplay/Databars/ObsidianForge/center_body": {
+        "file": "Gameplay/Databars/ObsidianForge/center_body.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "37183a09621156f6e9ed436431d1d06441f2f713243cdb99e9ac48f9b2a927ed"
+      },
+      "Gameplay/Databars/ObsidianForge/center_channel_dormant": {
+        "file": "Gameplay/Databars/ObsidianForge/center_channel_dormant.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "25c6f24bb32cdb2a9d3d7d0e16c7befd710fe197bcabad131635142cabb7a2da"
+      },
+      "Gameplay/Databars/ObsidianForge/center_pulse_170": {
+        "file": "Gameplay/Databars/ObsidianForge/center_pulse_170.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "85d2730dd98f414300328c592a02a6a15183f68ad3d5664a5fcb5d9258f575c8"
+      },
+      "Gameplay/Databars/ObsidianForge/center_pulse_230": {
+        "file": "Gameplay/Databars/ObsidianForge/center_pulse_230.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "ca1cc6073c5a766a82c16193acc42cd9aa034aa17d0da4147d2893f713f7ebaa"
+      },
+      "Gameplay/Databars/ObsidianForge/center_pulse_290": {
+        "file": "Gameplay/Databars/ObsidianForge/center_pulse_290.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "d3ce51d2a6aead4048cb2431160864606c30a159dd6282283607eca4f26cb68d"
+      },
+      "Gameplay/Databars/ObsidianForge/center_pulse_345": {
+        "file": "Gameplay/Databars/ObsidianForge/center_pulse_345.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "de96543e5bb608cedd5960648391e88259676106adb4f81b2b085d8f809b29f7"
+      },
+      "Gameplay/Databars/ObsidianForge/center_pulse_420": {
+        "file": "Gameplay/Databars/ObsidianForge/center_pulse_420.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "9bc989093975fc518b2f76149c188ebfd9f13ef6c57e84bfadc6e975a0c07ea6"
+      },
+      "Gameplay/Databars/ObsidianForge/center_pulse_560": {
+        "file": "Gameplay/Databars/ObsidianForge/center_pulse_560.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "8168fe7a125e512430b5088bf46205ebdef146d1ae6f3cbed9a29b45b459be81"
+      },
+      "Gameplay/Databars/ObsidianForge/center_pulse_680": {
+        "file": "Gameplay/Databars/ObsidianForge/center_pulse_680.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "0a667fb3ec320824a894d601da67a0aad7356454e4081414859381b823337d91"
+      },
+      "Gameplay/Databars/ObsidianForge/center_rim_neutral": {
+        "file": "Gameplay/Databars/ObsidianForge/center_rim_neutral.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "c8d326efbea9588fa2a295e6c76a3fb1940a7ede1c48f52b5459ce2dbde87a57"
+      },
+      "Gameplay/Databars/ObsidianForge/center_rim": {
+        "file": "Gameplay/Databars/ObsidianForge/center_rim.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "fc72065463064997d67196cf62c116eaf33f6cc46597062eb2d8ec3b27ff0331"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_body": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_body.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "88bbfc1c364da0b1098641e523c8c1d9a87099d85e11920136227083944ab62b"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_channel_dormant": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_channel_dormant.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "9f8cdc15c166b106360f933a0227e8260548fdbf47680b87192830d622d53b43"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_100": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_100.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "b7655ab6907d991dae647dec263ceb3db76431b80354f51cf299d4d8d5daebab"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_170": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_170.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "0bec770307979ceaba9ecff94dec41e69a09653403eeb0ba954575e470dda858"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_230": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_230.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "83c0671587ccbba90e0de36ebc0d2c1217fb55437aaacafcf137d390437ae24c"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_290": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_290.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "ef4299ad9c905a442a44fb0bb619175bf0ead6b2f9281d1863e65cfd87a71e9d"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_345": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_345.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "7a6534efb1893813014151d5167935080e7a5974cf22ccb8108105164280c502"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_560": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_560.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "475d9b5ae1873820773fff069358435b3c9f51ab88d9c56680f4f24fb5ce0846"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_680": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_680.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "9ccdc3dcae0275ec8d13542732575f9f01891dde0e40cca7e43e8b8d0d4da28b"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_rim_neutral": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_rim_neutral.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "e0c0c9417a741f7371e6166f4293e15038fc592dbe5457c88918ca928674e13c"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_rim": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_rim.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "e05ce29e0d83f11e0750b976f46273df0c848a79499a03ba7da8a8b761dcd5b3"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_body": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_body.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "f9f341e3ecaf0fff7ea70864cd632fada8468c3917d59c61ac807881646bd682"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_channel_dormant": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_channel_dormant.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "e89e94e0e98f1e172597c6dd2ef3bbdb534aafeda3d0946c67d11a689e8511e2"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_100": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_100.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "d0929a18e359887d1925bbb52e31ddfea57f901e18ea9ef886fb220d541933fc"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_170": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_170.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "965e3ed1d67b076ac34664e45ddc62b9e9bb197f7112b407aac629174167241f"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_230": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_230.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "19e7a09b3f25760a5e68d11a6d0ce46a637c613178e5d25ccd92fb23b12b316e"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_290": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_290.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "55f19252ff965d088f294e78fdb1484d8d98a5528fb24c57bfe5f420f84814a4"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_345": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_345.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "970a23995060b59965e922e907faaf0a069ff3e64b5823eb67d971b1c20a7f4a"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_560": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_560.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "bc2121cae9773f617f0341809b614682174cd158502d72fe1f97fc334bd7eea3"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_680": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_680.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "306aa048d5e3f8c0be8d272f4629c7ebf673eb0533f308fd557e75d993319776"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_rim_neutral": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_rim_neutral.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "4d42dcedd962b6245b9f6d60eaa628d22ca5ee4ad618496b09d2c7275c1f1f1a"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_rim": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_rim.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "4117ecf1162cbe882e008a0b2065a350c047ea376d35c93e945734953ca7d87e"
+      },
+      "Gameplay/Databars/ObsidianForge/wing_body_detail": {
+        "file": "Gameplay/Databars/ObsidianForge/wing_body_detail.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "3e55f14e9b2c0a7204a40416a7ef5155fe72d63895d47b8293781f04824fe07c"
+      },
+      "Gameplay/Databars/ObsidianForge/wing_body": {
+        "file": "Gameplay/Databars/ObsidianForge/wing_body.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "694c1a359e97fe3b2c0039598828da5afca5f326a4357220622ab8f769407b9c"
+      },
+      "Gameplay/Databars/ObsidianForge/wing_rim_neutral": {
+        "file": "Gameplay/Databars/ObsidianForge/wing_rim_neutral.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "d5e636991f3ace86ef8c5a9a4d3d8dc7a2040fa4b04a73c0a916da5d030b8e23"
+      },
+      "Gameplay/Databars/ObsidianForge/wing_rim": {
+        "file": "Gameplay/Databars/ObsidianForge/wing_rim.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "b6b596ebf740b4af3288e01823523dfc55ce9fa56b42406c75cdb2ed121bb58d"
+      },
       "Gameplay/Databars/Supplemental/Awakening/filament_long": {
         "file": "Gameplay/Databars/Supplemental/Awakening/filament_long.tga",
         "width": 128,

@@ -708,6 +708,18 @@ do
   local latest, finished = nil, 0
   local function Draw(phase) latest = phase end
   local function Done() finished = finished + 1 end
+  local forge = "databars.obsidian.awakening2"
+  Check(F.Cost(forge) == 6, "two crossfade slots per shaped piece")
+  local phase = F.ObsidianState(.135)
+  Check(math.abs(phase.mix - .5) < .001 and not phase.previous.center and phase.following.center,
+    "the center fades from transparent between the first two maps")
+  Check(not F.ObsidianState(.23).incoming and F.ObsidianState(.25).incoming, "Obsidian reading exchange")
+  Check(F.ObsidianState(.42).reading == 1 and not F.ObsidianState(.42).following.shoulder_left, "resolve on center only")
+  assert(F.Play(forge, { owner = owner, preview = true, previewTime = .345, surface = Draw, onDone = Done }))
+  Check(latest.time == .345 and latest.mix == 1 and M.Count() == 0, "held pulse has no motion driver")
+  F.CancelOwner(owner)
+  Check(finished == 1 and F.Running() == 0, "held pulse releases its surface on interruption")
+  finished = 0
   local id = "databars.awakening"
   Check(F.AwakeningState(.12).kindle == 1 and not F.AwakeningState(.224).incoming, "kindle leads the exchange")
   Check(F.AwakeningState(.225).incoming and F.AwakeningState(.48).reading == 1, "readout swaps once and resolves")

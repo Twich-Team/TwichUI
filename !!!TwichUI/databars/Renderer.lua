@@ -21,6 +21,10 @@ local awakeningColors = {
     world = { .86, .72, .49 }, city = { .94, .82, .60 }, dungeon = { .91, .67, .33 },
     raid = { .91, .60, .34 }, encounter = { .91, .60, .34 }, activity = { .55, .72, .76 },
 }
+local forgeColors = {
+    world = { .867, .706, .502 }, city = { .910, .827, .647 }, dungeon = { .851, .620, .341 },
+    raid = { .867, .529, .235 }, encounter = { .773, .482, .322 }, activity = { .510, .714, .788 },
+}
 local coordinateProvider = { provider = "coordinates" }
 local function Compact(provider, data, validity, text, format)
     if validity ~= "ready" then
@@ -394,7 +398,13 @@ local function Cell(ctx, root, review, contextChanged, capture)
         local current, nextData = self.sample and self.sample.data, nextSample and nextSample.data
         if self.awakening and not override then
             self.awakening.next = nextSample
-            if not nextData or self.awakening.context ~= nextData.context then self:CancelAwakening() end
+            if not nextData or self.awakening.context ~= nextData.context then
+                self:CancelAwakening()
+            elseif self.awakening.incoming then
+                self.sample = nextSample
+                self:Paint()
+                self:Pointer(self.pointer)
+            end
             return true
         end
         if not (self.instance.provider == "adaptive_centerpiece" and current and nextData and current.context ~= nextData.context
@@ -409,19 +419,22 @@ local function Cell(ctx, root, review, contextChanged, capture)
         local surface = self.centerSurface or self.face
         local transition = { next = nextSample, context = nextData.context, surface = surface }
         self.awakening = transition
-        local color = awakeningColors[nextData.context] or awakeningColors.world
-        -- The emissive layers are experimental and confined to Studio.
-        if not override or override.contentOnly then
+        local colors = surface.obsidian and forgeColors or awakeningColors
+        local color = colors[nextData.context] or colors.world
+        local enabled = surface.obsidian and self.instance.adaptiveTransition == "awakening2" and not review and not capture
+        if override and override.contentOnly or not override and not enabled then
             FinishAwakening()
             if not ctx:Get("motion.reduced") and not (override and override.instant) then AnimateSearch(self, ReadingAlpha) end
             return true
         end
-        transition.handle = effects.Play("databars.awakening", { owner = self, module = "databars",
+        local recipe = surface.obsidian and "databars.obsidian.awakening2" or "databars.awakening"
+        transition.handle = effects.Play(recipe, { owner = self, module = "databars",
             preview = override ~= nil, previewTime = override and override.at, policy = override and override.policy,
             without = override and override.without, intensity = override and override.intensity,
             surface = function(phase, strength)
                 if self.awakening ~= transition then return end
                 self.awakeningPhase = phase.time
+                transition.incoming = phase.incoming
                 if phase.incoming and self.sample ~= transition.next then
                     self.sample = transition.next
                     self:Paint()
@@ -1039,7 +1052,7 @@ function D.CreateView(parent, ctx, options)
             if options.hud then frame:SetFrameStrata("BACKGROUND") end
             frame:SetFrameLevel(root:GetFrameLevel())
             frame.face:Set(rect.kind, rect.style, rect.centerWidth, rect.flipped, rect.flat, rect.terminals,
-                rect.centerShift, edge, placement and placement.ppu, true)
+                rect.centerShift, edge, placement and placement.ppu, true, bar.railMaterial)
             frame:Show()
         end
         for index = #layout.shells + 1, #surfaces do surfaces[index]:Hide() end

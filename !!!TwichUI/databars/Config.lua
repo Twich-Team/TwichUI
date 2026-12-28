@@ -23,7 +23,7 @@ local materials = { off = true, charcoal_panel = true, charcoal_leather = true, 
 local borders = { forged = true, quiet = true, off = true }
 local gradients = { warm = true, cool = true, off = true }
 local iconFinishes = { gold = true, brass = true }
-local adaptiveTransitions, adaptiveOff = { fade = true, instant = true }, { off = true }
+local adaptiveTransitions, adaptiveOff = { fade = true, instant = true, awakening2 = true }, { off = true }
 local iconTints = { accentText = true, bodyText = true, frameAccent = true }
 local presenceModes = { never = true, living = true, combat = true, outcombat = true, mouse = true,
     dungeon = true, group = true, relevant = true, rule = true }
@@ -251,6 +251,7 @@ function C.Normalize(raw)
                 id = Assign(row.id, "bar"), name = Text(row.name, 80, "Databar"), instances = {},
                 orientation = Choice(row.orientation, orientation, "horizontal"),
                 centerpieceOrientation = Choice(row.centerpieceOrientation, centerpieceOrientations, "automatic"),
+                railMaterial = Choice(row.railMaterial, { obsidian = true }),
                 terminalStyle = Choice(row.terminalStyle, terminalStyles, "automatic"),
                 presentation = Choice(row.presentation, presentation, "rail"),
                 arrangement = Choice(row.arrangement, arrangements, "continuous"),
