@@ -928,6 +928,37 @@ do
     local after = Fit(edge, width)
     assert(after.nodes[gold.id].x + after.nodes[gold.id].w == width, "dragging existing Gold wins a far-right anchor tie")
 
+    -- The saved Combat Lens had already recorded 100%, finish, offset 0.
+    -- Automatic minimap avoidance used to move that exact anchor inwards.
+    for _, physical in ipairs({ 1920, 3440 }) do
+        for _, scale in ipairs({ .75, 1, 1.2 }) do
+            for _, dock in ipairs({ "top", "bottom" }) do
+                local span = physical / scale
+                local pins = Fixture("anchored", { clock, zone, gold, Node(23, "bags", 88, 92) })
+                pins.safeArea = nil
+                local place = { width = span, railWidth = span, height = L.Height(pins), ppu = scale,
+                    dock = dock, safeLeft = 8, safeRight = span * .22 }
+                local original = L.PlanPlacement(pins, place, defaults)
+                for _, point in ipairs({ { clock.id, 1 }, { gold.id, span - 1 } }) do
+                    local hit = L.PlacementAt(pins, original, point[2], 0, point[1], 8)
+                    assert(hit.edge and D.Config.PositionInstrument(pins, original.nodes[point[1]].instance, hit))
+                end
+                pins = D.Config.Normalize({ bars = { pins } }).bars[1]
+                for _, size in ipairs({ 80, 165 }) do
+                    pins.instances[#pins.instances].width = size
+                    local p = L.PlanPlacement(pins, place, defaults)
+                    local endCell, middle, other = p.nodes[gold.id], p.nodes[zone.id], p.nodes["instrument-23"]
+                    assert(p.nodes[clock.id].x == 0 and math.abs((endCell.x + endCell.w) * scale - physical) < .001)
+                    assert(endCell.style.alignment == "RIGHT" and math.abs(middle.x + middle.w / 2 - span / 2) < .001)
+                    assert(other.x + other.w <= span - place.safeRight + .001)
+                end
+                pins.rightInset = 25
+                local inset = L.PlanPlacement(pins, place, defaults).nodes[gold.id]
+                assert(math.abs(inset.x + inset.w - span + 25) < .001)
+            end
+        end
+    end
+
     local faction = Node(22, "watched_reputation", nil, 35)
     local fitted = Fixture("anchored", { faction, gold })
     local wide = Fit(fitted, width)

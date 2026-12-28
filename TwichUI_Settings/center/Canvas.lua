@@ -631,10 +631,7 @@ function V.Stage(w, parent, x, y, width, height, spec)
             Raise(hit.tools, 14)
         else
             hit = CreateFrame("Button", nil, over)
-            if node.tab then
-                C.Fill(ctx, hit, "panelBackground", .9)
-                hit.label = C.Text(ctx, hit, "supporting", "", "accentText"); hit.label:SetPoint("CENTER")
-            elseif node.slot then
+            if node.slot then
                 C.Fill(ctx, hit, "focus", .08)
                 local edge = V.Ring(ctx, hit, 1); edge:SetAlpha(.55); edge:Show()
                 hit.label = C.Text(ctx, hit, "supporting", "", "bodyText"); hit.label:SetPoint("CENTER"); hit.label:SetWordWrap(false)
@@ -699,10 +696,20 @@ function V.Stage(w, parent, x, y, width, height, spec)
             hit.tools:SetShown(shown and selected == node.key)
             return
         end
+        -- A pooled item can gain or lose its tab as the rail fills.
+        if node.tab and not hit.tabText then
+            hit.tabFill = C.Fill(ctx, hit, "panelBackground", .9)
+            hit.tabText = C.Text(ctx, hit, "supporting", "", "accentText")
+            hit.tabText:SetPoint("CENTER")
+        end
+        if hit.tabText then
+            hit.tabText:SetShown(node.tab ~= nil)
+            hit.tabFill:SetShown(node.tab ~= nil)
+        end
         if node.tab then
-            hit.label:SetText(node.tab)
+            hit.tabText:SetText(node.tab)
             Raise(hit, 13)
-            nw, nh, ny = C.TextWidth(hit.label) + 18, 20, ny - 29
+            nw, nh, ny = C.TextWidth(hit.tabText) + 18, 20, ny - 29
             nx, ny = math.max(4, nx), math.max(4, ny)
         else
             if node.slot then hit.label:SetText(node.slot) end

@@ -48,6 +48,9 @@ local function Size(node, style, kind, bar, measured)
     local fontScale = (style.fontSize or 13) / 13
     local icon = node.display == "text" and 0 or style.iconSize + style.spacing
     local minText = node.display == "icon" and 0 or (essentialText[node.provider] or 22) * fontScale
+    if node.display ~= "text" and style.icon ~= "off" and (node.provider == "profession" or node.provider == "mail") then
+        minText = 0 -- the state glyph can stand alone on a crowded wing
+    end
     local minimum = caps + style.padding * 2 + icon + minText + 1
     local preferred = (reserve[node.provider] or 128) * fontScale + caps + style.padding * 2
     if node.display == "icon" then preferred = minimum end
@@ -118,7 +121,7 @@ function L.PlacementAt(bar, plan, x, y, moving, tolerance)
         local snap = tolerance and tolerance > 0 and bar.snapGuides ~= "off"
         local function Near(candidate, kind)
             local delta = math.abs(at - candidate)
-            if snap and delta < distance and candidate >= start and candidate <= start + length then
+            if snap and not (guide and guide.kind == "Edge") and delta < distance and candidate >= start and candidate <= start + length then
                 distance, guide = delta, { at = candidate, kind = kind }
             end
         end
@@ -192,6 +195,7 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
     local vertical = bar.orientation == "vertical"
     local length, cross = vertical and height or width, vertical and width or height
     local left, right = ConstrainedInsets(bar, length, placement)
+    local outerLeft, outerRight = ConstrainedInsets(bar, length)
     local available = length - left - right
     local gap = math.max(bar.spacing, bar.dividers and 8 or 0)
     local thickness = vertical and math.min(cross, bar.width or 180) or math.min(cross, bar.height)
@@ -266,6 +270,38 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
             return a.desired < b.desired
         end)
     end
+    -- Explicit endpoint units sit outside automatic avoidance, never outside
+    -- authored insets. Reserve their width before fitting the other readings.
+    local first, last
+    if anchored and not vertical and #units > 0 then
+        local a, b = units[1], units[#units]
+        if a.align == "start" and a.desired == 0 and not a.flex then first = a end
+        if b.align == "finish" and b.desired == length and not b.flex then last = b end
+        local required = (first and first.width + gap or 0) + (last and last.width + gap or 0)
+        local remaining = length - math.max(left, outerLeft + (first and first.width + gap or 0))
+            - math.max(right, outerRight + (last and last.width + gap or 0))
+        if required > 0 and remaining >= 0 then
+            local function Pin(unit, start)
+                unit.length, unit.start, unit.wanted = unit.width, start, start
+            end
+            if last then
+                table.remove(units)
+                Pin(last, length - outerRight - last.width)
+                right = math.max(right, outerRight + last.width + gap)
+            end
+            if first then
+                table.remove(units, 1)
+                Pin(first, outerLeft)
+                left = math.max(left, outerLeft + first.width + gap)
+            end
+            available = remaining
+        else
+            -- Very narrow rail. Let normal allocation compress the pins too.
+            if first then left = outerLeft end
+            if last then right = outerRight end
+            first, last, available = nil, nil, length - left - right
+        end
+    end
     local used = Allocate(units, available, gap)
     if #units == 0 then housed = false end
     if housed then
@@ -323,6 +359,8 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
         FitSide(centerIndex + 1, #units, center.start + center.length + gap, finish, arranged)
         units = arranged
     elseif anchored then Pack(units, left, length - right) end
+    if first then table.insert(units, 1, first) end
+    if last then units[#units + 1] = last end
     for i, unit in ipairs(units) do
         if unit.flex and anchored and not (unit.setting and unit.setting.width) and not unit.center then
             local nextUnit = units[i + 1]
@@ -444,6 +482,10 @@ function L.Plan(bar, width, height, defaults, ppu, railWidth, dock, viewportOffs
         if ppu and not (node.style.iconSize or groupStyle.iconSize or bar.style.iconSize) then
             local pixels = kind == "ribbon" and 24 or kind == "bare" and 18 or 21
             style.iconSize = math.min(bar.height - 2, pixels / ppu)
+        end
+        if bar.placement == "anchored" and not vertical and not node.cluster and not node.style.alignment then
+            if node.positionAlign == "finish" and node.anchor == 100 then style.alignment = "RIGHT"
+            elseif node.positionAlign == "start" and node.anchor == 0 then style.alignment = "LEFT" end
         end
         local preferred, minimum = Size(node, style, kind, bar, naturalWidths and naturalWidths[node.id])
         local override = node.priority or 50
