@@ -76,7 +76,7 @@ function D.Present(instance, snapshot)
     end
     if snapshot.status == "ready" then
         local text, status = provider.format(instance, snapshot.data)
-        return text, status or "ready", snapshot.data.icon
+        return text, status or "ready", provider.icon and provider.icon(instance, snapshot.data) or snapshot.data.icon
     end
     return D.statusLabels[snapshot.status] or D.statusLabels.unavailable, snapshot.status
 end

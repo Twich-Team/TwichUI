@@ -163,10 +163,21 @@ function C.ReadoutPanel(ctx, anchor, config)
         t:SetJustifyH(justify or "LEFT")
         return t
     end
-    local function PlaceText(t, row, left, right)
+    local function PlaceText(t, row, width, left, right)
         t:ClearAllPoints()
         t:SetPoint("LEFT", row, "LEFT", left, 0)
-        t:SetPoint("RIGHT", row, "RIGHT", -right, 0)
+        t:SetWidth(math.max(1, width - left - right))
+    end
+    local function HeightFor(t, available, intrinsic)
+        local wrap = intrinsic > available
+        t:SetWordWrap(wrap)
+        if wrap then
+            if t.SetNonSpaceWrap then t:SetNonSpaceWrap(true) end
+            if t.SetMaxLines then t:SetMaxLines(0) end
+        end
+        local height = math.ceil(t:GetStringHeight() or 0)
+        if wrap then t:SetHeight(height) end
+        return height
     end
     local function Row(kind, index)
         rows[kind] = rows[kind] or {}
@@ -219,7 +230,16 @@ function C.ReadoutPanel(ctx, anchor, config)
             if kind == "rule" then return end
             local hasIcon = config.paintIcon(row.icon, entry.icon, kind == "action" and 18 or 16)
             local left = hasIcon and S.xl or 0
+            row.label:SetWidth(0)
+            row.label:SetHeight(0)
+            row.label:SetWordWrap(false)
             row.label:SetText(entry.label or "")
+            local function Extend(textHeight)
+                local wanted = math.max(height, textHeight + 2 * gap)
+                row:SetHeight(wanted)
+                y = y + wanted - height
+                return wanted
+            end
             if kind == "primary" then
                 if entry.coins ~= nil then row.label:SetText(C.CoinText(entry.coins, ctx:Get("typography.controlLabel.size"))) end
                 local wrap = entry.wrap == true and entry.unit == nil
@@ -238,7 +258,7 @@ function C.ReadoutPanel(ctx, anchor, config)
                     row.wrappedHeight = textHeight
                     y = y + wrappedHeight - height
                 else
-                    PlaceText(row.label, row, 0, 0)
+                    PlaceText(row.label, row, width, 0, 0)
                     row.wrappedHeight = nil
                 end
                 row.unit:SetText(entry.unit or "")
@@ -246,7 +266,11 @@ function C.ReadoutPanel(ctx, anchor, config)
                 row.unit:SetPoint("BOTTOMLEFT", row, "LEFT", C.TextWidth(row.label) + S.sm, -S.sm)
                 readouts = readouts + 1
             elseif kind == "action" then
-                PlaceText(row.label, row.button, hasIcon and S.xxl or S.sm, S.xl)
+                local inset = hasIcon and S.xxl or S.sm
+                local intrinsic = C.TextWidth(row.label)
+                row.button:SetWidth(width)
+                PlaceText(row.label, row.button, width, inset, S.xl)
+                row.button:SetHeight(Extend(HeightFor(row.label, width - inset - S.xl, intrinsic)))
                 row.run, row.actionID = entry.run, entry.id
                 row.button:SetEnabled(not entry.disabled)
                 row.button:SetSelected(entry.selected == true)
@@ -258,10 +282,15 @@ function C.ReadoutPanel(ctx, anchor, config)
                     local sign = entry.delta and (entry.coins > 0 and "+" or entry.coins < 0 and "−" or "") or ""
                     value = sign .. C.CoinText(math.abs(entry.coins), ctx:Get("typography.supporting.size"))
                 end
+                row.value:SetWidth(0)
+                row.value:SetHeight(0)
+                row.value:SetWordWrap(false)
                 row.value:SetText(value)
                 row.tone = entry.tone or "bodyText"
                 ctx:Font(row.value, "gameplayValue", row.tone)
-                local valueWidth = entry.value and math.min(width * .48, math.ceil(C.TextWidth(row.value)) + gap) or 0
+                local wantedLabel, wantedValue = C.TextWidth(row.label), C.TextWidth(row.value)
+                local valueWidth = entry.value and math.min(math.max(width * .48, width - left - wantedLabel - 2 * gap),
+                    wantedValue + gap, width - left - 2 * gap) or 0
                 if kind == "condition" then
                     if not entry.compactProgress then
                         valueWidth = math.min(width * .42, S.xxl + S.xxl + S.lg + S.sm)
@@ -270,11 +299,17 @@ function C.ReadoutPanel(ctx, anchor, config)
                     row.track:SetWidth(trackWidth)
                     row.track:ClearAllPoints(); row.track:SetPoint("RIGHT", -valueWidth - gap, 0)
                     row.track:Paint(entry.progress, nil, nil, { ctx:Color(row.tone) })
-                    PlaceText(row.label, row, left, valueWidth + trackWidth + 2 * gap)
+                    local reserved = valueWidth + trackWidth + 2 * gap
+                    PlaceText(row.label, row, width, left, reserved)
+                    PlaceText(row.value, row, width, width - valueWidth, 0)
                 else
-                    PlaceText(row.label, row, left, valueWidth > 0 and valueWidth + gap or 0)
+                    local reserved = valueWidth > 0 and valueWidth + gap or 0
+                    PlaceText(row.label, row, width, left, reserved)
+                    PlaceText(row.value, row, width, width - valueWidth, 0)
+                    local labelHeight = HeightFor(row.label, width - left - reserved, wantedLabel)
+                    local valueHeight = valueWidth > 0 and HeightFor(row.value, valueWidth, wantedValue) or 0
+                    Extend(math.max(labelHeight, valueHeight))
                 end
-                PlaceText(row.value, row, width - valueWidth, 0)
                 row.value:SetShown(valueWidth > 0)
                 readouts = readouts + 1
             end

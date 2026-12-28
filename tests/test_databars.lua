@@ -112,7 +112,7 @@ function GetInventoryItemDurability(slot)
     if row then return row[1], row[2] end
 end
 
-for _, file in ipairs({ "Registry", "Snapshots", "Native", "Progress", "Adaptive", "Interactions", "Config", "Layout", "Presets" }) do
+for _, file in ipairs({ "Registry", "Snapshots", "Native", "Progress", "Extras", "Adaptive", "Interactions", "Config", "Layout", "Presets" }) do
     dofile(ROOT .. file .. ".lua")
 end
 local D = TwichUI.Databars
@@ -143,10 +143,14 @@ do
     })
     assert(performance.primary == "60" and performance.primaryUnit == "fps" and performance.sections[1][1].value == "0 ms")
     assert(performance.sections[1][2].value == "Restricted" and performance.sections[1][2].tone == nil)
-    assert(performance.sections[2][1].value == "Loading" and performance.sections[2][2].value == "7:12 AM")
+    assert(performance.sections[2].title == "Addon Lua memory" and performance.sections[2][1].value == "Unavailable")
+    local clock = Readout("server_clock", { hour = 7, minute = 12 }, {
+        server_clock = { status = "ready", data = { hour = 7, minute = 12 } },
+    })
+    assert(clock.title == "Clock" and #clock.sections == 1 and clock.sections[1][2].value == "7:12 AM")
     local quick = { provider = "micro_menu" }
     assert(D.ResolveClick(quick, "LeftButton") == "menu" and D.CheckedAction(quick, "layout") == "layout")
-    assert(#D.InteractionSpec(quick).commands == 2 and D.CheckedAction(quick, "bags") == "bags")
+    assert(#D.ReadoutCommands(quick) == 3 and D.CheckedAction(quick, "bags") == "bags")
     local inventory = Readout("bags", { free = 2, amount = 14, total = 16 })
     assert(inventory.primary == "14 / 16" and inventory.sections[1][2].tone == "warning")
     local xp = Readout("xp", { level = 24, amount = 6800, total = 10000, rested = 2000 })
@@ -175,6 +179,98 @@ do
     assert(implicit == "hearthstone:6948" and selected == 6948)
     assert(D.SourceKey(D.providers.hearthstone, { provider = "hearthstone", itemID = 6948 }) == implicit)
     assert(D.SourceKey(D.providers.hearthstone, { provider = "hearthstone", itemID = 234 }) == "hearthstone:234")
+end
+do
+    GetProfessions = function() return 1, nil, 4 end
+    GetProfessionInfo = function(slot)
+        if slot == 1 then return "Alchemy", 41, 43, 75, nil, nil, 171 end
+        return "Fishing", 84, 20, 75, nil, nil, 356
+    end
+    local skills = D.Professions()
+    assert(#skills == 2 and skills[2].id == 356)
+    local snapshot = { status = "ready", data = { learned = skills } }
+    local text, status, icon = D.Present({ provider = "profession", professionID = 356, professionName = "off" }, snapshot)
+    assert(text == "20 / 75" and status == "ready" and icon == 84)
+    assert(select(2, D.Present({ provider = "profession", professionID = 99 }, snapshot)) == "empty")
+    GetProfessions, GetProfessionInfo = nil, nil
+
+    local travel = { provider = "hearthstone" }
+    local reading = { status = "ready", data = { name = "Hearthstone", destination = "Orgrimmar", remaining = 0, icon = 77 } }
+    assert(D.Present(travel, reading) == "Orgrimmar" and D.ResolveClick(travel, "LeftButton", reading) == "hearth")
+    reading.data.remaining = 83
+    assert(D.Present(travel, reading) == "Orgrimmar · 1:23" and D.ResolveClick(travel, "LeftButton", reading) == "details")
+    RegisterStateDriver, UnregisterStateDriver = function() end, function() end
+    C_Item.IsEquippableItem = function(item) assert(item == "item:345"); return false end
+    local item = { provider = "item_quantity", itemID = 345, rightClick = "use_item" }
+    local cell = { instance = item, sample = { status = "ready", data = { amount = 1 } } }
+    assert(D.ResolveClick(item, "RightButton") == "use_item" and D.SecureItem(cell) == 345)
+    C_Item.IsEquippableItem = function() return hidden end
+    assert(D.SecureItem(cell) == nil)
+    C_Item.IsEquippableItem = function() return true end
+    assert(D.SecureItem(cell) == nil)
+    RegisterStateDriver, UnregisterStateDriver, C_Item.IsEquippableItem = nil, nil, nil
+
+    local broker = { provider = "external_broker", brokerName = "fixture" }
+    local original, clicked = D.BrokerObject
+    D.BrokerObject = function() return { OnClick = function(_, button) clicked = button end } end
+    local right = D.ResolveClick(broker, "RightButton")
+    assert(right == "broker" and D.ResolveClick(broker, "LeftButton") == "broker")
+    D.ActionInfo(right).run({ instance = broker, frame = {} }, "RightButton")
+    assert(clicked == "RightButton")
+    D.BrokerObject = original
+
+    local rawStyle = { backgroundTint = { .3, .4, .5 }, backgroundOpacity = 0, topRim = "off", bottomRim = "on", opacity = 75 }
+    local layout = D.Config.Normalize({ bars = { { style = rawStyle, instances = {
+        { provider = "micro_menu", menuEntries = { { id = "map", group = 1, hidden = true }, { id = "settings", group = 1 },
+            { id = "unlock", group = 1 }, { id = "map", group = 2 }, { id = "invalid" } } },
+    } } } })
+    local bar = D.Config.Normalize(layout).bars[1]
+    local style = D.Config.Style({}, bar.style)
+    assert(style.backgroundTint[2] == .4 and style.backgroundOpacity == 0 and style.opacity == .75)
+    assert(style.topRim == "off" and style.bottomRim == "on")
+    local menu = D.ReadoutCommands(bar.instances[1])
+    assert(menu[1][1][1] == "settings" and menu[1][2][1] == "unlock")
+    for _, group in ipairs(menu) do for _, row in ipairs(group) do assert(row[1] ~= "map") end end
+
+    local currency = { provider = "currency", currencyNearCap = 75 }
+    assert(D.Attention(currency, { cap = 80, capAmount = 60 }) == "warning")
+    assert(D.Attention(currency, { cap = 80, capAmount = 80 }) == "critical")
+    assert(D.Attention(currency, { cap = 80 }) == nil and D.Attention(currency, { amount = 100 }) == nil)
+    local rep = { provider = "watched_reputation", reputationName = "off", reputationRank = "off", reputationAmount = "on" }
+    assert(D.Present(rep, { status = "ready", data = { name = "Faction", rank = "Neutral", amount = 5, total = 10 } }) == "5 / 10 · 50%")
+
+    local updates = 0
+    function UpdateAddOnMemoryUsage() updates = updates + 1 end
+    C_AddOns = { GetNumAddOns = function() return 3 end,
+        GetAddOnInfo = function(index) return ({ "Other", "TwichUI_Test", "Unloaded" })[index] end,
+        IsAddOnLoaded = function(name) return name ~= "Unloaded" end }
+    function GetAddOnMemoryUsage(name) return name == "Other" and 2100 or 600 end
+    local memory = D.MemoryUsage(true)
+    assert(memory.rows[1].name == "Other" and memory.total == 2700 and memory.twich == 600)
+    assert(D.MemoryUsage() == memory and updates == 1)
+    UpdateAddOnMemoryUsage, C_AddOns, GetAddOnMemoryUsage = nil, nil, nil
+
+    local function Junk(slot, cost, count)
+        return { slot = slot, bag = 0, id = slot, link = "item:" .. slot, count = count, quest = false, inSet = false,
+            locked = false, bound = false, conjured = false,
+            facts = { sellPrice = cost, classID = 15, subclassID = 0, bindType = 0, quality = 0 } }
+    end
+    local junk, cheaper, quest, unknown = Junk(1, 5, 10), Junk(2, 10, 2), Junk(3, 1, 1), Junk(4, nil, 1)
+    quest.quest = true
+    local cursor, picked
+    GetCursorInfo = function() return cursor end
+    C_Container.GetContainerItemQuestInfo = function() return { isQuestItem = false } end
+    C_Container.PickupContainerItem = function(_, slot) picked, cursor = slot, "item" end
+    TwichUI.MagicInventory = { ReadBags = function() return { stacks = { junk, cheaper, quest, unknown } } end,
+        ReadSlot = function() return cheaper end }
+    local proposal, price = D.BagCandidate()
+    assert(proposal == cheaper and price == 20 and not picked)
+    cursor = "spell"; assert(not D.PickupBagCandidate(proposal) and not picked)
+    cursor = nil; assert(D.PickupBagCandidate(proposal) and picked == 2)
+    local oldCount = proposal.count
+    cheaper = Junk(2, 10, oldCount + 1)
+    cursor = nil; assert(not D.PickupBagCandidate(proposal))
+    TwichUI.MagicInventory, GetCursorInfo, C_Container.PickupContainerItem, C_Container.GetContainerItemQuestInfo = nil, nil, nil, nil
 end
 do
     local base = D.CombatLens()
@@ -499,7 +595,7 @@ Event("PLAYER_XP_UPDATE", "player")
 Event("UPDATE_FACTION")
 Advance(.051)
 assert(D.Present({ provider = "xp" }, xp[2]) == "Level 24  ·  68%")
-assert(D.Present({ provider = "watched_reputation" }, rep[2]) == "Argent Dawn  ·  Friendly  ·  42%")
+assert(D.Present({ provider = "watched_reputation" }, rep[2]) == "Argent Dawn · Friendly · 42%")
 experience, faction.currentStanding = hidden, hidden
 Event("PLAYER_XP_UPDATE", "player")
 Event("UPDATE_FACTION")
@@ -819,6 +915,21 @@ do
         assert(L.PlacementAt(anchored, plan, width / 4 + 3, 0, clock.id, 8).guide == "Guide")
         assert(not L.PlacementAt(anchored, plan, width / 4 + 3, 0, clock.id, 0).guide)
     end
+
+    local edge = Fixture("anchored", { gold, Node(21, "bags", 80, 100), zone, clock })
+    local width = 1920
+    local before = Fit(edge, width)
+    local drop = L.PlacementAt(edge, before, width - 2, 0, gold.id, 8)
+    assert(drop.edge == "finish" and D.Config.PositionInstrument(edge, edge.instances[1], drop))
+    edge = D.Config.Normalize({ bars = { edge } }).bars[1]
+    local after = Fit(edge, width)
+    assert(after.nodes[gold.id].x + after.nodes[gold.id].w == width, "dragging existing Gold wins a far-right anchor tie")
+
+    local faction = Node(22, "watched_reputation", nil, 35)
+    local fitted = Fixture("anchored", { faction, gold })
+    local wide = Fit(fitted, width)
+    local narrow = L.Plan(fitted, width, L.Height(fitted), defaults, 1, width, "top", nil, nil, { [faction.id] = 39 })
+    assert(narrow.nodes[faction.id].w < wide.nodes[faction.id].w and narrow.nodes[gold.id].x == wide.nodes[gold.id].x)
 
     local legacy = Fixture("classic", { clock, zone, gold })
     local old = L.Plan(legacy, 1920, L.Height(legacy), defaults, 1, 1920, "top")

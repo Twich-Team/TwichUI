@@ -383,6 +383,46 @@ local providerPoses = {
     { interaction = "menu", id = "instrument-8", name = "launcher-popover", provider = "module_launcher", destination = "designer" },
 }
 
+local instrumentPoses = {
+    interactionPoses[1], interactionPoses[3], providerPoses[1], interactionPoses[5],
+    { dock = "bottom", interaction = "menu", id = "instrument-2", name = "performance-memory", provider = "fps" },
+    { dock = "top", interaction = "tooltip", id = "instrument-9", name = "clock" },
+    providerPoses[2], providerPoses[3], providerPoses[4], providerPoses[5], providerPoses[6], providerPoses[7],
+    { interaction = "tooltip", id = "instrument-8", name = "profession", provider = "profession" },
+    { interaction = "tooltip", id = "instrument-8", name = "currency", provider = "currency" },
+    { interaction = "tooltip", id = "instrument-8", name = "external-broker", provider = "external_broker" },
+    providerPoses[8],
+    { interaction = "tooltip", id = "instrument-8", name = "mail-present-example", provider = "mail",
+        example = Ready({ pending = true, senders = { "Sample sender" } }) },
+    { interaction = "tooltip", id = "instrument-8", name = "mail-empty-example", provider = "mail",
+        example = Ready({ pending = false }) },
+    providerPoses[9], interactionPoses[7],
+    { dock = "top", interaction = "menu", id = "instrument-10", name = "micro-menu-customized",
+        quickAccess = true, customizedMenu = true, actionHover = "unlock" },
+}
+
+local function KnownCurrency()
+    local api = C_CurrencyInfo
+    if not (api and api.GetCurrencyListSize and api.GetCurrencyListInfo) then return end
+    local preferred = { ["Tarnished Undermine Real"] = true, ["Honor Points"] = true, ["Merchant's Favor"] = true }
+    local fallback
+    for index = 1, D.Whole(api.GetCurrencyListSize(), 0, 10000) or 0 do
+        local info = api.GetCurrencyListInfo(index)
+        if D.PlainTable(info) and D.Readable(info.isHeader) and not info.isHeader then
+            local id = D.Whole(info.currencyID, 1, 2147483647)
+            if not id and api.GetCurrencyListLink and api.GetCurrencyIDFromLink then
+                local link = api.GetCurrencyListLink(index)
+                if D.Readable(link) and type(link) == "string" then id = D.Whole(api.GetCurrencyIDFromLink(link), 1, 2147483647) end
+            end
+            if id then
+                if D.Readable(info.name) and preferred[info.name] then return id end
+                fallback = fallback or id
+            end
+        end
+    end
+    return fallback
+end
+
 local function LayoutNode(id, provider, width, anchor, cluster, group, presentation)
     return { id = "instrument-" .. id, provider = provider, width = width, anchor = anchor, cluster = cluster,
         group = group, presentation = presentation, display = "text" }
@@ -523,6 +563,7 @@ function Review.GameplayCount(selection)
     if selection == "parity" then return 2 end
     if selection == "edge" then return 4 end
     if selection == "providers" then return #providerPoses end
+    if selection == "instruments" then return #instrumentPoses end
     if selection == "layouts" then return #Review.LayoutFixtures() + (D.VisibleHUD() and 2 or 0) end
     if selection == "style" then return 2 end
     return #interactionPoses + (selection == "interactions" and 0 or #gameplayPoses)
@@ -725,13 +766,27 @@ local function GameplayPose(t, index, view, pose, parity)
         if item.id == pose.id and pose.provider then
             item.provider, item.itemID, item.destination = pose.provider, pose.itemID, pose.destination
             item.format, item.width = nil, 154
+            if pose.provider == "profession" then
+                local first = D.Professions()[1]
+                item.professionID = first and first.id
+            elseif pose.provider == "currency" then
+                item.currencyID = KnownCurrency()
+            elseif pose.provider == "external_broker" then
+                local first = D.BrokerOptions()[1]
+                item.brokerName = first and first.value
+            end
         elseif item.id == pose.id and pose.plainLocation then
             item.dungeon = nil
         end
     end
     D.Config.PlaceInstrument(bar, { id = "instrument-9", provider = "server_clock", style = {}, display = "text" }, "center")
     if pose.quickAccess then
-        D.Config.PlaceInstrument(bar, { id = "instrument-10", provider = "micro_menu", style = {}, display = "icon" }, "right")
+        local menu = { id = "instrument-10", provider = "micro_menu", style = {}, display = "icon" }
+        if pose.customizedMenu then
+            menu.menuEntries = { { id = "settings", group = 1 }, { id = "map", group = 1, hidden = true },
+                { id = "unlock", group = 1 }, { id = "reload_ui", group = 2 } }
+        end
+        D.Config.PlaceInstrument(bar, menu, "right")
     end
     view:CloseInteractions()
     local screenHeight = UIParent:GetHeight()
@@ -743,6 +798,7 @@ local function GameplayPose(t, index, view, pose, parity)
     view.frame:SetPoint("TOP", UIParent, "TOP", 0, -top)
     view.frame:SetSize(D.HUDSize(bar, top, dock))
     view:SetDock(dock)
+    view:SetSamples(pose.example and { [pose.id] = pose.example } or nil)
     view:SetBar(bar)
     view.frame:Show()
 
@@ -755,7 +811,8 @@ local function GameplayPose(t, index, view, pose, parity)
         local cell = view:Find(pose.id)
         if not cell then return false, "instrument anchor unavailable" end
         local provider = D.providers[cell.instance.provider]
-        if provider and provider.source and (not cell.sample or cell.sample.status == "loading") then
+        if provider and provider.source and D.SourceKey(provider, cell.instance)
+            and (not cell.sample or cell.sample.status == "loading") then
             return false, "waiting for live instrument reading"
         end
         if not cell:ReviewDetails()[pose.interaction] then cell:Review(pose.interaction) end
@@ -775,7 +832,11 @@ local function GameplayPose(t, index, view, pose, parity)
         if not (shell and surface) then return false end
         t:Check(plan.nodes["instrument-5"].housed and plan.nodes["instrument-9"].housed,
             "both center instruments share the connected housing")
-        if pose.interaction then t:Fact(key .. ".interaction", "staged popup with live readings") end
+        if pose.interaction then
+            local cell = view:Find(pose.id)
+            t:Fact(key .. ".interaction", pose.example and "staged popup with labeled sample" or "staged popup with live readings")
+            t:Fact(key .. ".reading.status", cell.sample and cell.sample.status or "static or unconfigured")
+        end
         if pose.name then
             local readout = view:Find(pose.id):ReviewDetails()
             t:Fact(key .. ".readouts", readout.panelReadouts or 0)
@@ -858,6 +919,8 @@ function Review.Gameplay(t, index, keep, selection)
     local completed
     if selection == "providers" then
         completed = Capture(providerPoses)
+    elseif selection == "instruments" then
+        completed = Capture(instrumentPoses)
     elseif selection == "style" then
         completed = Capture({ interactionPoses[1], interactionPoses[7] })
     elseif selection == "layouts" then

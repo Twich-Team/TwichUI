@@ -166,9 +166,7 @@ local function Build(w)
             if not target then return false end
             local clusterID = ClusterID(id)
             if clusterID and destination and destination.anchor then
-                local cluster = D.Config.DatabarCluster(target, clusterID)
-                if cluster.anchor == destination.anchor and (cluster.offset or 0) == (destination.offset or 0) then return false end
-                cluster.anchor, cluster.offset = destination.anchor, destination.offset
+                if not D.Config.PlaceCluster(target, clusterID, destination) then return false end
                 selection, groupScope, inspector = nil, clusterID, "layout"
                 return true
             end
@@ -222,14 +220,16 @@ local function Build(w)
         local bar = resizedBar or bar
         placement = bar and Resolve(bar, Positioned(bar) and previewSize or nil)
         readings = {}
-        for id, sample in pairs(samples) do readings[id] = sample end
+        if reviewLayout then for id, sample in pairs(samples) do readings[id] = sample end end
         for _, instance in ipairs(bar and bar.instances or {}) do
             local provider = D.providers[instance.provider]
             local selectedID = provider and D.Selection(provider, instance)
             if instance.provider == "adaptive_centerpiece" then
                 local mode = instance.id == selection and adaptivePreview or nil
-                readings[instance.id] = D.Adaptive.Preview(instance, mode or D.Adaptive.Resolve(instance, { activity = "world" }))
-            elseif selectedID and (provider.id == "currency" or provider.id == "item_quantity" or provider.id == "hearthstone") then
+                if mode or reviewLayout then
+                    readings[instance.id] = D.Adaptive.Preview(instance, mode or D.Adaptive.Resolve(instance, { activity = "world" }))
+                end
+            elseif reviewLayout and selectedID and (provider.id == "currency" or provider.id == "item_quantity" or provider.id == "hearthstone") then
                 local name, icon
                 if provider.id == "currency" and C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo then
                     local info = C_CurrencyInfo.GetCurrencyInfo(selectedID)
@@ -248,7 +248,7 @@ local function Build(w)
             end
         end
         if placement then view:SetPlacement(bar, placement) end
-        view:SetSamples(readings)
+        view:SetSamples(readings, reviewLayout ~= nil)
         view.frame:SetShown(bar ~= nil)
         return placement and placement.width or 620, placement and placement.height or 34,
             UIParent:GetEffectiveScale() / stage.frame:GetEffectiveScale()
@@ -307,7 +307,9 @@ local function Build(w)
         local height, width = stage.contentHeight, stage.contentWidth
         local vertical = bar.orientation == "vertical"
         local below = Positioned(bar) and not vertical and stage.scale < .72 and 102 or 26
-        if x < 0 or x > width or y < -26 / stage.scale or y > height + below / stage.scale then return end
+        local edgeTolerance = Positioned(bar) and 8 / stage.scale or 0
+        if x < -edgeTolerance or x > width + edgeTolerance or y < -26 / stage.scale or y > height + below / stage.scale then return end
+        x = math.max(0, math.min(width, x))
         if Positioned(bar) then
             local tolerance = IsAltKeyDown and IsAltKeyDown() and 0 or 8 / stage.scale
             local point = D.Layout.PlacementAt(bar, view:Geometry(), x, y, id, tolerance)
@@ -345,10 +347,9 @@ local function Build(w)
                 local clusterID = ClusterID(id)
                 local item = not clusterID and (Find(candidate.instances, id) or NewInstrument(id, "drop-preview"))
                 if clusterID and destination.anchor then
-                    local cluster = D.Config.DatabarCluster(candidate, clusterID)
-                    cluster.anchor, cluster.offset = destination.anchor, destination.offset
+                    D.Config.PlaceCluster(candidate, clusterID, destination)
                 elseif item then D.Config.PositionInstrument(candidate, item, destination) end
-                local plan = D.Layout.PlanPlacement(candidate, placement, C.InstrumentStyle)
+                local plan = D.Layout.PlanPlacement(candidate, placement, C.InstrumentStyle, view:ContentWidths())
                 local box = clusterID and plan.clusters[clusterID] or item and plan.nodes[item.id]
                 if box then
                     destination.zone = { box.x, box.y, box.w, box.h }
@@ -389,14 +390,14 @@ local function Build(w)
             resultPanel:SetFrameLevel(stage.overlay:GetFrameLevel() + 24)
             resultTitle = C.Text(ctx, resultPanel, "controlLabel", "", "accentText")
             resultTitle:SetPoint("TOPLEFT", 12, -8)
-            resultView = D.CreateView(resultPanel, ctx, { review = true })
+            resultView = D.CreateView(resultPanel, ctx, { review = true, livePreview = true })
             resultView.frame:SetPoint("BOTTOM", 0, 8)
         end
         U.Place(resultPanel, stage.frame, inset, stage.height - 146, previewWidth, previewHeight)
         resultTitle:SetText(connected and "Centerpiece after drop" or "Rail after drop")
         resultView.frame:SetScale(math.min(stage.scale, (previewWidth - 24) / width, 29 / height))
         resultView:SetPlacement(draft, proposed)
-        resultView:SetSamples(readings)
+        resultView:SetSamples(readings, reviewLayout ~= nil)
         resultView.frame:Show()
         resultPanel:Show()
     end
@@ -491,7 +492,9 @@ local function Build(w)
         end,
         zoomed = function() if toolbar then toolbar:Paint() end end,
     })
-    view = D.CreateView(stage.box, ctx, { review = true })
+    view = D.CreateView(stage.box, ctx, { review = true, livePreview = true, geometryChanged = function()
+        if w:IsVisible() and not stage:Resizing() and not drag.Active() then stage:Refresh() end
+    end })
     view.frame:SetPoint("CENTER")
     drag = V.Drag(w, {
         describe = function(id)
@@ -590,7 +593,7 @@ local function Build(w)
             local limits = { spacing = {0, styled and 32 or 128}, padding = {0, 32}, height = {12, 128},
                 width = {1, 4096}, leftInset = {0, 512}, rightInset = {0, 512},
                 anchor = {0, 100}, centerAnchor = {0, 100}, offset = {-512, 512}, centerOffset = {-512, 512}, dockOffset = {0, 512},
-                fontSize = {8, 28}, iconSize = {8, 48}, opacity = {0, 100} }
+                fontSize = {8, 28}, iconSize = {8, 48}, opacity = {0, 100}, backgroundOpacity = {0, 100}, currencyNearCap = {1, 99} }
             local range = limits[key] or {1, 2147483647}
             local lower, upper = range[1], range[2]
             local function Valid(value) return not numeric or value == "" or D.Whole(tonumber(value), lower, upper) ~= nil end
@@ -734,11 +737,11 @@ local function Build(w)
         local getInfo = api and (kind == "currency" and api.GetCurrencyListInfo or api.GetFactionDataByIndex)
         local result, seen = {}, {}
         if kind == "faction" then result[1] = { value = "inherit", label = "Watched faction" } end
-        local function Add(info)
+        local function Add(info, exactID)
             if not D.PlainTable(info) or not D.Readable(info.name) or type(info.name) ~= "string" or info.name == ""
                 or not D.Readable(info.isHeader) or not D.Readable(info.isHeaderWithRep)
                 or (info.isHeader and not info.isHeaderWithRep) then return end
-            local id = D.Whole(kind == "currency" and info.currencyID or info.factionID, 1, 2147483647)
+            local id = D.Whole(exactID or (kind == "currency" and info.currencyID or info.factionID), 1, 2147483647)
             if id and not seen[id] then
                 seen[id] = true
                 result[#result + 1] = { value = id, label = info.name:gsub("|", "||"),
@@ -746,11 +749,20 @@ local function Build(w)
             end
         end
         if getCount and getInfo then
-            for i = 1, D.Whole(getCount(), 0, 10000) or 0 do Add(getInfo(i)) end
+            for i = 1, D.Whole(getCount(), 0, 10000) or 0 do
+                local info = getInfo(i)
+                local id
+                if kind == "currency" and D.PlainTable(info) and D.Readable(info.isHeader) and not info.isHeader
+                    and not D.Whole(info.currencyID, 1, 2147483647) and api.GetCurrencyListLink and api.GetCurrencyIDFromLink then
+                    local link = api.GetCurrencyListLink(i)
+                    if D.Readable(link) and type(link) == "string" then id = api.GetCurrencyIDFromLink(link) end
+                end
+                Add(info, id)
+            end
         end
         if current and not seen[current] and api then
             local lookup = kind == "currency" and api.GetCurrencyInfo or api.GetFactionDataByID
-            if lookup then Add(lookup(current)) end
+            if lookup then Add(lookup(current), current) end
             if not seen[current] then result[#result + 1] = { value = current, label = "Unavailable selection", disabled = true } end
         end
         if kind == "currency" and current then result[#result + 1] = { value = "inherit", label = "Clear selection" } end
@@ -780,6 +792,65 @@ local function Build(w)
     end
     local currencyField = CatalogField("currency", "currencyID", IsProvider("currency"), "Currency", "Choose currency")
     CatalogField("faction", "factionID", IsProvider("watched_reputation"), "Faction", "Watched faction")
+    local function Toggle(label, key, shown, default)
+        Choice(label, key, { { "on", "Show" }, { "off", "Hide" } }, shown, false, default or "on")
+    end
+    local profession = IsProvider("profession")
+    Field("Profession", "professionID", function(holder, write)
+        local function OptionsForCharacter()
+            local options = { { value = "inherit", label = "Clear selection" } }
+            local node, found = Selected(), false
+            for _, skill in ipairs(D.Professions()) do
+                options[#options + 1] = { value = skill.id, label = skill.name:gsub("|", "||"), icon = skill.icon }
+                if node and node.professionID == skill.id then found = true end
+            end
+            if node and node.professionID and not found then
+                options[#options + 1] = { value = node.professionID, label = "Profession not learned", disabled = true }
+            end
+            return options
+        end
+        return C.Dropdown(ctx, holder, stack.width, OptionsForCharacter, nil, write,
+            { searchable = true, showIcon = true, emptyLabel = "Choose a learned profession" })
+    end, profession)
+    Toggle("Profession name", "professionName", profession)
+    Toggle("Current skill", "professionSkill", profession)
+    Toggle("Maximum skill", "professionMaximum", profession)
+    local reputation = IsProvider("watched_reputation")
+    Toggle("Faction name", "reputationName", reputation)
+    Toggle("Standing", "reputationRank", reputation)
+    Toggle("Current / maximum", "reputationAmount", reputation, "off")
+    Toggle("Percentage", "reputationPercent", reputation)
+    Choice("Sizing", "contentWidth", { { "on", "Fit content" }, { "off", "Use layout width" } }, reputation, false, "on")
+    local otherProgress = IsProvider("xp", "currency")
+    local function CanShowProgress() return reputation() or otherProgress() end
+    Choice("Progress", "progressBar", { { "inherit", "Match presentation" }, { "on", "Show progress bar" }, { "off", "Hide progress bar" } },
+        CanShowProgress, false, "inherit")
+    local currency = IsProvider("currency")
+    Choice("Currency icon", "currencyIconMode", { { "inherit", "Custom artwork or native" }, { "native", "Always use native icon" } },
+        currency, false, "inherit")
+    Toggle("Cap indicators", "currencyAttention", currency)
+    Input("Near cap (%) · default 90", "currencyNearCap", currency, true)
+    Choice("Free up a bag slot", "freeSlot", { { "off", "Disabled" }, { "on", "Allow review and pickup" } },
+        IsProvider("bags"), false, "off")
+    local function InstrumentArtwork(holder, write)
+        local entries = {}
+        for key in pairs(R.DesignTheme.Tokens.artSizes) do
+            if key:find("^Gameplay/Databars/.+/Glyphs/") or key:find("^Gameplay/Databars/Glyphs/") then
+                local name = key:match("([^/]+)$"):gsub("_", " "):gsub("^%l", string.upper)
+                entries[#entries + 1] = { id = key, name = name, path = R.DesignTheme.Asset(key), category = "Data Bars" }
+            end
+        end
+        for id in pairs(R.Icons.list) do
+            local label = id:gsub("(%l)(%u)", "%1 %2"):gsub("^%l", string.upper)
+            entries[#entries + 1] = { id = id, name = label, path = R.Icons.Path(id, 32), category = "TwichUI" }
+        end
+        return C.MediaSelector(ctx, holder, stack.width, "texture", nil, write,
+            { allowClear = true, onlyEntries = true, entries = entries })
+    end
+    local mail = IsProvider("mail")
+    for _, state in ipairs({ { "Mail present icon", "mailPresentIcon" }, { "No new mail icon", "mailEmptyIcon" } }) do
+        Field(state[1], state[2], InstrumentArtwork, mail)
+    end
     local hasItem = IsProvider("item_quantity", "hearthstone")
     local itemField = Field("Item", "itemID", function(holder, write)
         local picker = C.EntitySelector(holder, { width = stack.width, ctx = ctx, kinds = { "item" },
@@ -835,13 +906,18 @@ local function Build(w)
     Choice("Border", "border", { {"inherit","Inherit"}, {"forged","Forged"}, {"quiet","Quiet"}, {"off","Off"} }, nil, true, "inherit")
     Choice("Gradient", "gradient", { {"inherit","Inherit"}, {"warm","Warm"}, {"cool","Cool"}, {"off","Off"} }, nil, true, "inherit")
     Choice("Alignment", "alignment", { {"inherit","Inherit"}, {"LEFT","Left"}, {"CENTER","Center"}, {"RIGHT","Right"} }, nil, true, "inherit")
+    Field("Icon artwork", "icon", InstrumentArtwork, OnInstrument, true)
     Choice("Icon finish", "iconFinish", { {"inherit","Inherit"}, {"gold","Gold"}, {"brass","Aged brass"} }, nil, true, "inherit")
     Input("Icon size", "iconSize", nil, true, true)
-    Input("Background opacity (%)", "opacity", nil, true, true)
+    Input("Surface opacity (%)", "opacity", nil, true, true)
+    Input("Bar background opacity (%)", "backgroundOpacity", OnBar, true, true)
+    local rimModes = { { "inherit", "Artwork default" }, { "on", "Shown" }, { "off", "Hidden" } }
+    Choice("Top rim", "topRim", rimModes, OnBar, true, "inherit")
+    Choice("Bottom rim", "bottomRim", rimModes, OnBar, true, "inherit")
     Input("Content padding", "padding", nil, true, true)
     Input("Icon spacing", "spacing", nil, true, true)
     local progress = IsProvider("xp", "watched_reputation")
-    local function ProgressStyle() return not Selected() or progress() end
+    local function ProgressStyle() return not Selected() or progress() or currency() end
     Media("Progress fill", "fill", "texture", { role = "statusbar", shown = ProgressStyle })
     local function Color(label, key, token, shown)
         Field(label, key, function(holder, write)
@@ -858,7 +934,7 @@ local function Build(w)
                     local inCluster = part and Cluster(bar, part.cluster)
                     local underneath = inCluster and inCluster.style[key] or part and bar.groups[part.group][key]
                         or (part or groupScope) and bar.style[key]
-                    value = type(underneath) == "table" and underneath or { ctx:Color(token) }
+                    value = type(underneath) == "table" and underneath or (token and { ctx:Color(token) } or { 1, 1, 1 })
                 end
                 picker:SetValue(unpack(value))
             end
@@ -866,6 +942,7 @@ local function Build(w)
             return select
         end, shown, true)
     end
+    Color("Bar background tint", "backgroundTint", nil, OnBar)
     Color("Icon color", "iconColor", "accentText")
     Color("Progress color", "fillColor", "frameAccent", ProgressStyle)
     Color("Separator tint", "trimColor", "frameAccent", function() return OnInstrument() and Selected().provider == "separator" end)
@@ -932,6 +1009,87 @@ local function Build(w)
     local function HasActions() return OnInstrument() and #(D.Actions(Selected()) or {}) > 0 end
     Choice("Left click", "leftClick", ClickOptions, HasActions, false, "inherit")
     Choice("Right click", "rightClick", ClickOptions, HasActions, false, "inherit")
+    local shortcuts = stack:Text("", "supporting", Here(HasActions))
+    paints[#paints + 1] = function()
+        local instance = Selected()
+        if not instance then return end
+        local cell = view:Find(instance.id)
+        local function Label(button)
+            local id = D.ResolveClick(instance, button, cell and cell.sample)
+            local action = D.ActionInfo(id)
+            return action and action.label or id == "menu" and "Open menu" or "No action"
+        end
+        shortcuts:SetText("Left · " .. Label("LeftButton") .. "\nRight · " .. Label("RightButton"))
+    end
+    local isMicro = IsProvider("micro_menu")
+    local microID
+    local function MenuEntry()
+        local node = Selected()
+        local entries = node and D.MicroEntries(node) or {}
+        for _, entry in ipairs(entries) do if entry.id == microID then return entry end end
+        return entries[1]
+    end
+    local function ChangeEntry(change)
+        Edit(function(_, target)
+            local node = Find(target.instances, selection)
+            local current = MenuEntry()
+            if not node or not current then return false end
+            local entries = D.MicroEntries(node)
+            for i, entry in ipairs(entries) do
+                if entry.id == current.id then
+                    if not change(entries, entry, i) then return false end
+                    node.menuEntries = entries
+                    return true, nil, node.id
+                end
+            end
+            return false
+        end)
+    end
+    local menuEntry = InspectorField("Menu entry", isMicro, function(holder)
+        return C.Dropdown(ctx, holder, stack.width, function()
+            local options = {}
+            for _, entry in ipairs(Selected() and D.MicroEntries(Selected()) or {}) do
+                options[#options + 1] = { value = entry.id, label = D.ActionInfo(entry.id).label .. (entry.hidden and " (hidden)" or "") }
+            end
+            return options
+        end, nil, function(id) microID = id; refresh() end, { searchable = true, placeholder = "Search menu entries" })
+    end)
+    local menuGroup = InspectorField("Entry group", isMicro, function(holder)
+        local options = {}
+        for id, label in ipairs(D.MicroGroups) do options[#options + 1] = { value = id, label = label } end
+        return C.Dropdown(ctx, holder, stack.width, options, 1, function(group)
+            ChangeEntry(function(_, entry) entry.group = group; return true end)
+        end)
+    end)
+    local menuVisible = InspectorField("Entry visibility", isMicro, function(holder)
+        return C.Check(ctx, holder, "Show in menu", true, function(visible)
+            ChangeEntry(function(_, entry) entry.hidden = not visible or nil; return true end)
+        end, false, { width = stack.width })
+    end)
+    local reorder = stack:Frame(32, Here(isMicro))
+    for index, button in ipairs({ { "Move earlier", -1 }, { "Move later", 1 } }) do
+        local step, width = button[2], (stack.width - 6) / 2
+        local control = C.Button(ctx, reorder, button[1], width, "secondary", function()
+            ChangeEntry(function(entries, entry, at)
+                local nextIndex = at + step
+                while entries[nextIndex] and entries[nextIndex].group ~= entry.group do nextIndex = nextIndex + step end
+                if not entries[nextIndex] then return false end
+                entries[at], entries[nextIndex] = entries[nextIndex], entries[at]
+                return true
+            end)
+        end)
+        control:SetPoint("TOPLEFT", (index - 1) * (width + 6), 0)
+        paints[#paints + 1] = function() control:SetEnabled(CanWrite()) end
+    end
+    paints[#paints + 1] = function()
+        if not isMicro() then return end
+        local entry = MenuEntry()
+        menuEntry.control:Refresh()
+        menuEntry.control:SetValue(entry and entry.id)
+        menuGroup.control:SetValue(entry and entry.group)
+        menuVisible.control:SetValue(entry and not entry.hidden)
+        for _, field in ipairs({ menuEntry, menuGroup, menuVisible }) do field.control:SetEnabled(CanWrite()) end
+    end
     local behavior = stack:Frame(32, Here(OnInstrument))
     local behaviorLink = C.Button(ctx, behavior, "Interaction behavior", stack.width, "secondary", function()
         S.DatabarSelection = { bar = barID, instrument = selection }
@@ -980,6 +1138,16 @@ local function Build(w)
             Edit(function(_, target) target.style = {}; target.terminalStyle, target.centerpieceOrientation = nil, nil; return true end)
         end)
     end)
+    buildingSection = "style"
+    local restoreBarArt = stack:Frame(32, Here(OnBar))
+    local restoreArt = C.Button(ctx, restoreBarArt, "Restore artwork defaults", stack.width, "secondary", function()
+        Edit(function(_, target)
+            for _, key in ipairs({ "backgroundTint", "backgroundOpacity", "topRim", "bottomRim" }) do target.style[key] = nil end
+            return true
+        end)
+    end)
+    restoreArt:SetPoint("TOPLEFT")
+    paints[#paints + 1] = function() restoreArt:SetEnabled(CanWrite()) end
     local function BarOptions()
         local options = {}
         for _, entry in ipairs(layout and layout.bars or {}) do options[#options + 1] = { value = entry.id, label = entry.name } end

@@ -119,7 +119,7 @@ end
 
 function C.InstrumentSurface(ctx, host)
     local face, parts = {}, {}
-    local kind, style, center, flipped, flat, terminals, widths, count, tileKey, shift, edge, layoutPixels
+    local kind, style, center, flipped, flat, terminals, widths, count, tileKey, shift, edge, layoutPixels, track
     local function Paint()
         local framed = kind and kind ~= "bare"
         if not framed and not parts[1] then count = 0; return end
@@ -130,10 +130,15 @@ function C.InstrumentSurface(ctx, host)
         for i = count + 1, #parts do
             local p = parts[i]
             p.body:Hide(); p.grain:Hide(); p.rim:Hide()
+            if p.topLip then p.topLip:Hide() end
         end
         if not framed then return end
         local rail = kind == "rail"
         local material, border = style.material ~= "off", style.border ~= "off" and terminals ~= "borderless"
+        local opacity = style.opacity * (track and style.backgroundOpacity or 1)
+        local tint = track and style.backgroundTint
+        local r, g, b = 1, 1, 1
+        if tint then r, g, b = unpack(tint) end
         tileKey = "Materials/" .. (D.Materials[style.material] and style.material or "warm_charcoal_bronze")
         local x, topUV, bottomUV = 0, flipped and 1 or 0, flipped and 0 or 1
         if edge and kind == "connected" then
@@ -162,15 +167,41 @@ function C.InstrumentSurface(ctx, host)
             p.body:SetTexCoord(0, 1, topUV, bottomUV)
             if p.masked then p.mask:SetTexCoord(0, 1, topUV, bottomUV) end
             p.body:SetShown(visible and material)
-            p.body:SetAlpha(style.opacity)
-            local tint = not rail and style.trimColor
-            local key = rail and FRAME .. "quiet_rail_lip" or ART .. name .. (tint and "_rim_neutral" or "_rim")
+            p.body:SetVertexColor(r, g, b)
+            p.body:SetAlpha(opacity)
+            local trimTint = not rail and style.trimColor
+            local key = rail and FRAME .. "quiet_rail_lip" or ART .. name .. (trimTint and "_rim_neutral" or "_rim")
             if key ~= p.key then Assign(ctx, p.rim, key); p.key = key end
-            Place(p.rim, 0, rail and math.min(h, 3 / ppu) or h)
-            p.rim:SetTexCoord(0, 1, topUV, bottomUV)
-            p.rim:SetShown(visible and border)
+            local rimTop, rimBottom, trimY, trimHeight = topUV, bottomUV, 0, h
+            local top = not track or style.topRim ~= "off"
+            local bottom = not track or style.bottomRim ~= "off"
+            if rail then
+                trimHeight, top = math.min(h, 3 / ppu), false
+            elseif top ~= bottom then
+                -- Sample the original half-rim at its original scale and origin.
+                local split = name == "connected_wing" and .6875 or .5
+                local fraction = (split - topUV) / (bottomUV - topUV)
+                if top then rimBottom, trimY, trimHeight = split, h * (1 - fraction), h * fraction
+                else rimTop, trimHeight = split, h * (1 - fraction) end
+            end
+            Place(p.rim, trimY, trimHeight)
+            p.rim:SetTexCoord(0, 1, rimTop, rimBottom)
+            p.rim:SetShown(visible and border and (top or bottom))
             local alpha = style.border == "quiet" and .58 or 1
-            RimLighting(p, flipped, tint, alpha)
+            RimLighting(p, flipped, trimTint, alpha)
+            local straightTop = rail and track and style.topRim == "on"
+            if straightTop and not p.topLip then
+                p.topLip = Layer(host, 2)
+                Assign(ctx, p.topLip, FRAME .. "quiet_rail_lip")
+            end
+            if p.topLip then
+                p.topLip:SetShown(straightTop and visible and border or false)
+                if straightTop then
+                    Place(p.topLip, h - trimHeight, trimHeight)
+                    p.topLip:SetTexCoord(0, 1, 1, 0)
+                    p.topLip:SetAlpha(alpha)
+                end
+            end
 
             -- A client without masks still gets the authored body through
             -- the chamfers. Restrict grain to the flat interior in that case.
@@ -187,17 +218,19 @@ function C.InstrumentSurface(ctx, host)
                 local u = (x * ppu / TILE) % 1
                 p.u, p.v = width * ppu / TILE, height * ppu / TILE
                 p.grain:SetTexCoord(u, u + p.u, 0, p.v)
-                p.grain:SetAlpha(style.opacity * (style.gradient == "off" and 1 or rail and .28 or .32))
-                if style.gradient == "cool" then p.grain:SetVertexColor(ctx:Color("focus"))
-                else p.grain:SetVertexColor(1, 1, 1) end
+                p.grain:SetAlpha(opacity * (style.gradient == "off" and 1 or rail and .28 or .32))
+                if style.gradient == "cool" then
+                    local cr, cg, cb = ctx:Color("focus")
+                    p.grain:SetVertexColor(cr * r, cg * g, cb * b)
+                else p.grain:SetVertexColor(r, g, b) end
             end
             x = x + width
         end
     end
     ctx:Bind(host, Paint)
-    function face:Set(nextKind, nextStyle, centerWidth, reflected, flush, terminalStyle, centerShift, contactEdge, geometryPixels)
+    function face:Set(nextKind, nextStyle, centerWidth, reflected, flush, terminalStyle, centerShift, contactEdge, geometryPixels, barFace)
         kind, style, center, flipped, flat, shift, edge = nextKind, nextStyle, centerWidth, reflected, flush, centerShift, contactEdge
-        layoutPixels = geometryPixels
+        layoutPixels, track = geometryPixels, barFace
         terminals = nextKind == "connected" and (terminalStyle or "decorative") or nil
         Paint()
     end
@@ -338,6 +371,16 @@ function C.PaintInstrumentIcon(ctx, host, texture, icon, size, tint, fallback, f
         ColorIcon()
         texture:Show()
         return drawn or icon, "registry"
+    end
+    if type(icon) == "string" then
+        local key = D.SizedAsset(icon, px)
+        local path = D.Asset(key)
+        if path and texture:SetTexture(path) ~= false then
+            texture:SetTexCoord(0, 1, 0, 1)
+            ColorIcon()
+            texture:Show()
+            return key, "authored"
+        end
     end
     local file = NativeFile(icon)
     if file and texture:SetTexture(file) ~= false then

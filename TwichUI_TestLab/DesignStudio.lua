@@ -1239,7 +1239,7 @@ local focusedPoses = {
 }
 local function CapturePlan(mode, selection)
     if mode == "databars" and Databars and Databars.Available() then
-        return (selection == "interactions" or selection == "providers" or selection == "layouts"
+        return (selection == "interactions" or selection == "providers" or selection == "instruments" or selection == "layouts"
             or selection == "style" or selection == "parity" or selection == "edge" or selection == "adaptive") and {} or Databars.poses, mode
     end
     if mode == "spellcraft" and Spellcraft then

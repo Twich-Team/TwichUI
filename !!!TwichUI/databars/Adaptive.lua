@@ -70,25 +70,31 @@ function A.Presentation(instance, mode, state, samples, run)
         end
     elseif mode == "city" then
         model.title, model.icon, model.action = name or "Rest area", "location", "search"
-        Add("Local services", "Find vendors and items")
-        compact[1] = "Search"
+        model.inlineSearch = true
     elseif mode == "dungeon" or mode == "raid" then
         if run and run.kind and run.kind ~= mode then run = nil end
         model.title, model.icon, model.action = run and run.name or name or row[2], "dungeon", "dungeon_run"
         if run then
+            model.metrics = {}
+            local function Metric(icon, value)
+                model.metrics[#model.metrics + 1] = { icon = icon, value = value }
+            end
             if instance.adaptiveProgress ~= "off" and D.Number(run.killed) and D.Number(run.required) and run.required > 0 then
                 local progress = ("%d/%d"):format(run.killed, run.required)
                 Add("Bosses", progress .. " bosses")
                 compact[#compact + 1] = progress
+                Metric("boss", progress)
             end
             if instance.adaptiveElapsed ~= "off" and run.time then
                 Add("Elapsed", run.time)
                 compact[#compact + 1] = run.time
+                Metric("clock", run.time)
             end
             if instance.adaptiveDeaths ~= "off" and run.deaths then
                 local deaths = tostring(run.deaths)
                 Add("Your deaths", deaths .. (deaths == "1" and " death" or " deaths"))
                 compact[#compact + 1] = deaths .. "d"
+                Metric("death", deaths)
             end
             if not run.required or run.required == 0 then model.note = "Boss progress is unavailable for this instance." end
         else model.note = "Adventure Center has no tracked run here." end
@@ -101,6 +107,14 @@ function A.Presentation(instance, mode, state, samples, run)
         if not encounter then model.note = "There is no active encounter." end
     elseif mode == "activity" then
         model.title, model.icon, model.action = name or "Activity", "location", "map"
+        if state.activity == "battleground" then
+            local score = Data(samples.honor)
+            if score then
+                local value = tostring(score.honor)
+                Add("Honor this battleground", value .. " honor")
+                model.metrics = { { icon = "honor", value = value } }
+            else model.note = "Match honor is unavailable from the live scoreboard." end
+        end
     else
         local provider = A.FallbackProvider(instance)
         model.action = fallbackActions[provider]
@@ -142,6 +156,9 @@ local function Watch(instance, deliver)
             local provider = A.FallbackProvider(instance)
             if provider ~= "text" then keys[provider] = D.providers[provider].source end
         elseif mode ~= "encounter" then keys.zone = "location" end
+        if mode == "activity" and state.activity == "battleground" and D.sources.battleground_honor then
+            keys.honor = "battleground_honor"
+        end
         if mode == "world" and instance.adaptiveCoordinates ~= "off" then keys.coordinates = "coordinates" end
         if mode == "encounter" and state.encounter and state.encounter.started and instance.adaptiveElapsed ~= "off" then
             keys.elapsed = "adaptive_elapsed"
@@ -175,7 +192,8 @@ function A.Preview(instance, mode)
         local_clock = { status = "ready", data = { hour = 8, minute = 55 } } }
     if mode == "city" then samples.zone.data.zone = "Orgrimmar"
     elseif mode == "activity" then samples.zone.data.zone = "Warsong Gulch" end
-    local state = { activity = mode, encounter = mode == "encounter" and { name = "Taragaman the Hungerer", started = 72 } or nil }
+    if mode == "activity" then samples.honor = { status = "ready", data = { honor = 127 } } end
+    local state = { activity = mode == "activity" and "battleground" or mode, encounter = mode == "encounter" and { name = "Taragaman the Hungerer", started = 72 } or nil }
     local run = (mode == "dungeon" or mode == "raid") and { name = mode == "raid" and "Molten Core" or "Ragefire Chasm",
         killed = 2, required = mode == "raid" and 10 or 4, deaths = "1", time = "17:32" } or nil
     return { status = "ready", data = A.Presentation(instance, mode, state, samples, run) }

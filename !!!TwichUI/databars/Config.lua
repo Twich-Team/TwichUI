@@ -101,6 +101,7 @@ end
 local function Style(raw)
     local style = List(raw)
     local opacity = D.Whole(style.opacity, 0, 100)
+    local backgroundOpacity = D.Whole(style.backgroundOpacity, 0, 100)
     local out = {
         font = Text(style.font, 64), fontSize = D.Whole(style.fontSize, 8, 28),
         iconSize = D.Whole(style.iconSize, 8, 48), icon = D.Whole(style.icon, 1, 2147483647) or Text(style.icon, 128), iconTint = Choice(style.iconTint, iconTints),
@@ -111,6 +112,8 @@ local function Style(raw)
         opacity = opacity and opacity / 100, shadow = Flag(style.shadow),
         fill = Text(style.fill, 80), trimColor = Tint(style.trimColor),
         textColor = Tint(style.textColor), fillColor = Tint(style.fillColor),
+        backgroundTint = Tint(style.backgroundTint), backgroundOpacity = backgroundOpacity and backgroundOpacity / 100,
+        topRim = Choice(style.topRim, { on = true, off = true }), bottomRim = Choice(style.bottomRim, { on = true, off = true }),
     }
     return out
 end
@@ -120,6 +123,7 @@ end
 local function NormalizeStyle(raw)
     local style = Style(raw)
     if style.opacity then style.opacity = math.floor(style.opacity * 100 + .5) end
+    if style.backgroundOpacity then style.backgroundOpacity = math.floor(style.backgroundOpacity * 100 + .5) end
     return style
 end
 
@@ -150,6 +154,11 @@ local function Reserve(layout, used)
     return highest
 end
 
+local enabledValue = { on = true, off = true }
+local instrumentSwitches = { profession = { "professionName", "professionSkill", "professionMaximum" },
+    watched_reputation = { "reputationName", "reputationRank", "reputationPercent", "reputationAmount", "progressBar", "contentWidth" },
+    currency = { "currencyAttention", "progressBar" }, xp = { "progressBar" }, bags = { "freeSlot" } }
+
 local function NormalizeInstance(row, provider, id)
     local instance = {
         id = id, provider = provider, group = Choice(row.group, group, provider == "adaptive_centerpiece" and "center" or "left"),
@@ -175,6 +184,17 @@ local function NormalizeInstance(row, provider, id)
         instance.attention = { warning = warning,
             critical = math.min(warning, D.Whole(row.attention.critical, 0, 100) or (provider == "bags" and 1 or 10)) }
     end
+    for _, field in ipairs(instrumentSwitches[provider] or {}) do instance[field] = Choice(row[field], enabledValue) end
+    if provider == "profession" then instance.professionID = D.Whole(row.professionID, 1, 2147483647) end
+    if provider == "currency" then
+        instance.currencyIconMode = Choice(row.currencyIconMode, { native = true })
+        instance.currencyNearCap = D.Whole(row.currencyNearCap, 1, 99)
+    end
+    if provider == "mail" then
+        instance.mailPresentIcon = D.Whole(row.mailPresentIcon, 1, 2147483647) or Text(row.mailPresentIcon, 150)
+        instance.mailEmptyIcon = D.Whole(row.mailEmptyIcon, 1, 2147483647) or Text(row.mailEmptyIcon, 150)
+    end
+    if provider == "micro_menu" and D.NormalizeMicroEntries then instance.menuEntries = D.NormalizeMicroEntries(row.menuEntries) end
     if provider == "adaptive_centerpiece" then
         local adaptive = D.Adaptive
         instance.coordinates, instance.dungeon = nil, nil
@@ -355,6 +375,26 @@ function C.DatabarCluster(bar, id)
     return bar.clusters[id]
 end
 
+function C.PlaceCluster(bar, id, destination)
+    local cluster = C.DatabarCluster(bar, id)
+    local changed = cluster.anchor ~= destination.anchor or (cluster.offset or 0) ~= (destination.offset or 0)
+    cluster.anchor, cluster.offset = destination.anchor, destination.offset
+    if destination.edge then
+        cluster.alignment = destination.edge
+        local members, other = {}, {}
+        for _, node in ipairs(bar.instances) do
+            local list = node.cluster == id and members or other
+            list[#list + 1] = node
+        end
+        local first, second = other, members
+        if destination.edge == "start" then first, second = members, other end
+        for _, node in ipairs(second) do first[#first + 1] = node end
+        bar.instances = first
+        changed = true
+    end
+    return changed
+end
+
 function C.PositionInstrument(bar, instance, destination)
     local from, into
     for index, node in ipairs(bar.instances) do
@@ -367,10 +407,16 @@ function C.PositionInstrument(bar, instance, destination)
         if instance.group == "center" and D.Layout.HasRailTerminals(bar) then
             target, key, offsetKey = bar, "centerAnchor", "centerOffset"
         elseif instance.cluster then
-            target = C.DatabarCluster(bar, instance.cluster)
+            return C.PlaceCluster(bar, instance.cluster, destination)
         end
         local changed = target[key] ~= destination.anchor or (target[offsetKey] or 0) ~= (destination.offset or 0)
         target[key], target[offsetKey] = destination.anchor, destination.offset
+        if destination.edge and target == instance then
+            instance.positionAlign = destination.edge
+            if from then table.remove(bar.instances, from) end
+            table.insert(bar.instances, destination.edge == "start" and 1 or #bar.instances + 1, instance)
+            return true
+        end
         if not from then bar.instances[#bar.instances + 1] = instance end
         return changed or not from
     end

@@ -12,6 +12,12 @@ local fallbackIcons = {
     mail = "mail", social = "social", friends = "social", guild = "social", micromenu = "micromenu",
     launcher = "launcher", module_launcher = "launcher", micro_menu = "micromenu", dungeon = "dungeon",
 }
+local metricIcons = { boss = "dungeon", clock = "clock", honor = "reputation" }
+local function MetricArt(metric, size)
+    if metric == "death" then return R.PATH and (R.PATH .. [[media\partydeath\tombstone.tga]]) end
+    local glyph = metricIcons[metric]
+    if glyph then return Theme.Asset(Theme.SizedAsset("Gameplay/Databars/Refinement/Glyphs/" .. glyph .. "_gold", size)) end
+end
 local coordinateProvider = { provider = "coordinates" }
 local function Compact(provider, data, validity, text, format)
     if validity ~= "ready" then
@@ -86,15 +92,17 @@ local function Cell(ctx, root, review, contextChanged, capture)
     end, 1)
     local extraStops, extraSamples = {}, {}
     local secure, UpdateSecure, RefreshInteractions, OpenReadout, Invoke
+    local citySearch, popoverConfig
 
     local function Inset()
         local kind, style = cell.rect.kind, cell.rect.style
+        local extra = cell.citySearch and not cell.inlineSearch and 20 or 0
         if cell.rect.insetLeft then
-            return cell.rect.insetLeft + style.padding, cell.rect.insetRight + style.padding
+            return cell.rect.insetLeft + style.padding, cell.rect.insetRight + style.padding + extra
         end
         local caps = (kind == "bare" or kind == "rail") and 0
             or frame:GetHeight() * (kind == "ribbon" and .42 or .25)
-        return caps + style.padding, caps + style.padding
+        return caps + style.padding, caps + style.padding + extra
     end
     local function PositionContent(showIcon, showAlert, showProgress)
         local style = cell.rect.style
@@ -105,7 +113,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         icon:ClearAllPoints(); alert:ClearAllPoints(); value:ClearAllPoints()
         if showIcon then
             icon:SetSize(style.iconSize, style.iconSize)
-            if cell.instance.display == "icon" then icon:SetPoint("CENTER", frame, "CENTER", (inset - right) / 2, y)
+            if cell.iconAlone then icon:SetPoint("CENTER", frame, "CENTER", (inset - right) / 2, y)
             else icon:SetPoint("LEFT", frame, "LEFT", inset + shift, 0) end
             offset = offset + style.iconSize + style.spacing
         end
@@ -122,10 +130,51 @@ local function Cell(ctx, root, review, contextChanged, capture)
         end
     end
 
+    function cell:OpenInlineSearch()
+        local search = R.NpcSearchBar
+        if review or Locked() or not (self.citySearch and self.pointer and not self.inputSuspended
+            and search and search.OpenInline) then return false end
+        if tooltip then tooltip:Close() end
+        if search.OpenInline(frame, function()
+            self.inlineSearch = nil
+            if frame:IsShown() then self:Paint() end
+        end) then
+            self.inlineSearch = true
+            self:Paint()
+            return true
+        end
+        return false
+    end
+
     function cell:Paint()
         local instance, rect, sample = self.instance, self.rect, self.sample
         if not instance or not rect or instance.provider == "separator" or instance.provider == "spacer" then return end
         local style, data = rect.style, sample and sample.data
+        local search = R.NpcSearchBar
+        local city = instance.provider == "adaptive_centerpiece" and data and data.inlineSearch
+            and rect.w >= 110 and (self.samplePreview or search and search.CanInline and search.CanInline())
+        self.citySearch = city
+        if not city and self.inlineSearch and search then search.CloseInline(frame) end
+        if city and not citySearch then
+            citySearch = C.Frame(ctx, "Button", frame)
+            citySearch:SetSize(20, 20)
+            citySearch:RegisterForClicks("LeftButtonUp")
+            local glyph = citySearch:CreateTexture(nil, "ARTWORK")
+            glyph:SetAtlas("common-search-magnifyingglass")
+            glyph:SetSize(13, 13)
+            glyph:SetPoint("CENTER")
+            glyph:SetVertexColor(ctx:Color("accentText"))
+            citySearch:SetScript("OnClick", function() cell:OpenInlineSearch() end)
+        end
+        if citySearch then
+            citySearch:SetShown(city and not self.inlineSearch or false)
+            citySearch:EnableMouse(city and not review and self.pointer and not self.inputSuspended or false)
+            if city then
+                local _, right = Inset()
+                citySearch:ClearAllPoints()
+                citySearch:SetPoint("RIGHT", frame, "RIGHT", -(right - 20), 0)
+            end
+        end
         local rawState = sample and sample.status == "ready" and D.Attention(instance, data)
         local display = rawState and instance.provider == "bags" and not instance.format and condensedBags
         local text, validity, nativeIcon = D.Present(display or instance, sample)
@@ -145,22 +194,34 @@ local function Cell(ctx, root, review, contextChanged, capture)
         end
         self.fullValue = text or base
         local fallback = self.dungeon and "dungeon" or fallbackIcons[instance.provider]
-        local nextArt = instance.display ~= "text" and (style.icon or nativeIcon or fallback) or nil
+        local themed, finish = style.icon, style.iconFinish
+        if instance.provider == "mail" and data then
+            themed = (data.pending and instance.mailPresentIcon or not data.pending and instance.mailEmptyIcon) or themed or "mail"
+            if not data.pending and themed == "mail" then finish = "brass" end
+        elseif instance.provider == "currency" and instance.currencyIconMode == "native" then themed = nil end
+        local nextArt = instance.display ~= "text" and (themed or nativeIcon or fallback) or nil
         local nextState = validity == "ready" and (rawState or (review and sample and sample.cue)) or nil
         local color = nextState == "critical" and "error" or nextState == "warning" and "warning"
             or validity ~= "ready" and "supportText" or "bodyText"
-        local showText = instance.display ~= "icon" or not nextArt or nextArt == "off" or validity ~= "ready"
-        local percent = data and validity == "ready" and rect.kind == "ribbon"
-            and (data.capped and 100 or data.total and data.total > 0 and data.amount and 100 * data.amount / data.total)
+        local showText = (instance.display ~= "icon" or not nextArt or nextArt == "off" or validity ~= "ready")
+            and (text ~= "" or validity ~= "ready")
+        local percent
+        if data and validity == "ready" and instance.progressBar ~= "off"
+            and (rect.kind == "ribbon" or instance.progressBar == "on") then
+            if data.cap and data.capAmount then percent = math.min(100, 100 * data.capAmount / data.cap)
+            elseif data.capped then percent = 100
+            elseif data.total and data.total > 0 and data.amount then percent = 100 * data.amount / data.total end
+        end
         local tint = style.iconColor or style.iconTint
-        if nextArt ~= art or style.iconSize ~= artSize or tint ~= artTint or self.geometry ~= rect then
+        if nextArt ~= art or style.iconSize ~= artSize or tint ~= artTint or finish ~= self.artFinish or self.geometry ~= rect then
             self.iconKey, self.iconVariant = C.PaintInstrumentIcon(ctx, frame, icon, nextArt, style.iconSize,
-                tint, nextArt and fallback, style.iconFinish)
+                tint, nextArt and fallback, finish)
+            self.artFinish = finish
             art, artSize, artTint = nextArt, style.iconSize, tint
             self.hasArt = icon:IsShown()
         end
         local iconShown = self.hasArt == true
-        showText = showText or not iconShown
+        showText = showText or not iconShown and text ~= ""
         local alertShown = nextState == "critical" or nextState == "warning"
         if alertShown and nextState ~= faceState then alert:SetStatus(nextState == "critical" and "failure" or "warning") end
         alert:SetShown(alertShown)
@@ -173,15 +234,29 @@ local function Cell(ctx, root, review, contextChanged, capture)
         local left, right = Inset()
         local budget = rect.w - left - right - (alertShown and alert:GetWidth() + style.spacing or 0) - 2
         local iconWidth = iconShown and style.iconSize + style.spacing or 0
-        local function Fits(candidate, width)
+        local function Fits(candidate, width, decorated)
             if not candidate or candidate == "" then return false end
             value:SetWidth(math.max(1, width + 2))
-            value:SetText(Plain(candidate))
+            value:SetText(decorated and candidate or Plain(candidate))
             return C.TextWidth(value) <= width and not value:IsTruncated()
         end
         if showText then
             local available = budget - iconWidth
-            if not Fits(text, available) and not Fits(condensed, available) and not Fits(short, available)
+            local fitted
+            if instance.provider == "adaptive_centerpiece" and data and data.metrics and #data.metrics > 0 then
+                local metrics = { Plain(data.title) }
+                local size = math.floor(style.fontSize or 13)
+                for _, metric in ipairs(data.metrics) do
+                    local path = MetricArt(metric.icon, size * Theme.PixelsPerUnit(frame))
+                    if path then metrics[#metrics + 1] = ("|T%s:%d:%d:0:0|t %s"):format(path, size, size, Plain(metric.value)) end
+                end
+                while #metrics > 1 do
+                    if Fits(table.concat(metrics, "   "), available, true) then fitted = true; break end
+                    table.remove(metrics)
+                end
+                fitted = fitted or Fits(data.title, available)
+            end
+            if not fitted and not Fits(text, available) and not Fits(condensed, available) and not Fits(short, available)
                 and not (base ~= text and Fits(base, available)) then
                 short = short or Compact(instance.provider, data, validity, base, instance.format)
                 if not Fits(short, available) then
@@ -193,12 +268,15 @@ local function Cell(ctx, root, review, contextChanged, capture)
                 end
             end
         end
+        self.iconAlone = iconShown and not showText
         self.value = showText and value:GetText() or self.fullValue
-        icon:SetShown(iconShown)
+        icon:SetShown(iconShown and not self.inlineSearch)
         if icon.SetDesaturated then icon:SetDesaturated(validity ~= "ready") end
-        value:SetShown(showText)
+        value:SetShown(showText and not self.inlineSearch)
         self.fontHeight = style.fontSize or ctx:Get("typography.gameplayValue.size")
-        local hasProgress = type(percent) == "number" and rect.h >= self.fontHeight + 25
+        local compactTrack = rect.h < self.fontHeight + 25
+        local hasProgress = type(percent) == "number" and (not compactTrack
+            or instance.progressBar == "on" and rect.h >= self.fontHeight + 8)
             and budget - (iconShown and iconWidth or 0) >= 24
         if hasProgress then
             local custom = style.fill == "Blizzard" or style.fill == "Gameplay/status_fill_neutral"
@@ -207,6 +285,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
             local selected = custom and customTrack or satinTrack
             if progress and selected ~= progress then progress:Hide() end
             progress = selected
+            progress:SetHeight(compactTrack and 4 or Theme.Tokens.geometry.iconSmall)
             progress:Paint(math.min(100, math.max(0, percent)), style.fill, instance.provider, style.fillColor)
         end
         if progress then progress:SetShown(hasProgress) end
@@ -249,7 +328,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
             return actions and #actions > 0
         end
         local action = D.ActionInfo(id)
-        return action and (review or action.available(cell)) or false
+        if id == "free_slot" and cell.instance.freeSlot ~= "on" then return false end
+        return action ~= nil and (review or not not action.available(cell))
     end
     local function Clickable()
         return ActionEnabled(D.ResolveClick(cell.instance, "LeftButton", cell.sample))
@@ -266,11 +346,11 @@ local function Cell(ctx, root, review, contextChanged, capture)
             return self.sample
         end
         if provider == "coordinates" and self.coordinates then return self.coordinates end
-        if review then return self.reviewSamples and self.reviewSamples[provider] end
+        if self.samplePreview then return self.reviewSamples and self.reviewSamples[provider] end
         return extraSamples[provider] or D.Peek(instance)
     end
     local function StartDetails()
-        if review then return end
+        if cell.samplePreview then return end
         local spec = D.InteractionSpec(cell.instance)
         if not spec then return end
         local ownSource = D.SourceKey(D.providers[cell.instance.provider], cell.instance)
@@ -286,6 +366,9 @@ local function Cell(ctx, root, review, contextChanged, capture)
         end
     end
     function cell:CloseInteractions()
+        self.bagProposal = nil
+        local search = R.NpcSearchBar
+        if self.inlineSearch and search then search.CloseInline(frame) end
         if tooltip then tooltip:Close() end
         if menu then menu:CloseMenu() end
         if details then details:Hide() end
@@ -296,6 +379,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
     function cell:Pointer(enabled)
         self.pointer = enabled
         local interact = CanInteract()
+        if citySearch then citySearch:EnableMouse(interact and not review and self.citySearch or false) end
         local click = interact and Clickable() == true or false
         local reveal = enabled and not self.inputSuspended and HoverPresence(self.presence)
         local motion = reveal == true or interact and (click or self.instance.tooltip ~= "off") or false
@@ -332,7 +416,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         return provider and provider.label or "Instrument"
     end
     local function DetailText()
-        return Plain(cell.dungeon and DungeonText(cell.dungeon) or D.Details(cell, review))
+        return Plain(cell.dungeon and DungeonText(cell.dungeon) or D.Details(cell, cell.samplePreview))
     end
     local function PaintReadoutIcon(region, key, size)
         return C.PaintInstrumentIcon(ctx, frame, region, key, size) ~= nil
@@ -343,31 +427,52 @@ local function Cell(ctx, root, review, contextChanged, capture)
     end
     local function Readout(expanded)
         local compact = not expanded and cell.instance.tooltip == "compact"
-        local model = D.Readout(cell, review, compact, expanded)
+        local model = D.Readout(cell, cell.samplePreview, compact, expanded)
         model.title, model.primary, model.summary = Plain(model.title), Plain(model.primary), Plain(model.summary)
         model.icon = model.icon or fallbackIcons[cell.instance.provider]
         for _, section in ipairs(model.sections or {}) do
             for _, row in ipairs(section) do row.label, row.value = Plain(row.label), Plain(row.value) end
         end
-        if expanded then
-            model.sections = model.sections or {}
-            for _, group in ipairs(D.ReadoutCommands(cell.instance, cell.sample)) do
+        model.sections = model.sections or {}
+        if not expanded then
+            local shortcuts = {}
+            for _, button in ipairs({ "LeftButton", "RightButton" }) do
+                local id = D.ResolveClick(cell.instance, button, cell.sample)
+                local action = D.ActionInfo(id)
+                if id == "menu" or action then
+                    local label = id == "menu" and "Open menu" or action.label
+                    if not ActionEnabled(id) then label = label .. " (unavailable)" end
+                    shortcuts[#shortcuts + 1] = { label = button == "LeftButton" and "Left click" or "Right click", value = label }
+                end
+            end
+            if #shortcuts > 0 then model.sections[#model.sections + 1] = shortcuts end
+        else
+            local commands = D.ReadoutCommands(cell.instance, cell.sample)
+            if cell.bagProposal then
+                commands = cell.bagProposal.item and { { { "bag_pickup", "bags" }, { "bag_cancel", "launcher" } } }
+                    or { { { "bag_cancel", "launcher" } } }
+            end
+            for _, group in ipairs(commands) do
                 local section = { title = group.title }
                 for _, command in ipairs(group) do
                     local id, key, label = command[1], command[2], command[3]
                     section[#section + 1] = { id = id, label = label or D.ActionInfo(id).label, icon = key,
                         disabled = not ActionEnabled(id), run = function() popover:Close(); Invoke(id, true) end }
                 end
-                model.sections[#model.sections + 1] = section
+                if #section > 0 then model.sections[#model.sections + 1] = section end
             end
+        end
+        if model.ranked then
+            for _, row in ipairs(model.ranked) do row.label, row.value = Plain(row.label), Plain(row.value) end
+            model.sections[#model.sections + 1] = model.ranked
         end
         return model
     end
     local function Tooltip()
-        if Locked() or not CanInteract() or cell.instance.tooltip == "off" then return false end
+        if Locked() or cell.inlineSearch or not CanInteract() or cell.instance.tooltip == "off" then return false end
         if ctx.instrumentPopover then return false end
         local rich = RichSpec()
-        if rich and cell.instance.provider == "micro_menu" then return false end
+
         if cell.instance.tooltip ~= "compact" then StartDetails() end
         if rich then
             if not tooltip then tooltip = C.ReadoutPanel(ctx, frame, { width = 318, paintIcon = PaintReadoutIcon }) end
@@ -396,8 +501,12 @@ local function Cell(ctx, root, review, contextChanged, capture)
     end
     function OpenReadout()
         if Locked() or not CanInteract() then return false end
+        local provider = cell.instance.provider
+        local wide = provider == "fps" or provider == "home_latency" or provider == "world_latency"
+        local width = wide and 410 or 330
         if not popover then
-            popover = C.ReadoutPanel(ctx, frame, { width = 330, interactive = true, paintIcon = PaintReadoutIcon })
+            popoverConfig = { width = width, interactive = true, paintIcon = PaintReadoutIcon }
+            popover = C.ReadoutPanel(ctx, frame, popoverConfig)
             popover:HookScript("OnShow", function()
                 ctx.instrumentPopover = popover
                 cell.interactionPinned = true
@@ -410,6 +519,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
                 if contextChanged then contextChanged(cell) end
             end)
         end
+        popoverConfig.width = width
         StartDetails()
         return popover:Open(Readout(true))
     end
@@ -450,13 +560,13 @@ local function Cell(ctx, root, review, contextChanged, capture)
         ctx:Refresh(details)
         if copyCoordinates then copy:SetText(self.fullValue); copy:SetFocus(); copy:HighlightText() end
     end
-    function Invoke(id, hasFeedback)
+    function Invoke(id, hasFeedback, button)
         if Locked() or not CanInteract() or not ActionEnabled(id) then return end
         local action = D.ActionInfo(id)
         if action.secure then return end
         if not review then
             if not hasFeedback and R.Experience.Audio then R.Experience.Audio.Play("click") end
-            action.run(cell)
+            action.run(cell, button)
         end
     end
     local function Menu()
@@ -487,7 +597,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         local id = D.ResolveClick(cell.instance, button, cell.sample)
         if id == "menu" then
             if Menu() and not review and R.Experience.Audio then R.Experience.Audio.Play("click") end
-        else Invoke(id) end
+        else Invoke(id, false, button) end
     end
     local function Enter()
         cell.over = true
@@ -514,20 +624,22 @@ local function Cell(ctx, root, review, contextChanged, capture)
     frame:SetScript("OnMouseDown", Down)
     frame:SetScript("OnMouseUp", Up)
 
-    local armed
+    local armed, armedItem
     function UpdateSecure(interact)
         if review or Locked() then return end
-        local left = interact and D.ResolveClick(cell.instance, "LeftButton", cell.sample) == "hearth" and ActionEnabled("hearth")
-        local right = interact and D.ResolveClick(cell.instance, "RightButton", cell.sample) == "hearth" and ActionEnabled("hearth")
+        local item = interact and D.SecureItem(cell) or nil
+        local left = item and D.ActionInfo(D.ResolveClick(cell.instance, "LeftButton", cell.sample))
+        local right = item and D.ActionInfo(D.ResolveClick(cell.instance, "RightButton", cell.sample))
+        left, right = left and left.secure, right and right.secure
         local nextArmed = left and (right and 3 or 1) or right and 2 or 0
-        if nextArmed == (armed or 0) then return end
+        local nextItem = nextArmed > 0 and item or nil
+        if nextArmed == (armed or 0) and nextItem == armedItem then return end
         if not secure then
             secure = C.Frame(ctx, "Button", frame, nil, "SecureActionButtonTemplate")
             secure:SetAllPoints(frame)
             secure:SetFrameLevel(frame:GetFrameLevel() + 1)
             secure:RegisterForClicks("LeftButtonUp", "RightButtonUp")
             secure:SetAttribute("useOnKeyDown", false)
-            secure:SetAttribute("item", "item:6948")
             secure:SetScript("PostClick", Click)
             secure:HookScript("OnEnter", Enter)
             secure:HookScript("OnLeave", Leave)
@@ -537,7 +649,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
         if armed and armed > 0 then UnregisterStateDriver(secure, "visibility") end
         secure:SetAttribute("type1", left and "item" or nil)
         secure:SetAttribute("type2", right and "item" or nil)
-        armed = nextArmed
+        secure:SetAttribute("item", nextItem and ("item:" .. nextItem) or nil)
+        armed, armedItem = nextArmed, nextItem
         if armed > 0 then RegisterStateDriver(secure, "visibility", "[combat] hide; show")
         else secure:Hide() end
     end
@@ -556,7 +669,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         self.instance, self.rect = instance, rect
         if self.pointer and light then Hover("rest", true) end
         Place(frame, root, rect)
-        self.face:Set(rect.housed and "bare" or rect.kind, rect.style)
+        self.face:Set(rect.housed and "bare" or rect.kind, rect.style, nil, nil, nil, nil, nil, nil, nil, not rect.housed)
         local separator = instance.provider == "separator"
         if separator and not divider then divider = C.InstrumentDivider(ctx, frame) end
         if divider then
@@ -617,8 +730,36 @@ function D.CreateView(parent, ctx, options)
     local view = { frame = root, cells = {} }
     local surfaces, dividers, active = {}, {}, {}
     local bar, dock, samples, presence, shown, inputSuspended, viewportOffset, edgeContact
-    local placement, settingPlacement, worldPlacement
-    local live = {}
+    local placement, settingPlacement, worldPlacement, sampleAll
+    local live, naturalWidths = {}, {}
+    local Layout, layoutQueued, measurement, formatMeasurement
+    local function Measure(cell)
+        local node = cell.instance
+        if node.provider ~= "watched_reputation" or node.contentWidth == "off" or node.width then return end
+        local text = D.Present(node, cell.sample)
+        text = Plain(text) or ""
+        if cell.measuredText == text and cell.measuredStyle == cell.rect.style.font and cell.measuredSize == cell.rect.style.fontSize
+            and naturalWidths[node.id] ~= nil then return end
+        cell.measuredText, cell.measuredStyle, cell.measuredSize = text, cell.rect.style.font, cell.rect.style.fontSize
+        if not measurement then
+            measurement, formatMeasurement = C.InstrumentText(ctx, root)
+            measurement:Hide()
+        end
+        formatMeasurement(cell.rect.style, "bodyText")
+        measurement:SetText(text)
+        local width = math.ceil(C.TextWidth(measurement))
+        if naturalWidths[node.id] == width then return end
+        naturalWidths[node.id] = width
+        if layoutQueued then return end
+        layoutQueued = true
+        C_Timer.After(0, function()
+            layoutQueued = nil
+            if shown and not Locked() then
+                Layout()
+                if options.geometryChanged then options.geometryChanged() end
+            end
+        end)
+    end
     local function ContextCell(cell, still)
         live.over = HoverPresence(cell.presence) and (cell.over or cell.interactionPinned) or nil
         if not live.over and HoverPresence(cell.presence) and not cell.instance.presence then
@@ -649,14 +790,19 @@ function D.CreateView(parent, ctx, options)
         if cell.stop then cell.stop(); cell.stop = nil end
         if cell.stopCoordinates then cell.stopCoordinates(); cell.stopCoordinates = nil end
         if cell.stopDungeon then cell.stopDungeon(); cell.stopDungeon = nil end
-        cell.sample, cell.coordinates, cell.dungeon = nil, nil, nil
+        cell.sample, cell.coordinates, cell.dungeon, cell.samplePreview, cell.reviewSamples = nil, nil, nil, nil, nil
     end
     local function Start(cell)
         local node = cell.instance
         if not node then return end
-        if options.review then
+        local example = samples and (samples[node.id] or samples[node.provider])
+        local simulated = (options.review and (not options.livePreview or sampleAll or example ~= nil))
+            or options.capture and example ~= nil or false
+        if simulated ~= (cell.samplePreview == true) then Stop(cell) end
+        cell.samplePreview = simulated
+        if simulated then
             cell.reviewSamples = samples
-            cell.sample = samples and (samples[node.id] or samples[node.provider])
+            cell.sample = example
             cell.coordinates = node.coordinates and samples and samples.coordinates
             cell.dungeon = samples and (node.provider == "dungeon" and (samples.dungeonAvailable or samples.dungeon)
                 or node.dungeon and samples.dungeon)
@@ -664,6 +810,7 @@ function D.CreateView(parent, ctx, options)
             local function Changed(sample)
                 local before = cell.sample and cell.sample.data
                 cell.sample = sample
+                Measure(cell)
                 cell:Paint()
                 cell:TransitionReading(before, sample and sample.data)
                 cell:Pointer(cell.pointer)
@@ -683,17 +830,18 @@ function D.CreateView(parent, ctx, options)
                 cell.stopCoordinates, cell.coordinates = D.Subscribe(coordinateProvider, ChangedCoordinates)
             end
         end
+        Measure(cell)
         cell:Paint()
         if options.review and cell.sample and cell.sample.interaction then
             if cell.sample.interaction == "rest" then cell:Review("pressed") end
             cell:Review(cell.sample.interaction)
         end
     end
-    local function Layout()
+    function Layout()
         if settingPlacement or Locked() or not bar or root:GetWidth() <= 0 or root:GetHeight() <= 0 then return end
-        local layout = placement and D.Layout.PlanPlacement(bar, placement, DEFAULT)
+        local layout = placement and D.Layout.PlanPlacement(bar, placement, DEFAULT, naturalWidths)
             or D.Layout.Plan(bar, root:GetWidth(), root:GetHeight(), DEFAULT, Theme.PixelsPerUnit(root),
-            options.hud and UIParent:GetWidth(), dock, viewportOffset)
+            options.hud and UIParent:GetWidth(), dock, viewportOffset, nil, naturalWidths)
         view.layout = layout
         for index, rect in ipairs(layout.shells) do
             local frame = surfaces[index]
@@ -711,7 +859,7 @@ function D.CreateView(parent, ctx, options)
             if options.hud then frame:SetFrameStrata("BACKGROUND") end
             frame:SetFrameLevel(root:GetFrameLevel())
             frame.face:Set(rect.kind, rect.style, rect.centerWidth, rect.flipped, rect.flat, rect.terminals,
-                rect.centerShift, edge, placement and placement.ppu)
+                rect.centerShift, edge, placement and placement.ppu, true)
             frame:Show()
         end
         for index = #layout.shells + 1, #surfaces do surfaces[index]:Hide() end
@@ -803,8 +951,11 @@ function D.CreateView(parent, ctx, options)
         dock, viewportOffset, edgeContact = nextDock, offset, flushEdge
         Layout()
     end
-    function view:SetSamples(nextSamples)
-        if options.review then samples = nextSamples; if shown then for _, cell in pairs(active) do Start(cell) end end end
+    function view:SetSamples(nextSamples, all)
+        if options.review then
+            samples, sampleAll = nextSamples, all
+            if shown then for _, cell in pairs(active) do Start(cell) end end
+        end
     end
     function view:Find(id) return active[id] end
     function view:CloseInteractions()
@@ -852,6 +1003,7 @@ function D.CreateView(parent, ctx, options)
         root:HookScript("OnLeave", Reveal)
     end
     function view:Geometry() return view.layout end
+    function view:ContentWidths() return naturalWidths end
     function view:AnchorMeasurements()
         if not (placement and view.layout and view.layout.anchors) then return end
         local vertical = bar.orientation == "vertical"

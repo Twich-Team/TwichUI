@@ -865,6 +865,27 @@ do
   tidy()
 end
 
+do
+  local host, closed, placed = c.CreateFrame("Frame"), 0, 0
+  host:SetWidth(200)
+  R.DesignComponents = { PlaceFloating = function(_, anchor) assert(anchor:GetParent() == host); placed = placed + 1 end }
+  c.ToggleWorldMap = openMap
+  closeMap()
+  local field = edit()
+  assert(SB.OpenInline(host, function() closed = closed + 1 end))
+  assert(SB.Snapshot().focused and box():GetParent() == host and not WMF:IsShown())
+  field.scripts.OnEscapePressed(field)
+  assert(closed == 1 and not SB.Open() and not field:HasFocus() and not WMF:IsShown())
+  assert(SB.OpenInline(host, function() closed = closed + 1 end) and edit() == field)
+  typeInto("guard thomas"); FlushTimers()
+  assert(placed > 0 and SB.Snapshot().results == 1)
+  field.scripts.OnEnterPressed(field)
+  assert(closed == 2 and WMF:IsShown() and not SB.Open() and NMAP.Revealed().n == "Guard Thomas")
+  assert(box():GetParent() == c.TwichUIMapTools and PL.Pref("npcSearch") == true)
+  c.ToggleWorldMap, R.DesignComponents = nil, nil
+  tidy()
+end
+
 ---------------------------------------------------------------------------
 -- 14. Choosing makes nothing else
 ---------------------------------------------------------------------------

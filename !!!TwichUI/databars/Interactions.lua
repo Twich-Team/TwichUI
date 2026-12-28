@@ -55,24 +55,103 @@ Action("dungeon_run", "Open current run", AdventureAvailable, function()
     return adventure.Open("overview")
 end)
 local function SearchAvailable()
-    return R.NpcSearchBar and R.NpcSearchBar.Active() or R.OpenSettings and R.Enabled and R:Enabled("npcMap")
+    return R.NpcSearchBar and (R.NpcSearchBar.Active() or R.NpcSearchBar.CanInline and R.NpcSearchBar.CanInline()) or R.OpenSettings and R.Enabled and R:Enabled("npcMap")
 end
 local function Search(query)
     if R.NpcSearchBar and R.NpcSearchBar.FocusSearch and R.NpcSearchBar.FocusSearch(query) then return true end
     if R.OpenSettings then return R:OpenSettings("npcsList") end
 end
-Action("search", "Find vendors, NPCs and items", SearchAvailable, function() return Search() end)
+Action("search", "Find vendors, NPCs and items", SearchAvailable, function(cell)
+    if cell.OpenInlineSearch and cell:OpenInlineSearch() then return true end
+    return Search()
+end)
 Action("repair_search", "Find repair vendors", SearchAvailable, function() return Search("repair") end)
 Action("workshop", "Open Workshop", function() return R.WorkshopLauncher and type(R.WorkshopLauncher.Open) == "function"
         and R.WorkshopLauncher.Enabled() end,
     function() R.WorkshopLauncher.Open() end)
 Action("details", "Show details", function() return true end, function(cell) cell:ShowDetails(false) end)
-Action("hearth", "Use Hearthstone", function(cell)
-    local sample = cell.sample
-    return RegisterStateDriver and UnregisterStateDriver and (not cell.instance.itemID or cell.instance.itemID == 6948)
-        and sample and sample.status == "ready" and sample.data.remaining == 0
+function D.SecureItem(cell)
+    local sample, instance = cell.sample, cell.instance
+    if not (RegisterStateDriver and UnregisterStateDriver and sample and sample.status == "ready") then return end
+    local data = sample.data
+    local id = instance.itemID or (instance.provider == "hearthstone" and 6948)
+    if not id then return end
+    if instance.provider == "hearthstone" then
+        if data.remaining ~= 0 then return end
+        if id == 6948 then return id end
+    elseif instance.provider ~= "item_quantity" or data.amount < 1 then return end
+    -- The client's secure item action can equip gear. Accept only known non-equippable items.
+    local equippable = C_Item and C_Item.IsEquippableItem and C_Item.IsEquippableItem("item:" .. id)
+    if D.Readable(equippable) and equippable == false then return id end
+end
+Action("hearth", "Use Hearthstone", D.SecureItem)
+Action("use_item", "Use carried item", D.SecureItem)
+actions.hearth.secure, actions.use_item.secure = true, true
+Native("reload_ui", "Reload UI", "ReloadUI")
+
+local function Learned(cell)
+    local data = cell.sample and cell.sample.data
+    for _, skill in ipairs(data and data.learned or {}) do
+        if skill.id == cell.instance.professionID then return skill end
+    end
+end
+Action("profession", "Open profession", function(cell)
+    return Learned(cell) and (C_TradeSkillUI and C_TradeSkillUI.OpenTradeSkill or ToggleProfessionsBook)
+end, function(cell)
+    local open = C_TradeSkillUI and C_TradeSkillUI.OpenTradeSkill
+    if open and open(cell.instance.professionID) then return end
+    if ToggleProfessionsBook then ToggleProfessionsBook()
+    elseif R.Print then R.Print("The client did not open a window for this profession.") end
 end)
-actions.hearth.secure = true
+Action("memory_collect", "Collect Lua garbage", function()
+    return type(collectgarbage) == "function" and D.MemoryUsage
+end, function(cell)
+    local ok = pcall(collectgarbage, "collect")
+    if not ok and R.Print then R.Print("Lua garbage collection is unavailable on this client.") end
+    D.MemoryUsage(true)
+    cell:ShowDetails(false)
+end)
+Action("free_slot", "Review a bag slot to free", function(cell)
+    return cell.instance.freeSlot == "on" and D.BagCandidate
+end, function(cell)
+    local item, estimated = D.BagCandidate()
+    cell.bagProposal = { item = item, estimated = estimated }
+    cell:ShowDetails(false)
+end)
+Action("bag_pickup", "Confirm and pick up stack", function(cell)
+    return cell.bagProposal and cell.bagProposal.item and D.PickupBagCandidate
+end, function(cell)
+    local candidate = cell.bagProposal.item
+    cell.bagProposal = nil
+    local picked = D.PickupBagCandidate(candidate)
+    if R.Print then
+        R.Print(picked and "Junk stack on cursor. Use the game's delete confirmation or return it to your bag."
+            or "The stack or cursor changed. Review the bag slot again.")
+    end
+end)
+Action("bag_cancel", "Cancel", function(cell) return cell.bagProposal ~= nil end, function(cell)
+    cell.bagProposal = nil
+    cell:ShowDetails(false)
+end)
+Action("restedxp", "RestedXP guides", function()
+    return R.RestedXPBroker and R.RestedXPBroker.CanChoose() and R.RestedXPBrokerMenu
+end, function(cell) R.RestedXPBrokerMenu.Toggle(cell.frame) end)
+Settings("support", "Support", "support")
+local legacyMenu = { { "unlock", "Unlock Mode" }, { "quiet", "Quiet Screen" }, { "leave", "Leave me alone" },
+    { "spoken", "Spoken notifications" }, { "devlab", "Developer Lab" }, { "sharing", "Share guild location" },
+    { "invisible", "Guild location invisible" }, { "glsettings", "Guild Locations settings" } }
+local function Legacy(id)
+    local menu = R.SettingsBrokerMenu
+    if menu and menu.ReadoutAction then return menu.ReadoutAction(id) end
+end
+for _, option in ipairs(legacyMenu) do
+    local id = option[1]
+    Action(id, option[2], function()
+        local act, enabled = Legacy(id)
+        return act and enabled
+    end, function() local act = Legacy(id); if act then act() end end)
+    actions[id].state = function() local _, _, state = Legacy(id); return state end
+end
 Action("copy", "Copy coordinates", function(cell)
     return cell.sample and cell.sample.status == "ready"
 end, function(cell) cell:ShowDetails(true) end)
@@ -90,9 +169,9 @@ local function BrokerClick(cell)
     local handler = object and object.OnClick
     if D.Readable(handler) and type(handler) == "function" then return handler end
 end
-Action("broker", "Activate broker", BrokerClick, function(cell)
+Action("broker", "Activate broker", BrokerClick, function(cell, button)
     local click = BrokerClick(cell)
-    if click then click(cell.frame, "LeftButton") end
+    if click then click(cell.frame, button or "LeftButton") end
 end)
 D.Launchers = {
     settings = { name = "Settings" }, designer = { name = "Databar Designer" },
@@ -155,6 +234,18 @@ local function Bags(cell, data, _, expanded)
         inventory[#inventory + 1] = Reading(name, ("%d / %d"):format(bag.total - bag.free, bag.total))
     end
     if #inventory > 0 then model.sections[2] = inventory end
+    if cell.bagProposal then
+        local item = cell.bagProposal.item
+        local section = { title = "Review junk stack" }
+        if item then
+            section[1] = Reading(item.facts.name or item.link, ("%d items"):format(item.count))
+            section[2] = MoneyReading("Estimated vendor value", cell.bagProposal.estimated)
+            section[3] = Reading("Confirm to pick up the stack. You can return it to the bag.")
+        else
+            section[1] = Reading("No eligible known-value junk stack found.")
+        end
+        model.sections[#model.sections + 1] = section
+    end
     return model
 end
 local slots = { {"HEADSLOT", "Head"}, {"NECKSLOT", "Neck"}, {"SHOULDERSLOT", "Shoulders"}, {"SHIRTSLOT", "Shirt"},
@@ -169,6 +260,12 @@ end
 
 function D.Attention(instance, data, percent)
     local provider = instance.provider
+    if provider == "currency" then
+        if instance.currencyAttention == "off" or not (data.cap and data.capAmount) then return end
+        if data.capAmount >= data.cap then return "critical" end
+        if 100 * data.capAmount >= (instance.currencyNearCap or 90) * data.cap then return "warning" end
+        return
+    end
     if provider ~= "durability" and provider ~= "bags" then return end
     local amount = provider == "durability" and (percent or data.lowest) or data.free
     if amount == nil then return end
@@ -213,21 +310,35 @@ local function Durability(cell, data, review, expanded)
         sections = sections }
 end
 
-local function Performance(cell)
+local function Clock(cell)
     local format = cell.instance.format
-    local fps = cell:DetailSample("fps")
-    local network = cell:DetailSample("world_latency") or cell:DetailSample("home_latency")
     local localTime = D.Present({ provider = "local_clock", format = format }, cell:DetailSample("local_clock"))
     local server = D.Present({ provider = "server_clock", format = format }, cell:DetailSample("server_clock"))
-    local rate, rateStatus = D.Present({ provider = "fps" }, fps)
+    return { title = "Clock", icon = "clock", primary = cell.fullValue,
+        sections = { { Reading("Local time", localTime), Reading("Server time", server) } } }
+end
+
+local function Performance(cell, _, review, expanded)
+    local rate, status = D.Present({ provider = "fps" }, cell:DetailSample("fps"))
+    local network = cell:DetailSample("world_latency") or cell:DetailSample("home_latency")
     local latency = {
         Reading("Home latency", (D.Present({ provider = "home_latency" }, network))),
         Reading("World latency", (D.Present({ provider = "world_latency" }, network))),
     }
-    if rateStatus ~= "ready" then table.insert(latency, 1, Reading("Frame rate", rate)) end
-    return { title = "Performance & clock", icon = "fps", primary = rateStatus == "ready" and (rate:gsub(" fps$", "")) or nil,
-        primaryUnit = rateStatus == "ready" and "fps" or nil,
-        sections = { latency, { title = "Clock", Reading("Local", localTime), Reading("Server", server) } } }
+    if status ~= "ready" then table.insert(latency, 1, Reading("Frame rate", rate)) end
+    local sections, ranked = { latency }, nil
+    local memory = not review and D.MemoryUsage and D.MemoryUsage()
+    local overview = { title = "Addon Lua memory", Reading("Total", memory and ("%.2f MiB"):format(memory.total / 1024) or "Unavailable") }
+    if memory then
+        overview[#overview + 1] = Reading("TwichUI and modules", ("%.2f MiB"):format(memory.twich / 1024))
+        sections[#sections + 1] = overview
+        if expanded then
+            ranked = { title = "Loaded addons by Lua memory" }
+            for _, row in ipairs(memory.rows) do ranked[#ranked + 1] = Reading(row.title, ("%.1f KiB"):format(row.kb)) end
+        end
+    else sections[#sections + 1] = overview end
+    return { title = "Performance", icon = "fps", primary = status == "ready" and (rate:gsub(" fps$", "")) or nil,
+        primaryUnit = status == "ready" and "fps" or nil, sections = sections, ranked = ranked }
 end
 local function Location(cell, data)
     local coordinates = D.Present({ provider = "coordinates" }, cell:DetailSample("coordinates"))
@@ -291,8 +402,9 @@ local function Item(_, data)
     return { title = data.name, icon = data.icon or "currency", primary = tostring(data.amount), primaryUnit = "carried" }
 end
 local function Travel(cell, data)
-    return { title = data.name, icon = data.icon or "hearth", primary = cell.fullValue,
-        sections = data.destination and { { Reading("Destination", data.destination) } } or nil }
+    local cooldown = data.remaining == 0 and "Ready" or ("%d:%02d"):format(math.floor(data.remaining / 60), data.remaining % 60)
+    return { title = data.name, icon = data.icon or "hearth", primary = data.destination or data.name,
+        sections = { { Reading("Cooldown", cooldown) } } }
 end
 local function Mail(_, data)
     local senders = { title = "Recent senders" }
@@ -307,29 +419,35 @@ end
 local clocks = { {"12h", "12 hour"}, {"24h", "24 hour"} }
 local latencies = { {"home", "Home"}, {"world", "World"}, {"both", "Home and world"} }
 Define("money", { "gold", "details" }, nil, { {"compact", "Gold and silver"}, {"whole_gold", "Whole gold"}, {"full", "All denominations"} })
-Define("bags", { "bags", "equipment", "details" }, nil, { {"free", "Free slots"}, {"total", "Total slots"}, {"compact", "Occupied / total"} })
+Define("bags", { "bags", "equipment", "details", "free_slot" }, nil, { {"free", "Free slots"}, {"total", "Total slots"}, {"compact", "Occupied / total"} })
 Define("durability", { "equipment", "details" }, nil, { {"lowest", "Lowest equipped"}, {"weighted", "Weighted overall"} })
-Define("local_clock", { "calendar", "designer", "performance", "details" }, nil, clocks)
-Define("server_clock", { "calendar", "designer", "performance", "details" }, nil, clocks)
-Define("fps", { "performance", "details", "calendar" })
-Define("home_latency", { "details", "performance", "calendar" }, nil, latencies)
-Define("world_latency", { "details", "performance", "calendar" }, nil, latencies)
+Define("local_clock", { "calendar", "details" }, nil, clocks)
+Define("server_clock", { "calendar", "details" }, nil, clocks)
+Define("fps", { "performance", "details", "memory_collect", "reload_ui" })
+Define("home_latency", { "details", "performance", "memory_collect", "reload_ui" }, nil, latencies)
+Define("world_latency", { "details", "performance", "memory_collect", "reload_ui" }, nil, latencies)
 Define("zone", { "map", "details", "search", "navigation" }, nil, nil, "coordinates")
 Define("subzone", { "map", "details", "search", "navigation" }, nil, nil, "coordinates")
 Define("coordinates", { "copy", "map", "details", "search", "navigation" }, nil, nil, "zone")
 Define("xp", { "progression", "details" }, nil, { {"full", "Level and progress"}, {"compact", "Progress only"} })
 Define("watched_reputation", { "reputation", "details" }, nil, { {"full", "Faction and standing"}, {"compact", "Faction and progress"} })
 Define("currency", { "currency", "details" }, nil, { {"full", "Name and amount"}, {"compact", "Amount only"}, {"cap", "Cap progress"} })
-Define("item_quantity", { "item", "bags", "details" }, nil,
+Define("item_quantity", { "item", "bags", "details", "use_item" }, nil,
     { {"full", "Name and quantity"}, {"compact", "Quantity only"} })
-Define("hearthstone", { "hearth", "details", "bags" }, nil, nil, nil, "details")
+Define("hearthstone", { "hearth", "details", "bags", "use_item" }, nil, nil, nil, function(data)
+    return data and data.remaining == 0 and "hearth" or "details"
+end)
+if D.providers.profession then Define("profession", { "profession", "details" }) end
 Define("friends", { "friends", "details" }, nil, nil, nil, "menu")
 Define("guild", { "guild", "details" }, nil, nil, nil, "menu")
 Define("mail", { "details" })
 Define("micro_menu", { "equipment", "spellbook", "bags", "map", "friends", "guild", "calendar", "adventure", "workshop",
     "layout", "settings" }, nil, nil, nil, "menu")
 Define("module_launcher", {}, nil, nil, nil, "destination")
-if D.providers.external_broker then Define("external_broker", { "broker", "details" }, nil, nil, nil, "details") end
+if D.providers.external_broker then
+    Define("external_broker", { "broker", "details" }, nil, nil, nil, "broker")
+    D.providers.external_broker.interaction.right = "broker"
+end
 Define("dungeon", { "dungeon_run", "adventure", "details" }, nil,
     { {"full", "Run, progress and time"}, {"name", "Run name"}, {"progress", "Progress"}, {"time", "Time"} })
 if D.Adaptive then
@@ -347,6 +465,39 @@ local nativeDestinations = { title = "Game", { "equipment", "classPortrait", "Ch
     { "guild", "social", "Guild" }, { "calendar", "clock", "Calendar" } }
 local addonDestinations = { title = "TwichUI", { "adventure", "workspaceAdventure", "Adventure Center" },
     { "workshop", "workspaceEconomy", "Workshop" }, { "layout", "settingsLayout" }, { "settings", "workspaceSystem", "Settings" } }
+local utilityDestinations = { title = "Utilities", { "spoken", "social" }, { "restedxp", "xp" },
+    { "quiet", "workspaceSystem" }, { "leave", "workspaceSystem" }, { "performance", "diagOperations" },
+    { "support", "diagOperations" }, { "devlab", "diagOperations" }, { "sharing", "location" },
+    { "invisible", "location" }, { "glsettings", "social" }, { "reload_ui", "workspaceSystem" } }
+addonDestinations[#addonDestinations + 1] = { "unlock", "settingsLayout" }
+D.MicroGroups = { "Game", "TwichUI", "Utilities" }
+local defaults, menuCommands = {}, {}
+local microSpec = D.providers.micro_menu.interaction
+microSpec.actions = {}
+for group, commands in ipairs({ nativeDestinations, addonDestinations, utilityDestinations }) do
+    for _, command in ipairs(commands) do
+        local id = command[1]
+        defaults[#defaults + 1] = { id = id, group = group }
+        menuCommands[id] = command
+        microSpec.actions[#microSpec.actions + 1] = id
+    end
+end
+function D.NormalizeMicroEntries(raw)
+    if not D.PlainTable(raw) then return end
+    local entries, seen = {}, {}
+    for i = 1, #defaults do
+        local row = raw[i]
+        if D.PlainTable(row) and D.Readable(row.id) and menuCommands[row.id] and not seen[row.id] then
+            entries[#entries + 1] = { id = row.id, group = D.Whole(row.group, 1, #D.MicroGroups) or 1, hidden = row.hidden == true or nil }
+            seen[row.id] = true
+        end
+    end
+    for _, row in ipairs(defaults) do
+        if not seen[row.id] then entries[#entries + 1] = { id = row.id, group = row.group } end
+    end
+    return entries
+end
+function D.MicroEntries(instance) return D.NormalizeMicroEntries(instance.menuEntries or {}) end
 local function QuickAccess()
     return { title = "Quick access", icon = "micromenu" }
 end
@@ -356,15 +507,15 @@ D.providers.money.interaction.commands = { { { "gold", "coins" } } }
 D.providers.durability.interaction.readout = Durability
 D.providers.durability.interaction.commands = { { { "equipment", "durability" } } }
 D.providers.micro_menu.interaction.readout = QuickAccess
-D.providers.micro_menu.interaction.commands = { nativeDestinations, addonDestinations }
-for _, provider in ipairs({ "fps", "home_latency", "world_latency", "local_clock", "server_clock" }) do
+for _, provider in ipairs({ "fps", "home_latency", "world_latency" }) do
     local spec = D.providers[provider].interaction
-    spec.readout = Performance
-    spec.detailSources = { "fps", "world_latency", "local_clock", "server_clock" }
-    spec.commands = { { { "performance", "diagOperations" }, { "calendar", "clock" } } }
-    if provider == "local_clock" or provider == "server_clock" then
-        spec.commands[1][3] = { "designer", "settingsLayout" }
-    end
+    spec.readout, spec.detailSources = Performance, { "fps", "world_latency" }
+    spec.commands = { { { "performance", "diagOperations" }, { "memory_collect", "diagOperations" }, { "reload_ui", "workspaceSystem" } } }
+end
+for _, provider in ipairs({ "local_clock", "server_clock" }) do
+    local spec = D.providers[provider].interaction
+    spec.readout, spec.detailSources = Clock, { "local_clock", "server_clock" }
+    spec.commands = { { { "calendar", "clock" } } }
 end
 
 local function Rich(provider, build, commands)
@@ -381,6 +532,13 @@ Rich("coordinates", Coordinates, { { "copy", "location" }, unpack(locationComman
 Rich("currency", Currency, { { "currency", "currency" } })
 Rich("item_quantity", Item, { { "item", "currency" }, { "bags", "bags" } })
 Rich("hearthstone", Travel, { { "bags", "bags" } })
+if D.providers.profession then
+    Rich("profession", function(cell)
+        local skill = Learned(cell)
+        return skill and { title = skill.name, icon = skill.icon, primary = cell.fullValue }
+            or { title = "Profession", primary = cell.fullValue }
+    end, { { "profession", "launcher" } })
+end
 Rich("friends", Members, { { "friends", "social" } })
 Rich("guild", Members, { { "guild", "social" } })
 Rich("mail", Mail)
@@ -429,6 +587,23 @@ D.AttachAction("durability", "repair_search", "location")
 function D.ReadoutCommands(instance, sample)
     if instance.provider == "module_launcher" then return { { { D.Actions(instance)[1], "launcher" } } } end
     local spec = D.InteractionSpec(instance)
+    if instance.provider == "micro_menu" then
+        local groups = {}
+        for group, title in ipairs(D.MicroGroups) do groups[group] = { title = title } end
+        for _, row in ipairs(D.MicroEntries(instance)) do
+            if not row.hidden then
+                local cmd = menuCommands[row.id]
+                local action = actions[row.id]
+                local state = action.state and action.state()
+                local label = cmd[3] or action.label
+                local group = groups[row.group]
+                group[#group + 1] = { cmd[1], cmd[2], state and state ~= "" and (label .. " · " .. state) or label }
+            end
+        end
+        return groups
+    elseif instance.provider == "bags" and instance.freeSlot == "on" then
+        return { unpack(spec.commands), { { "free_slot", "bags" } } }
+    end
     if instance.provider == "adaptive_centerpiece" then
         local primary = type(spec.primary) == "function" and spec.primary(sample and sample.data)
         local entries = {}
@@ -453,7 +628,7 @@ function D.Actions(instance)
     if instance.provider == "hearthstone" and instance.itemID and instance.itemID ~= 6948 then return D.TravelReadoutActions end
     return spec.actions
 end
-D.TravelReadoutActions = { "details", "bags" }
+D.TravelReadoutActions = { "details", "bags", "use_item" }
 
 function D.ActionInfo(id) return actions[id] end
 
@@ -462,8 +637,9 @@ function D.ResolveClick(instance, button, sample)
     if not spec then return end
     local list = D.Actions(instance)
     local primary = type(spec.primary) == "function" and spec.primary(sample and sample.data) or spec.primary
+    if instance.provider == "hearthstone" and instance.itemID and instance.itemID ~= 6948 then primary = "details" end
     return (button == "RightButton" and instance.rightClick or button ~= "RightButton" and instance.leftClick)
-        or (button == "RightButton" and "menu") or (spec.primary == "destination" and list[1])
+        or (button == "RightButton" and (spec.right or "menu")) or (spec.primary == "destination" and list[1])
         or primary or list[1]
 end
 

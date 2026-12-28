@@ -85,9 +85,15 @@ D.RegisterSource("watched_reputation", {
 D.RegisterProvider("watched_reputation", {
     source = "watched_reputation", selector = "factionID", optionalSelection = true, label = "Reputation", category = "Progression",
     format = function(instance, data)
-        if data.capped then return data.name .. "  ·  " .. (data.rank or "Max rank") end
-        local percent = ("%d%%"):format(math.floor(100 * data.amount / data.total))
-        if instance.format == "compact" then return data.name .. "  ·  " .. percent end
-        return table.concat(data.rank and { data.name, data.rank, percent } or { data.name, percent }, "  ·  ")
+        local parts = {}
+        if instance.reputationName ~= "off" then parts[#parts + 1] = data.name end
+        if instance.reputationRank ~= "off" and (instance.format ~= "compact" or instance.reputationRank == "on") then
+            parts[#parts + 1] = data.rank or (data.capped and "Max rank" or nil)
+        end
+        if data.total then
+            if instance.reputationAmount == "on" then parts[#parts + 1] = ("%d / %d"):format(data.amount, data.total) end
+            if instance.reputationPercent ~= "off" then parts[#parts + 1] = ("%d%%"):format(math.floor(100 * data.amount / data.total)) end
+        end
+        return table.concat(parts, " · ")
     end,
 })

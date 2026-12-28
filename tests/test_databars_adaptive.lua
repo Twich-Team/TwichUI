@@ -3,6 +3,11 @@ local root = path .. "/../!!!TwichUI/"
 local now, place, resting, combat = 100, "none", false, false
 local timers, events, listeners = {}, {}, {}
 local opened
+local honor, scoreRestricted = 25, false
+function UnitGUID() return "Player-1-1" end
+C_PvP = { GetScoreInfoByPlayerGuid = function()
+    if not scoreRestricted then return { honorGained = honor } end
+end }
 function GetTime() return now end
 function IsInInstance() return place ~= "none", place end
 function IsResting() return resting end
@@ -58,7 +63,7 @@ function TwichUI:Off(event, fn)
     if not next(list) then events[event] = nil end
 end
 dofile(root .. "experience/Context.lua")
-for _, file in ipairs({ "Registry", "Snapshots", "Native", "Progress", "Adaptive", "Interactions", "Config", "Layout" }) do
+for _, file in ipairs({ "Registry", "Snapshots", "Native", "Progress", "Extras", "Adaptive", "Interactions", "Config", "Layout" }) do
     dofile(root .. "databars/" .. file .. ".lua")
 end
 
@@ -78,10 +83,11 @@ Advance(.1)
 assert(Read().context == "world" and Read().text:find("42.0, 38.0", 1, true))
 resting = true; Fire("PLAYER_UPDATE_RESTING"); Advance(.25)
 assert(Read().context == "world", "a short context event does not switch the centerpiece")
-Advance(.35); assert(Read().context == "city")
+Advance(.35); assert(Read().context == "city" and Read().text == "Durotar" and Read().inlineSearch)
 resting, place = false, "party"; Fire("ZONE_CHANGED_NEW_AREA"); Advance(.6)
 assert(Read().context == "dungeon" and Read().text:find("2/4 bosses", 1, true) and Read().text:find("1 death", 1, true))
 assert(Read().compact:find("2/4 · 12:18 · 1d", 1, true))
+assert(Read().metrics[1].icon == "boss" and Read().metrics[2].icon == "clock" and Read().metrics[3].icon == "death")
 local count = #received
 combat = true; Fire("PLAYER_REGEN_DISABLED"); Advance(.1)
 assert(Read().context == "dungeon" and #received == count, "ordinary combat leaves the run presentation and sample intact")
@@ -99,7 +105,11 @@ run = nil; for fn in pairs(listeners) do fn(nil) end
 assert(Read().note:find("no tracked run", 1, true) and not Read().text:find("0/0", 1, true))
 place = "raid"; Fire("ZONE_CHANGED_NEW_AREA"); Advance(.6); assert(Read().context == "raid")
 place = "pvp"; Fire("ZONE_CHANGED_NEW_AREA"); Advance(.6); assert(Read().context == "activity")
-assert(R.Experience.Context.State().activity == "battleground")
+assert(R.Experience.Context.State().activity == "battleground" and Read().text:find("25 honor", 1, true))
+honor = 63; Fire("UPDATE_BATTLEFIELD_SCORE"); Advance(.2)
+assert(Read().metrics[1].value == "63")
+scoreRestricted = true; Fire("UPDATE_BATTLEFIELD_SCORE"); Advance(.2)
+assert(not Read().metrics and Read().note:find("unavailable", 1, true))
 stop(); Advance(3)
 assert(not next(listeners) and not next(events) and not next(timers), "no controller or timer remains after hide")
 

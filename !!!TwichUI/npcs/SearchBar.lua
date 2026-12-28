@@ -49,6 +49,7 @@ local HINT_G = "Type a name, a role like innkeeper, an item a merchant sells, or
 
 local installed = false
 local box, edit, list, rows
+local inlineOwner, inlineClosed, openingMap
 local open = false
 local results, total, query = {}, 0, ""
 local spot                                           -- where you were when these results were made
@@ -83,7 +84,10 @@ local function Guild()
 end
 
 function SB.Active()
-    return SR ~= nil and NMAP ~= nil and R:Enabled("partyPins") and R:Enabled("npcMap") and PL.Pref("npcSearch") == true
+    return SB.CanInline() and (inlineOwner ~= nil or R:Enabled("partyPins") and PL.Pref("npcSearch") == true)
+end
+function SB.CanInline()
+    return SR ~= nil and NMAP ~= nil and R:Enabled("npcMap")
 end
 function SB.Built() return box ~= nil end
 function SB.Open() return open end
@@ -104,7 +108,11 @@ local function CloseList(keepFocus)
     if not keepFocus and edit and edit:HasFocus() then edit:ClearFocus() end
 end
 
-function SB.Close() CloseList(false) end
+local function Dismiss()
+    if inlineOwner then SB.CloseInline(inlineOwner) else CloseList(false) end
+end
+
+function SB.Close() Dismiss() end
 
 -- The map closed, or the field is going away: also the text and whatever it picked out.
 local function PutAway()
@@ -189,7 +197,7 @@ local function ChooseGuild(r)
         ok, why = false, "gone"
     end
     if ok then
-        CloseList(false)
+        Dismiss()
         return true
     end
     if why == "gone" then
@@ -204,12 +212,18 @@ end
 local function Choose(i)
     local r = results[i]
     if not r then return false end
+    if inlineOwner and not (WorldMapFrame and WorldMapFrame:IsShown()) then
+        if not ToggleWorldMap or InCombatLockdown and InCombatLockdown() then return false end
+        openingMap = true
+        ToggleWorldMap()
+        openingMap = nil
+    end
     if r.kind == "guild" then return ChooseGuild(r) end
     local ok, why = NMAP.Locate(r.e)
     if ok then
         local GM = Guild()
         if GM then GM.ClearPick() end   -- one pick at a time
-        CloseList(false)
+        Dismiss()
         return true
     end
     if why == "gone" then
@@ -329,7 +343,7 @@ local function Build(bar)
     list.foot:SetJustifyH("LEFT")
     list.foot:SetWordWrap(true)
     list:SetScript("OnLeave", function(self)
-        if not edit:HasFocus() and not self:IsMouseOver() then CloseList(false) end
+        if not edit:HasFocus() and not self:IsMouseOver() then Dismiss() end
     end)
     rows = {}                                  -- made as results first need them (never more than SR.MAX_RESULTS)
 
@@ -339,8 +353,8 @@ local function Build(bar)
     end)
     edit:SetScript("OnEditFocusLost", function()
         -- a click on a row reaches the row first: keep the list while the pointer is on it
-        if list:IsShown() and list:IsMouseOver() then return end
-        CloseList(true)
+        if openingMap or list:IsShown() and list:IsMouseOver() then return end
+        if inlineOwner then Dismiss() else CloseList(true) end
     end)
     edit:SetScript("OnTextChanged", function(self, user)
         local has = (self:GetText() or "") ~= ""
@@ -350,7 +364,7 @@ local function Build(bar)
         if not SB.Active() then return end
         SB.Schedule()
     end)
-    edit:SetScript("OnEscapePressed", function() CloseList(false) end)
+    edit:SetScript("OnEscapePressed", Dismiss)
     edit:SetScript("OnEnterPressed", function()
         if SB.pendingText then SB.Search(false) end   -- typed a moment ago: search first
         if open and sel >= 1 then Choose(sel) end
@@ -395,9 +409,9 @@ function SB.Show()
     local width = room > 0 and math.min(340, math.max(260, math.floor(room * 0.4))) or 300
     list:SetWidth(width)
     list:ClearAllPoints()
-    if nav then
+    if not inlineOwner and nav then
         list:SetPoint("TOPRIGHT", list:GetParent(), "BOTTOMRIGHT", 0, -3)   -- inside the map, whatever the bar's width
-    else
+    elseif not inlineOwner then
         list:SetPoint("TOPLEFT", list:GetParent(), "BOTTOMLEFT", 0, -3)
     end
     list:SetFrameLevel((list:GetParent():GetFrameLevel() or 1) + 20)
@@ -481,6 +495,7 @@ function SB.Show()
         y = y - (list.foot:GetStringHeight() or LineHeight()) - 8
     end
     list:SetHeight(-y + pad + 3)
+    if inlineOwner then R.DesignComponents.PlaceFloating(list, box, nil, 3) end
     list:Show()
     open = true
 end
@@ -586,6 +601,7 @@ end
 -- wanted and there is room, and returns where the buttons start. room: the width the field may take (nil: not known).
 -- With the choice off, or no room, the field is put away and x comes back unchanged.
 function SB.Layout(bar, x, pad, gap, room)
+    if inlineOwner then return x end
     local width = room == nil and DEFAULT_W or math.min(MAX_W, math.floor(room))
     if not SB.Active() or width < MIN_W then
         if box then
@@ -596,6 +612,9 @@ function SB.Layout(bar, x, pad, gap, room)
         return x
     end
     if not box then Build(bar) end
+    box:SetParent(bar)
+    box:SetFrameLevel(bar:GetFrameLevel() + 1)
+    list:SetParent(bar)
     box:ClearAllPoints()
     box:SetPoint("LEFT", bar, "LEFT", x, 0)
     box:SetWidth(width)
@@ -609,18 +628,53 @@ end
 
 -- The map closed, or the bar went: nothing stays open or picked out.
 function SB.Hide()
-    if not box then return end
+    if inlineOwner or not box then return end
     PutAway()
     Uninstall()
 end
 
 -- The choice or the switch changed: the bar lays itself out again.
 function SB.Refresh()
+    if inlineOwner and not SB.CanInline() then SB.CloseInline(inlineOwner) end
     local T = R.MapTools
     if T and T.Refresh then T.Refresh() end
 end
 
+function SB.OpenInline(host, closed)
+    if not SB.CanInline() or (InCombatLockdown and InCombatLockdown()) or host:GetWidth() < MIN_W + 20 then return false end
+    if inlineOwner == host then SB.CloseInline(host); return true end
+    if inlineOwner then SB.CloseInline(inlineOwner) end
+    if not box then Build(host) end
+    CloseList(false)
+    Uninstall()
+    inlineOwner, inlineClosed = host, closed
+    box:SetParent(host)
+    list:SetParent(host)
+    list:SetClampedToScreen(true)
+    box:ClearAllPoints()
+    box:SetPoint("LEFT", host, "LEFT", 10, 0)
+    box:SetPoint("RIGHT", host, "RIGHT", -10, 0)
+    box:SetFrameLevel(host:GetFrameLevel() + 2)
+    edit:SetText("")
+    box:Show()
+    edit:SetFocus()
+    return true
+end
+
+function SB.CloseInline(host)
+    if not inlineOwner or host ~= inlineOwner then return end
+    local closed = inlineClosed
+    inlineOwner, inlineClosed = nil, nil
+    CloseList(false)
+    box:Hide()
+    list:SetClampedToScreen(false)
+    edit:SetText("")
+    if WorldMapFrame and WorldMapFrame:IsShown() then SB.Refresh() end
+    if closed then closed() end
+end
+
 function SB.FocusSearch(query)
+    if inlineOwner then SB.CloseInline(inlineOwner) end
     if not SB.Active() or (InCombatLockdown and InCombatLockdown()) then return false end
     if not (WorldMapFrame and WorldMapFrame:IsShown()) then
         if not ToggleWorldMap then return false end

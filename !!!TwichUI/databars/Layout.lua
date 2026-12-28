@@ -1,5 +1,5 @@
--- One authored layout solves against the available UI size. Widths come from
--- the provider's reserved text and configured media, never from a live value.
+-- Resolve the authored layout against the available UI size. Content-sized
+-- readouts may supply intrinsic text widths measured with the shared renderer.
 local D = TwichUI.Databars
 local L = {}
 D.Layout = L
@@ -38,7 +38,7 @@ function L.Dock(top, height, screenHeight, distance)
     if screenHeight - top - height <= distance then return "bottom" end
 end
 
-local function Size(node, style, kind, bar)
+local function Size(node, style, kind, bar, measured)
     if node.provider == "separator" then
         local width = node.width or 6
         return width, math.min(6, width)
@@ -51,6 +51,10 @@ local function Size(node, style, kind, bar)
     local minimum = caps + style.padding * 2 + icon + minText + 1
     local preferred = (reserve[node.provider] or 128) * fontScale + caps + style.padding * 2
     if node.display == "icon" then preferred = minimum end
+    if measured and not node.width and node.display ~= "icon" then
+        minimum = caps + style.padding * 2 + icon + math.min(minText, measured) + 1
+        preferred = caps + style.padding * 2 + icon + measured + 5
+    end
     local width = math.max(minimum, node.width or preferred)
     if bar.orientation == "vertical" then
         width = kind == "centerpiece" and bar.height + 12 or bar.height
@@ -134,8 +138,9 @@ function L.PlacementAt(bar, plan, x, y, moving, tolerance)
         end
         at = guide and guide.at or at
         local fraction = math.floor(100 * (at - start) / length + .5)
+        local edge = at == start and "start" or at == start + length and "finish" or nil
         return { anchor = fraction, offset = math.floor(at - start - length * fraction / 100 + .5),
-            at = at, guide = guide and guide.kind }
+            at = at, guide = guide and guide.kind, edge = edge }
     end
     start, length = plan.contentStart or 0, plan.contentLength or 0
     for _, entry in ipairs(plan.ordered or {}) do
@@ -403,11 +408,11 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
         contentStart = left, contentLength = available, anchorLength = length, anchors = anchors }
 end
 
-function L.PlanPlacement(bar, place, defaults)
-    return L.Plan(bar, place.width, place.height, defaults, place.ppu, place.railWidth, place.dock, place.shift, place)
+function L.PlanPlacement(bar, place, defaults, naturalWidths)
+    return L.Plan(bar, place.width, place.height, defaults, place.ppu, place.railWidth, place.dock, place.shift, place, naturalWidths)
 end
 
-function L.Plan(bar, width, height, defaults, ppu, railWidth, dock, viewportOffset, placement)
+function L.Plan(bar, width, height, defaults, ppu, railWidth, dock, viewportOffset, placement, naturalWidths)
     local vertical = bar.orientation == "vertical"
     local orientation = bar.centerpieceOrientation or "automatic"
     if orientation == "automatic" then orientation = dock == "top" and "downward" or "upward" end
@@ -427,7 +432,7 @@ function L.Plan(bar, width, height, defaults, ppu, railWidth, dock, viewportOffs
         local kind = Presentation(bar, node)
         local cluster = positioned and bar.clusters and bar.clusters[node.cluster]
         local group = groups[node.group] and node.group or "left"
-        local groupStyle = cluster and cluster.style or bar.groups[group]
+        local groupStyle = cluster and cluster.style or bar.groups and bar.groups[group] or {}
         local style = D.Config.Style(widthStyle, bar.style, groupStyle, node.style)
         if kind ~= "bare" and kind ~= "rail"
             and not (bar.style.font or groupStyle.font or node.style.font) then
@@ -440,7 +445,7 @@ function L.Plan(bar, width, height, defaults, ppu, railWidth, dock, viewportOffs
             local pixels = kind == "ribbon" and 24 or kind == "bare" and 18 or 21
             style.iconSize = math.min(bar.height - 2, pixels / ppu)
         end
-        local preferred, minimum = Size(node, style, kind, bar)
+        local preferred, minimum = Size(node, style, kind, bar, naturalWidths and naturalWidths[node.id])
         local override = node.priority or 50
         local list = items or groups[group]
         list[#list + 1] = { instance = node, style = style, kind = kind, width = preferred,
