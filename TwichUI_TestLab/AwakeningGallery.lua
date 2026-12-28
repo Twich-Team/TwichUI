@@ -66,8 +66,11 @@ function G.Build(ctx, page)
     local targets = Menu("To", contexts, to, function(v) to = v end, 174)
     local policies = Menu("Policy", { {value="competitive",label="Competitive"}, {value="refined",label="Refined"},
         {value="cinematic",label="Cinematic"} }, preset, function(v) preset = v end, 348)
-    Put(C.Slider(ctx, page, 140, 0, 100, 1, strength, function(v) strength = v end), 0, 71)
-    local reduce = Put(C.Check(ctx, page, "Reduced motion", false, function(v) reduced = v; Show() end, false), 165, 65)
+    Put(C.Text(ctx, page, "supporting", "Intensity"), 0, 73)
+    Put(C.Slider(ctx, page, 108, 0, 100, 1, strength, function(v) strength = v end), 63, 71)
+    local reduce = Put(C.Check(ctx, page, "Reduced motion", false, function(v) reduced = v; Show() end,
+        false, { plain = true }), 190, 65)
+    reduce:SetWidth(148)
     local paused = false
     local pause = Put(C.Button(ctx, page, "Pause", 76, "secondary", function()
         paused = not paused
@@ -86,8 +89,9 @@ function G.Build(ctx, page)
     Put(C.Text(ctx, page, "controlLabel", "Effect layers"), 0, 281)
     for i, item in ipairs({ { "kindle", "Shoulder light" }, { "sweep", "Rim flow" }, { "veil", "Veil" },
         { "filament", "Filaments" }, { "resolve", "Resolve glint" } }) do
-        Put(C.Check(ctx, page, item[2], true, function(on) mask[item[1]] = not on or nil; Show(330) end, false),
-            ((i - 1) % 3) * 160, 306 + math.floor((i - 1) / 3) * 32)
+        local toggle = Put(C.Check(ctx, page, item[2], true, function(on) mask[item[1]] = not on or nil; Show(330) end,
+            false, { plain = true }), ((i - 1) % 3) * 170, 306 + math.floor((i - 1) / 3) * 32)
+        toggle:SetWidth(162)
     end
     Put(C.Button(ctx, page, "Open city search", 148, "secondary", function() to = "city"; targets:SetValue(to); Show(850, true) end), 0, 379)
     Put(C.Button(ctx, page, "Close city search", 148, "secondary", function() Show(850) end), 160, 379)

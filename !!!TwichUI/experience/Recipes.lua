@@ -331,7 +331,7 @@ function F.AwakeningState(time)
 end
 local function PlayOnSurface(id, opts)
     local view = opts.preview and opts.policy or X.Resolve(opts.module)
-    if not opts.surface or view.reduced or not view.decorative or view.illumination <= 0 then return nil, "off" end
+    if not opts.surface or not opts.owner or view.reduced or not view.decorative or view.illumination <= 0 then return nil, "off" end
     if F.Running() >= view.effects then return nil, "budget" end
     F.CancelOwner(opts.owner)
     local handle = { kind = "light", recipe = id, owner = opts.owner, textures = {} }
