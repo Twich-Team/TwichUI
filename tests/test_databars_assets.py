@@ -12,6 +12,26 @@ CORE = ROOT / "!!!TwichUI"
 
 
 class DatabarArtwork(unittest.TestCase):
+    def test_status_material_masters_and_runtime(self):
+        manifest = json.loads((ROOT / "docs/design-system/asset-manifest.json").read_text())
+        library = manifest["quietForgedStatusBars"]
+        tokens = (CORE / "design/StatusBars.lua").read_text()
+        self.assertEqual(sorted(row["category"] for row in library.values()), ["fill"] * 7 + ["overlay"] * 3 + ["track"] * 2)
+        for material, row in library.items():
+            with self.subTest(material=material):
+                self.assertIn('"' + material.rsplit(".", 1)[1] + '"', tokens)
+                data = (CORE / row["file"]).read_bytes()
+                master = (ROOT / "assets/originals/!!!TwichUI/media/design-v1/StatusBars" / row["source"]).read_bytes()
+                self.assertEqual(hashlib.sha256(data).hexdigest(), row["sha256"])
+                self.assertEqual(hashlib.sha256(master).hexdigest(), row["sourceSha256"])
+                self.assertEqual(struct.unpack_from("<HHBB", data, 12), (256, 32, 32, 40))
+                self.assertEqual(struct.unpack_from(">II", master, 16), (512, 64))
+                pixels = data[18:]
+                if row["category"] != "overlay":
+                    self.assertEqual(set(pixels[3::4]), {255})
+                    self.assertEqual(pixels[0::4], pixels[1::4])
+                    self.assertEqual(pixels[1::4], pixels[2::4])
+
     def test_manifest_registry_and_artwork(self):
         manifest = json.loads((ROOT / "docs/design-system/asset-manifest.json").read_text())
         kit = manifest["forgedInstruments"]

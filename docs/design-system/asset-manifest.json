@@ -2977,5 +2977,115 @@
         "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/xp_gold_32.png"
       }
     }
+  },
+  "quietForgedStatusBars": {
+    "twui.status.forged_satin": {
+      "file": "media/design-v1/StatusBars/forged_satin.tga",
+      "source": "forged_satin.png",
+      "category": "fill",
+      "width": 256,
+      "height": 32,
+      "sha256": "9ec305cb3caeaf07e4a1d394c911311e7439369860ba8a429a44c6d900750caa",
+      "sourceSha256": "f8b61f23dc03f424db69ce19e6d5209959a995a7fcb810966dca0cd1bd56a161"
+    },
+    "twui.status.gilded_enamel": {
+      "file": "media/design-v1/StatusBars/gilded_enamel.tga",
+      "source": "gilded_enamel.png",
+      "category": "fill",
+      "width": 256,
+      "height": 32,
+      "sha256": "3b6bef92ac1c564382191971786f0b221de07b64b026a30d7c8114120d6995ac",
+      "sourceSha256": "5433fd15c832986c2e68266d62feb82e7e5edc1bbaf5f0d187a5646d2beb84ef"
+    },
+    "twui.status.living_vitals": {
+      "file": "media/design-v1/StatusBars/living_vitals.tga",
+      "source": "living_vitals.png",
+      "category": "fill",
+      "width": 256,
+      "height": 32,
+      "sha256": "6288d4e1ffb6a2033ed070913f771155da1a72acae139c3e2150d6d08a0f3a3d",
+      "sourceSha256": "8b4e5e4a245d7ea3e4850a0fccb195b104734638ad4a28af5ffad39401ca015e"
+    },
+    "twui.status.quiet_ink": {
+      "file": "media/design-v1/StatusBars/quiet_ink.tga",
+      "source": "quiet_ink.png",
+      "category": "fill",
+      "width": 256,
+      "height": 32,
+      "sha256": "a884e7d28138d26f359d96d72d4e5070d9c70e971e207f6a689dd3a29f2a3e5a",
+      "sourceSha256": "f7da59f1152fd81c9575039da63dca36cda2797a7bec4f8be5c3896f279be81a"
+    },
+    "twui.status.living_ink": {
+      "file": "media/design-v1/StatusBars/living_ink.tga",
+      "source": "living_ink.png",
+      "category": "fill",
+      "width": 256,
+      "height": 32,
+      "sha256": "e5ec613207ad27543fc5875e2094c2fef2956a75e66515e57a4180e767f573b5",
+      "sourceSha256": "a4d100a081076ea6373f3dd351a4159217758e15554bdbee2f07c8b0672f887f"
+    },
+    "twui.status.enchanted_ink": {
+      "file": "media/design-v1/StatusBars/enchanted_ink.tga",
+      "source": "enchanted_ink.png",
+      "category": "fill",
+      "width": 256,
+      "height": 32,
+      "sha256": "663ff278f345c8bdc2df0ec1059cb7694548e5f6604bcb494a4a28af00c8f8ec",
+      "sourceSha256": "4896fbb2f35ffe37d8c6c7eff34865acef90b1e194e9919e59ef846e9a2f92cd"
+    },
+    "twui.status.refined_satin": {
+      "file": "media/design-v1/StatusBars/refined_satin.tga",
+      "source": "refined_satin.png",
+      "category": "fill",
+      "width": 256,
+      "height": 32,
+      "sha256": "115fc3c1d632dc5da74bf487fd500095fe0cf3bc392965934fd7a6564ebc77f0",
+      "sourceSha256": "bad00546d891df3bcbd5532bbf53146709d7bfc0cfc787f53f2ad8932d624327"
+    },
+    "twui.status.charcoal_track": {
+      "file": "media/design-v1/StatusBars/charcoal_track.tga",
+      "source": "charcoal_track.png",
+      "category": "track",
+      "width": 256,
+      "height": 32,
+      "sha256": "4e0eac4ed20a315e9f60a166639ce8cb41f8ed15859f295eee0f9bd201c5dd67",
+      "sourceSha256": "eb70d42b1ae0d820e1df4584c65aa9ff750f2cd08492516ca3aee4477a43fcb0"
+    },
+    "twui.status.graphite_track": {
+      "file": "media/design-v1/StatusBars/graphite_track.tga",
+      "source": "graphite_track.png",
+      "category": "track",
+      "width": 256,
+      "height": 32,
+      "sha256": "aa19986ad5a1d580e99a9d8b7cc80b9cb8b844f6b1b61c65f2c130a2a215e8d9",
+      "sourceSha256": "6fc0ade800d70f88f7d8aea635626e3464b46f30a39fe95de1ed23b341b66633"
+    },
+    "twui.status.top_light": {
+      "file": "media/design-v1/StatusBars/top_light.tga",
+      "source": "top_light.png",
+      "category": "overlay",
+      "width": 256,
+      "height": 32,
+      "sha256": "70acf4968dc2c43a8f8e9185f1fe79a34098518d306eff12267d9c47467e10ce",
+      "sourceSha256": "a4f969be1db32d7e1757b6cde2cc4c292717c2695634a8c630757c3fc9191281"
+    },
+    "twui.status.bottom_shade": {
+      "file": "media/design-v1/StatusBars/bottom_shade.tga",
+      "source": "bottom_shade.png",
+      "category": "overlay",
+      "width": 256,
+      "height": 32,
+      "sha256": "0a9872d797a0ebc988a07a90cd51b775585eba990c2ea3f376f3334e671548b3",
+      "sourceSha256": "cb9b2c67a27a8464428a2cff0513685fc4942dce8525e08a4b22598069d5edc7"
+    },
+    "twui.status.ink_filament": {
+      "file": "media/design-v1/StatusBars/ink_filament.tga",
+      "source": "ink_filament.png",
+      "category": "overlay",
+      "width": 256,
+      "height": 32,
+      "sha256": "8aca19b53f59b4aa6a6d7abad5623b3f8e30e3630bb90e6feea81d303986d9fb",
+      "sourceSha256": "f288b8de124103a4f8d27cf7a0310316141a578443c30b671d1e8d638157308e"
+    }
   }
 }

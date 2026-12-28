@@ -699,6 +699,8 @@ SlashCmdList["TWICHUILAB"] = function(arg)
         Live.Request(TL.DesignStudio.Capture, "databars", "providers")
     elseif arg == "design capture databars instruments" and TL.DesignStudio then
         Live.Request(TL.DesignStudio.Capture, "databars", "instruments")
+    elseif arg == "design capture databars materials" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "materials")
     elseif arg == "design capture databars layouts" and TL.DesignStudio then
         Live.Request(TL.DesignStudio.Capture, "databars", "layouts")
     elseif arg == "design capture databars parity" and TL.DesignStudio then

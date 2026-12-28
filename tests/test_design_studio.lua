@@ -87,7 +87,7 @@ for key in pairs(tokens.assets) do
     local f = assert(io.open(path, "rb"), path); local h = f:read(18); f:close()
     Same(h:byte(3), 2, "TGA uncompressed truecolor"); Same(h:byte(17), 32, "TGA 32 bit")
 end
-Same(count, 477, "approved assets, Spellcraft sockets, Settings Kit and Forged Instruments")
+Same(count, 666, "registered Quiet Forged artwork including the supplemental instrument kit")
 do
     local ctx = D.New()
     local keycap = C.Keycap(ctx, c.UIParent, 96, 30)

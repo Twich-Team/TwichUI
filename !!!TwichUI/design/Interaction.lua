@@ -209,7 +209,7 @@ function C.ReadoutPanel(ctx, anchor, config)
             row.icon = row:CreateTexture(nil, "ARTWORK")
             if kind == "condition" then
                 row.track = C.InstrumentProgress(ctx, row, false, S.md)
-                ctx:Bind(row, function() row.track:TintFill(ctx:Color(row.tone or "bodyText")) end)
+                ctx:Bind(row, function() if row.track.TintFill then row.track:TintFill(ctx:Color(row.tone or "bodyText")) end end)
             end
         end
         if row.icon then row.icon:SetPoint("LEFT", kind == "action" and S.sm or 0, 0) end
@@ -303,7 +303,7 @@ function C.ReadoutPanel(ctx, anchor, config)
                     local trackWidth = math.min(104, width * .34)
                     row.track:SetWidth(trackWidth)
                     row.track:ClearAllPoints(); row.track:SetPoint("RIGHT", -valueWidth - gap, 0)
-                    row.track:Paint(entry.progress, nil, nil, { ctx:Color(row.tone) })
+                    row.track:Paint(entry.progress, nil, entry.material, { ctx:Color(row.tone) })
                     local reserved = valueWidth + trackWidth + 2 * gap
                     PlaceText(row.label, row, width, left, reserved)
                     PlaceText(row.value, row, width, width - valueWidth, 0)

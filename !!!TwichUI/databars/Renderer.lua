@@ -281,6 +281,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
             and budget - (iconShown and iconWidth or 0) >= 24
         if hasProgress then
             local custom = style.fill == "Blizzard" or style.fill == "Gameplay/status_fill_neutral"
+                or R.StatusBarMaterials and R.StatusBarMaterials.Path(style.fill) ~= nil
             if custom and not customTrack then customTrack = C.InstrumentProgress(ctx, frame, true) end
             if not custom and not satinTrack then satinTrack = C.InstrumentProgress(ctx, frame, false) end
             local selected = custom and customTrack or satinTrack

@@ -1736,15 +1736,19 @@ function C.Progress(ctx, parent, width, height, color, value, label, cappedKey)
         end
         local r, g, b = bar:GetStatusBarColor()
         if type(r) ~= "number" then r, g, b = unpack(color) end
-        local right, left = fill and fill:GetRight(), bar:GetLeft()
+        local currentFill = bar:GetStatusBarTexture()
+        local right, left = currentFill and currentFill:GetRight(), bar:GetLeft()
         local endpoint = type(right) == "number" and type(left) == "number" and right - left or "unavailable"
         return { logicalWidth = self:GetWidth(), logicalHeight = self:GetHeight(), inset = inset,
             interiorWidth = bar:GetWidth(), interiorHeight = bar:GetHeight(), fillTextureWidth = fill and fill:GetWidth() or "unavailable",
             fillTextureHeight = fill and fill:GetHeight() or "unavailable", fillEndpoint = endpoint,
             value = bar:GetValue(), color = string.format("%.3f,%.3f,%.3f", r, g, b), visible = self:IsVisible(),
             track = D.Asset("Gameplay/status_track_center"), edge = D.Asset("Gameplay/status_edge_center"),
-            fill = TexturePath(fill, D.Asset("Gameplay/status_fill_neutral")), fillLayer = Layer(fill, "ARTWORK"),
+            fill = TexturePath(currentFill, D.Asset("Gameplay/status_fill_neutral")), fillLayer = Layer(fill, "ARTWORK"),
             barLevel = bar:GetFrameLevel(), edgeLevel = overlay:GetFrameLevel() }
+    end
+    if not cappedKey and R.StatusBarMaterials then
+        R.StatusBarMaterials.Attach(f, bar, fill, D.Asset("Gameplay/status_fill_neutral"))
     end
     return f, bar, text
 end

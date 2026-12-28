@@ -338,7 +338,13 @@ local function Performance(cell, _, review, expanded)
         sections[#sections + 1] = overview
         if expanded then
             ranked = { title = "Loaded addons by Lua memory" }
-            for _, row in ipairs(memory.rows) do ranked[#ranked + 1] = Reading(row.title, D.MemoryText(row.kb)) end
+            for index, row in ipairs(memory.rows) do
+                local reading = Reading(row.title, D.MemoryText(row.kb))
+                if index <= 4 and memory.rows[1].kb > 0 then
+                    reading.progress, reading.material, reading.compactProgress = 100 * row.kb / memory.rows[1].kb, "memory", true
+                end
+                ranked[#ranked + 1] = reading
+            end
         end
     else sections[#sections + 1] = overview end
     return { title = "Performance", icon = "fps", sections = sections, ranked = ranked }
@@ -371,16 +377,16 @@ local function Members(cell, data, _, expanded)
     return { title = D.providers[cell.instance.provider].label, icon = "social", summary = data.amount == 0 and "Nobody online"
         or ("%d online"):format(data.amount), sections = #listing > 0 and { listing } or nil }
 end
-local function Progress(label, amount, total, tone)
+local function Progress(label, amount, total, tone, material)
     local row = Reading(label, ("%d%%"):format(100 * amount / total), tone)
     row.progress = math.min(100, 100 * amount / total)
-    row.compactProgress = true
+    row.compactProgress, row.material = true, material
     return row
 end
 local function XP(_, data)
     local model = { title = "Experience", icon = "xp", primary = data.level and ("Level %d"):format(data.level) or "Experience" }
     if data.capped then model.summary = "Max level"; return model end
-    local rows = { Progress("Level progress", data.amount, data.total, "focus"),
+    local rows = { Progress("Level progress", data.amount, data.total, "focus", "xp"),
         Reading("Experience", ("%d / %d"):format(data.amount, data.total)), Reading("To next level", tostring(data.total - data.amount)) }
     if data.rested then rows[#rows + 1] = Reading("Rested experience", tostring(data.rested), "accentText") end
     model.sections = { rows }
@@ -388,7 +394,7 @@ local function XP(_, data)
 end
 local function Reputation(_, data)
     local model = { title = data.name, icon = "reputation", summary = data.rank }
-    if data.total then model.sections = { { Progress("Standing progress", data.amount, data.total, "success"),
+    if data.total then model.sections = { { Progress("Standing progress", data.amount, data.total, "success", "watched_reputation"),
         Reading("Current standing", ("%d / %d"):format(data.amount, data.total)) } } end
     return model
 end
@@ -396,7 +402,7 @@ local function Currency(_, data)
     local model = { title = data.name, icon = data.icon or "currency", primary = tostring(data.amount), primaryUnit = "held" }
     if data.cap and data.cap > 0 then
         local rows = { Reading("Cap", tostring(data.cap)) }
-        if data.capAmount then rows[#rows + 1] = Progress("Cap progress", data.capAmount, data.cap, "accentText") end
+        if data.capAmount then rows[#rows + 1] = Progress("Cap progress", data.capAmount, data.cap, "accentText", "currency") end
         model.sections = { rows }
     end
     return model

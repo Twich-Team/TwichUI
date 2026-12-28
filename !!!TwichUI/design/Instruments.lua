@@ -409,17 +409,25 @@ function C.InstrumentIconDetails(host, icon, key, variant, reason)
 end
 
 function C.InstrumentProgress(ctx, host, custom, height)
+    local materials = R.StatusBarMaterials
+    local capped = not (custom or materials)
     local track, bar = C.Progress(ctx, host, 1, height or G.iconSmall, Color(ctx, "frameAccent"), 0, false,
-        not custom and ART .. "satin" or nil)
+        capped and ART .. "satin" or nil)
     function track:Paint(value, fill, provider, tint)
-        if custom and self.fillPath ~= fill then
+        local progression = provider == "xp" or provider == "watched_reputation" or provider == "currency"
+        local material = fill or (progression and "gilded_enamel" or provider == "memory" and "refined_satin" or "forged_satin")
+        if materials and track.SetMaterial and materials.Path(material) and self.fillPath ~= material then
+            track:SetMaterial(material)
+            self.fillPath = material
+        elseif custom and not (materials and materials.Path(material)) and self.fillPath ~= fill then
+            if track.SetMaterial then track:SetMaterial(nil) end
             bar:SetStatusBarTexture(fill == "Blizzard" and [[Interface\TargetingFrame\UI-StatusBar]] or D.Asset(fill))
             self.fillPath = fill
         end
         if bar:GetValue() ~= value then bar:SetValue(value) end
         if self.provider ~= provider or self.tint ~= tint then
             local function PaintColor(...)
-                if custom then bar:SetStatusBarColor(...) else self:TintFill(...) end
+                if capped then self:TintFill(...) else bar:SetStatusBarColor(...) end
             end
             if tint then PaintColor(unpack(tint))
             else PaintColor(LightColor(provider == "xp" and "satinViolet" or "satinJade")) end

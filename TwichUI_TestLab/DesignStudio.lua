@@ -4,12 +4,14 @@ local TL = R.TestLab
 local D, C = R.DesignTheme, R.DesignComponents
 local Spellcraft = TL.SpellcraftReview
 local Databars = TL.DatabarReview
+local Materials = TL.StatusBarGallery
 local function NewStudio(NAME)
 local Studio = {}
 local review = {}
 local pages = { "Foundations", "Containers", "Controls", "Data Display", "Gameplay Samples", "Motion", "Living Forge", "Living Interface", "Aura Comparison", "Timeflow", "Living Pilot", "Interaction", "Media & Color", "Editor Patterns", "Layout Lab", "Diagnostics" }
 if Spellcraft then table.insert(pages, 6, "Spellcraft") end
 if Databars and Databars.Available() then table.insert(pages, 6, "Instruments") end
+if Materials then table.insert(pages, 7, "Status Bar Materials") end
 local builders, built, nav, resetPaths = {}, {}, {}, {}
 local ctx, root, scroll, content, compare, navScroll, navBody, feedback, exportPanel, exportText
 local footer, lower, title, subtitle
@@ -763,6 +765,14 @@ for _,page in ipairs({"Interaction","Media & Color","Editor Patterns"}) do
     builders[page]=function(p) return TL.DesignExpansion.Build(page,ctx,p,review) end
 end
 
+if Materials then
+    builders["Status Bar Materials"] = function(p)
+        local height
+        review.materials, height = Materials.Build(ctx, p)
+        return height
+    end
+end
+
 builders["Living Forge"] = function(p) return TL.LivingForge.Build(ctx, p) end
 local function LivingPage(p,build)
     if not (R.Experience and R.AuraweaveAppearance and R.TimeflowView) then
@@ -965,6 +975,10 @@ function Studio.ReviewPose(pose)
     Studio.Page(pose.page)
     local grid = review.grid
     local details, animated
+    if pose.materialPose then
+        local fixture, bars = review.materials(pose.materialPose)
+        return root, built[pose.page], fixture, scroll, bars
+    end
     if pose.databar then
         local fixture = review.databars(pose.databar, pose.overlay)
         return root, built[pose.page], fixture, scroll
@@ -1239,6 +1253,7 @@ local focusedPoses = {
 }
 local function CapturePlan(mode, selection)
     if mode == "databars" and Databars and Databars.Available() then
+        if selection == "materials" and Materials then return Materials.poses, mode end
         return (selection == "interactions" or selection == "providers" or selection == "instruments" or selection == "layouts"
             or selection == "style" or selection == "parity" or selection == "edge" or selection == "adaptive") and {} or Databars.poses, mode
     end
@@ -1251,7 +1266,10 @@ local function CapturePlan(mode, selection)
     return poses, "full"
 end
 local function GameplayCount(mode, selection)
-    if mode == "databars" then return Databars.GameplayCount(selection) end
+    if mode == "databars" then
+        if selection == "materials" then return 0 end
+        return Databars.GameplayCount(selection)
+    end
     local probe = TL.SpellcraftProbe
     if mode ~= "spellcraft" or not probe then return 0 end
     if selection == "acceptance" then return probe.CurrentButton() and 1 or 0 end
