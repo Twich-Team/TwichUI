@@ -49,6 +49,10 @@ For Checkpoint A, run `/tuilab design capture databars interactions` once agains
 
 The previous interaction layer used a single text region and generic action lists. The concept board calls for iconographic headers, distinct primary values, aligned detail columns, condition bars, and grouped destinations. `C.ReadoutPanel` supplies those layouts using the existing floating surfaces, scrollbars, progress tracks and navigation buttons. Snapshot providers supply readouts and action IDs. The databar interaction layer resolves those IDs through the existing availability checks. The three Designer reference boards guide the next settings checkpoint after owner review of these representative panels.
 
+The instrument shell uses the compact Quiet Forged bronze corners and edges over warm charcoal. The durability rows use the same satin track and fill as the rail. The Quick Access pose lights an enabled row by staging its hover handler without dispatching a click. Panel bounds (`db.*.bounds`) record normalized left, bottom, width and height for close-up crops. Keep the full gameplay frames and identify close-ups as crops of those originals.
+
+The earlier top-docked evidence placed the scratch rail at the screen edge, over the visible Ellesmere data bar. Staged top and bottom poses now reserve the occupied edge band of visible `EllesmereUIDataBarsBar` frames and record that inset. Live defaults still use the visible top clearance, saved Unlock positions retain precedence, and the capture leaves third-party frames in place.
+
 ```sh
 python3 tools/watch_spellcraft_review.py --mode databars
 ```

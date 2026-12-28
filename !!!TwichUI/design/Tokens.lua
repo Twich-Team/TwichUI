@@ -155,6 +155,7 @@ TwichUI.DesignTokens = {
         ["controlGap"] = 8,
         ["borderPixel"] = 1,
         ["windowSliceLogical"] = 32,
+        ["instrumentCorner"] = 14,
         ["buttonCapLogical"] = 16,
         ["statusTrackCapLogical"] = 8,
         ["controlHeight"] = 32,

@@ -326,7 +326,7 @@ local interactionPoses = {
     { dock = "bottom", interaction = "menu", id = "instrument-7", name = "durability-popover" },
     { dock = "top", interaction = "tooltip", id = "instrument-2", name = "performance-clock-tooltip" },
     { dock = "bottom", interaction = "menu", id = "instrument-3", name = "performance-clock-popover" },
-    { interaction = "menu", id = "instrument-10", name = "quick-access", quickAccess = true },
+    { interaction = "menu", id = "instrument-10", name = "quick-access", quickAccess = true, actionHover = "adventure" },
 }
 
 function Review.GameplayCount(selection)
@@ -344,7 +344,8 @@ local function GameplayPose(t, index, view, pose)
     end
     view:CloseInteractions()
     local screenHeight = UIParent:GetHeight()
-    local top = dock == "top" and 0 or dock == "bottom" and screenHeight - D.Layout.Height(bar) or screenHeight * .24
+    local inset = dock and D.DockInset(dock) or 0
+    local top = dock == "top" and inset or dock == "bottom" and screenHeight - D.Layout.Height(bar) - inset or screenHeight * .24
     bar.fullWidth = dock ~= nil
     if not dock then bar.width = math.floor(UIParent:GetWidth() * .68) end
     view.frame:ClearAllPoints()
@@ -357,6 +358,7 @@ local function GameplayPose(t, index, view, pose)
     local function Visible()
         return view.frame:IsVisible() and not InCombatLockdown()
     end
+    local hovered
     local function Ready()
         if not pose.interaction then return true end
         local cell = view:Find(pose.id)
@@ -364,8 +366,11 @@ local function GameplayPose(t, index, view, pose)
         if not pose.quickAccess and (not cell.sample or cell.sample.status == "loading") then
             return false, "waiting for live instrument reading"
         end
-        if cell:ReviewDetails()[pose.interaction] then return true end
-        if cell:Review(pose.interaction) and cell:ReviewDetails()[pose.interaction] then return true end
+        if not cell:ReviewDetails()[pose.interaction] then cell:Review(pose.interaction) end
+        if cell:ReviewDetails()[pose.interaction] then
+            if pose.actionHover and not hovered then hovered = cell:Review("actionHover", pose.actionHover) end
+            if not pose.actionHover or hovered then return true end
+        end
         return false, "waiting for instrument panel"
     end
     local function Check()
@@ -383,6 +388,10 @@ local function GameplayPose(t, index, view, pose)
             local readout = view:Find(pose.id):ReviewDetails()
             t:Fact(key .. ".readouts", readout.panelReadouts or 0)
             t:Fact(key .. ".actions", readout.panelActions or 0)
+            if readout.panelBounds then t:Fact(key .. ".bounds", readout.panelBounds) end
+            t:Fact(key .. ".shell", readout.panelShell or "unavailable")
+            t:Fact(key .. ".material", readout.panelMaterial or "unavailable")
+            if pose.actionHover then t:Fact(key .. ".action.hover", hovered or "unavailable") end
             t:Check(readout.panelClips == 0, "instrument panel rows fit their columns")
             if pose.interaction == "menu" then
                 t:Check(readout.menuStrata == "FULLSCREEN_DIALOG" and (readout.panelActions or 0) > 0,
@@ -396,14 +405,15 @@ local function GameplayPose(t, index, view, pose)
         t:Check(surface.flipped == (dock == "top") and surface.terminals == (dock and "flush" or "decorative"),
             "automatic orientation and terminals follow the gameplay placement")
         if dock then
+            t:Fact(key .. ".dock.inset", inset)
             local tolerance = 1 / surface.ppu
             local left = view.frame:GetLeft() + shell.x
             local upper = view.frame:GetTop() - shell.y
             t:Check(math.abs(left - UIParent:GetLeft()) < tolerance and math.abs(left + shell.w - UIParent:GetRight()) < tolerance,
                 "docked wing material reaches both viewport boundaries")
-            t:Check(dock == "top" and math.abs(upper - UIParent:GetTop()) < tolerance
-                or dock == "bottom" and math.abs(upper - shell.h - UIParent:GetBottom()) < tolerance,
-                "connected rail meets the docked edge")
+            t:Check(dock == "top" and math.abs(upper - (UIParent:GetTop() - inset)) < tolerance
+                or dock == "bottom" and math.abs(upper - shell.h - (UIParent:GetBottom() + inset)) < tolerance,
+                "connected rail meets its available docked edge")
         end
         for id, bounds in pairs(plan.nodes) do
             local cell = view:Find(id)

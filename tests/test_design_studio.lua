@@ -927,6 +927,17 @@ do
     assert(databars.HUDSize(bar, 100) > span, "only overlapping rows reserve space")
     auras:Hide()
     assert(databars.HUDSize(bar, 33) > span, "hidden replacement releases the inset")
+    local neighbor = Frame("Frame", nil, c.UIParent)
+    c.EllesmereUIDataBarsBar1 = neighbor
+    neighbor.GetTop = function() return 720 end
+    neighbor.GetBottom = function() return 699 end
+    Same(databars.DockInset("top"), 29, "review reserves a visible third-party top bar")
+    Same(databars.DockInset("bottom"), 0, "the opposite edge stays clear")
+    neighbor.GetTop = function() return 20 end
+    neighbor.GetBottom = function() return 0 end
+    Same(databars.DockInset("bottom"), 28, "review also reserves an occupied bottom edge")
+    neighbor:Hide()
+    Same(databars.DockInset("bottom"), 0, "a hidden bar leaves no inset")
 
     local lab = c.TwichUI.TestLab
     local reviewPanels = lab.DatabarReview
@@ -943,6 +954,7 @@ do
         return function() queued[deliver] = nil end
     end
     databars.Peek = function() end
+    c.ToggleCharacter = function() end
     lab.Live.Capture = function(_, i, name, _, visible, _, _, _, options)
         assert(visible(), "the HUD is visible before its first sample")
         if not name:find("quick-access", 1, true) then

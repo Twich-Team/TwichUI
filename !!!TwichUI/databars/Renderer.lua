@@ -348,7 +348,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
                 local section = { title = group.title }
                 for _, command in ipairs(group) do
                     local id, key, label = command[1], command[2], command[3]
-                    section[#section + 1] = { label = label or D.ActionInfo(id).label, icon = key,
+                    section[#section + 1] = { id = id, label = label or D.ActionInfo(id).label, icon = key,
                         disabled = not ActionEnabled(id), run = function() popover:Close(); Invoke(id, true) end }
                 end
                 model.sections[#model.sections + 1] = section
@@ -561,10 +561,11 @@ local function Cell(ctx, root, review, contextChanged, capture)
         else self:Paint() end
         frame:Show()
     end
-    function cell:Review(stateWanted)
+    function cell:Review(stateWanted, action)
         if not (review or capture) then return end
         if stateWanted == "tooltip" then Hover("hover", true); return Tooltip() end
         if stateWanted == "menu" then Hover("hover", true); return Menu() end
+        if stateWanted == "actionHover" then return popover and popover:IsShown() and popover:ReviewActionHover(action) end
         Hover(stateWanted, true)
         return state == stateWanted
     end
@@ -578,6 +579,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         local popup = popover and popover:IsShown() and popover:ReviewDetails()
             or menu and menu:IsMenuOpen() and menu:ReviewDetails()
         local reading = tooltip and tooltip:IsShown() and tooltip:ReviewDetails()
+        local panel = popup or reading
         return { width = frame:GetWidth(), height = frame:GetHeight(), value = self.value, state = faceState or state or "rest",
             cap = surface.cap, center = surface.center, rightCap = surface.rightCap, surface = surface,
             font = font, fontSize = fontSize, track = track,
@@ -591,6 +593,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
             menuStrata = popup and popup.menuStrata, menuClips = popup and popup.truncatedRows,
             panelReadouts = popup and popup.readouts or reading and reading.readouts, panelActions = popup and popup.actions,
             panelClips = popup and popup.truncatedRows or reading and reading.truncatedRows,
+            panelBounds = panel and panel.bounds, panelShell = panel and panel.shell, panelMaterial = panel and panel.material,
             tooltip = tooltip and tooltip:IsShown(), menu = popup ~= nil }
     end
     return cell

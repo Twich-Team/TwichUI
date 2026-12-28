@@ -149,12 +149,13 @@ function C.Material(ctx, parent, material, opacity)
 end
 
 -- Fixed size corner canvases; rails anchor between neighboring corners and stretch on one axis.
-function C.Border(ctx, parent)
+function C.Border(ctx, parent, cornerSize)
     local corners, rails = {}, {}
     local points = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
     for i, key in ipairs({ "ul", "ur", "ll", "lr" }) do
         local t = C.Art(ctx, parent, "Frames/corner_" .. key, "BORDER", 2)
-        t:SetSize(G.windowSliceLogical, G.windowSliceLogical)
+        local size = cornerSize or G.windowSliceLogical
+        t:SetSize(size, size)
         t:SetPoint(points[i], parent, points[i])
         corners[i] = t
     end
@@ -179,8 +180,29 @@ function C.Panel(ctx, parent, framed, material, opacity)
 end
 
 -- Quiet, opaque floating surfaces for menus, tooltips and small popovers.
-function C.Floating(ctx, parent, existing)
+function C.Floating(ctx, parent, existing, variant)
     local f=existing or C.Frame(ctx,"Frame",parent)
+    if variant == "instrument" then
+        local material, backing = C.Material(ctx, f, "warm_charcoal_bronze", "tooltip")
+        local corners, rails = C.Border(ctx, f, G.instrumentCorner)
+        local function Layout()
+            local scale = D.PixelsPerUnit(f)
+            local size = D.SnapLength(G.instrumentCorner, scale)
+            local inset = D.SnapLength(1, scale)
+            for _, art in ipairs(corners) do art:SetSize(size, size) end
+            for _, art in ipairs({ backing, material }) do
+                art:ClearAllPoints()
+                art:SetPoint("TOPLEFT", f, "TOPLEFT", inset, -inset)
+                art:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -inset, inset)
+            end
+            f.surfaceCorner = size
+        end
+        f.surfaceAsset, f.surfaceMaterial = "Frames/corner_ul", "Materials/warm_charcoal_bronze"
+        f.surfaceBorder = { corners[1], corners[2], corners[3], corners[4], rails[1], rails[2], rails[3], rails[4] }
+        f:HookScript("OnShow", Layout)
+        Layout()
+        return f
+    end
     -- The authored rim has transparent chamfers and an antialiased outer edge.
     -- Keep the opaque backing and material inside that silhouette. The eight
     -- rim slices stay fixed at the corners as the surface grows.
@@ -370,10 +392,10 @@ function C.OpenFloating(ctx, popup, anchor, kind, keep)
     popup:SetClampedToScreen(true); popup:Show(); return true
 end
 
-function C.Divider(ctx, parent)
+function C.Divider(ctx, parent, role, alpha)
     local f = C.Frame(ctx, "Frame", parent)
     f:SetHeight(1)
-    C.Fill(ctx, f, "separator")
+    C.Fill(ctx, f, role or "separator", alpha)
     return f
 end
 
@@ -525,6 +547,16 @@ local function Interactions(ctx, button, skin, label, variant, preserve)
         local recessed, destructive = role == "dropdown", role == "destructive"
         local dangerTint = destructive and {1,.60,.69} or nil
         local enabled = button:IsEnabled()
+        if role == "instrumentMenu" then
+            local chosen = button.twichSelected == true
+            local visible = enabled and (pressed or chosen or value > 0)
+            skin:SetShown(visible)
+            skin:Tint(pressed and .74 or .96, visible and (pressed and .72 or chosen and .55 or value * .50) or 0)
+            wash:SetVertexColor(ctx:Color("frameAccent"))
+            wash:SetAlpha(enabled and not pressed and value * .17 or 0)
+            label:SetTextColor(ctx:Color(enabled and ((pressed or chosen) and "accentText" or "bodyText") or "disabledForeground"))
+            return
+        end
         local cool = destructive and .65 or 1
         wash:SetVertexColor(1, cool, cool)
         local brightness = pressed and .64 or (over and 1 or .94)
@@ -693,7 +725,9 @@ function C.Button(ctx, parent, label, width, variant, click, height)
     local b = C.Frame(ctx, "Button", parent)
     height = height or G.controlHeight
     b:SetSize(width, height)
-    local base = (variant == "primary" or variant == "destructive") and "button_primary" or (variant == "dropdown" and "text_field" or "button_neutral")
+    local instrument = variant == "instrumentMenu"
+    local base = (variant == "primary" or variant == "destructive" or instrument) and "button_primary"
+        or (variant == "dropdown" and "text_field" or "button_neutral")
     local skin = C.Slice(ctx, b, "Controls/" .. base, height)
     if variant == "nav" then skin:SetShown(false) end
     local text = C.Text(ctx, b, variant == "nav" and "navigation" or "controlLabel", label)
@@ -701,7 +735,7 @@ function C.Button(ctx, parent, label, width, variant, click, height)
     local edge = (width or 0) > 0 and width <= 36 and 4 or 10
     local inset = variant == "nav" and 16 or edge
     text:SetPoint("LEFT", inset, 0); text:SetPoint("RIGHT", -edge, 0)
-    text:SetJustifyH(variant == "nav" and "LEFT" or "CENTER")
+    text:SetJustifyH((variant == "nav" or instrument) and "LEFT" or "CENTER")
     text:SetJustifyV("MIDDLE"); text:SetWordWrap(false)
     text:SetHeight(math.min(height, D.Tokens.typography[variant == "nav" and "navigation" or "controlLabel"].lineHeight + 4))
     local selected
@@ -719,6 +753,7 @@ function C.Button(ctx, parent, label, width, variant, click, height)
     function b:PreferredWidth(minimum) return math.max(minimum or 0, C.TextWidth(text) + inset + 14) end
     b.SetSelected = function(_, on)
         b.twichSelected = on == true   -- the same record every other selectable control keeps
+        if instrument then skin:RefreshFeedback(); return end
         skin:SetArt("Controls/" .. (on and "nav_selected" or base))
         if variant == "nav" then skin:SetShown(on == true) end
         if on and not selected then
@@ -739,6 +774,12 @@ function C.Button(ctx, parent, label, width, variant, click, height)
         function b:ReviewDetails()
             local over,pressed=interaction()
             return {variant=variant,hover=over,pressed=pressed,focused=focused==true,enabled=b:IsEnabled()}
+        end
+    end
+    if instrument then
+        function b:ReviewDetails()
+            local over, pressed = interaction()
+            return { hover = over, pressed = pressed, selected = self.twichSelected == true, illuminated = skin[2]:IsShown() }
         end
     end
     return b

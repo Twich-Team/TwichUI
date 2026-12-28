@@ -125,21 +125,23 @@ do
     end
     local gold = Readout("money", { copper = 2483612 })
     assert(gold.primary == "248g 36s 12c" and gold.sections[1][1].value == "+12g 40s 00c")
+    assert(gold.primaryCoins == 2483612 and gold.sections[1][1].coins == 124000 and gold.sections[1][1].delta)
     assert(gold.sections[1][1].tone == "success" and gold.sections[1][3].label == "Expenses")
     local slots = { { slot = 1, percent = 82, icon = 77 }, { slot = 5, percent = 8 }, { slot = 8, percent = 28 },
-        { slot = 9, percent = 64 }, { slot = 10, percent = 90 } }
+        { slot = 9, percent = 64 }, { slot = 18, percent = 90 } }
     local condition = { lowest = 8, amount = 272, total = 500, slots = slots }
     local glance = Readout("durability", condition)
     local all = Readout("durability", condition, nil, true)
     assert(glance.sections[1][1].progress == 8 and glance.sections[1][1].tone == "error")
     assert(glance.sections[1][2].tone == "warning" and glance.sections[1][5].label == "1 more equipped")
     assert(all.sections[1][1].progress == 82 and all.sections[1][1].icon == 77 and #all.sections[1] == #slots)
+    assert(all.primary == "8%" and all.primaryUnit == "lowest" and all.sections[1][5].label == "Ranged")
     local performance = Readout("fps", { amount = 60 }, {
         fps = { status = "ready", data = { amount = 60 } },
         world_latency = { status = "ready", data = { home = 0, worldRestricted = true } },
         server_clock = { status = "ready", data = { hour = 7, minute = 12 } },
     })
-    assert(performance.primary == "60 fps" and performance.sections[1][1].value == "0 ms")
+    assert(performance.primary == "60" and performance.primaryUnit == "fps" and performance.sections[1][1].value == "0 ms")
     assert(performance.sections[1][2].value == "Restricted" and performance.sections[1][2].tone == nil)
     assert(performance.sections[2][1].value == "Loading" and performance.sections[2][2].value == "7:12 AM")
     local quick = { provider = "micro_menu" }

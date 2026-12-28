@@ -49,8 +49,8 @@ function C.BindFloatingDismissal(ctx,p,anchor,close)
     if p:IsShown() then Active(p) end
 end
 
-local function Popup(ctx, anchor, width, interactive)
-    local p = C.Floating(ctx, Host(anchor)); p:SetWidth(width); p:SetClampedToScreen(true)
+local function Popup(ctx, anchor, width, interactive, shell)
+    local p = C.Floating(ctx, Host(anchor), nil, shell); p:SetWidth(width); p:SetClampedToScreen(true)
     p:EnableMouse(interactive == true); p:Hide(); ctx.popups[#ctx.popups + 1] = p
     anchor:HookScript("OnHide", function() p:Hide() end)
     function p:Open()
@@ -145,17 +145,17 @@ end
 -- passive tooltips and pinned popovers. Only the latter contain buttons.
 function C.ReadoutPanel(ctx, anchor, config)
     local interactive = config.interactive == true
-    local p = Popup(ctx, anchor, config.width, interactive)
+    local p = Popup(ctx, anchor, config.width, interactive, "instrument")
     local padding, gap = G.panelPadding, S.xs
-    local title = C.Text(ctx, p, "controlLabel", "", "titleText")
+    local title = C.Text(ctx, p, "navigation", "", "titleText")
     local icon = p:CreateTexture(nil, "ARTWORK")
-    local divider = C.Divider(ctx, p)
-    C.Fill(ctx, divider, "frameAccent", .45, "ARTWORK")
+    local divider = C.Divider(ctx, p, "frameAccent", .62)
     local viewport, body
     if interactive then viewport, body = C.Scroll(ctx, p)
     else body = C.Frame(ctx, "Frame", p) end
     local rows = {}
     local scrollbarWidth = viewport and viewport.ScrollBar:GetWidth() + G.scrollbarGap or 0
+    local typeScale = D.Tokens.typography
 
     local function Text(parent, role, color, justify)
         local t = C.Text(ctx, parent, role, "", color)
@@ -174,7 +174,7 @@ function C.ReadoutPanel(ctx, anchor, config)
         if row then return row end
         row = C.Frame(ctx, "Frame", body)
         if kind == "action" then
-            row.button = C.Button(ctx, row, "", 160, "nav", function() row.run() end, G.controlHeight)
+            row.button = C.Button(ctx, row, "", 160, "instrumentMenu", function() row.run() end, G.compactControlHeight)
             row.button:SetAllPoints(row)
             row.mark = Text(row.button, "controlLabel", "accentText", "RIGHT")
             row.mark:SetPoint("RIGHT", -S.sm, 0)
@@ -182,18 +182,22 @@ function C.ReadoutPanel(ctx, anchor, config)
             row.label = row.button.text
             row.icon = row.button:CreateTexture(nil, "ARTWORK")
         elseif kind == "rule" then
-            row.rule = C.Divider(ctx, row)
+            row.rule = C.Divider(ctx, row, "frameAccent", .41)
             row.rule:SetPoint("LEFT"); row.rule:SetPoint("RIGHT")
-            C.Fill(ctx, row.rule, "frameAccent", .32, "ARTWORK")
         else
-            local role = kind == "primary" and "sectionTitle" or kind == "caption" and "supporting" or "tooltip"
-            row.label = Text(row, role, kind == "primary" and "titleText" or "supportText")
-            row.value = Text(row, "gameplayValue", "bodyText", "RIGHT")
-            ctx:Bind(row, function() ctx:Font(row.value, "gameplayValue", row.tone or "bodyText") end)
+            local role = kind == "primary" and "windowTitle" or kind == "section" and "controlLabel" or "tooltip"
+            local ink = kind == "primary" and "titleText" or kind == "section" and "accentText" or "supportText"
+            row.label = Text(row, role, ink)
+            if kind == "primary" then
+                row.unit = Text(row, "controlLabel", "accentText")
+            else
+                row.value = Text(row, "gameplayValue", "bodyText", "RIGHT")
+                ctx:Bind(row, function() ctx:Font(row.value, "gameplayValue", row.tone or "bodyText") end)
+            end
             row.icon = row:CreateTexture(nil, "ARTWORK")
             if kind == "condition" then
-                row.track, row.bar = C.Progress(ctx, row, 80, S.sm, { ctx:Color("bodyText") }, 0, false)
-                ctx:Bind(row, function() row.bar:SetStatusBarColor(ctx:Color(row.tone or "bodyText")) end)
+                row.track = C.InstrumentProgress(ctx, row, false, S.md)
+                ctx:Bind(row, function() row.track:TintFill(ctx:Color(row.tone or "bodyText")) end)
             end
         end
         if row.icon then row.icon:SetPoint("LEFT", kind == "action" and S.sm or 0, 0) end
@@ -216,24 +220,36 @@ function C.ReadoutPanel(ctx, anchor, config)
             local hasIcon = config.paintIcon(row.icon, entry.icon, kind == "action" and 18 or 16)
             local left = hasIcon and S.xl or 0
             row.label:SetText(entry.label or "")
-            if kind == "action" then
+            if kind == "primary" then
+                if entry.coins ~= nil then row.label:SetText(C.CoinText(entry.coins, ctx:Get("typography.controlLabel.size"))) end
+                PlaceText(row.label, row, 0, 0)
+                row.unit:SetText(entry.unit or "")
+                row.unit:SetShown(entry.unit ~= nil)
+                row.unit:SetPoint("BOTTOMLEFT", row, "LEFT", C.TextWidth(row.label) + S.sm, -S.sm)
+                readouts = readouts + 1
+            elseif kind == "action" then
                 PlaceText(row.label, row.button, hasIcon and S.xxl or S.sm, S.xl)
-                row.run = entry.run
+                row.run, row.actionID = entry.run, entry.id
                 row.button:SetEnabled(not entry.disabled)
+                row.button:SetSelected(entry.selected == true)
                 row.mark:SetShown(not entry.disabled)
                 actions = actions + 1
             else
-                row.value:SetText(entry.value or "")
+                local value = entry.value or ""
+                if entry.coins ~= nil then
+                    local sign = entry.delta and (entry.coins > 0 and "+" or entry.coins < 0 and "−" or "") or ""
+                    value = sign .. C.CoinText(math.abs(entry.coins), ctx:Get("typography.supporting.size"))
+                end
+                row.value:SetText(value)
                 row.tone = entry.tone or "bodyText"
                 ctx:Font(row.value, "gameplayValue", row.tone)
                 local valueWidth = entry.value and math.min(width * .48, math.ceil(C.TextWidth(row.value)) + gap) or 0
                 if kind == "condition" then
-                    valueWidth = math.max(valueWidth, S.xxl + S.xl)
+                    valueWidth = math.min(width * .42, S.xxl + S.xxl + S.lg + S.sm)
                     local trackWidth = math.min(104, width * .34)
                     row.track:SetWidth(trackWidth)
                     row.track:ClearAllPoints(); row.track:SetPoint("RIGHT", -valueWidth - gap, 0)
-                    row.bar:SetStatusBarColor(ctx:Color(entry.tone or "bodyText"))
-                    row.bar:SetValue(entry.progress)
+                    row.track:Paint(entry.progress, nil, nil, { ctx:Color(row.tone) })
                     PlaceText(row.label, row, left, valueWidth + trackWidth + 2 * gap)
                 else
                     PlaceText(row.label, row, left, valueWidth > 0 and valueWidth + gap or 0)
@@ -243,20 +259,22 @@ function C.ReadoutPanel(ctx, anchor, config)
                 readouts = readouts + 1
             end
         end
-        if model.primary then Add("primary", { label = model.primary }, D.Tokens.typography.sectionTitle.lineHeight) end
-        if model.summary then Add("caption", { label = model.summary }, D.Tokens.typography.supporting.lineHeight) end
+        if model.primary then
+            Add("primary", { label = model.primary, unit = model.primaryUnit, coins = model.primaryCoins }, typeScale.windowTitle.lineHeight)
+        end
+        if model.summary then Add("caption", { label = model.summary }, typeScale.supporting.lineHeight) end
         local hasContent = y > 0
         for _, section in ipairs(model.sections or {}) do
             local header = true
             for _, entry in ipairs(section) do
                 if interactive or not entry.run then
                     if header then
-                        if hasContent then Add("rule", {}, S.md) end
-                        if section.title then Add("caption", { label = section.title }, D.Tokens.typography.supporting.lineHeight) end
+                        if hasContent then Add("rule", {}, S.sm) end
+                        if section.title then Add("section", { label = section.title }, typeScale.controlLabel.lineHeight) end
                         header, hasContent = false, true
                     end
-                    if entry.run then Add("action", entry, G.controlHeight)
-                    else Add(entry.progress and "condition" or "reading", entry, D.Tokens.typography.tooltip.lineHeight + gap) end
+                    if entry.run then Add("action", entry, G.compactControlHeight)
+                    else Add(entry.progress and "condition" or "reading", entry, typeScale.tooltip.lineHeight + gap) end
                 end
             end
         end
@@ -306,18 +324,42 @@ function C.ReadoutPanel(ctx, anchor, config)
         if viewport then viewport:RefreshLayout() end
         return self:IsShown()
     end
+    function p:ReviewActionHover(id)
+        local candidate
+        for _, row in ipairs(rows.action or {}) do
+            if row:IsVisible() and row.button:IsEnabled() then
+                candidate = candidate or row
+                if row.actionID == id then candidate = row; break end
+            end
+        end
+        if not candidate then return end
+        candidate.button:GetScript("OnEnter")(candidate.button)
+        if candidate.button:ReviewDetails().hover then return candidate.actionID end
+    end
     function p:ReviewDetails()
         local clipped = 0
         for _, pool in pairs(rows) do
             for _, row in ipairs(pool) do
                 if row:IsShown() and (row.label and row.label:IsTruncated()
-                    or row.value and row.value:IsShown() and row.value:IsTruncated()) then
+                    or row.value and row.value:IsShown() and row.value:IsTruncated()
+                    or row.unit and row.unit:IsShown() and C.TextWidth(row.label) + S.sm + C.TextWidth(row.unit) > row:GetWidth()) then
                     clipped = clipped + 1
                 end
             end
         end
-        return { menuStrata = self:GetFrameStrata(), truncatedRows = clipped,
-            readouts = self.readouts, actions = self.actions }
+        local x, y, width, height = self:GetRect()
+        local bounds
+        if x and y and width and height then
+            local scale = self:GetEffectiveScale() / UIParent:GetEffectiveScale()
+            local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+            local left, bottom = UIParent:GetLeft() or 0, UIParent:GetBottom() or 0
+            if sw > 0 and sh > 0 then
+                bounds = ("%.5f,%.5f,%.5f,%.5f"):format((x * scale - left) / sw, (y * scale - bottom) / sh,
+                    width * scale / sw, height * scale / sh)
+            end
+        end
+        return { menuStrata = self:GetFrameStrata(), truncatedRows = clipped, bounds = bounds,
+            readouts = self.readouts, actions = self.actions, shell = self.surfaceAsset, material = self.surfaceMaterial }
     end
     return p
 end

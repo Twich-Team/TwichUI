@@ -341,8 +341,8 @@ function C.InstrumentIconDetails(host, icon, key, variant, reason)
         pixels = (icon:GetWidth() or 0) * D.PixelsPerUnit(host), reason = icon:IsShown() and "shown" or reason or variant }
 end
 
-function C.InstrumentProgress(ctx, host, custom)
-    local track, bar = C.Progress(ctx, host, 1, G.iconSmall, Color(ctx, "frameAccent"), 0, false,
+function C.InstrumentProgress(ctx, host, custom, height)
+    local track, bar = C.Progress(ctx, host, 1, height or G.iconSmall, Color(ctx, "frameAccent"), 0, false,
         not custom and ART .. "satin" or nil)
     function track:Paint(value, fill, provider, tint)
         if custom and self.fillPath ~= fill then

@@ -67,24 +67,30 @@ local function RegisterAnchors()
     end
 end
 
--- Read the occupied top edge without moving or hiding another addon's controls.
--- A saved Unlock position still takes precedence over this default.
-function D.DefaultTop()
+-- Reserve the observed edge used by a known third-party databar. Saved Unlock
+-- positions still take precedence for the live HUD.
+function D.DockInset(dock)
     local margin = R.DesignTheme.Tokens.spacing.sm
-    local top = D.Number(UIParent:GetTop()) or UIParent:GetHeight()
+    local height = UIParent:GetHeight()
+    local top = D.Number(UIParent:GetTop()) or height
+    local bottom = top - height
     local inset = 0
     for id = 1, 32 do
         local frame = _G["EllesmereUIDataBarsBar" .. id]
         if frame and frame:IsVisible() then
-            local y, bottom = D.Number(frame:GetTop()), D.Number(frame:GetBottom())
+            local frameTop, frameBottom = D.Number(frame:GetTop()), D.Number(frame:GetBottom())
             local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-            if y and bottom and top - y * scale <= margin and top - bottom * scale < UIParent:GetHeight() / 6 then
-                inset = math.max(inset, top - bottom * scale + margin)
+            if frameTop and frameBottom then
+                local near = dock == "bottom" and frameBottom * scale - bottom or top - frameTop * scale
+                local far = dock == "bottom" and frameTop * scale - bottom or top - frameBottom * scale
+                if near <= margin and far > 0 and far < height / 6 then inset = math.max(inset, far + margin) end
             end
         end
     end
     return inset
 end
+
+function D.DefaultTop() return D.DockInset("top") end
 
 function D.VisibleHUD()
     if host and host:IsVisible() then

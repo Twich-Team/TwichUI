@@ -45,6 +45,7 @@ do
     local passive = C.ReadoutPanel(ctx, anchor, config)
     assert(passive:Open(model) and passive:GetFrameStrata() == "TOOLTIP")
     assert(passive:ReviewDetails().actions == 0 and passive:ReviewDetails().readouts == 2)
+    assert(passive:ReviewDetails().shell == "Frames/corner_ul" and passive:ReviewDetails().material == "Materials/warm_charcoal_bronze")
     config.interactive = true
     local interactive = C.ReadoutPanel(ctx, anchor, config)
     assert(interactive:Open(model) and not passive:IsShown() and interactive:GetFrameStrata() == "FULLSCREEN_DIALOG")
@@ -57,6 +58,20 @@ do
     assert(interactive:Open({ title = "Equipment unavailable" }) and interactive:ReviewDetails().actions == 0)
     anchor:Hide()
     assert(not interactive:IsShown() and not interactive.events.GLOBAL_MOUSE_DOWN)
+end
+do
+    local row = C.Button(ctx, p, "Gold Ledger", 210, "instrumentMenu", function() end, 28)
+    assert(not row:ReviewDetails().illuminated)
+    row:Fire("OnEnter")
+    assert(row:ReviewDetails().hover)
+    row:Fire("OnMouseDown")
+    assert(row:ReviewDetails().pressed and row:ReviewDetails().illuminated)
+    row:Fire("OnMouseUp")
+    row:SetSelected(true)
+    row:Fire("OnLeave")
+    assert(row:ReviewDetails().selected and row:ReviewDetails().illuminated)
+    row:SetEnabled(false)
+    assert(not row:ReviewDetails().illuminated)
 end
 do
     local took, cancelled

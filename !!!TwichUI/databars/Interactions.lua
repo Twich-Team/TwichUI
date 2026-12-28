@@ -69,18 +69,22 @@ local function Money(copper) return D.providers.money.format({}, { copper = copp
 local function Reading(label, value, tone)
     return { label = label, value = value, tone = tone }
 end
+local function MoneyReading(label, copper, tone, delta)
+    local sign = delta and (copper > 0 and "+" or copper < 0 and "−" or "") or ""
+    local row = Reading(label, sign .. Money(math.abs(copper)), tone)
+    row.coins, row.delta = copper, delta
+    return row
+end
 local function Gold(_, data, review, expanded)
-    local model = { title = "Character gold", icon = "coins", primary = Money(data.copper), sections = {} }
+    local model = { title = "Character gold", icon = "coins", primary = Money(data.copper), primaryCoins = data.copper, sections = {} }
     local ledger = not review and R.Ledger
     local earned, spent
     if ledger and ledger.Session then earned, spent = ledger.Session() end
     if review then earned, spent = 180000, 56000 end
     if earned ~= nil and spent ~= nil then
         local net = earned - spent
-        local direction = net > 0 and "+" or net < 0 and "−" or ""
-        model.sections[1] = { Reading("Session", direction .. Money(math.abs(net)),
-            net > 0 and "success" or net < 0 and "error" or nil), Reading("Income", Money(earned)),
-            Reading("Expenses", Money(spent)) }
+        model.sections[1] = { MoneyReading("Session", net, net > 0 and "success" or net < 0 and "error" or nil, true),
+            MoneyReading("Income", earned), MoneyReading("Expenses", spent) }
     else
         model.sections[1] = { Reading("Session", "Unavailable", "supportText") }
     end
@@ -89,7 +93,7 @@ local function Gold(_, data, review, expanded)
         local current = ledger.CharKey()
         for _, character in ipairs(ledger.Characters()) do
             if character.key ~= current and character.lastBalance then
-                balances[#balances + 1] = Reading(character.name, Money(character.lastBalance))
+                balances[#balances + 1] = MoneyReading(character.name, character.lastBalance)
                 if #balances == 5 then break end
             end
         end
@@ -107,9 +111,11 @@ local function Bags(_, data)
     end
     return table.concat(lines, "\n")
 end
-local slots = { [1] = "HEADSLOT", [3] = "SHOULDERSLOT", [5] = "CHESTSLOT", [6] = "WAISTSLOT",
-    [7] = "LEGSSLOT", [8] = "FEETSLOT", [9] = "WRISTSLOT", [10] = "HANDSSLOT",
-    [16] = "MAINHANDSLOT", [17] = "SECONDARYHANDSLOT" }
+local slots = { {"HEADSLOT", "Head"}, {"NECKSLOT", "Neck"}, {"SHOULDERSLOT", "Shoulders"}, {"SHIRTSLOT", "Shirt"},
+    {"CHESTSLOT", "Chest"}, {"WAISTSLOT", "Waist"}, {"LEGSSLOT", "Legs"}, {"FEETSLOT", "Feet"}, {"WRISTSLOT", "Wrist"},
+    {"HANDSSLOT", "Hands"}, {"FINGER0SLOT", "Ring"}, {"FINGER1SLOT", "Ring"}, {"TRINKET0SLOT", "Trinket"},
+    {"TRINKET1SLOT", "Trinket"}, {"BACKSLOT", "Back"}, {"MAINHANDSLOT", "Main hand"}, {"SECONDARYHANDSLOT", "Off hand"},
+    {"RANGEDSLOT", "Ranged"}, {"TABARDSLOT", "Tabard"} }
 function D.DurabilitySeverity(percent)
     if percent <= 10 then return "critical" end
     if percent <= 30 then return "warning" end
@@ -127,7 +133,9 @@ local function Durability(_cell, data, _review, expanded)
     local conditions = {}
     for index, slot in ipairs(equipment) do
         if not expanded and index > 4 then break end
-        local label = slots[slot.slot] and _G[slots[slot.slot]] or ("Slot %d"):format(slot.slot)
+        local name = slots[slot.slot]
+        local localized = name and _G[name[1]]
+        local label = D.Readable(localized) and type(localized) == "string" and localized ~= "" and localized or name and name[2] or "Equipment"
         local severity = D.DurabilitySeverity(slot.percent)
         local tone = severity == "critical" and "error" or severity == "warning" and "warning" or "success"
         local state = severity == "critical" and "Critical" or severity == "warning" and "Worn" or "Good"
@@ -138,7 +146,7 @@ local function Durability(_cell, data, _review, expanded)
     if not expanded and #equipment > #conditions then
         conditions[#conditions + 1] = Reading(("%d more equipped"):format(#equipment - #conditions))
     end
-    return { title = "Equipment durability", icon = "durability", primary = ("%d%% lowest"):format(data.lowest),
+    return { title = "Equipment durability", icon = "durability", primary = ("%d%%"):format(data.lowest), primaryUnit = "lowest",
         summary = ("%d%% weighted overall"):format(100 * data.amount / data.total),
         sections = #conditions > 0 and { conditions } or nil }
 end
@@ -155,7 +163,8 @@ local function Performance(cell)
         Reading("World latency", (D.Present({ provider = "world_latency" }, network))),
     }
     if rateStatus ~= "ready" then table.insert(latency, 1, Reading("Frame rate", rate)) end
-    return { title = "Performance & clock", icon = "fps", primary = rateStatus == "ready" and rate or nil,
+    return { title = "Performance & clock", icon = "fps", primary = rateStatus == "ready" and (rate:gsub(" fps$", "")) or nil,
+        primaryUnit = rateStatus == "ready" and "fps" or nil,
         sections = { latency, { title = "Clock", Reading("Local", localTime), Reading("Server", server) } } }
 end
 local function Location(cell, data)
