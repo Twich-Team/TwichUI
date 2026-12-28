@@ -168,6 +168,7 @@ local function NormalizeInstance(row, provider, id)
         width = D.Whole(row.width, 1, 4096),
         anchor = D.Whole(row.anchor, 0, 100), offset = D.Whole(row.offset, -512, 512),
         positionAlign = Choice(row.positionAlign, positionAlignments),
+        besideEdge = Choice(row.besideEdge, { start = true, finish = true }),
         cluster = D.Whole(row.cluster, 1, 8),
         flexible = provider == "spacer" and Flag(row.flexible) or nil,
         priority = D.Whole(row.priority, 1, 100), coordinates = Flag(row.coordinates), dungeon = Flag(row.dungeon),
@@ -417,6 +418,10 @@ function C.PositionInstrument(bar, instance, destination)
         end
         local changed = target[key] ~= destination.anchor or (target[offsetKey] or 0) ~= (destination.offset or 0)
         target[key], target[offsetKey] = destination.anchor, destination.offset
+        if target == instance then
+            changed = changed or instance.besideEdge ~= destination.besideEdge
+            instance.besideEdge = destination.besideEdge
+        end
         if destination.edge and target == instance then
             instance.positionAlign = destination.edge
             if from then table.remove(bar.instances, from) end

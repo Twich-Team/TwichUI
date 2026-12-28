@@ -70,6 +70,8 @@ stage:SetZoom(.55, 0, stage.height / 2)
 -- Zoom about the left side and drop into the viewport gutter.
 Drag("instrument-2",2)
 stage:Fit()
+local goldBox = assert(stage.byKey["instrument-8"])
+Drag("instrument-6", stage.left + goldBox.x * stage.scale - 3)
 assert(TwichUIDB.ui.databars == before, "drag only edits draft")
 local function Add(label)
     library:Search(label)
@@ -146,6 +148,11 @@ Check(ui.Workspace().DatabarPlacementMeasurements(),"DESIGNER")
 assert(ui.Workspace().DatabarConversion()==saved.id)
 local function Verify(label)
     local hud = D.HUDView(saved.id)
+    local goldCell = assert(hud:Find("instrument-8"))
+    local bagsCell = assert(hud:Find("instrument-6"))
+    assert(bagsCell.instance.besideEdge == "finish", "drag beside Gold must survive Apply")
+    local gap = goldCell.rect.x - bagsCell.rect.x - bagsCell.rect.w
+    assert(math.abs(gap - saved.spacing) < 1, "Bags must follow the pinned Gold width")
     local checked = 0
     for _,point in ipairs(hud:AnchorMeasurements()) do
         if point.key == "instrument-8" or point.key == "instrument-2" or point.key == "centerpiece" then

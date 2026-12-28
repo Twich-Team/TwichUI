@@ -285,6 +285,9 @@ local function Build(w)
                 or cluster or item
             if values[field] == value then return false end
             values[field] = value
+            if item == values and (field == "anchor" or field == "offset" or field == "positionAlign") then
+                item.besideEdge = nil
+            end
             if field == "professionID" then values.recipeID = nil end
             if selection and Positioned(target) and field == "presentation" and value == "centerpiece" then
                 item.group = "center"
@@ -500,6 +503,7 @@ local function Build(w)
                 vertical and 0 or math.max(0, math.min(width, axis)),
                 vertical and math.max(0, math.min(height, axis)) or 0, height
             point.text = point.edge and not vertical and (point.edge == "finish" and "Pin to right edge" or "Pin to left edge")
+                or point.besideEdge and (point.besideEdge == "finish" and "Place beside right pin" or "Place beside left pin")
                 or point.anchor and ("%d%% along the bar%s"):format(point.anchor,
                 point.guide and ("  ·  " .. point.guide) or "") or "Insert instrument"
             return point
@@ -537,7 +541,10 @@ local function Build(w)
                     destination.zone = { box.x, box.y, box.w, box.h }
                     local at = box.axis or (candidate.orientation == "vertical" and box.y + box.h / 2 or box.x + box.w / 2)
                     local span = candidate.orientation == "vertical" and box.h or box.w
-                    if destination.anchor and math.abs(at - destination.at) > math.max(span / 2 + 2, 8 / stage.scale) then
+                    if destination.besideEdge and box.besideEdge ~= destination.besideEdge then
+                        destination.text = "Needs more space beside the pin"
+                    elseif destination.anchor and not destination.besideEdge
+                        and math.abs(at - destination.at) > math.max(span / 2 + 2, 8 / stage.scale) then
                         destination.text = destination.text .. "  ·  shifted to fit"
                     end
                 else destination.text = destination.text .. "  ·  needs more space" end
@@ -680,7 +687,7 @@ local function Build(w)
         idle = function()
             if not bar then return "Create a bar to start composing." end
             if bar.placement == "anchored" and bar.orientation ~= "vertical" then
-                return "Drag to either edge to pin. Right-click for placement options."
+                return "Drag to an edge to pin, or beside a pinned instrument."
             end
             return "Drag instruments to place them. Select an instrument to edit it."
         end,

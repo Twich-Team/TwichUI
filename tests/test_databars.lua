@@ -1029,6 +1029,22 @@ do
                     assert(endCell.style.alignment == "RIGHT" and math.abs(middle.x + middle.w / 2 - span / 2) < .001)
                     assert(other.x + other.w <= span - place.safeRight + .001)
                 end
+                local neighbor
+                for _, node in ipairs(pins.instances) do
+                    if node.id == "instrument-23" then neighbor = node; break end
+                end
+                local plan = L.PlanPlacement(pins, place, defaults)
+                local nextToGold = L.PlacementAt(pins, plan, plan.nodes[gold.id].x - 2, 0, neighbor.id, 8)
+                assert(nextToGold.besideEdge == "finish" and not nextToGold.edge)
+                assert(D.Config.PositionInstrument(pins, neighbor, nextToGold))
+                pins = D.Config.Normalize({ bars = { pins } }).bars[1]
+                local goldNode = pins.instances[#pins.instances]
+                goldNode.width = 85
+                local beside = L.PlanPlacement(pins, place, defaults)
+                local endCell, neighborCell = beside.nodes[gold.id], beside.nodes[neighbor.id]
+                assert(endCell.x + endCell.w == span)
+                assert(math.abs(neighborCell.x + neighborCell.w + pins.spacing - endCell.x) < .001)
+
                 pins.rightInset = 25
                 local inset = L.PlanPlacement(pins, place, defaults).nodes[gold.id]
                 assert(math.abs(inset.x + inset.w - span + 25) < .001)

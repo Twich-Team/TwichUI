@@ -125,12 +125,24 @@ function L.PlacementAt(bar, plan, x, y, moving, tolerance)
                 distance, guide = delta, { at = candidate, kind = kind }
             end
         end
-        Near(start, "Edge"); Near(start + length, "Edge"); Near(start + length / 2, "Center")
+        Near(start, "Edge"); Near(start + length, "Edge")
+        local besideEdge
+        local current = plan.nodes[moving]
+        if distance > 0 and not vertical and at > start and at < start + length
+            and not (guide and guide.kind == "Edge") and not (current and (current.instance.cluster or current.housed))
+            and moving ~= "adaptive_centerpiece" and not (type(moving) == "string" and moving:match("^cluster:")) then
+            for side, pin in pairs(plan.pins or {}) do
+                if pin.id ~= moving and math.abs(at - pin.inside) < distance then
+                    distance = math.abs(at - pin.inside)
+                    guide, besideEdge = { at = pin.inside, kind = "Pinned instrument" }, side
+                end
+            end
+        end
+        Near(start + length / 2, "Center")
         local divisions = bar.snapGuides == "tenths" and 10 or bar.snapGuides == "quarters" and 4
         if divisions then
             for i = 1, divisions - 1 do Near(start + length * i / divisions, "Guide") end
         end
-        local current = plan.nodes[moving]
         local cluster = type(moving) == "string" and tonumber(moving:match("^cluster:(%d+)$"))
             or current and current.instance.cluster
         for _, entry in ipairs(plan.ordered or {}) do
@@ -143,7 +155,8 @@ function L.PlacementAt(bar, plan, x, y, moving, tolerance)
         local fraction = math.floor(100 * (at - start) / length + .5)
         local edge = at == start and "start" or at == start + length and "finish" or nil
         return { anchor = fraction, offset = math.floor(at - start - length * fraction / 100 + .5),
-            at = at, guide = guide and guide.kind, edge = edge }
+            at = at, guide = guide and guide.kind, edge = edge,
+            besideEdge = guide and guide.kind == "Pinned instrument" and besideEdge or nil }
     end
     start, length = plan.contentStart or 0, plan.contentLength or 0
     for _, entry in ipairs(plan.ordered or {}) do
@@ -230,6 +243,7 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
             local setting = type(id) == "number" and bar.clusters and bar.clusters[id]
             local defaultAnchor = node.group == "right" and 100 or node.group == "center" and 50 or 0
             unit = { cells = {}, order = index, center = center, setting = setting, id = id,
+                besideEdge = not id and node.besideEdge or nil,
                 gap = setting and setting.spacing and math.max(setting.spacing, bar.dividers and 8 or 0) or gap,
                 point = center and (bar.centerAnchor or 50) or setting and setting.anchor or node.anchor or defaultAnchor,
                 offset = center and (bar.centerOffset or 0) or setting and setting.offset or node.offset or 0,
@@ -273,10 +287,11 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
     -- Explicit endpoint units sit outside automatic avoidance, never outside
     -- authored insets. Reserve their width before fitting the other readings.
     local first, last
+    local edgeUnits, pins = {}, {}
     if anchored and not vertical and #units > 0 then
         local a, b = units[1], units[#units]
-        if a.align == "start" and a.desired == 0 and not a.flex then first = a end
-        if b.align == "finish" and b.desired == length and not b.flex then last = b end
+        if a.align == "start" and a.desired == 0 and not a.flex and not a.besideEdge then first = a end
+        if b.align == "finish" and b.desired == length and not b.flex and not b.besideEdge then last = b end
         local required = (first and first.width + gap or 0) + (last and last.width + gap or 0)
         local remaining = length - math.max(left, outerLeft + (first and first.width + gap or 0))
             - math.max(right, outerRight + (last and last.width + gap or 0))
@@ -294,7 +309,40 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
                 Pin(first, outerLeft)
                 left = math.max(left, outerLeft + first.width + gap)
             end
-            available = remaining
+            -- Only deliberate neighbor drops may share a pin's space outside
+            -- automatic avoidance. Keep that space clear of the centerpiece.
+            local function ReserveNeighbors(pin, side)
+                local firstCell = pin.cells[1].instance
+                local startSide = side == "start"
+                local inside = startSide and pin.start + pin.length or pin.start
+                local limit = startSide and length - right or left
+                for _, unit in ipairs(units) do
+                    if unit.center then
+                        local reach = unit.width / 2 + gap
+                        limit = startSide and math.min(limit, unit.desired - reach) or math.max(limit, unit.desired + reach)
+                    end
+                end
+                local i = startSide and 1 or #units
+                while i >= 1 and i <= #units do
+                    local unit = units[i]
+                    local room = (startSide and limit - inside or inside - limit) - gap
+                    if not unit.flex and unit.besideEdge == side and room >= unit.minimum then
+                        table.remove(units, i)
+                        local span = math.min(unit.width, room)
+                        Pin(unit, startSide and inside + gap or inside - gap - span)
+                        unit.length, unit.resolvedBesideEdge = span, side
+                        edgeUnits[#edgeUnits + 1] = unit
+                        inside = startSide and unit.start + span or unit.start
+                    elseif startSide then i = i + 1 end
+                    if not startSide then i = i - 1 end
+                end
+                pins[side] = { id = firstCell.id, inside = inside }
+                if startSide then left = math.max(left, inside + gap)
+                else right = math.max(right, length - inside + gap) end
+            end
+            if first then ReserveNeighbors(first, "start") end
+            if last then ReserveNeighbors(last, "finish") end
+            available = length - left - right
         else
             -- Very narrow rail. Let normal allocation compress the pins too.
             if first then left = outerLeft end
@@ -378,6 +426,13 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
     elseif anchored then Pack(units, left, length - right) end
     if first then table.insert(units, 1, first) end
     if last then units[#units + 1] = last end
+    if #edgeUnits > 0 then
+        for _, unit in ipairs(edgeUnits) do units[#units + 1] = unit end
+        table.sort(units, function(a, b)
+            if a.start == b.start then return a.order < b.order end
+            return a.start < b.start
+        end)
+    end
     for i, unit in ipairs(units) do
         if unit.flex and anchored and not (unit.setting and unit.setting.width) and not unit.center then
             local nextUnit = units[i + 1]
@@ -435,6 +490,7 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
             extra = extra + span - entry.length
             local depth = housed and (embedded and not flush and raised or wingHeight) or thickness
             entry.start, entry.length = start, span
+            entry.besideEdge = unit.resolvedBesideEdge
             local insetLeft, insetRight = embedded and i == 1 and shoulder or 0, embedded and i == #unit.cells and shoulder or 0
             entry.x, entry.y, entry.w, entry.h = Box(start - insetLeft, math.max(.001, span + insetLeft + insetRight), depth)
             if embedded then entry.housed, entry.insetLeft, entry.insetRight = true, insetLeft, insetRight end
@@ -460,7 +516,7 @@ local function Positioned(bar, items, width, height, defaults, ppu, railWidth, d
         end
     end
     return { nodes = nodes, shells = shells, dividers = dividers, ordered = ordered, clusters = clusterBounds,
-        contentStart = left, contentLength = available, anchorLength = length, anchors = anchors }
+        contentStart = left, contentLength = available, anchorLength = length, anchors = anchors, pins = pins }
 end
 
 function L.PlanPlacement(bar, place, defaults, naturalWidths)
