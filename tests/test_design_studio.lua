@@ -1053,6 +1053,40 @@ do
     Same(reviewTimer, nil, "capture error cleanup releases the HUD")
 
 end
+
+do
+    local message
+    local hud = { enabled = true, profile = "profile", layout = "layout", positions = "positions" }
+    local checksums = { profile = 1, layout = 2521368613, positions = 4293984240 }
+    local libs = {
+        LibSerialize = { SerializeEx = function(_, opts, value) assert(opts.stable); return value end },
+        LibDeflate = { Adler32 = function(_, bytes) return checksums[bytes] end },
+    }
+    local client = setmetatable({
+        LibStub = function(name) return libs[name] end,
+        TwichUI = {
+            TestLab = {}, Print = function(text) message = text end,
+            Databars = { ReviewHUDState = function() return hud end, VisibleHUD = function() return true end },
+        },
+    }, { __index = _G })
+    Load(client, base .. "DatabarReview.lua")
+    local format = string.format
+    string.format = function(pattern, ...)
+        if pattern == "%d:%d" then assert(select(2, ...) <= 2147483647, "Forever signed integer overflow") end
+        return format(pattern, ...)
+    end
+    local review = client.TwichUI.TestLab.DatabarReview
+    local marked, err = pcall(review.Persistence, "mark")
+    string.format = format
+    assert(marked, err)
+    Same(client.TwichUITestLabDatabarPersistence.layout, "6:2521368613")
+    Same(client.TwichUITestLabDatabarPersistence.positions, "9:4293984240")
+    review.Persistence("check")
+    assert(message:find("Reload the UI", 1, true))
+    Load(client, base .. "DatabarReview.lua")
+    client.TwichUI.TestLab.DatabarReview.Persistence("check")
+    assert(message:find("persistence passed", 1, true))
+end
 print("PASSED: Design Studio theme, assets, layouts, control states, expansion pages and reuse")
 
 -- The core slash forwarder must exist before the load-on-demand Lab is opened.

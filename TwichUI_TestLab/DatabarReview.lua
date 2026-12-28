@@ -16,7 +16,8 @@ local function PersistenceState()
     local serialize, checksum = LibStub("LibSerialize"), LibStub("LibDeflate")
     local function Digest(value)
         local bytes = serialize:SerializeEx({ stable = true }, value)
-        return ("%d:%d"):format(#bytes, checksum:Adler32(bytes))
+        -- Adler-32 can exceed the client's signed integer format range.
+        return ("%d:%.0f"):format(#bytes, checksum:Adler32(bytes))
     end
     return { profile = Digest(hud.profile), layout = Digest(hud.layout), positions = Digest(hud.positions) }
 end
