@@ -1699,8 +1699,12 @@ local function RunPoses(t, first, last)
             end
         end
         local ctx=CaptureStudio.Context()
-        t:Fact("pose.setup.max.ms",string.format("%.2f",session.maxSetupMs)); t:Fact("pose.setup.max.pose",session.maxSetupPose)
-        t:Fact("layout.scan.max.wall.ms",string.format("%.2f",session.maxLayoutMs)); t:Fact("layout.scan.max.pose",session.maxLayoutPose)
+        if session.maxSetupMs then
+            t:Fact("pose.setup.max.ms",string.format("%.2f",session.maxSetupMs)); t:Fact("pose.setup.max.pose",session.maxSetupPose)
+        end
+        if session.maxLayoutMs then
+            t:Fact("layout.scan.max.wall.ms",string.format("%.2f",session.maxLayoutMs)); t:Fact("layout.scan.max.pose",session.maxLayoutPose)
+        end
         for _,group in ipairs({"palette","derivedPaletteProposed","semantic","geometry","spacing","opacity","motionMs","layout"}) do
             for key,value in pairs(D.Tokens[group]) do if type(value)=="number" or type(value)=="string" and #value<=60 then t:Fact("token."..group.."."..key,ctx:Get(group.."."..key)) end end
         end

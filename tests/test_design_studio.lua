@@ -930,7 +930,7 @@ do
 
     local lab = c.TwichUI.TestLab
     local reviewPanels = lab.DatabarReview
-    local queued, capturedPanels, cleanup = {}, {}, nil
+    local queued, capturedPanels, finished = {}, {}, false
     local values = {
         money = { copper = 2483612 }, durability = { lowest = 28, amount = 110, total = 200,
             slots = { { slot = 1, percent = 82 }, { slot = 5, percent = 28 } } },
@@ -956,8 +956,13 @@ do
         capturedPanels[i] = name
         return true
     end
-    assert(reviewPanels.Gameplay({}, 1, function(fn) cleanup = fn end, "interactions"))
-    cleanup()
+    lab.Live.Finish = function() finished = true end
+    registered = {}
+    Load(c, base .. "DesignStudio.lua")
+    assert(lab.DesignStudio.Capture("databars", "interactions"))
+    assert(finished, "interaction-only capture reaches report finalization")
+    Same(captureFacts["capture.expected"], "7")
+    Same(captureFacts["pose.setup.max.ms"], nil, "interaction-only capture has no gallery setup timing")
     Same(#capturedPanels, reviewPanels.GameplayCount("interactions"))
     Same(#capturedPanels, 7)
     Same(capturedPanels[1], "combat-lens-native-top-gold-tooltip")
