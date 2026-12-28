@@ -889,7 +889,7 @@ local function Build(w)
     Choice("Flow", "orientation", { {"horizontal","Horizontal"}, {"vertical","Vertical"} }, OnBar)
     Choice("Centerpiece orientation", "centerpieceOrientation",
         { {"automatic","Automatic"}, {"upward","Upward"}, {"downward","Downward"}, {"flush","Flush"} }, Centerpiece)
-    Choice("Rail material", "railMaterial", { {"inherit", "Forged bronze"}, {"obsidian", "Obsidian Forge"} },
+    Choice("Rail material", "railMaterial", { {"inherit", "Forged bronze"}, {"obsidian", "Obsidian Forge"}, {"living-ember", "Living Ember"} },
         function() return OnBar() and D.Layout.HasRailTerminals(bar) end, false, "inherit")
     Choice("Terminal style", "terminalStyle",
         { {"automatic","Automatic"}, {"decorative","Decorative"}, {"flush","Flush"}, {"borderless","Borderless"} }, Terminals)
@@ -1219,6 +1219,11 @@ local function Build(w)
     Input("Fallback text", "text", function() return Adaptive() and Selected().adaptiveFallback == "text" end)
     Choice("Transitions", "adaptiveTransition", function()
         local choices = { {"inherit", "Default · gentle fade"}, {"fade", "Fade readings only"}, {"instant", "Instant"} }
+        if bar and bar.railMaterial == "living-ember" and D.Layout.HasRailTerminals(bar) then
+            choices[#choices + 1] = { "awakening3", "Awakening III · experimental" }
+        elseif Selected() and Selected().adaptiveTransition == "awakening3" then
+            choices[#choices + 1] = { "awakening3", "Fade · needs Living Ember" }
+        end
         if bar and bar.railMaterial == "obsidian" and D.Layout.HasRailTerminals(bar) then
             choices[#choices + 1] = { "awakening2", "Awakening II · experimental" }
         elseif Selected() and Selected().adaptiveTransition == "awakening2" then

@@ -407,9 +407,14 @@ local function StopHost()
     R:Off("UI_SCALE_CHANGED", MeterChanged)
     R:Off("PLAYER_REGEN_DISABLED", D.CloseInteractions)
     R:Off("PLAYER_REGEN_ENABLED", RefreshInteractionBounds)
+    R:Off("PLAYER_REGEN_DISABLED", D.CancelAwakenings)
+    R:Off("PLAYER_REGEN_ENABLED", D.CancelAwakenings)
 end
 function D.CloseInteractions()
     for _, view in pairs(byID) do view:CloseInteractions() end
+end
+function D.CancelAwakenings()
+    for _, view in pairs(byID) do view:CancelAwakenings() end
 end
 local function NeedsContext(policy)
     return policy and (policy.mode ~= "never" or policy.restOpacity ~= nil or policy.combatOpacity ~= nil or policy.hoverOpacity ~= nil)
@@ -421,6 +426,8 @@ local function Show()
     R:On("UI_SCALE_CHANGED", MeterChanged)
     R:On("PLAYER_REGEN_DISABLED", D.CloseInteractions)
     R:On("PLAYER_REGEN_ENABLED", RefreshInteractionBounds)
+    R:On("PLAYER_REGEN_DISABLED", D.CancelAwakenings)
+    R:On("PLAYER_REGEN_ENABLED", D.CancelAwakenings)
     RegisterAnchors()
     for _, bar in ipairs(authored.bars) do
         if NeedsContext(bar.presence) then Context.Listen(D, ApplyPresence); return end

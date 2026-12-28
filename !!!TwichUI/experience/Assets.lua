@@ -111,3 +111,42 @@ ForgeFrame(420, false, true)
 ForgeFrame(560, true, true)
 ForgeFrame(680, true, true)
 ForgeFrame(850, false, false)
+
+-- Living Ember's colored heat and current maps use the body's coordinates.
+S.LivingEmberParts = { "shoulder_left", "center", "shoulder_right" }
+S.LivingEmberFrames = {}
+local function EmberArt(name, width, height)
+    local id = "databars.living-ember." .. name
+    S.Define(id, { file = [[media\design-v1\Gameplay\Databars\LivingEmber\]] .. name .. ".tga",
+        width = width, height = height, blend = "ADD", tint = false, status = "candidate" })
+    return id
+end
+local function EmberFrame(ms, heat, magic, shoulder, core, wisp)
+    local frame = { time = ms / 1000, heat = {}, magic = {}, shoulder = shoulder, core = core, wisp = wisp }
+    S.LivingEmberFrames[#S.LivingEmberFrames + 1] = frame
+    for _, part in ipairs(S.LivingEmberParts) do
+        local width = part == "center" and 512 or 128
+        if heat then frame.heat[part] = EmberArt(part .. "_heat_" .. ms, width, 64) end
+        if magic == "all" or magic == "center" and part == "center" then
+            frame.magic[part] = EmberArt(part .. "_magic_" .. ms, width, 64)
+        end
+    end
+end
+EmberFrame(0, false, nil, 0, 0, 0)
+EmberFrame(120, true, nil, 0, 0, 0)
+EmberFrame(180, true, "all", 0.04, 0, 0)
+EmberFrame(300, true, "all", 0.72, 0, 0.45)
+EmberFrame(420, true, "all", 0.86, 0.36, 0.83)
+EmberFrame(500, true, "all", 0.68, 1, 0.96)
+EmberFrame(650, true, "all", 0.136, 0.28, 0.33)
+EmberFrame(850, true, "center", 0, 0, 0)
+EmberFrame(1020, true, nil, 0, 0, 0)
+EmberFrame(1200, false, nil, 0, 0, 0)
+EmberArt("ember_mote_01", 32, 32)
+EmberArt("ember_mote_02", 32, 32)
+EmberArt("ember_mote_03", 32, 32)
+EmberArt("ember_mote_04", 32, 32)
+EmberArt("forge_core_glint", 128, 128)
+EmberArt("forge_shoulder_glint", 64, 64)
+EmberArt("forge_wisp_left", 256, 128)
+EmberArt("forge_wisp_right", 256, 128)

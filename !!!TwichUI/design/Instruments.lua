@@ -41,6 +41,7 @@ end
 -- the invariant spans can grow. UVs continue through every seam in physical px.
 local TILE = 128
 local ART = "Gameplay/Databars/Refinement/Frames/"
+local EMBER = "Gameplay/Databars/LivingEmber/"
 local OBSIDIAN = "Gameplay/Databars/ObsidianForge/"
 local forgeParts = { connected_center = "center", connected_wing = "wing",
     connected_shoulder_left = "shoulder_left", connected_shoulder_right = "shoulder_right" }
@@ -101,13 +102,13 @@ local function Layer(host, sub)
     return art
 end
 
-local function Shape(ctx, host, part, name, piece)
-    if part.name == name and part.piece == piece then return end
-    part.name, part.piece = name, piece
+local function Shape(ctx, host, part, name, piece, finish)
+    if part.name == name and part.finish == finish then return end
+    part.name, part.piece, part.finish = name, piece, finish
     if part.masked then part.grain:RemoveMaskTexture(part.mask); part.masked = false end
     if piece then
-        local body = OBSIDIAN .. piece .. "_body"
-        local detail = piece == "center" or piece == "wing"
+        local body = (finish == "living-ember" and EMBER or OBSIDIAN) .. piece .. "_body"
+        local detail = finish == "obsidian" and (piece == "center" or piece == "wing")
         if not (detail and D.Asset(body .. "_detail") and Assign(ctx, part.body, body .. "_detail")) then
             Assign(ctx, part.body, body)
         end
@@ -130,8 +131,7 @@ local function Shape(ctx, host, part, name, piece)
     part.masked = true
 end
 
-local function RimLighting(part, flipped, tint, alpha)
-    local rim = part.rim
+local function RimLighting(rim, flipped, tint, alpha)
     local r, g, b = 1, 1, 1
     if tint then r, g, b = tint[1], tint[2], tint[3] end
     -- The reflected upper seam carries the brightest part of the old lower rim.
@@ -141,13 +141,13 @@ local function RimLighting(part, flipped, tint, alpha)
         rim:SetVertexColor(1, 1, 1, 1)
         rim:SetGradient("VERTICAL", CreateColor(r * .54, g * .54, b * .54, alpha),
             CreateColor(r * .36, g * .33, b * .43, alpha))
-        part.relit = true
+        rim.relit = true
         return
     end
-    if part.relit then
+    if rim.relit then
         local white = CreateColor(1, 1, 1, 1)
         rim:SetGradient("VERTICAL", white, white)
-        part.relit = nil
+        rim.relit = nil
     end
     if flipped then r, g, b = r * .36, g * .33, b * .43 end
     rim:SetVertexColor(r, g, b, alpha)
@@ -165,16 +165,22 @@ function C.InstrumentSurface(ctx, host)
         end
     end
     local kind, style, center, flipped, flat, terminals, widths, count, tileKey, shift, edge, layoutPixels, track
+    local lastW, lastH, lastScale
     local function Paint()
         local framed = kind and kind ~= "bare"
         if not framed and not parts[1] then count = 0; return end
         local w, h, ppu = host:GetWidth(), host:GetHeight(), D.PixelsPerUnit(host)
+        if face.awakeningOwner and (lastW ~= w or lastH ~= h or lastScale ~= ppu) then
+            face.awakeningOwner:CancelAwakening()
+        end
+        lastW, lastH, lastScale = w, h, ppu
         local names
         if framed then names, widths = Geometry(kind, w, h, layoutPixels or ppu, center, flat, terminals, shift) end
         count = names and #names or 0
         for i = count + 1, #parts do
             local p = parts[i]
             p.body:Hide(); p.grain:Hide(); p.rim:Hide()
+            if p.otherRim then p.otherRim:Hide() end
             if p.channel then p.channel:Hide() end
             if p.topLip then p.topLip:Hide() end
             if p.awake then for _, texture in pairs(p.awake) do texture:Hide() end end
@@ -202,8 +208,9 @@ function C.InstrumentSurface(ctx, host)
                 p = { body = Layer(host, 0), grain = Layer(host, 1), rim = Layer(host, 2) }
                 parts[i] = p
             end
-            local piece = face.obsidian and forgeParts[name] or nil
-            Shape(ctx, host, p, name, piece)
+            local piece = face.finish and forgeParts[name] or nil
+            local ember = piece and face.finish == "living-ember"
+            Shape(ctx, host, p, name, piece, face.finish)
             local width = widths[i]
             p.x = x
             local visible = width > 0 and h > 0
@@ -220,27 +227,54 @@ function C.InstrumentSurface(ctx, host)
             p.body:SetVertexColor(r, g, b)
             p.body:SetAlpha(opacity)
             local trimTint = not rail and style.trimColor
-            local base = piece and OBSIDIAN .. piece or ART .. name
+            local base = piece and (ember and EMBER or OBSIDIAN) .. piece or ART .. name
             local key = rail and FRAME .. "quiet_rail_lip" or base .. (trimTint and "_rim_neutral" or "_rim")
-            if key ~= p.key then Assign(ctx, p.rim, key); p.key = key end
-            local rimTop, rimBottom, trimY, trimHeight = topUV, bottomUV, 0, h
             local top = not track or style.topRim ~= "off"
             local bottom = not track or style.bottomRim ~= "off"
-            if rail then
-                trimHeight, top = math.min(h, 3 / ppu), false
-            elseif top ~= bottom then
-                -- Sample the original half-rim at its original scale and origin.
-                local split = name == "connected_wing" and .6875 or .5
-                local fraction = (split - topUV) / (bottomUV - topUV)
-                if top then rimBottom, trimY, trimHeight = split, h * (1 - fraction), h * fraction
-                else rimTop, trimHeight = split, h * (1 - fraction) end
-            end
-            Place(p.rim, trimY, trimHeight)
-            p.rim:SetTexCoord(0, 1, rimTop, rimBottom)
-            p.rim:SetShown(visible and border and (top or bottom))
             local alpha = style.border == "quiet" and .58 or 1
-            RimLighting(p, flipped and not piece, trimTint, alpha)
-            if piece and piece ~= "wing" then
+            local trimHeight = rail and math.min(h, 3 / ppu) or h
+            if kind == "connected" then
+                if not p.otherRim then p.otherRim = Layer(host, 2) end
+                local sculpted = name == "connected_center" or name:find("^connected_shoulder") ~= nil
+                local facing = flipped and top or not flipped and bottom
+                local opposite = flipped and bottom or not flipped and top
+                -- Legacy sheets share the same source orientation. Partition their
+                -- UV rectangle at the separation between the two roles.
+                local split = sculpted and 51 / 64 or 44 / 64
+                local function Rim(art, asset, enabled, upperSource)
+                    local uvTop, uvBottom, y, height = topUV, bottomUV, 0, h
+                    if not ember then
+                        local lo, hi = math.min(topUV, bottomUV), math.max(topUV, bottomUV)
+                        local cut = math.max(lo, math.min(hi, split))
+                        local a, b = upperSource and lo or cut, upperSource and cut or hi
+                        uvTop, uvBottom = flipped and b or a, flipped and a or b
+                        local length = bottomUV - topUV
+                        height = h * (uvBottom - uvTop) / length
+                        y = h * (bottomUV - uvBottom) / length
+                    end
+                    if art.asset ~= asset then Assign(ctx, art, asset); art.asset = asset end
+                    Place(art, y, height)
+                    art:SetTexCoord(0, 1, uvTop, uvBottom)
+                    RimLighting(art, flipped and not piece, trimTint, alpha)
+                    art:SetShown(visible and border and enabled and height > 0)
+                end
+                p.key = ember and base .. "_rail_screen_edge" or key
+                p.otherKey = ember and base .. (sculpted and "_ornament" or "_rail_world_edge") or key
+                Rim(p.rim, p.key, facing, false)
+                Rim(p.otherRim, p.otherKey, sculpted or opposite, true)
+                p.ornament = sculpted and p.otherRim or nil
+                p.railScreen, p.railWorld = p.rim, not sculpted and p.otherRim or nil
+            else
+                if p.otherRim then p.otherRim:Hide() end
+                p.ornament, p.railScreen, p.railWorld = nil, nil, nil
+                if p.rim.asset ~= key then Assign(ctx, p.rim, key); p.rim.asset = key end
+                p.key = key
+                Place(p.rim, 0, trimHeight)
+                p.rim:SetTexCoord(0, 1, topUV, bottomUV)
+                p.rim:SetShown(visible and border and (rail and bottom or not rail and (top or bottom)))
+                RimLighting(p.rim, flipped and not piece, trimTint, alpha)
+            end
+            if face.obsidian and piece and piece ~= "wing" then
                 if not p.channel then p.channel = Layer(host, 3) end
                 if p.channelPiece ~= piece then
                     Assign(ctx, p.channel, base .. "_channel_dormant")
@@ -292,19 +326,22 @@ function C.InstrumentSurface(ctx, host)
     end
     ctx:Bind(host, Paint)
     function face:Set(nextKind, nextStyle, centerWidth, reflected, flush, terminalStyle, centerShift, contactEdge, geometryPixels, barFace, railMaterial)
-        local obsidian = nextKind == "connected" and railMaterial == "obsidian"
+        local finish = nextKind == "connected" and (railMaterial == "obsidian" or railMaterial == "living-ember") and railMaterial or nil
+        local obsidian = finish == "obsidian"
+        local nextTerminals = nextKind == "connected" and (terminalStyle or "decorative") or nil
         if self.awakeningOwner and (kind ~= nextKind or flipped ~= reflected or center ~= centerWidth
-            or self.obsidian ~= obsidian or flat ~= flush or edge ~= contactEdge or shift ~= centerShift
-            or terminals ~= terminalStyle or layoutPixels ~= geometryPixels) then
+            or self.finish ~= finish or flat ~= flush or edge ~= contactEdge or shift ~= centerShift
+            or terminals ~= nextTerminals or layoutPixels ~= geometryPixels) then
             self.awakeningOwner:CancelAwakening()
         end
-        self.obsidian = obsidian
+        self.finish, self.obsidian = finish, obsidian
         kind, style, center, flipped, flat, shift, edge = nextKind, nextStyle, centerWidth, reflected, flush, centerShift, contactEdge
         layoutPixels, track = geometryPixels, barFace
-        terminals = nextKind == "connected" and (terminalStyle or "decorative") or nil
+        terminals = nextTerminals
         Paint()
     end
     function face:ClearAwakening()
+        self.emberLight = nil
         ClearPulses()
         for _, p in ipairs(parts) do
             if p.awake then for _, texture in pairs(p.awake) do texture:Hide() end end
@@ -357,6 +394,79 @@ function C.InstrumentSurface(ctx, host)
             end
         end
     end
+    function face:DrawLivingEmber(state, strength, handle)
+        local F = R.Experience.Effects
+        for _, slot in pairs(handle.slots) do slot.texture:Hide() end
+        self.emberLight = 0
+        if state.time <= 0 or state.time >= 1.2 or strength <= 0 then return end
+        local function Art(slot, key, alpha, level)
+            if not key or alpha <= 0 then return end
+            local art = F.SurfaceTexture(handle, host, slot, key, level)
+            if not art then return end
+            art:SetAlpha(alpha)
+            art:Show()
+            self.emberLight = self.emberLight + alpha
+            return art
+        end
+        local left, centerPart, right
+        for i = 1, count do
+            local p = parts[i]
+            if p.piece and p.piece ~= "wing" and p.body:IsShown() then
+                local part = p.piece
+                if part == "shoulder_left" then left = p
+                elseif part == "center" then centerPart = p
+                else right = p end
+                local function Map(channel, index, frame, alpha, sublevel)
+                    local art = Art(index, frame[channel][part], alpha * strength * p.body:GetAlpha(), sublevel)
+                    if art then
+                        art:SetAllPoints(p.body)
+                        art:SetTexCoord(0, 1, p.topUV, p.bottomUV)
+                    end
+                end
+                local slot = part == "shoulder_left" and 0 or part == "center" and 4 or 8
+                Map("heat", slot + 1, state.previous, 1 - state.mix, 3)
+                Map("heat", slot + 2, state.following, state.mix, 3)
+                Map("magic", slot + 3, state.previous, 1 - state.mix, 4)
+                Map("magic", slot + 4, state.following, state.mix, 4)
+            end
+        end
+        if not (left and centerPart and right) then return end
+        local world = flipped and -1 or 1
+        local h = centerPart.body:GetHeight()
+        local lip = flipped and .06 or .94
+        local leftJoin, rightJoin = centerPart.x, right.x
+        local midpoint = (leftJoin + rightJoin) / 2
+        local function Sprite(slot, name, x, offset, w, height, alpha)
+            local art = Art(slot, "databars.living-ember." .. name, strength * alpha * centerPart.body:GetAlpha(), 5)
+            if not art then return end
+            art:ClearAllPoints()
+            art:SetPoint("CENTER", host, "BOTTOMLEFT", x, h * (lip + world * offset))
+            art:SetSize(h * w, h * height)
+            art:SetTexCoord(0, 1, flipped and 1 or 0, flipped and 0 or 1)
+        end
+        Sprite(13, "forge_shoulder_glint", leftJoin, -.15, .69, .69, state.shoulder)
+        Sprite(14, "forge_shoulder_glint", rightJoin, -.15, .69, .69, state.shoulder)
+        Sprite(15, "forge_core_glint", midpoint, -.12, 1.16, 1.16, state.core)
+        local drift = state.drift
+        Sprite(16, "forge_wisp_left", leftJoin + h * (.25 * drift - .28), .12 * drift, 1.90, .95, state.wisp)
+        Sprite(17, "forge_wisp_right", rightJoin - h * (.25 * drift - .28), .12 * drift, 1.90, .95, state.wisp)
+        for i = 1, handle.particles do
+            local life = (state.time - .260 - (i - 1) * .013) / .510
+            if life > 0 and life < 1 then
+                local age = life * (2 - life)
+                local x = i % 2 == 1 and leftJoin + h * age * .9 or rightJoin - h * age * .9
+                local offset = .46 + (i - 1) * .045
+                local size = .11 + (i % 4) * .01
+                local key = state.motes[(i - 1) % #state.motes + 1]
+                local art = Art(17 + i, key, strength * math.sin(math.pi * life) * centerPart.body:GetAlpha(), 5)
+                if art then
+                    art:ClearAllPoints()
+                    art:SetPoint("CENTER", host, "BOTTOMLEFT", x, h * (lip + world * age * offset))
+                    art:SetSize(h * size, h * size)
+                end
+            end
+        end
+    end
     function face:DrawAwakening(state, color, strength)
         if not count or state.time == 0 or state.time >= .85 or not style then self:ClearAwakening(); return end
         if self.obsidian then
@@ -377,17 +487,18 @@ function C.InstrumentSurface(ctx, host)
         for i = 1, count do
             local p = parts[i]
             if p.x >= left and p.x < right then
-                local insideRim = flipped and style.topRim ~= "off" or not flipped and style.bottomRim ~= "off"
-                local onRim = p.rim:IsShown() and insideRim
+                local rim = p.ornament or p.rim
+                local onRim = rim:IsShown()
                 local w, h = p.body:GetWidth(), p.body:GetHeight()
                 local midpoint = p.x + w / 2
                 local wave = math.max(0, 1 - math.min(math.abs(midpoint - left - travel), math.abs(midpoint - right + travel))
                     / math.max(h, w * .68))
                 local shoulder = p.name:find("_shoulder_") or p.name:find("_left$") or p.name:find("_right$")
                 local layer = Effect(p, "rim")
-                layer:SetAllPoints(p.rim)
-                layer:SetTexture(p.rim:GetTexture())
-                layer:SetTexCoord(p.rim:GetTexCoord())
+                layer:SetAllPoints(rim)
+                layer:SetTexture(rim:GetTexture())
+                local leftUV, topUV, _, bottomUV, rightUV = rim:GetTexCoord()
+                layer:SetTexCoord(leftUV, rightUV, topUV, bottomUV)
                 layer:SetBlendMode("ADD")
                 layer:SetVertexColor(unpack(color))
                 local edgeLight = onRim and strength * (.36 * state.sweep * wave + .22 * state.filament
@@ -427,15 +538,19 @@ function C.InstrumentSurface(ctx, host)
         if not count or count == 0 then return {} end
         local first, ppu = parts[1], D.PixelsPerUnit(host)
         local info = { kind = kind, flipped = flipped, flat = flat, terminals = terminals, edge = edge, pieces = {}, ppu = ppu,
-            material = style.material ~= "off" and (self.obsidian and "Obsidian Forge" or tileKey),
-            materialPath = self.obsidian and first.body:GetTexture() or first.grain:GetTexture(),
-            trim = first.rim:IsShown() and first.key,
+            material = style.material ~= "off" and (self.obsidian and "Obsidian Forge"
+                or self.finish == "living-ember" and "Living Ember" or tileKey),
+            materialPath = self.finish and first.body:GetTexture() or first.grain:GetTexture(),
+            trim = first.rim:IsShown() and first.key, emberLight = self.emberLight or 0,
             path = first.rim:GetTexture(), tint = TintOf(first.rim), repeatsX = 0, cap = 0, rightCap = 0 }
         for i = 1, count do
             local p = parts[i]
             local piece = { name = p.name, width = p.body:GetWidth(), height = p.body:GetHeight(),
                 rim = p.key, path = p.rim:GetTexture(), trimShown = p.rim:IsShown(), tint = TintOf(p.rim), masked = p.masked == true,
-                maskCount = p.grain.GetNumMaskTextures and p.grain:GetNumMaskTextures() }
+                maskCount = p.grain.GetNumMaskTextures and p.grain:GetNumMaskTextures(),
+                screenRim = p.railScreen and p.railScreen:IsShown(),
+                worldRim = p.railWorld and p.railWorld:IsShown(),
+                ornament = p.ornament and p.ornament:IsShown() }
             if p.piece then
                 piece.body = p.body:GetTexture()
                 piece.channel = p.channel and p.channel:IsShown() and p.channel:GetTexture()

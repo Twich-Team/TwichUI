@@ -589,6 +589,7 @@ function Review.GameplayCount(selection)
     if selection == "adaptive" then return #adaptiveScenes + (LiveAdaptive() and 1 or 0) end
     if selection == "parity" then return 2 end
     if selection == "edge" then return 4 end
+    if selection == "emberhud" then return 11 end
     if selection == "providers" then return #providerPoses end
     if selection == "instruments" then return #instrumentPoses end
     if selection == "instrumentstates" then return #statePoses end
@@ -681,6 +682,125 @@ local function CaptureEdge(t, index, keep)
     local after = D.ReviewHUDState()
     t:Check(before.layout == after.layout and before.positions == after.positions and before.profile == after.profile,
         "the native edge capture preserved the owner's layout, positions and profile")
+    return true
+end
+
+local function OwnerEmberRail()
+    local layout = D.GetLayout()
+    for index, bar in ipairs(layout and layout.bars or {}) do
+        if D.Layout.HasRailTerminals(bar) and D.HUDView(bar.id) then
+            for _, node in ipairs(bar.instances) do
+                if node.provider == "adaptive_centerpiece" and node.group == "center" then return bar, node.id, index end
+            end
+        end
+    end
+end
+
+function Review.CanCaptureEmber()
+    if R.SettingsCenter and R.SettingsCenter.IsShown() then return false, "Close Settings before reviewing the HUD." end
+    if not OwnerEmberRail() then return false, "Show a horizontal Data Bar with an adaptive centerpiece first." end
+    return true
+end
+
+local function EmberHUD(interrupt)
+    local authored, id, index = OwnerEmberRail()
+    if not authored then return end
+    local view, release
+    local function Close()
+        if view then view.frame:Hide(); view = nil end
+        if release then release(); release = nil end
+    end
+    release = D.BeginHUDReview(function() Close(); if interrupt then interrupt() end end)
+    if not release then return end
+    layoutView = layoutView or D.CreateView(UIParent, nil, { hud = true, capture = true })
+    view = layoutView
+    local copy = Bar(authored)
+    copy.railMaterial, copy.dockOffset, copy.centerpieceOrientation = "living-ember", 0, "automatic"
+    local function Pose(dock, top, bottom)
+        copy.dock = dock
+        copy.style.topRim, copy.style.bottomRim = top and "on" or "off", bottom and "on" or "off"
+        D.PlaceHUDView(view, copy, index)
+        view.frame:Show()
+        local cell = view:Find(id)
+        if not cell then return end
+        local from, to = D.Adaptive.Preview(cell.instance, "city"), D.Adaptive.Preview(cell.instance, "raid")
+        view:SetReviewBar(copy, { [id] = to })
+        return cell, from, to
+    end
+    return view, Pose, Close, D.ResolveHUDPlacement(authored, index).dock or "top",
+        function() return view ~= nil end
+end
+
+function Review.ReplayEmber()
+    local ready, reason = Review.CanCaptureEmber()
+    if not ready then R.Print("%s", reason); return end
+    local _, pose, close, dock, active = EmberHUD()
+    if not pose then return end
+    local cell, from, to = pose(dock, true, true)
+    if not cell then close(); return end
+    C_Timer.After(.45, function()
+        if active() and cell.frame:IsVisible() and not InCombatLockdown() then
+            cell:ReviewAwakening(from, to, { policy = R.Experience.Resolve("databars") })
+        end
+    end)
+    C_Timer.After(2.6, close)
+end
+
+local function CaptureEmberHUD(t, index, keep)
+    local before = D.ReviewHUDState()
+    local view, pose, close = EmberHUD(function() TL.DesignStudio.StopCapture("databars") end)
+    if not view then return false end
+    keep(close)
+    local function Visible() return view.frame:IsVisible() end
+    local policy = R.Experience.Resolve("databars")
+    local function Shot(label, dock, check)
+        local ok = TL.Live.Capture(t, index, label, nil, dock and Visible or function() return D.ReviewHUDState().alpha == 0 end,
+            true, check, "db.ember." .. label, { report = true, badgeAtBottom = dock ~= "bottom" })
+        index = index + 1
+        return ok ~= false
+    end
+    if not Shot("ember-background") then return false end
+    t:Fact("db.ember.origin", "native gameplay renderer; copied saved rail; staged adaptive readings")
+    for _, dock in ipairs({ "top", "bottom" }) do
+        local flip = dock == "top"
+        for i, pair in ipairs({ { true, true }, { false, true }, { true, false }, { false, false }, { false, false } }) do
+            local cell, from, to = pose(dock, pair[1], pair[2])
+            if not cell then return false end
+            if i == 5 then
+                cell:ReviewAwakening(from, to, { policy = policy, at = .5 })
+            else
+                cell:CancelAwakening()
+            end
+            local label = "ember-" .. dock .. "-" .. ({ "both", "no-top", "no-bottom", "no-rims", "peak" })[i]
+            if not Shot(label, dock, function()
+                local surface = view:Surface(1)
+                t:Check(surface and surface.edge == dock and surface.flipped == flip, "rail uses the required dock and orientation")
+                local ornaments = 0
+                for _, piece in ipairs(surface and surface.pieces or {}) do
+                    if piece.ornament then ornaments = ornaments + 1 end
+                    if piece.screenRim ~= nil then
+                        t:Check(piece.screenRim == (flip and pair[1] or not flip and pair[2]), "physical screen rim visibility")
+                    end
+                    if piece.worldRim ~= nil then
+                        t:Check(piece.worldRim == (flip and pair[2] or not flip and pair[1]), "physical world rim visibility")
+                    end
+                end
+                t:Check(ornaments == 3, "all three ornament segments remain")
+                local lit = i == 5 and not policy.reduced and policy.decorative and policy.illumination > 0
+                t:Check(surface and (surface.emberLight > 0) == lit, "expected resting or peak brightness")
+                for _, row in ipairs(view:AnchorMeasurements() or {}) do
+                    t:Fact(label .. ".anchor." .. row.key, ("%.2f,%.2f,%s"):format(row.requested, row.resolved, row.actual or "unavailable"))
+                    t:Check(row.actual and math.abs(row.actual - row.resolved) <= 1.01, "instrument anchor remains within one physical pixel")
+                end
+                return true
+            end) then return false end
+            cell:CancelAwakening()
+        end
+    end
+    close()
+    local after = D.ReviewHUDState()
+    t:Check(before.layout == after.layout and before.positions == after.positions and before.profile == after.profile,
+        "Living Ember review preserves the saved layout and profile")
     return true
 end
 
@@ -960,6 +1080,7 @@ function Review.Gameplay(t, index, keep, selection)
     if selection == "adaptive" then return CaptureAdaptive(t, index, keep) end
     if selection == "parity" then return CaptureParity(t, index, keep) end
     if selection == "edge" then return CaptureEdge(t, index, keep) end
+    if selection == "emberhud" then return CaptureEmberHUD(t, index, keep) end
     local before = D.ReviewHUDState()
     local release
     local function Cleanup()

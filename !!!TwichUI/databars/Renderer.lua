@@ -421,17 +421,22 @@ local function Cell(ctx, root, review, contextChanged, capture)
         self.awakening = transition
         local colors = surface.obsidian and forgeColors or awakeningColors
         local color = colors[nextData.context] or colors.world
-        local enabled = surface.obsidian and self.instance.adaptiveTransition == "awakening2" and not review and not capture
+        local mode = self.instance.adaptiveTransition
+        local ember = surface.finish == "living-ember"
+        local enabled = (ember and mode == "awakening3" or surface.obsidian and mode == "awakening2")
+            and not review and not capture
         if override and override.contentOnly or not override and not enabled then
             FinishAwakening()
             if not ctx:Get("motion.reduced") and not (override and override.instant) then AnimateSearch(self, ReadingAlpha) end
             return true
         end
-        local recipe = surface.obsidian and "databars.obsidian.awakening2" or "databars.awakening"
+        local recipe = ember and "databars.living-ember.v1"
+            or surface.obsidian and "databars.obsidian.awakening2" or "databars.awakening"
         transition.handle = effects.Play(recipe, { owner = self, module = "databars",
             preview = override ~= nil, previewTime = override and override.at, policy = override and override.policy,
             without = override and override.without, intensity = override and override.intensity,
-            surface = function(phase, strength)
+            visible = function() return frame:IsVisible() end,
+            surface = function(phase, strength, handle)
                 if self.awakening ~= transition then return end
                 self.awakeningPhase = phase.time
                 transition.incoming = phase.incoming
@@ -443,7 +448,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
                 ReadingAlpha(phase.reading)
                 if not surface.awakeningOwner or surface.awakeningOwner == self then
                     surface.awakeningOwner = self
-                    surface:DrawAwakening(phase, color, strength)
+                    if ember then surface:DrawLivingEmber(phase, strength, handle)
+                    else surface:DrawAwakening(phase, color, strength) end
                 end
             end,
             onDone = FinishAwakening,
@@ -1160,6 +1166,9 @@ function D.CreateView(parent, ctx, options)
         end
     end
     function view:Find(id) return active[id] end
+    function view:CancelAwakenings()
+        for _, cell in pairs(active) do cell:CancelAwakening() end
+    end
     function view:CloseInteractions()
         for _, cell in pairs(active) do cell:CloseInteractions() end
     end

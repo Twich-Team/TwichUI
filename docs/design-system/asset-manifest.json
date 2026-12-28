@@ -618,6 +618,461 @@
     "runtimeRoot": "!!!TwichUI/media/design-v1",
     "encoding": "TGA type 2, BGRA32, straight alpha, top-left, POT",
     "assets": {
+      "Gameplay/Databars/LivingEmber/center_body": {
+        "file": "Gameplay/Databars/LivingEmber/center_body.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "00cc38b878347798397aa8a846181dbfb722b7c937127a464d824e6237b0653a",
+        "role": "body"
+      },
+      "Gameplay/Databars/LivingEmber/center_heat_1020": {
+        "file": "Gameplay/Databars/LivingEmber/center_heat_1020.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "bb36648a261d90fc954b9b51fffb68e15fab4b36db52d9c23aab16906981afe8",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/center_heat_120": {
+        "file": "Gameplay/Databars/LivingEmber/center_heat_120.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "961444ce1136f7e7d54dcad06ede01df9db694f296d5c5caa64645ce6e64118c",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/center_heat_180": {
+        "file": "Gameplay/Databars/LivingEmber/center_heat_180.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "0b5c7ad18995488525eb634222bb24e95a21a8113c76ed89082134075cbae843",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/center_heat_300": {
+        "file": "Gameplay/Databars/LivingEmber/center_heat_300.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "7bd9c3c3ee24075443fcf2a36d664b4a073e25f15213611babed89112275c1d8",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/center_heat_420": {
+        "file": "Gameplay/Databars/LivingEmber/center_heat_420.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "0c4122a4a899b3f1f2078097264539dab3a0ba33986d267ea5bba16d9548e908",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/center_heat_500": {
+        "file": "Gameplay/Databars/LivingEmber/center_heat_500.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "3a7780e1c1bcbe4e039743f8c06abbecb409b1229be7457fa798468a1a0bbebe",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/center_heat_650": {
+        "file": "Gameplay/Databars/LivingEmber/center_heat_650.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "9b878aa631b06f12f698c7d52c6927ad89a439b803bc92e5291413f278617179",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/center_heat_850": {
+        "file": "Gameplay/Databars/LivingEmber/center_heat_850.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "2ccecd6ab9567154e445442d439edb8e1eba4c283217d32182bd89f55e51b6a2",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/center_magic_180": {
+        "file": "Gameplay/Databars/LivingEmber/center_magic_180.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "9b78fd8ba947babe99c997a0fc3a2a015c9647db6b9fdfa6c149315394acc29a",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/center_magic_300": {
+        "file": "Gameplay/Databars/LivingEmber/center_magic_300.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "eea460f06d1a32ed30aeade565a7a787d0316698411c1b14900a0ce658a190ed",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/center_magic_420": {
+        "file": "Gameplay/Databars/LivingEmber/center_magic_420.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "4645496429d7b8574544fe1d6e97d9b67b92a655b9a028c6dbf0f5894fdee812",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/center_magic_500": {
+        "file": "Gameplay/Databars/LivingEmber/center_magic_500.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "72311cbff44e1d8e79a2b7de82dcc31d35a98e0d11173f92675252f61bfe4aa7",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/center_magic_650": {
+        "file": "Gameplay/Databars/LivingEmber/center_magic_650.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "26f6acfb8dc0249c2e8019f3c91cb45f05efdbad22c5160f731912b5287809dc",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/center_magic_850": {
+        "file": "Gameplay/Databars/LivingEmber/center_magic_850.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "05a66ca86ab65144c4b70ff711fc0f55a30025b6c26500219b59f7fdc338bded",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/center_mask": {
+        "file": "Gameplay/Databars/LivingEmber/center_mask.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "1ac5693cf3d2f276ec502e379f5d639e76917037f0f35e868c9b4f8e0c36d981",
+        "role": "mask"
+      },
+      "Gameplay/Databars/LivingEmber/center_ornament": {
+        "file": "Gameplay/Databars/LivingEmber/center_ornament.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "36853e5049d5de058c2fbd64ddd77e2202603c7622b78bd9d50d8538eaaa1c36",
+        "role": "ornament"
+      },
+      "Gameplay/Databars/LivingEmber/center_rail_screen_edge": {
+        "file": "Gameplay/Databars/LivingEmber/center_rail_screen_edge.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "aba9071e301bae6e04d5ce4c08e4fd7f88114ef2600355ad694c763db1458460",
+        "role": "rail"
+      },
+      "Gameplay/Databars/LivingEmber/ember_mote_01": {
+        "file": "Gameplay/Databars/LivingEmber/ember_mote_01.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "58decde63f87424f99c38476f1a51b61d3589da2796d2d731011949df165c972",
+        "role": "sprite"
+      },
+      "Gameplay/Databars/LivingEmber/ember_mote_02": {
+        "file": "Gameplay/Databars/LivingEmber/ember_mote_02.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "a91f3a792ce6c5252d93b9b627f37fcbb9fbfd82f7e9fe09c1345feb4ae9aa90",
+        "role": "sprite"
+      },
+      "Gameplay/Databars/LivingEmber/ember_mote_03": {
+        "file": "Gameplay/Databars/LivingEmber/ember_mote_03.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "4e0b8f8f0e923ee2a9e3d0edf22a0b5c00171f1d900494af34c06283824d15bd",
+        "role": "sprite"
+      },
+      "Gameplay/Databars/LivingEmber/ember_mote_04": {
+        "file": "Gameplay/Databars/LivingEmber/ember_mote_04.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "e6ab30cbdac3e49e6e1ba3745c2d444d5e5216667ab294a62424352bb5a2f457",
+        "role": "sprite"
+      },
+      "Gameplay/Databars/LivingEmber/forge_core_glint": {
+        "file": "Gameplay/Databars/LivingEmber/forge_core_glint.tga",
+        "width": 128,
+        "height": 128,
+        "sha256": "5b366a90b4a966b11399839b0ea124c6c8a980fe513f05b5877d3398271d812d",
+        "role": "sprite"
+      },
+      "Gameplay/Databars/LivingEmber/forge_shoulder_glint": {
+        "file": "Gameplay/Databars/LivingEmber/forge_shoulder_glint.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "cf0befc8e02bce01d369b7474cfd23eb1fc3c7fca67e50cba13edfc2f99ee179",
+        "role": "sprite"
+      },
+      "Gameplay/Databars/LivingEmber/forge_wisp_left": {
+        "file": "Gameplay/Databars/LivingEmber/forge_wisp_left.tga",
+        "width": 256,
+        "height": 128,
+        "sha256": "4e9d108f03f00dedb619ed52f10661fa249cbf4468617fdb6391fa65dd1844bf",
+        "role": "sprite"
+      },
+      "Gameplay/Databars/LivingEmber/forge_wisp_right": {
+        "file": "Gameplay/Databars/LivingEmber/forge_wisp_right.tga",
+        "width": 256,
+        "height": 128,
+        "sha256": "0b82caaef7a147544db5e8848dec6e7fbb08542ea7ee5fb23d2e8b62686ddd7b",
+        "role": "sprite"
+      },
+      "Gameplay/Databars/LivingEmber/satin_micrograin_tile": {
+        "file": "Gameplay/Databars/LivingEmber/satin_micrograin_tile.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "9ca00d0ba3750a10d229c9372d325328e19369ac80520dfc26c288663a011363",
+        "role": "optional-grain"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_body": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_body.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "7f9d8a7910a6198372cf800b94136ade57d7148c7108422acbb169703f8769ef",
+        "role": "body"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_heat_1020": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_heat_1020.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "fee18e233faa6ba051556d840ecc3800339413414f2c29a35cd121520096cc77",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_heat_120": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_heat_120.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "cca1bd2440aea851868a4e53267354e36b1984a140b07bb988ebe5393455d430",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_heat_180": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_heat_180.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "e7a8b937320450efcc076d32322ea52b7b6a150b562085fe5396d56392663f35",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_heat_300": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_heat_300.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "d4a37b6991620fc21599170d9d5f71b7a393086204f25b9ff0199582418e72b9",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_heat_420": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_heat_420.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "8335e7b998e618c8dabfa25b100c0c909285ef8dfb1369cc3dec836c4e2d1c9b",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_heat_500": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_heat_500.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "8a43df893be25bdd27b1a38ed0967673d386e2a7da4bec76790f55ab427b37fe",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_heat_650": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_heat_650.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "52cd7f06a8114a11c0804e06a51fee6c7dce3ccc3d88a31287cf1d05c29b10bd",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_heat_850": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_heat_850.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "edf700e5725e81ef46e33990ff8bedcc2205936e8ddeda4658443d844cdd76c9",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_magic_180": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_magic_180.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "5034c04bd8b86246aa3d04310a8083c848b79b4506410491eedf83da112cd13a",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_magic_300": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_magic_300.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "a43f997357089922b177a1e29f204da2afa16f9f1e98c41f21e96d10ef223485",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_magic_420": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_magic_420.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "10471b2f9e032b88639c829e33b3335dea598061d4aa8cfdf63d75550f2352a4",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_magic_500": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_magic_500.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "f1bc108e26a8b16e05c3f4aabcdeae456db130817a0a363aaaa8eae325d8e19a",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_magic_650": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_magic_650.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "63eb11739b6ce8f9366d855f0c3629fbac7ca09a5a19d7f2d9799a6329bde09c",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_mask": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_mask.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "b3a747261bb63b1012f94bd2c5ece05eb35aabdffbeaf526043b71fd33aab7bd",
+        "role": "mask"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_ornament": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "15efcbc660af4c657dcb5ab8100e119e05cb8e89f5b30d32bf92725479f196a2",
+        "role": "ornament"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_rail_screen_edge": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "c27c8393ff559e3e9aecbc6bcb7d770b053b48fc97ea8911393267fa53b8dc98",
+        "role": "rail"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_body": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_body.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "44e296a468e849c5b0aec1520a3a290c912725e82e6c8f7d363e30313dce3fd7",
+        "role": "body"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_heat_1020": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_heat_1020.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "32b624312f6ac5900da680a330219f1ca672c80dcdaee8c671da897d8c439c6e",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_heat_120": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_heat_120.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "99bfb69ea2f46ea48cd6830cdfdd9bfa4ab6a7378382f9a10b47d71faaf2b59d",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_heat_180": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_heat_180.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "8423714227ad5f0403bbb1e156d53beba23bc1c11c05e85fb182681e3fa7d522",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_heat_300": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_heat_300.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "50bca06a3090ff2eaa0c498b03e3f09aa4ea3da4147676eb34b5184333b29278",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_heat_420": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_heat_420.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "bfe268bc7be0f66a35461cf30224c537fc5474533890ff5aa745fa37aa3fb2e9",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_heat_500": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_heat_500.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "00ad51ee01d4c4fd8be76f508bd07c40d091560b42b8f76eeaa4e6f695c16040",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_heat_650": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_heat_650.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "7f09bf810e3eb56cbb6c6ff972e1b5a94942000e8445720ae740879f679422dc",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_heat_850": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_heat_850.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "7ec9868c57a4b376b978d8b800f08979957759d954c6c1487b1ba2bf4dbd63a9",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_magic_180": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_magic_180.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "84f7a36b0b21bde34e56487f4e479b1850b2b043daf7436aa5c02f5f9aad5ba3",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_magic_300": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_magic_300.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "07fb39f1a16e153b3e00fd829d45a626ec70624c598ecb11e4f57841c53ebbd1",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_magic_420": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_magic_420.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "bf17f104d024fcb7538d4414539cd3605c50a2a1aca9611aaa8f4bc9b197e7ef",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_magic_500": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_magic_500.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "aa7f688c63625f5031219ffedb0d03f9de3c895383aeb8fee3805e316ecfc859",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_magic_650": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_magic_650.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "72ffb85b6006afa9e87dbaa7545355bdff3eb4c4d1cd327c22480959fdd85f62",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_mask": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_mask.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "5ab0ec4794d4ae26b40c748c4568260631487c7ab419593482dad0adcc3e9b8b",
+        "role": "mask"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_ornament": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "abf35b3f9962993bcc7e72a2be3a7565a0937f762eb804867fc4da9eb20d039f",
+        "role": "ornament"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_rail_screen_edge": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "cfc70ab1c4bffec6f6cf2f0f5e181d3a8edd86137b045183e1f0dec36467cc35",
+        "role": "rail"
+      },
+      "Gameplay/Databars/LivingEmber/wing_body": {
+        "file": "Gameplay/Databars/LivingEmber/wing_body.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "b4fcf1aee865891e3e9fb70337a491affc859080505c830c2e961e553f268a23",
+        "role": "body"
+      },
+      "Gameplay/Databars/LivingEmber/wing_mask": {
+        "file": "Gameplay/Databars/LivingEmber/wing_mask.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "e2321d93ff13e02972dda548e23a06c7e50058b433b0dc18e8ef421b1943c564",
+        "role": "mask"
+      },
+      "Gameplay/Databars/LivingEmber/wing_rail_screen_edge": {
+        "file": "Gameplay/Databars/LivingEmber/wing_rail_screen_edge.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "dc1eed3ad826b53d7a7afca66fa4ebc0ea385d617860f51c05f216ff71dcca40",
+        "role": "rail"
+      },
+      "Gameplay/Databars/LivingEmber/wing_rail_world_edge": {
+        "file": "Gameplay/Databars/LivingEmber/wing_rail_world_edge.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "1bb482ff2633542b5e5d0ad3c7c8d19e00ca9c0b82b8f6ccba0a44645980bebb",
+        "role": "rail"
+      },
       "Gameplay/Databars/ObsidianForge/center_body_detail": {
         "file": "Gameplay/Databars/ObsidianForge/center_body_detail.tga",
         "width": 512,

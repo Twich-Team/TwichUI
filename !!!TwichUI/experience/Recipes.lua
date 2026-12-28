@@ -355,6 +355,51 @@ function F.ObsidianState(time)
     }
 end
 
+local ember = "databars.living-ember.v1"
+local emberLayers = {}
+for _, channel in ipairs({ "heat", "magic" }) do
+    for _, part in ipairs(S.LivingEmberParts) do
+        local maps = {}
+        for _, frame in ipairs(S.LivingEmberFrames) do
+            if frame[channel][part] then maps[#maps + 1] = frame[channel][part] end
+        end
+        emberLayers[#emberLayers + 1] = {
+            art = maps[1], maps = maps, path = "surface", count = 2, life = 1.2, size = { 1, 1 },
+        }
+    end
+end
+local emberArt = "databars.living-ember."
+local motes = {}
+for i = 1, 4 do motes[i] = emberArt .. "ember_mote_0" .. i end
+for _, sprite in ipairs({
+    { "forge_shoulder_glint", 2 }, { "forge_core_glint", 1 },
+    { "forge_wisp_left", 1 }, { "forge_wisp_right", 1 },
+}) do
+    emberLayers[#emberLayers + 1] = { art = emberArt .. sprite[1], path = "surface",
+        count = sprite[2], life = 1.2, size = { 1, 1 } }
+end
+emberLayers[#emberLayers + 1] = { art = motes[1], maps = motes, path = "surface",
+    count = 9, life = .51, delay = .26, stagger = .013, size = { .11, .14 }, particle = true }
+F.Define(ember, { name = "Forged Awakening III", status = "candidate", surface = true,
+    description = "Living Ember heats the metal, ignites and converges before cooling", layers = emberLayers })
+
+function F.LivingEmberState(time)
+    local frames = S.LivingEmberFrames
+    local i = 2
+    while i < #frames and time > frames[i].time do i = i + 1 end
+    local previous, following = frames[i - 1], frames[i]
+    local t = max(0, min(1, (time - previous.time) / (following.time - previous.time)))
+    local mix = t * t * (3 - 2 * t)
+    local incoming = time >= .32
+    local function Opacity(key) return previous[key] * (1 - mix) + following[key] * mix end
+    return {
+        time = time, incoming = incoming, previous = previous, following = following, mix = mix,
+        reading = incoming and (.28 + .72 * Segment(time, .32, .47)) or (1 - .72 * Segment(time, .17, .30)),
+        shoulder = Opacity("shoulder"), core = Opacity("core"), wisp = Opacity("wisp"),
+        drift = Segment(time, .30, .65), motes = motes,
+    }
+end
+
 local function PlayOnSurface(id, opts)
     local view = opts.preview and opts.policy or X.Resolve(opts.module)
     if not opts.surface or not opts.owner or view.reduced or not view.decorative or view.illumination <= 0 then return nil, "off" end
@@ -362,7 +407,14 @@ local function PlayOnSurface(id, opts)
     F.CancelOwner(opts.owner)
     local handle = { kind = "light", recipe = id, owner = opts.owner, textures = {} }
     local intensity = min(1, view.illumination) * (opts.intensity or 1)
-    local sample = id == obsidian and F.ObsidianState or F.AwakeningState
+    local sample = id == obsidian and F.ObsidianState or id == ember and F.LivingEmberState or F.AwakeningState
+    local duration = id == ember and 1.2 or .85
+    if id == ember then
+        handle.slots = {}
+        handle.particles = min(9, max(0, view.particles - F.Particles()))
+        if F.Stats().inUse + 17 + handle.particles > X.HARD_LIMIT then return nil, "budget" end
+    end
+    handle.IsVisible = opts.visible
     local function Apply(time)
         local state = sample(time)
         if opts.without then
@@ -370,17 +422,17 @@ local function PlayOnSurface(id, opts)
                 if layer ~= "incoming" and layer ~= "reading" and layer ~= "time" then state[layer] = 0 end
             end
         end
-        opts.surface(state, intensity)
+        opts.surface(state, intensity, handle)
     end
     F.Keep(handle)
     if opts.preview and type(opts.previewTime) == "number" then
-        Apply(max(0, min(.85, opts.previewTime)))
+        Apply(max(0, min(duration, opts.previewTime)))
         handle.still = true
         handle.onDone = opts.onDone
         return handle
     end
-    M.Play(handle, "recipe", { duration = .85 * view.time / X.Resolve().time, ease = "linear", rank = M.RANK.environment,
-        apply = function(_, value) Apply(X.Reduced() and .85 or value * .85) end,
+    M.Play(handle, "recipe", { duration = duration * view.time / X.Resolve().time, ease = "linear", rank = M.RANK.environment,
+        apply = function(_, value) Apply(X.Reduced() and duration or value * duration) end,
         done = function()
             F.Drop(handle)
             if opts.onDone then opts.onDone() end

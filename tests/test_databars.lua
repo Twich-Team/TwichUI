@@ -223,6 +223,11 @@ do
     } } } })
     local restored = D.Config.Normalize(forge).bars[1]
     assert(restored.railMaterial == "obsidian" and restored.instances[1].adaptiveTransition == "awakening2")
+    restored.railMaterial, restored.instances[1].adaptiveTransition = "living-ember", "awakening3"
+    restored.style.topRim, restored.style.bottomRim = "off", "on"
+    local ember = D.Config.Normalize({ bars = { restored } }).bars[1]
+    assert(ember.railMaterial == "living-ember" and ember.instances[1].adaptiveTransition == "awakening3")
+    assert(ember.style.topRim == "off" and ember.style.bottomRim == "on")
     assert(not D.CombatLens().bars[1].railMaterial)
     local unconfigured = { provider = "profession" }
     assert(D.LearnedProfession(unconfigured, { learned = { skill } }) == skill)

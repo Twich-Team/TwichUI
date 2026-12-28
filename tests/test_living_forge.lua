@@ -720,6 +720,23 @@ do
   F.CancelOwner(owner)
   Check(finished == 1 and F.Running() == 0, "held pulse releases its surface on interruption")
   finished = 0
+  local ember = "databars.living-ember.v1"
+  local sprites, motes, duration = F.Cost(ember)
+  Check(sprites == 26 and motes == 9 and duration == 1.2, "Living Ember has an explicit sprite and particle budget")
+  local hot = F.LivingEmberState(.46)
+  Check(math.abs(hot.mix - .5) < .00001 and hot.previous.heat.center and hot.following.magic.center,
+    "heat and magic interpolate independently at the convergence")
+  Check(not F.LivingEmberState(.319).incoming and F.LivingEmberState(.320).incoming
+    and F.LivingEmberState(.470).reading == 1, "Living Ember exchanges the reading during ignition")
+  local fixture = CreateFrame("Frame")
+  assert(F.Play(ember, { owner = owner, preview = true, previewTime = .5, onDone = Done,
+      surface = function(state, _, handle)
+          local art = F.SurfaceTexture(handle, fixture, 1, state.following.heat.center, 3)
+          Check(art and F.Stats().inUse == 1 and handle.particles == 9, "Living Ember uses the shared texture pool")
+      end }))
+  F.CancelOwner(owner)
+  Check(F.Stats().inUse == 0 and finished == 1 and M.Count() == 0, "cancelling a held pose returns its shared textures")
+  finished = 0
   local id = "databars.awakening"
   Check(F.AwakeningState(.12).kindle == 1 and not F.AwakeningState(.224).incoming, "kindle leads the exchange")
   Check(F.AwakeningState(.225).incoming and F.AwakeningState(.48).reading == 1, "readout swaps once and resolves")

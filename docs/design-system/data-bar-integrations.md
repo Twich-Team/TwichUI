@@ -62,9 +62,9 @@ The supplemental kit provides learned-profession artwork, Hearthstone readiness 
 
 The shared registry exposes Forged Satin, Gilded Enamel, Living Vitals, Quiet Ink, Living Ink, Enchanted Ink and Refined Satin. The Style Engine resolves their stable IDs and registers the fills with LibSharedMedia. The status bar retains native fill geometry. Dark track and optional finish are independent layers, and the finish attaches only to the occupied fill. Data Bars use the materials for condition, progression and memory comparisons. Existing Auraweave choices remain available and the material IDs can be selected through the shared texture registry. No broad default migration is included.
 
-On a continuous horizontal Forged rail with a centerpiece, open **Data Bars → Design → Whole bar → Position → Rail material**. Choose **Obsidian Forge** to use its dark body, aged rim and dormant channels. Forged bronze remains the default. To try the experimental pulse, select the adaptive centerpiece and choose **Content → Transitions → Awakening II · experimental**. Use **Preview transitions** to open Studio with that draft. Apply the draft to save it. Selecting the material alone keeps the normal gentle fade.
+On a continuous horizontal Forged rail with a centerpiece, open **Data Bars → Design → Whole bar → Position → Rail material** and choose **Living Ember**. The charcoal satin body uses the supplied softly shaded art at any bar width. **Appearance → Top rim / Bottom rim** control the physical straight lines independently of the sculpted centerpiece in Living Ember, Obsidian Forge and Forged bronze.
 
-Forged Awakening II uses Living Forge’s motion driver and budget. Two pooled textures per shoulder and center crossfade the supplied maps with the same orientation and screen-edge crop as the body. The reading swaps at 250 ms and reaches full opacity at 420 ms. Interruption, reduced motion and unavailable decoration settle the latest reading immediately. A new value in the same context does not restart the animation. City search opens the Map Toolbar field in place and waits for input before showing results.
+Select the adaptive centerpiece and choose **Content → Transitions → Awakening III · experimental** to enable the one-shot effect on meaningful context changes. The gentle fade remains the default. Living Ember uses the shared Living Forge clock, effect budget and texture pool for its colored heat and magical current maps, ignition glints, wisps and embers. The reading swaps at 320 ms and returns to full opacity at 470 ms. Reduced motion or disabled decorative effects immediately settle the incoming reading.
 
 ### Review commands
 
@@ -73,7 +73,9 @@ Forged Awakening II uses Living Forge’s motion driver and budget. Two pooled t
 | `/tuilab design capture databars instruments` | 21 refined tooltips and menus. Captures combine actual readable client state and explicitly labeled mail specimens. |
 | `/tuilab design capture databars instrumentstates` | Currency below, near and at cap, compact reputation, forged and native profession icons, Hearthstone states, tracked-item readout and full-bag confirmation. These use isolated specimens and cannot dispatch item or inventory actions. |
 | `/tuilab design capture databars materials` | Seven identical-specification rows and representative examples, with empty, 65%, full and reduced-motion poses. |
-| `/tuilab design capture databars awakening` | 21 Studio shots including 0/100/170/230/290/345/420/560/680/850 ms, six settled contexts, bottom orientation, bronze, reduced motion, inline City search and interruption recovery. |
+| `/tuilab design capture databars awakening` | 29 Studio shots covering the complete 1.2-second sequence, context readings, both orientations, older materials, interruptions and straight rim comparisons. |
+| `/tuilab design capture databars emberhud` | 11 native gameplay screenshots using a temporary copy of the saved rail, four rim combinations at each screen edge and peak artwork. The adaptive readings are staged. |
+| `/tuilab design replay databars ember` | Plays one uninterrupted production transition over gameplay on a temporary copy for recording. Close Settings and play outside combat. |
 | `/tuilab design capture databars adaptive` | Observed live HUD when available, then the Designer's labeled scenarios. |
 | `/tuilab design capture databars edge` and `/tuilab design capture databars parity` | Artwork-alignment and owner HUD/Designer regression runs. Close Unlock Mode and apply the intended saved configuration first. |
 

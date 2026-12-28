@@ -44,9 +44,9 @@ function F.Raise(strata)
 end
 
 -- a sprite of an asset (experience/Assets.lua) from the pool
-local function Take(spec, color, size, blend, preview)
+local function Take(spec, color, size, blend, preview, surface, sublevel)
     local texture = table.remove(pool)
-    local host = Layer(preview)
+    local host = surface or Layer(preview)
     if not texture then
         if made >= X.HARD_LIMIT then F.stats.misses = F.stats.misses + 1 return nil end
         made = made + 1
@@ -57,6 +57,9 @@ local function Take(spec, color, size, blend, preview)
         parents[texture] = host
         if masks[texture] then masks[texture]:SetParent(host) end
     end
+    if texture.SetSnapToPixelGrid then texture:SetSnapToPixelGrid(not surface) end
+    if texture.SetTexelSnappingBias then texture:SetTexelSnappingBias(surface and 0 or .5) end
+    if texture.SetDrawLayer then texture:SetDrawLayer(surface and "BACKGROUND" or "ARTWORK", sublevel or 0) end
     texture:SetBlendMode(blend or spec.blend or "ADD")
     inUse = inUse + 1
     if inUse > F.stats.peak then F.stats.peak = inUse end
@@ -87,6 +90,7 @@ local function Give(texture)
     texture:SetTexCoord(0, 1, 0, 1)
     if masked[texture] then texture:RemoveMaskTexture(masked[texture]) masked[texture] = nil end
     texture:SetTexture(nil)
+    texture:ClearAllPoints()
     inUse = inUse - 1
     pool[#pool + 1] = texture
 end
@@ -105,6 +109,28 @@ end
 
 -- What experience/Recipes.lua builds on: the same pool, the same list of what is in flight.
 F.Take, F.Drop = Take, Drop
+-- Shape-local layers share the global pool and are released with their recipe.
+function F.SurfaceTexture(handle, host, index, key, sublevel)
+    local slot = handle.slots[index]
+    if not key then
+        if slot then slot.texture:Hide() end
+        return
+    end
+    local spec = X.Assets.Get(key)
+    if not spec then return end
+    if not slot then
+        local texture = Take(spec, WHITE, 1, nil, nil, host, sublevel)
+        if not texture then return end
+        handle.textures[#handle.textures + 1] = texture
+        slot = { texture = texture, key = key }
+        handle.slots[index] = slot
+    elseif slot.key ~= key then
+        slot.texture:SetTexture(X.Assets.Path(spec))
+        slot.key = key
+    end
+    return slot.texture
+end
+
 function F.Keep(handle)
     live[handle] = true
     if handle.kind == "travel" then F.stats.travelled = F.stats.travelled + 1 else F.stats.highlighted = F.stats.highlighted + 1 end

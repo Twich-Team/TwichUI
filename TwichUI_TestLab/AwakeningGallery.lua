@@ -8,20 +8,38 @@ local contexts = {
     { value = "dungeon", label = "Dungeon" }, { value = "raid", label = "Raid" },
     { value = "activity", label = "Battleground" }, { value = "encounter", label = "Encounter" },
 }
-local phases = { 0, 100, 170, 230, 290, 345, 420, 560, 680, 850 }
+local phases = { 0, 120, 180, 300, 420, 500, 650, 850, 1020, 1200 }
+local legacyPhases = { 0, 100, 170, 230, 290, 345, 420, 560, 680, 850 }
+local materials = { { value = "living-ember", label = "Living Ember" },
+    { value = "obsidian", label = "Obsidian Forge" }, { value = "bronze", label = "Forged bronze" } }
+local labels = { ["living-ember"] = "Living Ember", obsidian = "Obsidian Forge", bronze = "Forged bronze" }
+local rims = {
+    { label = "Both straight rims", top = true, bottom = true },
+    { label = "Top rim hidden", top = false, bottom = true },
+    { label = "Bottom rim hidden", top = true, bottom = false },
+    { label = "Both rims hidden", top = false, bottom = false },
+}
 G.poses = {}
 local function Pose(id, pose)
     G.poses[#G.poses + 1] = { page = "Forged Awakening", id = "awakening-" .. id, awakeningPose = pose }
 end
 for _, ms in ipairs(phases) do Pose(ms, { ms = ms }) end
 for _, option in ipairs(contexts) do
-    Pose(option.value .. "-settled", { to = option.value, ms = 850 })
+    Pose(option.value .. "-settled", { to = option.value, ms = 1200 })
 end
-Pose("bottom", { ms = 345, dock = "bottom", to = "raid" })
+Pose("bottom", { ms = 500, dock = "bottom", to = "raid" })
+Pose("obsidian", { ms = 345, material = "obsidian" })
 Pose("bronze", { ms = 330, material = "bronze" })
-Pose("reduced", { ms = 345, reduced = true })
-Pose("search", { to = "city", ms = 850, search = true })
-Pose("interrupted", { ms = 295, interrupt = true })
+Pose("reduced", { ms = 500, reduced = true })
+Pose("search", { to = "city", ms = 1200, search = true })
+Pose("interrupted", { ms = 420, interrupt = true })
+Pose("hidden-rims-awakening", { ms = 500, noRims = true })
+for _, material in ipairs(materials) do
+    for _, dock in ipairs({ "top", "bottom" }) do
+        Pose(material.value .. "-rims-" .. dock, { material = material.value, dock = dock,
+            ms = material.value == "living-ember" and 1200 or 850, matrix = true })
+    end
+end
 
 -- Use a copy of the selected reading at its own resolved size. The two
 -- shorter Studio wings leave room for controls without scaling the reading.
@@ -49,7 +67,9 @@ end
 
 function G.Build(ctx, page)
     local from, to, preset, reduced, strength = "world", "dungeon", "refined", false, 100
-    local material, dock, paused, contentOnly, instant = "obsidian", "top", false, false, false
+    local material, dock, paused, contentOnly, instant = "living-ember", "top", false, false, false
+    local noRims, emphasizeMatrix, held, stages = false, false, nil, {}
+    local function Duration() return material == "living-ember" and 1200 or 850 end
     local function Put(f, x, y) f:SetPoint("TOPLEFT", x, -y); return f end
     local function Label(text, x, y) return Put(C.Text(ctx, page, "supporting", text, "supportText"), x, y) end
     local function View(y)
@@ -61,7 +81,8 @@ function G.Build(ctx, page)
     local caption, hudLabel, compareLabel = Label("", 0, 169), Label("", 0, 270), Label("", 0, 344)
     local pause, slider, settingSlider
     local hiddenLayers, toggles = {}, {}
-    local hudBar, detailBar, alternate, footer
+    local hudBar, detailBar, alternate, footer, matrix
+    local variants = {}
     local function Reflow()
         local extra = math.max(0, D.Layout.Height(hudBar) - 40)
         compareLabel:ClearAllPoints()
@@ -70,7 +91,9 @@ function G.Build(ctx, page)
         Put(comparison.frame, 0, 367 + extra)
         footer:ClearAllPoints()
         Put(footer, 0, 426 + 2 * extra)
-        page:SetHeight(546 + 2 * extra)
+        matrix:ClearAllPoints()
+        Put(matrix, 0, emphasizeMatrix and 200 or 548 + 2 * extra)
+        page:SetHeight(emphasizeMatrix and 560 or 710 + 2 * extra)
     end
     local function Configure(source)
         local height, width, node, bar = HUDSample(source)
@@ -85,22 +108,36 @@ function G.Build(ctx, page)
         end
         hudBar = Sample(height, width)
         alternate = Sample(height, width)
+        for _, variant in ipairs(variants) do
+            variant.bar = Sample(20, 190)
+            variant.bar.style.topRim = variant.spec.top and "on" or "off"
+            variant.bar.style.bottomRim = variant.spec.bottom and "on" or "off"
+            variant.bar.style.border = "forged"
+        end
         detailBar = Sample(48, 504)
         detailBar.instances[1].style.fontSize = 19
         detailBar.instances[1].style.iconSize = 24
         if footer then Reflow() end
     end
     Configure()
-    local function Prepare(view, bar, finish, sample)
+    local function Prepare(view, bar, finish, sample, width)
         bar.railMaterial = finish
-        view.frame:SetSize(602, D.Layout.Height(bar))
+        view.frame:SetSize(width or 602, D.Layout.Height(bar))
         view:SetDock(dock, 0, true)
         view:SetReviewBar(bar, { [bar.instances[1].id] = sample })
         view.frame:Show()
         return view:Find(bar.instances[1].id)
     end
     local function Show(ms, search, interrupt)
-        paused = false
+        local keys = material == "living-ember" and phases or legacyPhases
+        ms = ms and math.min(ms, Duration())
+        held, paused = ms, false
+        for i, button in ipairs(stages) do button:SetLabel(tostring(keys[i])) end
+        for _, view in ipairs({ detail, hud, comparison }) do view.frame:SetShown(not emphasizeMatrix) end
+        caption:SetShown(not emphasizeMatrix)
+        hudLabel:SetShown(not emphasizeMatrix)
+        compareLabel:SetShown(not emphasizeMatrix)
+        footer:SetShown(not emphasizeMatrix)
         if pause then pause:SetLabel("Pause") end
         if slider then
             settingSlider = true
@@ -116,11 +153,12 @@ function G.Build(ctx, page)
             local target = D.Adaptive.Preview(node, to)
             -- A first-show layout pass can rebind the fixture after playback
             -- starts. Keep the settled reading when motion is suppressed.
+            if noRims then bar.style.topRim, bar.style.bottomRim = "off", "off" end
             local cell = Prepare(view, bar, material, target)
             if not cell then return end
             cell:CloseInteractions()
             cell:ReviewAwakening(source, target, {
-                contentOnly = contentOnly and not ms, instant = instant or reduced,
+                contentOnly = contentOnly, instant = instant or reduced,
                 at = ms and ms / 1000, policy = policy, intensity = strength / 100,
                 without = material == "bronze" and hiddenLayers or nil,
             })
@@ -134,8 +172,22 @@ function G.Build(ctx, page)
         end
         local cell = Play(detail, detailBar)
         Play(hud, hudBar)
-        local other = material == "obsidian" and "bronze" or "obsidian"
+        local other = material == "living-ember" and "obsidian" or "living-ember"
         Prepare(comparison, alternate, other, D.Adaptive.Preview(alternate.instances[1], to))
+        for _, variant in ipairs(variants) do
+            Prepare(variant.view, variant.bar, material, D.Adaptive.Preview(variant.bar.instances[1], "city"), 290)
+        end
+        if emphasizeMatrix then
+            for _, view in ipairs({ detail, hud, comparison }) do view.frame:Hide() end
+            matrix.awakeningReview = function()
+                local samples = {}
+                for i, variant in ipairs(variants) do
+                    samples[i] = variant.view:Surface(1)
+                end
+                return samples
+            end
+            return matrix
+        end
         if not cell then return end
         if search then cell:Review("inlineSearch") end
         detail.frame.awakeningReview = function()
@@ -146,17 +198,18 @@ function G.Build(ctx, page)
         local status = interrupt and "Interrupted · raid" or policy.reduced and "Reduced motion"
             or (not policy.decorative or policy.illumination <= 0) and "Decoration off" or ms and (ms .. " ms")
             or contentOnly and (instant and "Instant" or "Reading fade")
+            or material == "living-ember" and "Forged Awakening III"
             or material == "obsidian" and "Forged Awakening II" or "Forged Awakening"
         caption:SetText("Enlarged detail  ·  " .. status)
-        hudLabel:SetText("HUD size  ·  " .. (material == "obsidian" and "Obsidian Forge" or "Forged bronze"))
-        compareLabel:SetText("At rest  ·  " .. (other == "obsidian" and "Obsidian Forge" or "Forged bronze"))
+        hudLabel:SetText("HUD size  ·  " .. labels[material])
+        compareLabel:SetText("At rest  ·  " .. labels[other])
         return detail.frame, cell
     end
     local function Menu(label, options, value, change, x, w)
         Put(C.Text(ctx, page, "controlLabel", label), x, 0)
         return Put(C.Dropdown(ctx, page, w, options, value, function(v) change(v); Show() end), x, 24)
     end
-    local finish = Menu("Material", { {value="obsidian",label="Obsidian Forge"}, {value="bronze",label="Forged bronze"} },
+    local finish = Menu("Material", materials,
         material, function(v) material = v end, 0, 160)
     local sources = Menu("From", contexts, from, function(v) from = v end, 168, 144)
     local targets = Menu("To", contexts, to, function(v) to = v end, 320, 144)
@@ -180,19 +233,36 @@ function G.Build(ctx, page)
         false, { plain = true }), 472, 67)
     fade:SetWidth(130)
     for i, ms in ipairs(phases) do
-        Put(C.Button(ctx, page, tostring(ms), 55, "secondary", function() Show(ms) end), 61 * (i - 1), 108)
+        stages[i] = Put(C.Button(ctx, page, tostring(ms), 55, "secondary", function()
+            local keys = material == "living-ember" and phases or legacyPhases
+            Show(keys[i])
+        end), 61 * (i - 1), 108)
     end
     Label("Time (ms)", 0, 148)
-    slider = Put(C.Slider(ctx, page, 288, 0, 850, 5, 0, function(v) if not settingSlider then Show(v) end end), 80, 144)
+    slider = Put(C.Slider(ctx, page, 288, 0, 1200, 1, 0, function(v) if not settingSlider then Show(v) end end), 80, 144)
     Label("Intensity", 383, 148)
-    local intensity = Put(C.Slider(ctx, page, 138, 0, 100, 1, strength, function(v) strength = v end), 464, 144)
+    local settingIntensity
+    local intensity = Put(C.Slider(ctx, page, 138, 0, 100, 1, strength, function(v)
+        strength = v
+        if held and not settingIntensity then Show(held) end
+    end), 464, 144)
     footer = C.Frame(ctx, "Frame", page)
     footer:SetSize(602, 120)
-    Reflow()
+    matrix = C.Frame(ctx, "Frame", page)
+    matrix:SetSize(602, 160)
+    Put(C.Text(ctx, matrix, "controlLabel", "Straight rims and centerpiece ornament"), 0, 0)
+    for i, spec in ipairs(rims) do
+        local x, y = (i - 1) % 2 * 308, 26 + math.floor((i - 1) / 2) * 64
+        Put(C.Text(ctx, matrix, "supporting", spec.label, "supportText"), x, y)
+        local view = D.CreateView(matrix, ctx, { review = true })
+        Put(view.frame, x, y + 22)
+        variants[i] = { view = view, spec = spec }
+    end
+    Configure()
     Put(C.Button(ctx, footer, "Open city search", 155, "secondary", function()
-        to = "city"; targets:SetValue(to); Show(850, true)
+        to = "city"; targets:SetValue(to); Show(Duration(), true)
     end), 0, 0)
-    Put(C.Button(ctx, footer, "Close search", 135, "secondary", function() Show(850) end), 164, 0)
+    Put(C.Button(ctx, footer, "Close search", 135, "secondary", function() Show(Duration()) end), 164, 0)
     for i, item in ipairs({ { "kindle", "Shoulder light" }, { "sweep", "Rim flow" }, { "veil", "Veil" },
         { "filament", "Filaments" }, { "resolve", "Resolve glint" } }) do
         local toggle = Put(C.Check(ctx, footer, item[2], true, function(on)
@@ -202,13 +272,15 @@ function G.Build(ctx, page)
         toggle:SetWidth(175)
         toggles[i] = toggle
     end
-    Show(850)
+    Show(Duration())
     return function(pose)
+        noRims, emphasizeMatrix = pose.noRims == true, pose.matrix == true
         Configure(pose.bar)
-        strength = 100
-        intensity:SetValue(strength)
+        settingIntensity = true
+        intensity:SetValue(100)
+        strength, settingIntensity = 100, false
         contentOnly, instant = pose.contentOnly == true, pose.instant == true
-        material, dock = pose.material or "obsidian", pose.dock or "top"
+        material, dock = pose.material or "living-ember", pose.dock or "top"
         from, to, preset, reduced = pose.from or "world", pose.to or "dungeon", pose.preset or "refined", pose.reduced or false
         finish:SetValue(material); orientation:SetValue(dock); fade:SetValue(contentOnly)
         sources:SetValue(from); targets:SetValue(to); policies:SetValue(preset); reduce:SetValue(reduced)

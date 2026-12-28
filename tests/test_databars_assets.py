@@ -52,7 +52,18 @@ class DatabarArtwork(unittest.TestCase):
                 pixels = data[18:]
                 assets[key] = [pixels[start:start + width * 4] for start in range(0, len(pixels), width * 4)]
         forge = "Gameplay/Databars/ObsidianForge/"
-        self.assertEqual(sum("/Supplemental/" not in key and not key.startswith(forge) for key in assets), 153)
+        ember = "Gameplay/Databars/LivingEmber/"
+        self.assertEqual(sum("/Supplemental/" not in key and not key.startswith((forge, ember)) for key in assets), 153)
+        self.assertEqual(sum(key.startswith(ember) for key in assets), 65)
+        for part in ("center", "wing", "shoulder_left", "shoulder_right"):
+            other = "rail_world_edge" if part == "wing" else "ornament"
+            screen = assets[ember + part + "_rail_screen_edge"]
+            inner = assets[ember + part + "_" + other]
+            legacy = assets["Gameplay/Databars/Refinement/Frames/connected_" + part + "_rim"]
+            for a, b, original in zip(screen, inner, legacy):
+                for x, y, alpha in zip(a[3::4], b[3::4], original[3::4]):
+                    self.assertFalse(x and y)
+                    self.assertEqual(x + y, alpha)
         self.assertEqual(sum(key.startswith(forge) for key in assets), 38)
         for part in ("center", "wing", "shoulder_left", "shoulder_right"):
             base = forge + part + "_"

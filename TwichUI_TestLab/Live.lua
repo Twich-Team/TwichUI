@@ -723,6 +723,10 @@ SlashCmdList["TWICHUILAB"] = function(arg)
         Live.Request(TL.DesignStudio.Capture, "databars", "instruments")
     elseif arg == "design capture databars materials" and TL.DesignStudio then
         Live.Request(TL.DesignStudio.Capture, "databars", "materials")
+    elseif arg == "design replay databars ember" and TL.DatabarReview then
+        TL.DatabarReview.ReplayEmber()
+    elseif arg == "design capture databars emberhud" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "emberhud")
     elseif arg == "design capture databars awakening" and TL.DesignStudio then
         Live.Request(TL.DesignStudio.Capture, "databars", "awakening")
     elseif arg == "design capture databars instrumentstates" and TL.DesignStudio then

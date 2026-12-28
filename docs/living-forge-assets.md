@@ -42,6 +42,54 @@ invisible); `BLEND` pictures cover what is behind them.
 | `databars.obsidian.shoulder_left_pulse_680` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\shoulder_left_pulse_680.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
 | `databars.obsidian.shoulder_right_pulse_680` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\shoulder_right_pulse_680.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
 | `databars.obsidian.center_pulse_680` | candidate (`media\design-v1\Gameplay\Databars\ObsidianForge\center_pulse_680.tga`) |  |  | the effect | ADD | none | databars.obsidian.awakening2 |
+| `databars.living-ember.shoulder_left_heat_120` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_left_heat_120.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.center_heat_120` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\center_heat_120.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_right_heat_120` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_right_heat_120.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_left_heat_180` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_left_heat_180.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_left_magic_180` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_left_magic_180.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.center_heat_180` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\center_heat_180.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.center_magic_180` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\center_magic_180.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_right_heat_180` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_right_heat_180.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_right_magic_180` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_right_magic_180.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_left_heat_300` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_left_heat_300.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_left_magic_300` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_left_magic_300.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.center_heat_300` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\center_heat_300.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.center_magic_300` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\center_magic_300.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_right_heat_300` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_right_heat_300.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_right_magic_300` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_right_magic_300.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_left_heat_420` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_left_heat_420.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_left_magic_420` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_left_magic_420.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.center_heat_420` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\center_heat_420.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.center_magic_420` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\center_magic_420.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_right_heat_420` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_right_heat_420.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_right_magic_420` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_right_magic_420.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_left_heat_500` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_left_heat_500.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_left_magic_500` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_left_magic_500.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.center_heat_500` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\center_heat_500.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.center_magic_500` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\center_magic_500.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_right_heat_500` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_right_heat_500.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_right_magic_500` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_right_magic_500.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_left_heat_650` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_left_heat_650.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_left_magic_650` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_left_magic_650.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.center_heat_650` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\center_heat_650.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.center_magic_650` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\center_magic_650.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_right_heat_650` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_right_heat_650.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_right_magic_650` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_right_magic_650.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_left_heat_850` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_left_heat_850.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.center_heat_850` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\center_heat_850.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.center_magic_850` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\center_magic_850.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_right_heat_850` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_right_heat_850.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_left_heat_1020` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_left_heat_1020.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.center_heat_1020` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\center_heat_1020.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.shoulder_right_heat_1020` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\shoulder_right_heat_1020.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.ember_mote_01` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\ember_mote_01.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.ember_mote_02` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\ember_mote_02.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.ember_mote_03` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\ember_mote_03.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.ember_mote_04` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\ember_mote_04.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.forge_core_glint` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\forge_core_glint.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.forge_shoulder_glint` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\forge_shoulder_glint.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.forge_wisp_left` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\forge_wisp_left.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
+| `databars.living-ember.forge_wisp_right` | candidate (`media\design-v1\Gameplay\Databars\LivingEmber\forge_wisp_right.tga`) |  |  | its own colors | ADD | none | databars.living-ember.v1 |
 | `spellcraft.effects.corner_bloom` | candidate (`media\Spellcraft\Imbuement\corner_bloom.tga`) | broad feathered neutral socket illumination | 64 x 64 | the effect | ADD | none | spellcraft.holy, spellcraft.shadow, spellcraft.fire, spellcraft.frost, spellcraft.nature, spellcraft.arcane, spellcraft.blood, spellcraft.poison |
 | `spellcraft.effects.light_core` | candidate (`media\Spellcraft\Imbuement\light_core.tga`) | short hot point and halo | 32 x 32 | the effect | ADD | none | spellcraft.fire, spellcraft.blood |
 | `spellcraft.effects.micro_glint` | candidate (`media\Spellcraft\Imbuement\micro_glint.tga`) | fine transient star highlight | 64 x 64 | the effect | ADD | none | spellcraft.holy, spellcraft.frost, spellcraft.arcane |
