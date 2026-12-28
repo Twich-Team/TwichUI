@@ -537,7 +537,17 @@ local function Build(w)
     end
     local function Centerpiece() return OnBar() and D.Layout.HasHorizontalCenterpiece(bar) end
     local function AdvancedBar() return OnBar() and Positioned(bar) end
-    local function AnchoredInstrument() return OnInstrument() and bar.placement == "anchored" end
+    local function InPositionedCenter()
+        local node = Selected()
+        return node and node.group == "center" and Positioned(bar) and D.Layout.HasRailTerminals(bar)
+    end
+    local function InCluster()
+        local node = Selected()
+        return node ~= nil and node.cluster ~= nil and Positioned(bar) and not InPositionedCenter()
+    end
+    local function AnchoredInstrument()
+        return OnInstrument() and bar.placement == "anchored" and not InPositionedCenter() and not InCluster()
+    end
     local function ClusterScope() return type(groupScope) == "number" end
     local function AnchoredCluster() return ClusterScope() and bar.placement == "anchored" end
     local function EdgeInsets() return AdvancedBar() and bar.safeArea ~= "full" end
@@ -553,6 +563,8 @@ local function Build(w)
     Input("Cluster offset", "offset", AnchoredCluster, true)
     Input("Cluster width", "width", ClusterScope, true)
     Choice("Cluster alignment", "alignment", align, AnchoredCluster, false, "center")
+    stack:Text("Edit the cluster in the scope menu. Clustered instruments move together.", "supporting", Here(InCluster))
+    stack:Text("Edit the centerpiece anchor under Bar defaults.", "supporting", Here(function() return InPositionedCenter() == true end))
     Choice("Anchor alignment", "positionAlign", align, AnchoredInstrument, false, "center")
     Input("Anchor along bar (%)", "anchor", AnchoredInstrument, true)
     Input("Anchor offset", "offset", AnchoredInstrument, true)
@@ -562,7 +574,7 @@ local function Build(w)
         local options = {{ value = "inherit", label = "Independent" }}
         for id = 1, 8 do options[#options + 1] = { value = id, label = ScopeName(id) } end
         return options
-    end, function() return OnInstrument() and Positioned(bar) end, false, "inherit")
+    end, function() return OnInstrument() and Positioned(bar) and not InPositionedCenter() end, false, "inherit")
     local spacer = InspectorField("Spacer width", function()
         return OnInstrument() and Positioned(bar) and Selected().provider == "spacer"
     end, function(holder)

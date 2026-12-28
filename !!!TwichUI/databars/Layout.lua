@@ -313,7 +313,7 @@ function L.Plan(bar, width, height, defaults, ppu, railWidth, dock, viewportOffs
     for _, node in ipairs(bar.instances) do
         local kind = Presentation(bar, node)
         local cluster = positioned and bar.clusters and bar.clusters[node.cluster]
-        local groupStyle = not positioned and bar.groups[node.group] or cluster and cluster.style or {}
+        local groupStyle = cluster and cluster.style or bar.groups[node.group]
         local style = D.Config.Style(widthStyle, bar.style, groupStyle, node.style)
         if kind ~= "bare" and kind ~= "rail"
             and not (bar.style.font or groupStyle.font or node.style.font) then
