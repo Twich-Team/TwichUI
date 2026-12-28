@@ -185,7 +185,11 @@ local function NormalizeInstance(row, provider, id)
             critical = math.min(warning, D.Whole(row.attention.critical, 0, 100) or (provider == "bags" and 1 or 10)) }
     end
     for _, field in ipairs(instrumentSwitches[provider] or {}) do instance[field] = Choice(row[field], enabledValue) end
-    if provider == "profession" then instance.professionID = D.Whole(row.professionID, 1, 2147483647) end
+    if provider == "profession" then
+        instance.professionID = D.Whole(row.professionID, 1, 2147483647)
+        instance.professionIconMode = Choice(row.professionIconMode, { native = true })
+    end
+    if provider == "hearthstone" then instance.travelIconMode = Choice(row.travelIconMode, { native = true }) end
     if provider == "currency" then
         instance.currencyIconMode = Choice(row.currencyIconMode, { native = true })
         instance.currencyNearCap = D.Whole(row.currencyNearCap, 1, 99)

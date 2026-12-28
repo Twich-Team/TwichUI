@@ -31,7 +31,7 @@ class DatabarArtwork(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(data).hexdigest(), row["sha256"])
                 pixels = data[18:]
                 assets[key] = [pixels[start:start + width * 4] for start in range(0, len(pixels), width * 4)]
-        self.assertEqual(len(assets), 153)
+        self.assertEqual(sum("/Supplemental/" not in key for key in assets), 153)
         frames = "Gameplay/Databars/Frames/"
         for part, height in (("shade", 32), ("lip", 8)):
             rows = assets[frames + "quiet_rail_" + part]

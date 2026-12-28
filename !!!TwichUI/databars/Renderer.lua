@@ -12,11 +12,10 @@ local fallbackIcons = {
     mail = "mail", social = "social", friends = "social", guild = "social", micromenu = "micromenu",
     launcher = "launcher", module_launcher = "launcher", micro_menu = "micromenu", dungeon = "dungeon",
 }
-local metricIcons = { boss = "dungeon", clock = "clock", honor = "reputation" }
+local metricIcons = { boss = "forged_boss_progress", clock = "forged_elapsed_time", death = "forged_death_count", honor = "forged_honor_earned" }
 local function MetricArt(metric, size)
-    if metric == "death" then return R.PATH and (R.PATH .. [[media\partydeath\tombstone.tga]]) end
-    local glyph = metricIcons[metric]
-    if glyph then return Theme.Asset(Theme.SizedAsset("Gameplay/Databars/Refinement/Glyphs/" .. glyph .. "_gold", size)) end
+    local key = C.SupplementalGlyph(metricIcons[metric], size)
+    return key and Theme.Asset(key)
 end
 local coordinateProvider = { provider = "coordinates" }
 local function Compact(provider, data, validity, text, format)
@@ -160,7 +159,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
             citySearch:SetSize(20, 20)
             citySearch:RegisterForClicks("LeftButtonUp")
             local glyph = citySearch:CreateTexture(nil, "ARTWORK")
-            glyph:SetAtlas("common-search-magnifyingglass")
+            C.PaintInstrumentIcon(ctx, frame, glyph, "forged_search", 14, "accentText")
+            if not glyph:IsShown() then glyph:SetAtlas("common-search-magnifyingglass"); glyph:Show() end
             glyph:SetSize(13, 13)
             glyph:SetPoint("CENTER")
             glyph:SetVertexColor(ctx:Color("accentText"))
@@ -195,10 +195,11 @@ local function Cell(ctx, root, review, contextChanged, capture)
         self.fullValue = text or base
         local fallback = self.dungeon and "dungeon" or fallbackIcons[instance.provider]
         local themed, finish = style.icon, style.iconFinish
-        if instance.provider == "mail" and data then
-            themed = (data.pending and instance.mailPresentIcon or not data.pending and instance.mailEmptyIcon) or themed or "mail"
-            if not data.pending and themed == "mail" then finish = "brass" end
-        elseif instance.provider == "currency" and instance.currencyIconMode == "native" then themed = nil end
+        local supplied = D.ReadingArtwork and D.ReadingArtwork(instance, data)
+        if instance.provider == "mail" then themed = supplied or themed
+        elseif instance.currencyIconMode == "native" or instance.professionIconMode == "native" or instance.travelIconMode == "native" then
+            themed = nil
+        else themed = themed or supplied end
         local nextArt = instance.display ~= "text" and (themed or nativeIcon or fallback) or nil
         local nextState = validity == "ready" and (rawState or (review and sample and sample.cue)) or nil
         local color = nextState == "critical" and "error" or nextState == "warning" and "warning"
@@ -432,7 +433,9 @@ local function Cell(ctx, root, review, contextChanged, capture)
         model.pattern = cell.instance.provider == "micro_menu" and "menu"
             or (expanded and "popover" or (model.primary or #(model.sections or {}) > 1) and "data" or "compact")
         if cell.samplePreview and capture then model.summary = model.summary or "Review sample" end
-        model.icon = model.icon or fallbackIcons[cell.instance.provider]
+        local provider = cell.instance.provider
+        if D.ReadingArtwork then model.icon = D.ReadingArtwork(cell.instance, cell.sample and cell.sample.data) or model.icon end
+        model.icon = model.icon or fallbackIcons[provider]
         for _, section in ipairs(model.sections or {}) do
             for _, row in ipairs(section) do row.label, row.value = Plain(row.label), Plain(row.value) end
         end
@@ -460,7 +463,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
                     local id, key, label = command[1], command[2], command[3]
                     local available = ActionEnabled(id)
                     if available or not model.pattern or model.pattern ~= "menu" or capture then
-                        section[#section + 1] = { id = id, label = label or D.ActionInfo(id).label, icon = key,
+                        section[#section + 1] = { id = id, label = label or D.ActionInfo(id).label, icon = (D.ActionArtwork and D.ActionArtwork(id, command[4])) or key,
                             state = command[4], disabled = not available,
                             run = function()
                                 if not command[4] then popover:Close() end

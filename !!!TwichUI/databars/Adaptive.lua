@@ -61,7 +61,7 @@ function A.Presentation(instance, mode, state, samples, run)
         end
     end
     if mode == "world" then
-        model.title, model.icon, model.action = name or "Open world", "location", "map"
+        model.title, model.icon, model.action = name or "Open world", "forged_context_exploration", "map"
         if instance.adaptiveSubzone ~= "off" and location and location.subzone ~= name then Add("Subzone", location.subzone) end
         if instance.adaptiveCoordinates ~= "off" and Data(samples.coordinates) then
             local coordinates = D.Present({ provider = "coordinates" }, samples.coordinates)
@@ -69,11 +69,11 @@ function A.Presentation(instance, mode, state, samples, run)
             compact[#compact + 1] = coordinates
         end
     elseif mode == "city" then
-        model.title, model.icon, model.action = name or "Rest area", "location", "search"
+        model.title, model.icon, model.action = name or "Rest area", "forged_context_city", "search"
         model.inlineSearch = true
     elseif mode == "dungeon" or mode == "raid" then
         if run and run.kind and run.kind ~= mode then run = nil end
-        model.title, model.icon, model.action = run and run.name or name or row[2], "dungeon", "dungeon_run"
+        model.title, model.icon, model.action = run and run.name or name or row[2], mode == "raid" and "forged_context_raid" or "forged_context_dungeon", "dungeon_run"
         if run then
             model.metrics = {}
             local function Metric(icon, value)
@@ -106,13 +106,13 @@ function A.Presentation(instance, mode, state, samples, run)
         end
         if not encounter then model.note = "There is no active encounter." end
     elseif mode == "activity" then
-        model.title, model.icon, model.action = name or "Activity", "location", "map"
+        model.title, model.icon, model.action = name or "Activity", "forged_honor_earned", "map"
         if state.activity == "battleground" then
             local score = Data(samples.honor)
             if score then
                 local value = tostring(score.honor)
                 Add("Honor this battleground", value .. " honor")
-                model.metrics = { { icon = "honor", value = value } }
+                model.metrics = { { icon = "honor", value = "+" .. value .. " Honor" } }
             else model.note = "Match honor is unavailable from the live scoreboard." end
         end
     else

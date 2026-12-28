@@ -812,6 +812,9 @@ local function Build(w)
         return C.Dropdown(ctx, holder, stack.width, OptionsForCharacter, nil, write,
             { searchable = true, showIcon = true, emptyLabel = "Choose a learned profession" })
     end, profession)
+    local artworkMode = { { "inherit", "Forged artwork" }, { "native", "Native icon" } }
+    Choice("Profession artwork", "professionIconMode", artworkMode, profession, false, "inherit")
+    Choice("Travel artwork", "travelIconMode", artworkMode, IsProvider("hearthstone"), false, "inherit")
     Toggle("Profession name", "professionName", profession)
     Toggle("Current skill", "professionSkill", profession)
     Toggle("Maximum skill", "professionMaximum", profession)

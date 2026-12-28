@@ -75,3 +75,12 @@ S.Define("coin", { file = ART .. "coin.tga", width = 512, height = 64, blend = "
     status = "candidate", size = "8 frames of 64 x 64 (512 x 64)", want = "a gold coin making one full turn" })
 S.Define("orb", { file = ART .. "orb.tga", width = 128, height = 128, blend = "ADD", tint = true,
     status = "candidate", size = "128 x 128", want = "a bright orb with structure inside, for travelling energy" })
+
+-- Selected Awakening textures from the reviewed attachment; the remaining kit stays out of the addon.
+for _, name in ipairs({ "kindle_point", "rim_sweep_gradient", "filament_long", "reveal_veil", "micro_glint" }) do
+    local height = name == "rim_sweep_gradient" and 32 or 128
+    S.Define("databars.awakening." .. name, {
+        file = [[media\design-v1\Gameplay\Databars\Supplemental\Awakening\]] .. name .. ".tga",
+        width = 128, height = height, blend = "ADD", tint = true, status = "candidate",
+    })
+end

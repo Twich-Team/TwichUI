@@ -341,6 +341,12 @@ local function NativeFile(icon)
     end
 end
 
+function C.SupplementalGlyph(key, size, tint)
+    if type(key) ~= "string" then return end
+    local name = key:match("^forged_([a-z_]+)$")
+    if name then return D.SizedAsset("Gameplay/Databars/Supplemental/Glyphs/" .. name .. (tint and "_neutral" or "_gold"), size) end
+end
+
 function C.PaintInstrumentIcon(ctx, host, texture, icon, size, tint, fallback, finish)
     local px = size * D.PixelsPerUnit(host)
     texture:SetSize(size, size)
@@ -351,9 +357,10 @@ function C.PaintInstrumentIcon(ctx, host, texture, icon, size, tint, fallback, f
         elseif tint then texture:SetVertexColor(ctx:Color(tint)) end
     end
     if type(icon) == "string" and icon:match("^[a-z_]+$") then
+        local supplemental = C.SupplementalGlyph(icon, px, tint)
         local variant = tint and "neutral" or finish == "brass" and "brass" or "gold"
         local prefix = variant == "gold" and "Gameplay/Databars/Refinement/Glyphs/" or GLYPH
-        local key = D.SizedAsset(prefix .. icon .. "_" .. variant, px)
+        local key = supplemental or D.SizedAsset(prefix .. icon .. "_" .. variant, px)
         local path = D.Asset(key)
         if path then
             local ok = texture:SetTexture(path)

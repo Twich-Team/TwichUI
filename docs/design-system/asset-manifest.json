@@ -618,6 +618,1140 @@
     "runtimeRoot": "!!!TwichUI/media/design-v1",
     "encoding": "TGA type 2, BGRA32, straight alpha, top-left, POT",
     "assets": {
+      "Gameplay/Databars/Supplemental/Awakening/filament_long": {
+        "file": "Gameplay/Databars/Supplemental/Awakening/filament_long.tga",
+        "width": 128,
+        "height": 128,
+        "sha256": "6ae0b3e425ec96a235f06219ce6f0b6ba253e9d5ad961a90a5442151c963f247"
+      },
+      "Gameplay/Databars/Supplemental/Awakening/kindle_point": {
+        "file": "Gameplay/Databars/Supplemental/Awakening/kindle_point.tga",
+        "width": 128,
+        "height": 128,
+        "sha256": "102d785fe467655d55a8b1064101912e676dc72c7a26d2526391e5d099ca1429"
+      },
+      "Gameplay/Databars/Supplemental/Awakening/micro_glint": {
+        "file": "Gameplay/Databars/Supplemental/Awakening/micro_glint.tga",
+        "width": 128,
+        "height": 128,
+        "sha256": "adc031ce83cb76c134ea9290307620c937e7044d057921676e35d74363ffb7c6"
+      },
+      "Gameplay/Databars/Supplemental/Awakening/reveal_veil": {
+        "file": "Gameplay/Databars/Supplemental/Awakening/reveal_veil.tga",
+        "width": 128,
+        "height": 128,
+        "sha256": "69d805b169af4851478b2f54980fbede7696d83dcebbdc54b40c28d3586c6ce6"
+      },
+      "Gameplay/Databars/Supplemental/Awakening/rim_sweep_gradient": {
+        "file": "Gameplay/Databars/Supplemental/Awakening/rim_sweep_gradient.tga",
+        "width": 128,
+        "height": 32,
+        "sha256": "6e60ed2f6c866cf8ea46f2d09ea4d3164a978c599ea598df5e0c35f48bf49669"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/bag_slot_cleanup_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/bag_slot_cleanup_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "393781b51c13c1a71104dbb70b595a2821168ccea0447d2d0df5c7515b7c7c73"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/bag_slot_cleanup_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/bag_slot_cleanup_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "990cdfa7cea1cbe4c9c98f73ea5e626da4489d816cc696e16eff52b661a40dfd"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/bag_slot_cleanup_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/bag_slot_cleanup_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "744d771cf742d412f3c125f7711b21a7e2703d3f4403178e6d699bed87184d9e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/bag_slot_cleanup_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/bag_slot_cleanup_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "7aceb6b739080a28f9d1d168cb96552d8686a39e0c367e96a68c88e702566960"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/boss_progress_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/boss_progress_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "9eec75b54acd27a118c3272951e24d64cdcae9c5ec1faa30253c98a4aeed8c49"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/boss_progress_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/boss_progress_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "9410d518505e2088746a718a8151fe2ad1a2a26e313d05391465bc2aa6ec62c8"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/boss_progress_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/boss_progress_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "699736d815a0d4881f05df330bfb9028fe39a611d4a81c169d2dbdbbea11ac3c"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/boss_progress_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/boss_progress_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "6ff7dee83fe298dacc2b683bedd13dc56488df38e6886e31dd2c5f7d69775474"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/calendar_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/calendar_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "77be0bd8407ef0c2049d7f8615ad9fff7848a5fecfa4264f78e0ef1cb2e59de5"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/calendar_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/calendar_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "d2e5638e05c9cb7b0da8005704bf0071028a11e1f8b0de7ee922fb3597e383c2"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/calendar_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/calendar_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "5924e472eeea2f171b87665f5ae9c84e7d2b60b171e896b76b07c21bfb06b3da"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/calendar_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/calendar_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "37d2f8fc7c08eedbe9e822ea806db300430fd5f52655cd367942b3aa1b81d640"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_city_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_city_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "5f1cea201c4ac339e90f3bdd7cdcdfb0b6ed224d8d3b59d35cc28d6c7d08055b"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_city_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_city_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "4235a05b911f72092088193f204b224bde119f01dd3cb49734bc8167756279c0"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_city_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_city_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "b4771965b399fed23e1b9db9af06be21b419015be9eed4407750683ea2bdd0a2"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_city_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_city_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "a3a9c2abdbb71fd84613877f843585b72e30cc353957ed62ecb1e33940e5c8a4"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "269cf97b97359e8613aef114d6e976306d8c2315ba39c072b84a885841a979fd"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "c885328b6340821b703e748527388fc883e4ad9d345e7238c5253acddc217e7b"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "feb3602585a3c14e90d44441af14544ed820deddd0952308a023577460f3be88"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "fba65276cb4c7b137670a6fc82d6bdc7bd1b69e2be04013d1e5910d525201647"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_exploration_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_exploration_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "1a510ac138a7bce3cc55162f96c140cb8b7515a62520b7107ba75edbd0f5e522"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_exploration_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_exploration_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "46bb11f9603ecfafb3458fa976b1a78103d737aa12608d1f3bd22752004d36d7"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_exploration_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_exploration_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "fb29423b97ab7274e5206d2d81fa59e1daf628e42678d7c363f1f320245d9c4f"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_exploration_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_exploration_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "63735670977afa8eac0a2e4bab41f67f3252910e90b6ac4f3d1c2186d2262e96"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_raid_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_raid_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "ec8b471995a079d67d6e3c0ee146709df5c17c963fac255e545b30874caafa90"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_raid_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_raid_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "8b9bdd8f8f54ecbc093a403fc07eaded28f439009ccef8aed86b6e65d0e0dda8"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_raid_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_raid_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "e5e90f6a6505a94e73ab60c916cffb0b8b16cd744bd51c57987735b7facf08c7"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_raid_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_raid_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "cbf4a0db02acd086ee5941fd902312ca30451a7996f6b0153b4dc92765a51216"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_honor_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_honor_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "3c1de7e0f140aa0749493bcb05c7c73c238fcf96fd62f377ab444c890efc61ee"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_honor_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_honor_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "c99bdc1eb8a4d2b072345f56c4665433df281f74c03a3184f489754815b2a63c"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_honor_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_honor_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "a7f09041b6a46ea330e9eca39f7a061f0146305bf5ba37f20183847c22d87da3"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_honor_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_honor_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "87defbfe0064b3d56bc520db322923cad1ab907b4e6a98846aee458263230c77"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_merchants_favor_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_merchants_favor_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "34f539c3fa62b16f21bb5c82224f24d86ff7b8fa025a1fd6ba3758b68c95394d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_merchants_favor_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_merchants_favor_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "e57120389749da594d0488d80567e3de1dae3eba76398cabb674baeeb4aff148"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_merchants_favor_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_merchants_favor_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "f30de96e825a780c03a7b90ebc3f3d70cea9fc5c647e594bf4d370154a84db5d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_merchants_favor_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_merchants_favor_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "f68b33a715a7c9e19711455edf83ef4bded3f3b5e579725fcfd8d3619b65cad9"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_undermine_real_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_undermine_real_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "a1ffa8aeed2daf12426b37e1823bf08c45cb555c5ffa25bb5bf0e9e3572f98aa"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_undermine_real_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_undermine_real_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "0676dfb0f9263bd7561dad6b1416dfaf827548a9d477f768d19609e4d6e49814"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_undermine_real_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_undermine_real_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "823bce1de823f3e5b36eef53b7f4a5a2ebecdc874609af8e28d75429d289527a"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_undermine_real_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_undermine_real_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "84b4673b0a5e961e15cfc5428cd3a6a842ca238de817e09f9796c9bb7f4f2684"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/death_count_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/death_count_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "68f86b74d046af325aaebf637804d1378120b21c2031cedb8f948df9153de2c6"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/death_count_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/death_count_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "99a0a7c3c9dd862f78743a1d6730bd9ac3b8daaa72a3bff3f42a7c4963a94896"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/death_count_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/death_count_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "630903b8bf858db68ce1e122f054dfbf9910ea19d80b67f1b2785259cb3211b4"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/death_count_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/death_count_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "d9acc734dd3e4cf04b99a0599f76a1e8127ffdfc60bdbdbee4d22d71429d3010"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/elapsed_time_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/elapsed_time_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "5ba6ba129209d4acd1722d81692f986ef33bfeba81b73f88c11e2d2622d61a72"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/elapsed_time_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/elapsed_time_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "b27f6fe6b1193bbbc20ca2d095678fa893ba7faad9582378861512bfb037b6ab"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/elapsed_time_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/elapsed_time_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "3bd82942af67991256509ab5513b4ff156ae5bf113c14d0d69c498a98643e001"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/elapsed_time_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/elapsed_time_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "d0c479dec512ed3116848cb34fef7441dacdbe58d0af7d72471c103df29480f1"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/external_broker_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/external_broker_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "62b6ea1df5bb401c8b641f0787b10f80716d57ea3a15f3ffddb00f928e9d37a7"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/external_broker_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/external_broker_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "ef26359b65bb919449292ee8876690b082690bd3303303badd566a4b01acc768"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/external_broker_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/external_broker_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "2e848bf6028d3dc8649047940494e55efec6d4265e4056b91d75758c1e1d77af"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/external_broker_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/external_broker_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "30cb9e13b4752459e41c06a0974bc9777e2d599f99cb7d971e75a39b96a1e7bf"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/garbage_collect_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/garbage_collect_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "76d320a88c416e5c22ad9411f528911f98d8721494b6ad22841dd8b4e67dc30f"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/garbage_collect_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/garbage_collect_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "9d303f02e4786ef3081ced987d294cc439bfbf1f0c9e74836cdd1975e77c5c9a"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/garbage_collect_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/garbage_collect_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "180c18516dfab0a4642c97fb561fa7fdb6578e2ba2b93d09d87c063f8d916410"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/garbage_collect_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/garbage_collect_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "ef46f95c7dee0a34604460400f85f13209bbb52cbc2de7c23f514a9a43a4ca14"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/hearth_cooldown_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/hearth_cooldown_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "24f85ab59d74def6728ff84481a5e217f34aa1db76c3b30f547300a1bbbe0660"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/hearth_cooldown_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/hearth_cooldown_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "fc935a33a90c0658c5a2dfa62bfa1b72efd41b2ee26f103bd57c9c9b4788cc95"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/hearth_cooldown_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/hearth_cooldown_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "95ba150f38e744ee7a36f0d4e9708b8a3b05137ed6d176b2d9ec1978e86ceaa2"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/hearth_cooldown_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/hearth_cooldown_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "277f229d86ddc232896c7b96cfc1adec71ab0753e617f0b628b547cbe696361e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/hearth_ready_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/hearth_ready_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "82bfb386fc73464f145e42f35d672f9d0c8b828f8f057372abfc54661c07dd3d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/hearth_ready_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/hearth_ready_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "ed96147f67a5e6f7b56e94f1ef2e89915d8bb427c2353da9fca3289bc6a4355d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/hearth_ready_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/hearth_ready_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "18358a378ae8438679e178d2b75d54b167190c7608839661050971d15fc8bad2"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/hearth_ready_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/hearth_ready_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "bdf7be55399c7152d14989fe369a4ff28fd6ff9297cc4eac383c37c20d3a6609"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/honor_earned_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/honor_earned_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "cae29f8974da0d5d06b9aca337eb498d6d187079a38ee9fbff09f10699fc626d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/honor_earned_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/honor_earned_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "3ac4a3358bb23fd0389ef88bcdfb81671922720241ba20404734b25916885b33"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/honor_earned_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/honor_earned_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "91aa2c614668a9cd70edd0c4ed552a60b5e89d0493a0908cc262a22f86913a5c"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/honor_earned_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/honor_earned_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "b2ba2527f468558b86640eb38c29c189833eb25eaaf7852312a3bc4fc8e249b1"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/ledger_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/ledger_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "400b0b424dc69cdacb0ea5339dcaa3d783e66a48043f6a0540a4df10fb08b8bd"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/ledger_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/ledger_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "162a523fab150e1ca307e44ee27e3e2b2608f54ba5500929cbbd37fee5c08d51"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/ledger_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/ledger_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "d7bfb64c7a4b2fe89175b04bc7ccebf1292e389444d4cd72ae4bd73edbe9032e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/ledger_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/ledger_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "354a98823ba554bf06fe541fa311108f9f321e85d09f204350b9da48d5a6ceb8"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/mail_absent_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/mail_absent_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "ea2aeeaed3fe1dda9663906c1d16a29d64838e0c171ac5b9801e592258ca2868"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/mail_absent_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/mail_absent_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "95c54fa41d6bbf8b464a52a98abda7af1cc119a7967a9be73e60af71975a3d20"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/mail_absent_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/mail_absent_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "87a6705e3ff36fc8d3ebfa40b18f45a8af91f8f39d26949570fec350bb253259"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/mail_absent_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/mail_absent_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "40830a1b81937e1d549ef075f186843e7255f3fa3d1f853a6425175062101ae0"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/mail_present_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/mail_present_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "9d33898984e22cdf1375a18885eda666a3067e2d7be8f6493fdf92dcd530ff9b"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/mail_present_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/mail_present_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "0930683f78a5156e92af4e8f21e18e96a78aa457a5f56248bb768566e65b1276"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/mail_present_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/mail_present_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "3faf1181474e87003166c57c2bb8d39806ad7429880ee80d67b837fe6e7bbfe6"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/mail_present_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/mail_present_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "341cf1134bdc981f77aec415f9de2e839433e6b04a13a06fb043c5454785d8e0"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/micro_menu_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/micro_menu_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "ebeb5d4fbf0f1acafb3efb5b741d38c4860b3449897de85066c730ac0ff1b551"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/micro_menu_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/micro_menu_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "71960e3c943588d89fb84bd8165343295d7c28394849f1b02b8e79188e14a9ba"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/micro_menu_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/micro_menu_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "bb340edcce7be0285f5df198be39e8bc8fe22b6de1494613347a1b3ae6bb3eb3"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/micro_menu_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/micro_menu_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "f007a46d0529669f74026bdd080b07a5bc38b7dbe465e6438624dc2eb47f1ff5"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/performance_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/performance_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "4c0e0b6d30735a390aa7936e1db8f056c7ca61a66f89cbc238577afba631c359"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/performance_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/performance_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "872fab2448df5b41b8f7d63d858a4a3c8a0b72510eff6e947496930595e1ff0e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/performance_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/performance_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "9e24a2e4648fdba65279d98d64ed0b154188fcc59ff4d8f6bbb8b8227a98139b"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/performance_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/performance_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "d8f0d590c95e059ef86c5a7715a81639b16c848b29808a21ed39dcc2897d903c"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_alchemy_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_alchemy_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "4eacb7f593ea0692e729ec06a5390cfd2bd81967e21312e3b1c8c272fbc2a80d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_alchemy_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_alchemy_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "c3529715f1bf7931b862ae688929a7702bd35b216f8c448ed917f72154dae8ed"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_alchemy_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_alchemy_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "257d19a1eddd525057b060dce2684b3a0f80525fd4f276ffb16cc6aff1ddb61a"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_alchemy_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_alchemy_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "7d299f4ad9fb273558474677d3793bc6df8afad5fbc1f1c0a715b0cd326f1aff"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_blacksmithing_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_blacksmithing_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "a10f6c2505e2f6c4ece35ea7c04ce8e436c228deaf178aa7c95f18b666b17475"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_blacksmithing_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_blacksmithing_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "79d4b0f0de19c8508ef6510892700b48e680fc3e6c08e9067277397c0cd2540c"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_blacksmithing_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_blacksmithing_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "df9d3fe0d819e27cdb9f3a35921bf36e8d25505e9c58dd06f87d33ec77c10088"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_blacksmithing_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_blacksmithing_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "0be01dd0c25ffa038bf88d748d8ba8e613249d7e573f27aad4b290097d1395f7"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_cooking_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_cooking_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "20b55adf33c1bfc0eac0cbef3bec582b8b6a080fb48a42904a350acaf61d2250"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_cooking_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_cooking_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "730270ad59b46500ffa1e3cc7f26e9da91e381195a43e342ec17e25f4bdfe0cd"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_cooking_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_cooking_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "25ced68f5bcb3565d7d7de7fc561e8c8b2411282fbaeeaf28adfb9fbd168d421"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_cooking_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_cooking_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "b8ec7346988125f04aa6a8a8a6c07c6cbb43618d55ab72d901347b6c6a49f78a"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_enchanting_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_enchanting_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "cd10c1c732aa438ecac51e9167a0817632f45374949426c56e861baf2a1dd82c"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_enchanting_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_enchanting_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "3618035ae7341ee17fdbd6c365da7df7a8942c72909b57eba713e8c9246bf6f5"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_enchanting_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_enchanting_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "8903b0b3be87ae4f9c663de0941756114e65b08b5e3d131c3d4b53693fa44691"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_enchanting_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_enchanting_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "e7a1721b567cfe66528471f2fc70e574394f10b9c354cf3ec04d0635a16a0bb0"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_engineering_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_engineering_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "bd5d35f4945240c77e31926b9f4a6875cefda5e82c0e9071bc103c79fc3cb870"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_engineering_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_engineering_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "01a4892398d6e27f169bd9d30d283f0207c1f3c0bf962f1b10c80c14c360c3a1"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_engineering_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_engineering_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "21a3ded8632f89d483d31a85253ab393497c04c32954dbc5e51a907f10f970d3"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_engineering_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_engineering_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "78e2eeb0a4f83afe1a2cc3cc7ac1fcf97f87271b519c27e7dba3fe5409105a52"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_first_aid_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_first_aid_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "398a49404de1a1a5bc26ad1865419d1dde51c268d502aa850ab538b0c62bee11"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_first_aid_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_first_aid_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "956f5eb0c445877ad2707acb5d02f37a5ac1052243a86c1cfe678644f7f3b66e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_first_aid_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_first_aid_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "18a7210bafe0180fd4305635800084c2a924a33898ae47b368ad9a3b479008ed"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_first_aid_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_first_aid_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "907ff7ee4a31651c1dcc0f8784d125b0f00cf702fb2f0f4acc8c3f32a1dcc482"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_fishing_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_fishing_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "5c8df93c6527fd480ca67a32b3b96c70c59b5f167f4ce30b8d5a761b70036f68"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_fishing_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_fishing_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "a82865ca9228b97d1f43a48084c9cc7add304edcd3d0289c1174cf7a27e45ea9"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_fishing_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_fishing_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "31de75a0afb257dc6fbc566b8c3b06a3fec68e437b88ac96630058e1ead74046"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_fishing_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_fishing_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "b7b567d439241cc8a78eedcf27dd288cdf8dfef84d6eca1acb07e40ee5e21bc7"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_generic_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_generic_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "aff13f1622f8b477ccc0e67bde6ec7abc5106810365210a39663276be009e2d1"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_generic_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_generic_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "deb2bd6164c483bedbe7ea012bda8be3561a68934bdcc08609ae5b70cd0bac01"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_generic_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_generic_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "65f1a8e08b84a61e2353bb59b71da033029c347d5879af8a11cc07059e86a4fd"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_generic_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_generic_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "79af35495fe2f3d4d9a507d9c250143d8fc159dd769d77b53bee5c01c689cf50"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_herbalism_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_herbalism_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "37a1ba2a58a2492c7cead26c0eef4bc89df003efee7b5402a8bdaf9e7e22e660"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_herbalism_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_herbalism_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "58decad956a799856f91fd942a2ede07e6b4682c2700b37f27ef6b21c2be0a3c"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_herbalism_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_herbalism_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "bc18dc8d358f8a2e409ba32bed237d96da1498f735fcf13c1be9335b206b51c1"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_herbalism_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_herbalism_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "d1b5c29e848e7fbc7f07468139f61aecea2171a49c90ed4422f6ed4930fe9a68"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_inscription_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_inscription_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "71c503e0701c47c29cf601881a43692543d60268700695150b50853a567d00b6"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_inscription_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_inscription_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "fe9086c183430873118020300288024bd9be3464541f7b84bcd89a3c228e82bd"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_inscription_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_inscription_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "926ed3350012c0cfa31b0df80ccf4e78db166d74d1d670ac9fd39eec00aafcfb"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_inscription_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_inscription_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "126f592ccf2dc72dfe0cc0939d48394e0f2c8286126119432c5834ddce988786"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_jewelcrafting_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_jewelcrafting_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "503e0b656c1d07ddff992ab39878b460b6a55601a8cf011d5b1c230ab150810d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_jewelcrafting_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_jewelcrafting_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "e1ecbb185852a5d7cfe9892b77b6d88624ca9719938c8e74dfcba8853c234a63"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_jewelcrafting_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_jewelcrafting_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "0ac5be34e4b3cd935a90b91600be64df3efe2495c0c628dff646af34c7b93568"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_jewelcrafting_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_jewelcrafting_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "62d1c2bece3ef03406e840676cef2c4effa6d136ab254509121a34ae863d9ed6"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_leatherworking_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_leatherworking_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "cd51700fbba2f9e487fc0f7f4f904293671cf7f43e3c2508c82564c1ed59ed98"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_leatherworking_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_leatherworking_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "5f724a3ef5a9515890649c0f33af48763f1378bd58b6156bf22ca880ca2db507"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_leatherworking_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_leatherworking_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "ce457625c329d4244ced3692886a8d5e50e0cc1ea786bb9f24389d08b0fae9b3"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_leatherworking_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_leatherworking_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "2fa82d3bb5ddbbbbd743ebdc57d1bed8f2dfbce2c4325b6928408ed516c75b56"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_mining_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_mining_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "718832c22042e8636ea121883f737d9a72a71151e71101d09fc47d9d1ad72990"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_mining_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_mining_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "9ec1bd205fbc786c16fb8a3bb62caec7ed6bca6c5e47f30af32aa6e30ed98311"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_mining_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_mining_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "ff130ea26eaa14c5e8e41fa4da8833b4b78d35f5cc5f2a9d2cce0223b2cfb78d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_mining_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_mining_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "9d4359c8f397970e18bc3fabe1450f98375a24012b4aa6088a436796d43edbdf"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_skinning_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_skinning_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "23195b79115fc9be42a4ed3160e41238511952acf6af3ce2e8bec186c354f884"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_skinning_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_skinning_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "0c4d62a109c947a495c547050eadf497ab1a45ad6c3df36a38cccb630d528870"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_skinning_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_skinning_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "c4e5fb2db7323207f6a923270d32a74adb89efb206c7c6347b8bfa0a69eb08bf"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_skinning_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_skinning_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "c5a4dc9af0e61d7feac2c53e0072dbac10019dc948eb1b6e987fc613f0783d1e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_tailoring_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_tailoring_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "f1c08aced7dbeedd71e5c0b699f645b5561cbffa5dd17460491290a12abb9497"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_tailoring_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_tailoring_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "e24b75b089b9f5e7191c35f19d1b76bfb850d557477db0e4d6111cfc2e7876ce"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_tailoring_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_tailoring_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "7d0948ac4364e03d9c87813e5d7ab07717ab32af4034418f2fb29405fdcce4dd"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_tailoring_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_tailoring_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "c1fbd6f5ee3ee9db093c6bab3edfb718b0fa8c05aeb0f100cad92786a9c1d609"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/quiet_screen_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/quiet_screen_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "29f50a378e58d4a7079f7e6bd80289fe98b58b60fe0f550249eaf23a67463e03"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/quiet_screen_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/quiet_screen_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "b651ae5a529edb2c7a3a428aee0812174e92dddf5d17eddcb4942e3d676a9497"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/quiet_screen_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/quiet_screen_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "3383a468ced4600286afb1ac4c69d85e1b6ce657cc28a4813540d754c97915bf"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/quiet_screen_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/quiet_screen_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "cf156175092e4c51468efab4227e524a7a94bb832a9d4dbba9a43ab72c0292de"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/reload_ui_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/reload_ui_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "745334eaf9fdd7a3bf56976ee0eee72ad0a671b30d04d180264cfb7010019c2e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/reload_ui_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/reload_ui_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "194b0bb6116c0bf4d0c8be268016fee7d6627d27b13d22c57b78c5787f01a411"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/reload_ui_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/reload_ui_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "dd074a10a1ef4ee01e794b076bcc841c62177b1e227acf3c3381e5f2bc0ea159"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/reload_ui_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/reload_ui_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "9c0626a87159eff9cf964ef3461aa90e6d31fa036fd8e5fcfd03c46673dc6123"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/rested_xp_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/rested_xp_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "ab695230bc5d0925242f8d8775967b2bc8a8a9316b76cfe09456c4991e6c986a"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/rested_xp_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/rested_xp_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "3047d502b971e95d7ac4f2f987a582cc5958702c2ee0aeb686e7f5a277436a68"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/rested_xp_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/rested_xp_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "6732f6e8c9ee06835ab7f96f76a16524970d54e534b893638b9fd7280c1f9554"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/rested_xp_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/rested_xp_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "c629aac1d1da76f01cb2c394662966bf4f6a43211168e62bc8e446fcc52820d0"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/search_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/search_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "9a687a7e7cfdaef98c48ccd14d240f5e2ded47914f5c2b434e502b80a5effaf8"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/search_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/search_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "0f5ff168879a902521d8d58aa7b68685dca7ef10633b479403c7e71ea46425d3"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/search_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/search_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "f5c82155fa3d1b5f202a17ebd04c9987af75c01b0012b466fea89e0fb5e74170"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/search_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/search_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "234c7067a4741ad2fe2b10d8f31a171f5c697d4540e4995e17449a1160e97f4e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/settings_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/settings_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "db5b4cc63ca11bd92bceccdc6d211b6cadd3e7bea7ae035f8d6459ee591910e9"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/settings_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/settings_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "3c7f01785041ad828a6007cc3e37091755f71a47b80118e383a79153df5fedd4"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/settings_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/settings_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "3cc1283be8bdae2dfdf2a15142c6990e586bdb3e3da77b53d10ed4a59c346a6a"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/settings_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/settings_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "592a07ae19334bd249879e6082f7fdfe366c6538ff752ef70a2421362cf060b6"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/spoken_muted_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/spoken_muted_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "f79f32004884fdf1e0daa99330dac629c6d70caa38cdb7e3978891d9916268f9"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/spoken_muted_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/spoken_muted_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "7b88d993a0bc8eb782aae29e6638894b9fae8c19b4b323bf8c50ef12413dea9d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/spoken_muted_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/spoken_muted_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "bd188da41ea1a051f294e2ea1096f3ea69e238c780eebec2e62b6ff8341b38e6"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/spoken_muted_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/spoken_muted_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "7bae7fd4077b47e64976346dd0f001683c13a07934ff24b2e5deb32241b55ba5"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/spoken_on_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/spoken_on_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "3a261dc1de59c22e542986d5089f53834fb2276d16a0ea2b5fced8644aa12631"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/spoken_on_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/spoken_on_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "6050af55370be132c23b64cc463d4e0e5958f2de38ea2eb63d3ad4dbfbaa382b"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/spoken_on_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/spoken_on_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "2823212cb5e578cd3a2864b56f029ab288855dc51c9ca271e527bd06e2e7f387"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/spoken_on_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/spoken_on_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "b4543331946095fc10054c35c1e87a7f0c8700c157757bd78ac9df986d65dfb5"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/support_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/support_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "5285e9245187a8d02cb85b69ed9bb36648737745c9febd4c7b0bf329cc67b7c7"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/support_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/support_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "5455a29ba04cb06d0733f112449a0181c351432432485d84c3867e74dd29e9d0"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/support_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/support_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "e5bf84f1abc45814d7c04de875789af7166439b13454d1a3dceabe2d0516a28c"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/support_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/support_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "3b63e8d48e4d6fa61133874529a31028876a6a883e2bfc97e4aa7fdca9d65da1"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/unlock_mode_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/unlock_mode_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "068fb78bc27ade4d2a746c5550af1c67c2011bbf5d85508c3000acf2bbc9cae7"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/unlock_mode_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/unlock_mode_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "958f54c6f5e8ddb481c8aab9cc8c8ca0049e47724e2df559ef1069fac7ee865e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/unlock_mode_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/unlock_mode_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "91870d0c21cbe080a773f59f7577840ddf567e21e9b886b0b3c46b1c442e7b2b"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/unlock_mode_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/unlock_mode_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "5a1c507cf08d252fd641cab1730516a844709b362ea9f6fff5bc50791c7fae46"
+      },
       "Gameplay/Databars/Frames/quiet_rail_lip": {
         "file": "Gameplay/Databars/Frames/quiet_rail_lip.tga",
         "width": 16,

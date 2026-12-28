@@ -107,7 +107,7 @@ place = "raid"; Fire("ZONE_CHANGED_NEW_AREA"); Advance(.6); assert(Read().contex
 place = "pvp"; Fire("ZONE_CHANGED_NEW_AREA"); Advance(.6); assert(Read().context == "activity")
 assert(R.Experience.Context.State().activity == "battleground" and Read().text:find("25 honor", 1, true))
 honor = 63; Fire("UPDATE_BATTLEFIELD_SCORE"); Advance(.2)
-assert(Read().metrics[1].value == "63")
+assert(Read().metrics[1].value == "+63 Honor")
 scoreRestricted = true; Fire("UPDATE_BATTLEFIELD_SCORE"); Advance(.2)
 assert(not Read().metrics and Read().note:find("unavailable", 1, true))
 stop(); Advance(3)
