@@ -1210,9 +1210,11 @@ local function Build(w)
     w.review.selectWholeBar = function() ReviewBar(); return true end
     w.review.adaptiveContext = function(mode)
         ReviewBar()
-        for _, node in ipairs(bar.instances) do
+        for index, node in ipairs(bar.instances) do
             if node.provider == "zone" and node.group == "center" then
-                node.provider, node.dungeon, node.coordinates = "adaptive_centerpiece", nil, nil
+                local adaptive = R.Persist.DeepCopy(node)
+                adaptive.provider, adaptive.dungeon, adaptive.coordinates = "adaptive_centerpiece", nil, nil
+                bar.instances[index] = adaptive
                 adaptivePreview = mode
                 Select(node.id, "content")
                 stack:Reveal(previewField)

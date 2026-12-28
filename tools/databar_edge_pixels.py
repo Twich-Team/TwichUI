@@ -45,7 +45,8 @@ def main():
             image, image_format = capture(native, pose)
             if image.size != reference.size:
                 raise ValueError(f"{pose} and the reference have different resolutions")
-            for label, fraction in (("left wing", .28), ("centerpiece", .5), ("right wing", .72)):
+            for label, fraction in (("outer left", .1), ("left wing", .28), ("centerpiece", .5),
+                                    ("right wing", .72), ("outer right", .9)):
                 width, depth = 64, 14
                 x = round(image.width * fraction) - width // 2
                 coverage = rows(image, reference, x, width, edge, 0, depth)
@@ -58,7 +59,8 @@ def main():
                 sample = image.crop((x, y, x + width, y + depth))
                 name = label.replace(" ", "-")
                 sample.resize((width * 6, depth * 6), Image.Resampling.NEAREST).save(args.output / f"{pose}-{name}.png")
-    report.extend(("", "The comparison needs a static scene. JPEG can spread the rim's color into a neighboring row. "
+    report.extend(("", "The comparison needs a static scene. Existing interface elements can cover part of a rail. "
+                   "JPEG can spread the rim's color into a neighboring row. "
                    "Use the lossless originals and the crops to verify contact. No source image is modified."))
     (args.output / "Edge pixel report.md").write_text("\n".join(report) + "\n", encoding="utf-8")
 

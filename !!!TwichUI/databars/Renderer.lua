@@ -132,7 +132,9 @@ local function Cell(ctx, root, review, contextChanged, capture)
         local base, short, condensed = text or ""
         local provider = D.providers[instance.provider]
         if provider and provider.compact and data then
-            condensed, short, base = provider.compact(data)
+            local title
+            condensed, short, title = provider.compact(data)
+            base = title or base
         end
         if self.dungeon then
             text, short = DungeonText(self.dungeon, instance.format)
