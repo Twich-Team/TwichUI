@@ -146,14 +146,15 @@ end
 function C.ReadoutPanel(ctx, anchor, config)
     local interactive = config.interactive == true
     local p = Popup(ctx, anchor, config.width, interactive, "instrument")
-    local padding, gap = G.panelPadding, S.xs
-    local title = C.Text(ctx, p, "navigation", "", "titleText")
+    local padding, gap = S.sm, S.xxs or 2
+    local title = C.Text(ctx, p, "controlLabel", "", "titleText")
     local icon = p:CreateTexture(nil, "ARTWORK")
     local divider = C.Divider(ctx, p, "frameAccent", .62)
     local viewport, body
     if interactive then viewport, body = C.Scroll(ctx, p)
     else body = C.Frame(ctx, "Frame", p) end
     local rows = {}
+    local ordered, focus, menuPattern = {}, nil, false
     local scrollbarWidth = viewport and viewport.ScrollBar:GetWidth() + G.scrollbarGap or 0
     local typeScale = D.Tokens.typography
 
@@ -196,7 +197,7 @@ function C.ReadoutPanel(ctx, anchor, config)
             row.rule = C.Divider(ctx, row, "frameAccent", .41)
             row.rule:SetPoint("LEFT"); row.rule:SetPoint("RIGHT")
         else
-            local role = kind == "primary" and "windowTitle" or kind == "section" and "controlLabel" or "tooltip"
+            local role = kind == "primary" and "controlLabel" or kind == "section" and "controlLabel" or "tooltip"
             local ink = kind == "primary" and "titleText" or kind == "section" and "accentText" or "supportText"
             row.label = Text(row, role, ink)
             if kind == "primary" then
@@ -218,6 +219,7 @@ function C.ReadoutPanel(ctx, anchor, config)
 
     local function Measure(model, width)
         local counts, y, readouts, actions = {}, 0, 0, 0
+        wipe(ordered)
         local function Add(kind, entry, height)
             local index = (counts[kind] or 0) + 1
             counts[kind] = index
@@ -241,7 +243,7 @@ function C.ReadoutPanel(ctx, anchor, config)
                 return wanted
             end
             if kind == "primary" then
-                if entry.coins ~= nil then row.label:SetText(C.CoinText(entry.coins, ctx:Get("typography.controlLabel.size"))) end
+                if entry.coins ~= nil then row.label:SetText(C.CoinText(entry.coins, ctx:Get("typography.supporting.size"))) end
                 local wrap = entry.wrap == true and entry.unit == nil
                 row.label:SetWordWrap(wrap)
                 row.label:SetHeight(0)
@@ -263,18 +265,21 @@ function C.ReadoutPanel(ctx, anchor, config)
                 end
                 row.unit:SetText(entry.unit or "")
                 row.unit:SetShown(entry.unit ~= nil)
-                row.unit:SetPoint("BOTTOMLEFT", row, "LEFT", C.TextWidth(row.label) + S.sm, -S.sm)
+                row.unit:SetPoint("LEFT", row, "LEFT", C.TextWidth(row.label) + S.xs, 0)
                 readouts = readouts + 1
             elseif kind == "action" then
                 local inset = hasIcon and S.xxl or S.sm
                 local intrinsic = C.TextWidth(row.label)
+                row.mark:SetText(entry.state or "›")
+                local right = entry.state and C.TextWidth(row.mark) + S.md or S.xl
                 row.button:SetWidth(width)
-                PlaceText(row.label, row.button, width, inset, S.xl)
-                row.button:SetHeight(Extend(HeightFor(row.label, width - inset - S.xl, intrinsic)))
+                PlaceText(row.label, row.button, width, inset, right)
+                row.button:SetHeight(Extend(HeightFor(row.label, width - inset - right, intrinsic)))
                 row.run, row.actionID = entry.run, entry.id
                 row.button:SetEnabled(not entry.disabled)
                 row.button:SetSelected(entry.selected == true)
                 row.mark:SetShown(not entry.disabled)
+                ordered[#ordered + 1] = row
                 actions = actions + 1
             else
                 local value = entry.value or ""
@@ -316,7 +321,7 @@ function C.ReadoutPanel(ctx, anchor, config)
         end
         if model.primary then
             Add("primary", { label = model.primary, unit = model.primaryUnit, coins = model.primaryCoins,
-                wrap = model.wrapPrimary }, typeScale.windowTitle.lineHeight)
+                wrap = model.wrapPrimary }, typeScale.controlLabel.lineHeight)
         end
         if model.summary then Add("caption", { label = model.summary }, typeScale.supporting.lineHeight) end
         local hasContent = y > 0
@@ -325,11 +330,13 @@ function C.ReadoutPanel(ctx, anchor, config)
             for _, entry in ipairs(section) do
                 if interactive or not entry.run then
                     if header then
-                        if hasContent then Add("rule", {}, S.sm) end
+                        if hasContent then
+                            if section.title or entry.run then Add("rule", {}, S.xs) else y = y + gap end
+                        end
                         if section.title then Add("section", { label = section.title }, typeScale.controlLabel.lineHeight) end
                         header, hasContent = false, true
                     end
-                    if entry.run then Add("action", entry, G.compactControlHeight)
+                    if entry.run then Add("action", entry, menuPattern and typeScale.controlLabel.lineHeight + gap or G.compactControlHeight - S.xs)
                     else Add(entry.progress and "condition" or "reading", entry, typeScale.tooltip.lineHeight + gap) end
                 end
             end
@@ -346,20 +353,22 @@ function C.ReadoutPanel(ctx, anchor, config)
 
     function p:Render(model)
         local available, screenHeight, above, below = C.FloatingSpace(self, anchor, 4)
-        local width = math.min(config.width, available - 2 * padding)
+        menuPattern = model.pattern == "menu"
+        local preferred = model.pattern == "compact" and math.min(config.width, 244) or config.width
+        local width = math.min(preferred, available - 2 * padding)
         self:SetWidth(width)
-        local hasIcon = config.paintIcon(icon, model.icon, 22)
+        local hasIcon = config.paintIcon(icon, model.icon, 18)
         icon:SetPoint("TOPLEFT", padding, -padding)
         title:SetPoint("TOPLEFT", padding + (hasIcon and S.xxl or 0), -padding)
         title:SetPoint("TOPRIGHT", -padding, -padding)
-        title:SetHeight(S.xl)
+        title:SetHeight(typeScale.controlLabel.lineHeight)
         title:SetText(model.title)
-        local header = padding + S.xl + gap
+        local header = padding + typeScale.controlLabel.lineHeight + gap
         divider:SetPoint("TOPLEFT", padding, -header)
         divider:SetPoint("TOPRIGHT", -padding, -header)
         local innerWidth = width - 2 * padding
         local contentHeight = Measure(model, innerWidth)
-        local maxBodyHeight = math.max(G.controlHeight, math.min(screenHeight * .48, math.max(above, below) - header - 2 * padding))
+        local maxBodyHeight = math.max(G.controlHeight, math.min(screenHeight * (menuPattern and .56 or .48), math.max(above, below) - header - 2 * padding))
         local scrolling = viewport and contentHeight > maxBodyHeight
         if scrolling then contentHeight = Measure(model, innerWidth - scrollbarWidth) end
         local visibleHeight = scrolling and maxBodyHeight or contentHeight
@@ -374,11 +383,44 @@ function C.ReadoutPanel(ctx, anchor, config)
     function p:Open(model)
         if not model or C.InScrollViewport(anchor, false) == false then self:Close(); return false end
         local wasShown = self:IsShown()
-        if viewport and not wasShown then viewport:SetVerticalScroll(0) end
+        if viewport and not wasShown then viewport:SetVerticalScroll(0); focus = nil end
         self:Render(model)
         if not wasShown then open(self) else C.PlaceFloating(self, anchor, nil, interactive and 4 or 8) end
         if viewport then viewport:RefreshLayout() end
         return self:IsShown()
+    end
+    if interactive then
+        p:HookScript("OnKeyDown", function(self, key)
+            if not menuPattern or not C.IsTopFloating(ctx, p) or #ordered == 0
+                or (InCombatLockdown and InCombatLockdown()) then return end
+            if key == "UP" or key == "DOWN" then
+                self:SetPropagateKeyboardInput(false)
+                local step = key == "UP" and -1 or 1
+                for offset = 1, #ordered do
+                    local at = ((focus or (step < 0 and 1 or 0)) + offset * step - 1) % #ordered + 1
+                    if ordered[at].button:IsEnabled() then
+                        if focus and ordered[focus] then ordered[focus].button:SetFocused(false) end
+                        focus = at
+                        ordered[at].button:SetFocused(true)
+                        local row = ordered[at]
+                        local top = body:GetTop() and row:GetTop() and body:GetTop() - row:GetTop()
+                        if top then
+                            local scroll = viewport:GetVerticalScroll()
+                            local height = viewport:GetHeight()
+                            local target = top < scroll and top or math.max(scroll, top + row:GetHeight() - height)
+                            viewport:SetVerticalScroll(math.min(target, viewport:GetVerticalScrollRange()))
+                        end
+                        break
+                    end
+                end
+            elseif (key == "ENTER" or key == "SPACE") and focus and ordered[focus] then
+                self:SetPropagateKeyboardInput(false)
+                ordered[focus].button:Click()
+            end
+        end)
+        p:HookScript("OnHide", function()
+            if focus and ordered[focus] then ordered[focus].button:SetFocused(false) end
+        end)
     end
     function p:ReviewActionHover(id)
         local candidate

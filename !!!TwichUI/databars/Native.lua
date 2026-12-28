@@ -66,7 +66,7 @@ Provider("currency", {
     source = "currency", selector = "currencyID", label = "Currency", category = "Resources",
     format = function(instance, data)
         if instance.format == "cap" and data.cap and data.capAmount then return ("%d / %d"):format(data.capAmount, data.cap) end
-        local amount = data.cap and data.capAmount == data.amount and ("%d / %d"):format(data.amount, data.cap) or tostring(data.amount)
+        local amount = data.cap and ("%d / %d"):format(data.amount, data.cap) or tostring(data.amount)
         if instance.format == "compact" then return amount end
         return data.name .. ": " .. amount
     end,

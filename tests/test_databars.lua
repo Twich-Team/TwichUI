@@ -141,8 +141,11 @@ do
         world_latency = { status = "ready", data = { home = 0, worldRestricted = true } },
         server_clock = { status = "ready", data = { hour = 7, minute = 12 } },
     })
-    assert(performance.primary == "60" and performance.primaryUnit == "fps" and performance.sections[1][1].value == "0 ms")
-    assert(performance.sections[1][2].value == "Restricted" and performance.sections[1][2].tone == nil)
+    assert(not performance.primary and performance.sections[1][1].value == "60 fps" and performance.sections[1][2].value == "0 ms")
+    assert(performance.sections[1][3].value == "Restricted" and performance.sections[1][3].tone == nil)
+    assert(D.MemoryText(50687.5) == "49.50 MiB" and D.MemoryText(31374.8) == "30.64 MiB")
+    assert(D.MemoryText(1023) == "1023.0 KiB" and D.MemoryText(1024) == "1.00 MiB")
+    assert(D.MemoryText(1048576) == "1.00 GiB")
     assert(performance.sections[2].title == "Addon Lua memory" and performance.sections[2][1].value == "Unavailable")
     local clock = Readout("server_clock", { hour = 7, minute = 12 }, {
         server_clock = { status = "ready", data = { hour = 7, minute = 12 } },
@@ -158,7 +161,7 @@ do
     assert(xp.sections[1][4].label == "Rested experience" and xp.sections[1][4].value == "2000")
     local faction = "Durotar Supply and Logistics"
     local reputation = Readout("watched_reputation", { name = faction, rank = "Honored", amount = 900, total = 12000 })
-    assert(reputation.primary == faction and reputation.wrapPrimary)
+    assert(reputation.title == faction and reputation.summary == "Honored")
     assert(reputation.sections[1][1].label == "Standing progress" and reputation.sections[1][1].compactProgress)
     assert(D.Attention({ provider = "bags", attention = { critical = 2, warning = 6 } }, { free = 2 }) == "critical")
 end
@@ -385,8 +388,8 @@ Advance(0)
 assert(currencyReads[12] == 1 and currencyReads[24] == 1)
 assert(marksSeen[1] == otherSeen[1] and marksSeen[1] ~= tokensSeen[1])
 assert(marksSeen[1].data.amount == 0 and marksSeen[1].data.cap == 50 and marksSeen[1].data.capAmount == 8)
-assert(tokensSeen[1].data.capKnown and tokensSeen[1].data.cap == nil and D.Present(marks, marksSeen[1]) == "0")
-assert(D.Present(otherMarks, otherSeen[1]) == "Marks: 0")
+assert(tokensSeen[1].data.capKnown and tokensSeen[1].data.cap == nil and D.Present(marks, marksSeen[1]) == "0 / 50")
+assert(D.Present(otherMarks, otherSeen[1]) == "Marks: 0 / 50")
 local stopCached, cachedSeen, cached = Follow(marks)
 assert(cached == marksSeen[1] and #cachedSeen == 0)
 stopCached()

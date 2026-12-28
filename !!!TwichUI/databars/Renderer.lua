@@ -429,6 +429,9 @@ local function Cell(ctx, root, review, contextChanged, capture)
         local compact = not expanded and cell.instance.tooltip == "compact"
         local model = D.Readout(cell, cell.samplePreview, compact, expanded)
         model.title, model.primary, model.summary = Plain(model.title), Plain(model.primary), Plain(model.summary)
+        model.pattern = cell.instance.provider == "micro_menu" and "menu"
+            or (expanded and "popover" or (model.primary or #(model.sections or {}) > 1) and "data" or "compact")
+        if cell.samplePreview and capture then model.summary = model.summary or "Review sample" end
         model.icon = model.icon or fallbackIcons[cell.instance.provider]
         for _, section in ipairs(model.sections or {}) do
             for _, row in ipairs(section) do row.label, row.value = Plain(row.label), Plain(row.value) end
@@ -439,9 +442,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
             for _, button in ipairs({ "LeftButton", "RightButton" }) do
                 local id = D.ResolveClick(cell.instance, button, cell.sample)
                 local action = D.ActionInfo(id)
-                if id == "menu" or action then
-                    local label = id == "menu" and "Open menu" or action.label
-                    if not ActionEnabled(id) then label = label .. " (unavailable)" end
+                if (id == "menu" or action) and ActionEnabled(id) then
+                    local label = id == "menu" and "Open " .. (cell.instance.provider == "micro_menu" and "quick access" or "details") or action.label
                     shortcuts[#shortcuts + 1] = { label = button == "LeftButton" and "Left click" or "Right click", value = label }
                 end
             end
@@ -456,8 +458,16 @@ local function Cell(ctx, root, review, contextChanged, capture)
                 local section = { title = group.title }
                 for _, command in ipairs(group) do
                     local id, key, label = command[1], command[2], command[3]
-                    section[#section + 1] = { id = id, label = label or D.ActionInfo(id).label, icon = key,
-                        disabled = not ActionEnabled(id), run = function() popover:Close(); Invoke(id, true) end }
+                    local available = ActionEnabled(id)
+                    if available or not model.pattern or model.pattern ~= "menu" or capture then
+                        section[#section + 1] = { id = id, label = label or D.ActionInfo(id).label, icon = key,
+                            state = command[4], disabled = not available,
+                            run = function()
+                                if not command[4] then popover:Close() end
+                                Invoke(id, true)
+                                if command[4] and popover:IsShown() then OpenReadout() end
+                            end }
+                    end
                 end
                 if #section > 0 then model.sections[#model.sections + 1] = section end
             end
@@ -475,7 +485,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
 
         if cell.instance.tooltip ~= "compact" then StartDetails() end
         if rich then
-            if not tooltip then tooltip = C.ReadoutPanel(ctx, frame, { width = 318, paintIcon = PaintReadoutIcon }) end
+            if not tooltip then tooltip = C.ReadoutPanel(ctx, frame, { width = 290, paintIcon = PaintReadoutIcon }) end
             return tooltip:Open(Readout(false))
         end
         if not tooltip then
@@ -503,7 +513,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         if Locked() or not CanInteract() then return false end
         local provider = cell.instance.provider
         local wide = provider == "fps" or provider == "home_latency" or provider == "world_latency"
-        local width = wide and 410 or 330
+        local width = wide and 390 or 304
         if not popover then
             popoverConfig = { width = width, interactive = true, paintIcon = PaintReadoutIcon }
             popover = C.ReadoutPanel(ctx, frame, popoverConfig)
@@ -952,7 +962,7 @@ function D.CreateView(parent, ctx, options)
         Layout()
     end
     function view:SetSamples(nextSamples, all)
-        if options.review then
+        if options.review or options.capture then
             samples, sampleAll = nextSamples, all
             if shown then for _, cell in pairs(active) do Start(cell) end end
         end

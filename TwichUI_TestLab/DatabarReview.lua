@@ -811,6 +811,9 @@ local function GameplayPose(t, index, view, pose, parity)
         local cell = view:Find(pose.id)
         if not cell then return false, "instrument anchor unavailable" end
         local provider = D.providers[cell.instance.provider]
+        if pose.example and (not cell.samplePreview or cell.sample ~= pose.example) then
+            return false, "waiting for expected fixture"
+        end
         if provider and provider.source and D.SourceKey(provider, cell.instance)
             and (not cell.sample or cell.sample.status == "loading") then
             return false, "waiting for live instrument reading"
@@ -836,6 +839,11 @@ local function GameplayPose(t, index, view, pose, parity)
             local cell = view:Find(pose.id)
             t:Fact(key .. ".interaction", pose.example and "staged popup with labeled sample" or "staged popup with live readings")
             t:Fact(key .. ".reading.status", cell.sample and cell.sample.status or "static or unconfigured")
+            if pose.example and pose.example.data.pending ~= nil then
+                local pending = pose.example.data.pending
+                t:Check(cell.fullValue == (pending and "New mail" or "No new mail"), "mail state rendered from the fixture")
+                t:Fact(key .. ".mail.present", pending)
+            end
         end
         if pose.name then
             local readout = view:Find(pose.id):ReviewDetails()

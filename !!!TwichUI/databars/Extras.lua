@@ -69,6 +69,13 @@ D.RegisterSource("battleground_honor", {
     end,
 })
 
+function D.MemoryText(kib)
+    if not Number(kib) or kib < 0 then return "Unavailable" end
+    if kib >= 1024 * 1024 then return ("%.2f GiB"):format(kib / (1024 * 1024)) end
+    if kib >= 1024 then return ("%.2f MiB"):format(kib / 1024) end
+    return ("%.1f KiB"):format(kib)
+end
+
 local memory, sampled
 function D.MemoryUsage(fresh)
     if not (UpdateAddOnMemoryUsage and GetAddOnMemoryUsage and C_AddOns and C_AddOns.GetNumAddOns

@@ -112,7 +112,7 @@ end, function(cell)
     cell:ShowDetails(false)
 end)
 Action("free_slot", "Review a bag slot to free", function(cell)
-    return cell.instance.freeSlot == "on" and D.BagCandidate
+    return cell.instance.freeSlot == "on" and cell.sample and cell.sample.data and cell.sample.data.free == 0 and D.BagCandidate
 end, function(cell)
     local item, estimated = D.BagCandidate()
     cell.bagProposal = { item = item, estimated = estimated }
@@ -133,9 +133,13 @@ Action("bag_cancel", "Cancel", function(cell) return cell.bagProposal ~= nil end
     cell.bagProposal = nil
     cell:ShowDetails(false)
 end)
-Action("restedxp", "RestedXP guides", function()
-    return R.RestedXPBroker and R.RestedXPBroker.CanChoose() and R.RestedXPBrokerMenu
-end, function(cell) R.RestedXPBrokerMenu.Toggle(cell.frame) end)
+Action("restedxp", "RestedXP guide", function()
+    return R.RestedXPBroker and R.RestedXPBroker.GuideOn() ~= nil
+end, function() local guide = R.RestedXPBroker; guide.SetGuideOn(not guide.GuideOn()) end)
+actions.restedxp.state = function()
+    local shown = R.RestedXPBroker and R.RestedXPBroker.GuideOn()
+    if shown ~= nil then return shown and "On" or "Off" end
+end
 Settings("support", "Support", "support")
 local legacyMenu = { { "unlock", "Unlock Mode" }, { "quiet", "Quiet Screen" }, { "leave", "Leave me alone" },
     { "spoken", "Spoken notifications" }, { "devlab", "Developer Lab" }, { "sharing", "Share guild location" },
@@ -314,7 +318,7 @@ local function Clock(cell)
     local format = cell.instance.format
     local localTime = D.Present({ provider = "local_clock", format = format }, cell:DetailSample("local_clock"))
     local server = D.Present({ provider = "server_clock", format = format }, cell:DetailSample("server_clock"))
-    return { title = "Clock", icon = "clock", primary = cell.fullValue,
+    return { title = "Clock", icon = "clock",
         sections = { { Reading("Local time", localTime), Reading("Server time", server) } } }
 end
 
@@ -325,20 +329,19 @@ local function Performance(cell, _, review, expanded)
         Reading("Home latency", (D.Present({ provider = "home_latency" }, network))),
         Reading("World latency", (D.Present({ provider = "world_latency" }, network))),
     }
-    if status ~= "ready" then table.insert(latency, 1, Reading("Frame rate", rate)) end
+    table.insert(latency, 1, Reading("Frame rate", rate, status == "ready" and "titleText" or nil))
     local sections, ranked = { latency }, nil
     local memory = not review and D.MemoryUsage and D.MemoryUsage()
-    local overview = { title = "Addon Lua memory", Reading("Total", memory and ("%.2f MiB"):format(memory.total / 1024) or "Unavailable") }
+    local overview = { title = "Addon Lua memory", Reading("Total", memory and D.MemoryText(memory.total) or "Unavailable") }
     if memory then
-        overview[#overview + 1] = Reading("TwichUI and modules", ("%.2f MiB"):format(memory.twich / 1024))
+        overview[#overview + 1] = Reading("TwichUI and modules", D.MemoryText(memory.twich))
         sections[#sections + 1] = overview
         if expanded then
             ranked = { title = "Loaded addons by Lua memory" }
-            for _, row in ipairs(memory.rows) do ranked[#ranked + 1] = Reading(row.title, ("%.1f KiB"):format(row.kb)) end
+            for _, row in ipairs(memory.rows) do ranked[#ranked + 1] = Reading(row.title, D.MemoryText(row.kb)) end
         end
     else sections[#sections + 1] = overview end
-    return { title = "Performance", icon = "fps", primary = status == "ready" and (rate:gsub(" fps$", "")) or nil,
-        primaryUnit = status == "ready" and "fps" or nil, sections = sections, ranked = ranked }
+    return { title = "Performance", icon = "fps", sections = sections, ranked = ranked }
 end
 local function Location(cell, data)
     local coordinates = D.Present({ provider = "coordinates" }, cell:DetailSample("coordinates"))
@@ -365,8 +368,8 @@ local function Members(cell, data, _, expanded)
     if #listing > 0 and data.amount > #listing then
         listing[#listing + 1] = Reading(("%d more online"):format(data.amount - #listing))
     end
-    return { title = D.providers[cell.instance.provider].label, icon = "social", primary = tostring(data.amount),
-        primaryUnit = "online", sections = #listing > 0 and { listing } or nil }
+    return { title = D.providers[cell.instance.provider].label, icon = "social", summary = data.amount == 0 and "Nobody online"
+        or ("%d online"):format(data.amount), sections = #listing > 0 and { listing } or nil }
 end
 local function Progress(label, amount, total, tone)
     local row = Reading(label, ("%d%%"):format(100 * amount / total), tone)
@@ -384,7 +387,7 @@ local function XP(_, data)
     return model
 end
 local function Reputation(_, data)
-    local model = { title = "Reputation", icon = "reputation", primary = data.name, wrapPrimary = true, summary = data.rank }
+    local model = { title = data.name, icon = "reputation", summary = data.rank }
     if data.total then model.sections = { { Progress("Standing progress", data.amount, data.total, "success"),
         Reading("Current standing", ("%d / %d"):format(data.amount, data.total)) } } end
     return model
@@ -409,7 +412,7 @@ end
 local function Mail(_, data)
     local senders = { title = "Recent senders" }
     for _, name in ipairs(data.senders or {}) do senders[#senders + 1] = Reading(name) end
-    return { title = "Mail", icon = "mail", primary = data.pending and "New mail" or "No new mail",
+    return { title = "Mail", icon = "mail", summary = data.pending and "New mail" or "No new mail",
         sections = #senders > 0 and { senders } or nil }
 end
 local function Define(id, list, details, formats, hoverSource, primary)
@@ -535,7 +538,9 @@ Rich("hearthstone", Travel, { { "bags", "bags" } })
 if D.providers.profession then
     Rich("profession", function(cell)
         local skill = Learned(cell)
-        return skill and { title = skill.name, icon = skill.icon, primary = cell.fullValue }
+        local reading = skill and skill.skill and (skill.maximum and ("%d / %d"):format(skill.skill, skill.maximum)
+            or tostring(skill.skill))
+        return skill and { title = skill.name, icon = skill.icon, sections = reading and { { Reading("Skill", reading) } } }
             or { title = "Profession", primary = cell.fullValue }
     end, { { "profession", "launcher" } })
 end
@@ -597,7 +602,7 @@ function D.ReadoutCommands(instance, sample)
                 local state = action.state and action.state()
                 local label = cmd[3] or action.label
                 local group = groups[row.group]
-                group[#group + 1] = { cmd[1], cmd[2], state and state ~= "" and (label .. " · " .. state) or label }
+                group[#group + 1] = { cmd[1], cmd[2], label, state and state ~= "" and state or nil }
             end
         end
         return groups
