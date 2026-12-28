@@ -43,6 +43,15 @@ end
 local function Read(entry, now)
     local source = entry.source
     local status, data, reason, delay
+    if source.watch and not entry.stopWatching then
+        entry.stopWatching = source.watch(entry.selection, function()
+            if active[entry.key] == entry then
+                local due = GetTime() + EVENT_DELAY
+                entry.due = entry.due and math.min(entry.due, due) or due
+                Schedule()
+            end
+        end)
+    end
     if source.world and not R.Life.InWorld() then
         status, reason = "loading", "enter-world"
     elseif source.available and not source.available() then
@@ -142,6 +151,7 @@ local function Release(entry, consumer)
     entry.consumers[consumer] = nil
     if next(entry.consumers) then return end
     active[entry.key] = nil
+    if entry.stopWatching then entry.stopWatching() end
     for event in pairs(entry.events) do
         local group = events[event]
         group.entries[entry] = nil

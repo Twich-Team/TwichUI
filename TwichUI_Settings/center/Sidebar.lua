@@ -100,7 +100,8 @@ end
 S.Workspaces = {
     databars = {
         { route = "databarDesigner", label = "Design", icon = "diagOperations" },
-        { route = "databars", label = "Settings", icon = "appearance" },
+        { route = "databars", label = "Behavior", icon = "appearance" },
+        { route = "databarPresets", label = "Presets", icon = "settingsLayout" },
     },
     chatClean = {
         { route = "chatClean", label = "Channels", icon = "chatCleaning" },

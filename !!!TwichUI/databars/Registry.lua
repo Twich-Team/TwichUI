@@ -42,7 +42,14 @@ function D.RegisterProvider(id, spec)
 end
 
 function D.Selection(provider, settings)
+    if provider.selector == "brokerName" then return D.BrokerName(settings.brokerName) end
     if provider.selector then return D.Whole(settings[provider.selector], 1, 2147483647) end
+end
+
+function D.BrokerName(value)
+    if D.Readable(value) and type(value) == "string" and value ~= "" and #value <= 128 and not value:find("[%c|]") then
+        return value
+    end
 end
 
 function D.SourceKey(provider, instance)

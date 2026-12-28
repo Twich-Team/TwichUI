@@ -1174,7 +1174,7 @@ function M.SettingsCleanPlan(focused)
             if query then ui.Search(query) end
             if exact and not ui.ReviewSelectResult(page,exact,true) then return nil,nil,"exact search result unavailable" end
             local dragPose=state and state:find("^drag")
-            local synthetic=category=="combat" or category=="quality" or category=="adventure" or category=="appearance" or category=="economy" or (category=="foresight" and page=="reminders") or page=="databarDesigner"
+            local synthetic=category=="combat" or category=="quality" or category=="adventure" or category=="appearance" or category=="economy" or (category=="foresight" and page=="reminders") or page=="databarDesigner" or page=="databarPresets" or page=="databars" and state~=nil
             local origin=state=="compact" and "native-simulated-1080-canvas" or state=="sampleSnapshots" and "native-synthetic-recovery-preview" or dragPose and "native-isolated-drag-preview" or page=="ammoCustom" and "native-owner-ammunition-isolated-reminder-shelf" or synthetic and "native-isolated-preview" or "native-owner-config-preview"
             return ui.Frame(),origin,nil,{
                 visible=function() return ui.IsShown() and ui.Selected()==page end,
@@ -1366,9 +1366,12 @@ function M.SettingsCleanPlan(focused)
         Pose("interface", "instrument-inspector", "databarDesigner", "selectInstrument")
         Pose("interface", "instrument-drop-preview", "databarDesigner", "dragToCenter")
         Pose("interface", "instrument-center-group", "databarDesigner", "multiInstrumentCenter")
-        Pose("interface", "instrument-presets", "databarDesigner", "presetLibrary")
         Pose("interface", "instrument-item-selector", "databarDesigner", "itemPicker")
         Pose("interface", "instrument-currency-selector", "databarDesigner", "currencyPicker")
+        Pose("interface", "instrument-behavior", "databars", "behaviorWorkspace")
+        Pose("interface", "instrument-attention", "databars", "instrumentBehavior")
+        Pose("interface", "instrument-presets", "databarPresets", "presetLibrary")
+        Pose("interface", "instrument-presets-ultrawide", "databarPresets", "presetLibrary", nil, nil, nil, "ultrawide")
         return plan
     end
     if focused=="canvasrefine" then

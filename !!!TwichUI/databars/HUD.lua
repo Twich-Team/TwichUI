@@ -67,24 +67,43 @@ local function RegisterAnchors()
     end
 end
 
--- Reserve the observed edge used by a known third-party databar. Saved Unlock
--- positions still take precedence for the live HUD.
-function D.DockInset(dock)
+local nativeActionBars = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight",
+    "MultiBarLeft", "MultiBarRight", "MultiBar5", "MultiBar6", "MultiBar7",
+    "EABBar_MainBar", "EABBar_Bar2", "EABBar_Bar3", "EABBar_Bar4", "EABBar_Bar5",
+    "EABBar_Bar6", "EABBar_Bar7", "EABBar_Bar8", "EABBar_Bar9", "EABBar_Bar10" }
+
+-- Reserve known visible controls at the dock. The effective inset is never written to Unlock.
+function D.DockInset(dock, railHeight)
     local margin = R.DesignTheme.Tokens.spacing.sm
     local height = UIParent:GetHeight()
     local top = D.Number(UIParent:GetTop()) or height
     local bottom = top - height
     local inset = 0
+    local function Bounds(frame)
+        if not (frame and frame:IsVisible()) then return end
+        local frameTop, frameBottom = D.Number(frame:GetTop()), D.Number(frame:GetBottom())
+        local scale = D.Number(frame:GetEffectiveScale())
+        if not (frameTop and frameBottom and scale) then return end
+        scale = scale / UIParent:GetEffectiveScale()
+        if dock == "bottom" then return frameBottom * scale - bottom, frameTop * scale - bottom end
+        return top - frameTop * scale, top - frameBottom * scale
+    end
     for id = 1, 32 do
-        local frame = _G["EllesmereUIDataBarsBar" .. id]
-        if frame and frame:IsVisible() then
-            local frameTop, frameBottom = D.Number(frame:GetTop()), D.Number(frame:GetBottom())
-            local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-            if frameTop and frameBottom then
-                local near = dock == "bottom" and frameBottom * scale - bottom or top - frameTop * scale
-                local far = dock == "bottom" and frameTop * scale - bottom or top - frameBottom * scale
-                if near <= margin and far > 0 and far < height / 6 then inset = math.max(inset, far + margin) end
-            end
+        local near, far = Bounds(_G["EllesmereUIDataBarsBar" .. id])
+        if near and near <= margin and far > 0 and far < height / 6 then inset = math.max(inset, far + margin) end
+    end
+    if dock == "bottom" and railHeight then
+        local bands = {}
+        local function Add(frame)
+            local near, far = Bounds(frame)
+            if near and far > 0 and far < height / 4 then bands[#bands + 1] = { near, far } end
+        end
+        for _, name in ipairs(nativeActionBars) do Add(_G[name]) end
+        for _, frame in pairs(R.ActionBarFrames and R.ActionBarFrames.headers or {}) do Add(frame) end
+        table.sort(bands, function(a, b) return a[1] < b[1] end)
+        for _, band in ipairs(bands) do
+            if band[1] >= inset + railHeight + margin then break end
+            if band[2] > inset then inset = band[2] + margin end
         end
     end
     return inset
@@ -150,7 +169,7 @@ local function HUDHeight(bar)
 end
 
 -- Use symmetric insets for native controls so readouts stay centered inside the full-width shell.
-function D.HUDSize(bar, topInset)
+function D.HUDSize(bar, topInset, dock)
     local margin = R.DesignTheme.Tokens.spacing.sm
     local screenWidth, screenHeight = UIParent:GetWidth(), UIParent:GetHeight()
     local height = HUDHeight(bar)
@@ -163,7 +182,7 @@ function D.HUDSize(bar, topInset)
             -- Ellesmere can replace both hidden Blizzard containers.
             InsetFor(_G.EllesmereUIPlayerAuraBars_Buffs, top, bottom, screenWidth, margin),
             InsetFor(_G.EllesmereUIPlayerAuraBars_Debuffs, top, bottom, screenWidth, margin))
-        if bottom <= margin then
+        if dock == "bottom" or bottom <= margin then
             for index = 1, 8 do
                 local frame = MeterWindow(index)
                 ObserveMeter(frame)
@@ -188,13 +207,13 @@ local function Position(bar, index)
         if D.Layout.HasHorizontalCenterpiece(bar) then
             if saved.dock == "top" or saved.dock == "bottom" then dock = saved.dock
             elseif saved.dock == nil then dock = D.Layout.Dock(top, height, screenHeight, 1) end
-            if dock then top = dock == "top" and 0 or screenHeight - height end
+            if dock then top = dock == "top" and 0 or screenHeight - height - D.DockInset("bottom", height) end
         end
     elseif index == 1 and D.Layout.HasHorizontalCenterpiece(bar) then
         dock = "top"
     end
     top = math.max(0, math.min(screenHeight - height, top))
-    local width = D.HUDSize(bar, top)
+    local width = D.HUDSize(bar, top, dock)
     local free = math.max(0, (UIParent:GetWidth() - width) / 2)
     return bar.fullWidth and 0 or math.max(-free, math.min(free, x)), top, width, height, dock
 end
@@ -202,7 +221,7 @@ end
 local function Place(view, bar, index)
     local x, top, w, h, dock = Position(bar, index)
     view.frame:ClearAllPoints()
-    if dock == "bottom" then view.frame:SetPoint("BOTTOM", UIParent, "BOTTOM", x, 0)
+    if dock == "bottom" then view.frame:SetPoint("BOTTOM", UIParent, "BOTTOM", x, UIParent:GetHeight() - h - top)
     else view.frame:SetPoint("TOP", UIParent, "TOP", x, -top) end
     view.frame:SetSize(w, h)
     view:SetDock(dock)
@@ -235,12 +254,15 @@ local function Unlock(bar)
             local layout, index = LayoutFor(id)
             local ui = UI()
             if not layout or not ui then return end
-            local _, _, _, h = Position(layout, index)
+            local _, currentTop, _, h, currentDock = Position(layout, index)
             if type(ui.databarPositions) ~= "table" then ui.databarPositions = {} end
             local screenHeight = UIParent:GetHeight()
             local top = screenHeight / 2 - y - h / 2
             local dock = D.Layout.HasHorizontalCenterpiece(layout)
                 and (D.Layout.Dock(top, h, screenHeight, U.SNAP_DISTANCE) or "floating") or nil
+            if dock == "floating" and currentDock == "bottom" and math.abs(top - currentTop) < 1 then
+                dock = "bottom"
+            end
             ui.databarPositions[id] = { x = x, top = top, dock = dock }
             Resize()
         end,
@@ -279,6 +301,9 @@ end
 function D.CloseInteractions()
     for _, view in pairs(byID) do view:CloseInteractions() end
 end
+local function NeedsContext(policy)
+    return policy and (policy.mode ~= "never" or policy.restOpacity ~= nil or policy.combatOpacity ~= nil or policy.hoverOpacity ~= nil)
+end
 local function Show()
     if not authored then return end
     R:On("PLAYER_ENTERING_WORLD", Resize)
@@ -286,9 +311,9 @@ local function Show()
     R:On("PLAYER_REGEN_ENABLED", RefreshInteractionBounds)
     RegisterAnchors()
     for _, bar in ipairs(authored.bars) do
-        if bar.presence.mode ~= "never" then Context.Listen(D, ApplyPresence); return end
+        if NeedsContext(bar.presence) then Context.Listen(D, ApplyPresence); return end
         for _, instance in ipairs(bar.instances) do
-            if instance.presence and instance.presence.mode ~= "never" then Context.Listen(D, ApplyPresence); return end
+            if NeedsContext(D.InstrumentPresence(bar, instance)) then Context.Listen(D, ApplyPresence); return end
         end
     end
 end

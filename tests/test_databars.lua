@@ -147,6 +147,12 @@ do
     local quick = { provider = "micro_menu" }
     assert(D.ResolveClick(quick, "LeftButton") == "menu" and D.CheckedAction(quick, "layout") == "layout")
     assert(#D.InteractionSpec(quick).commands == 2 and D.CheckedAction(quick, "bags") == "bags")
+    local inventory = Readout("bags", { free = 2, amount = 14, total = 16 })
+    assert(inventory.primary == "14 / 16" and inventory.sections[1][2].tone == "warning")
+    local xp = Readout("xp", { level = 24, amount = 6800, total = 10000, rested = 2000 })
+    assert(xp.primary == "Level 24" and xp.sections[1][1].progress == 68)
+    assert(xp.sections[1][4].label == "Rested experience" and xp.sections[1][4].value == "2000")
+    assert(D.Attention({ provider = "bags", attention = { critical = 2, warning = 6 } }, { free = 2 }) == "critical")
 end
 do
     local layout = D.Config.Normalize({ bars = { { instances = {
@@ -184,6 +190,16 @@ do
     local bar = config.bars[1]
     assert(bar.presence.rule.match == "any" and #bar.presence.rule.conditions == 1)
     assert(bar.presence.rule.conditions[1].negate == true and bar.instances[1].presence.opacity == 0)
+    local scoped = D.Config.Normalize({ bars = { {
+        groupPresence = { right = { mode = "never", restOpacity = 30, combatOpacity = 60, hoverOpacity = 90 } },
+        instances = { { provider = "bags", group = "right" },
+            { provider = "durability", group = "right", presence = { mode = "never", restOpacity = 0 } } },
+    } } }).bars[1]
+    local inherited = D.InstrumentPresence(scoped, scoped.instances[1])
+    assert(D.ContextAlpha(inherited, { facts = { resting = true } }) == .3)
+    assert(D.ContextAlpha(inherited, { combat = true, facts = { resting = true } }) == .6)
+    assert(D.ContextAlpha(inherited, { over = true, combat = true }) == .9)
+    assert(D.ContextAlpha(D.InstrumentPresence(scoped, scoped.instances[2]), { facts = { resting = true } }) == 0)
 end
 do
     local old = C_Item
@@ -221,6 +237,37 @@ do
     C_Item = old
 end
 Inactive()
+
+do
+    local object, listeners = { text = "7 ready", label = "Trades", icon = 77 }, {}
+    local library = {
+        GetDataObjectByName = function(_, key) if key == "Trades" then return object end end,
+        RegisterCallback = function(owner, event, callback) listeners[event] = { owner, callback } end,
+        UnregisterAllCallbacks = function(owner)
+            for event, registration in pairs(listeners) do
+                if registration[1] == owner then listeners[event] = nil end
+            end
+        end,
+    }
+    LibStub = { GetLibrary = function(_, name) assert(name == "LibDataBroker-1.1"); return library end }
+    local node = { provider = "external_broker", brokerName = "Trades" }
+    local first, second
+    local closeOne = D.Subscribe(node, function(sample) first = sample end)
+    local closeTwo = D.Subscribe(node, function(sample) second = sample end)
+    Advance(0)
+    assert(first == second and first.data.text == "7 ready")
+    local event = "LibDataBroker_AttributeChanged_Trades"
+    object.text = "8 ready"
+    listeners[event][2](event, "Trades", "text")
+    Advance(.051)
+    assert(first == second and first.data.text == "8 ready")
+    closeOne()
+    assert(listeners[event])
+    closeTwo()
+    assert(not next(listeners))
+    LibStub = nil
+    Inactive()
+end
 
 local function Follow(instance)
     local seen = {}
@@ -484,6 +531,9 @@ do
     TwichUIDB = { ui = { databarPositions = positions } }
     assert(D.SetLayout(saved) and TwichUIDB.ui.databarPositions == positions)
     assert(not D.SetLayout(false) and D.GetLayout().bars[1].instances[5].id == node.id)
+    assert(not D.SetLayout(saved, "bar-absent") and positions[bar.id].dock == "bottom")
+    positions.other = { dock = "floating" }
+    assert(D.SetLayout(saved, bar.id) and not positions[bar.id] and positions.other.dock == "floating")
     assert(D.SetLayout(nil) and TwichUIDB.ui.databars == nil and TwichUIDB.ui.databarPositions == positions)
     TwichUIDB = originalDB
 end
@@ -679,4 +729,28 @@ assert(inherited.trimColor[1] == .2 and inherited.fillColor[1] == .2 and inherit
 assert(D.Config.Style(defaults, inherited, nil, { trimColor = false }).trimColor == false)
 assert(not D.Config.Style(defaults, { trimColor = { hidden, 1, 2 } }).trimColor)
 assert(combat.instances[4].dungeon and combat.instances[4].coordinates)
+do
+    local function Bounds(bottom, top, visible)
+        return {
+            GetBottom = function() return bottom end, GetTop = function() return top end,
+            GetEffectiveScale = function() return 1 end, IsVisible = function() return visible end,
+        }
+    end
+    UIParent = Bounds(0, 800, true)
+    function UIParent:GetHeight() return 800 end
+    TwichUI.Experience = { Anchors = {}, Context = {} }
+    TwichUI.DesignTheme = { Tokens = { spacing = { sm = 6 } } }
+    TwichUI.Ownership = { Register = function() end }
+    TwichUI.Profiles = { OnApply = function() end }
+    EllesmereUIDataBarsBar1 = Bounds(0, 14, true)
+    EABBar_MainBar = Bounds(20, 52, true)
+    EABBar_Bar2 = Bounds(54, 88, true)
+    MainActionBar = Bounds(89, 126, false)
+    EABBar_Bar3 = Bounds(190, 226, true)
+    dofile(ROOT .. "HUD.lua")
+    assert(D.DockInset("bottom") == 20, "existing Ellesmere databar edge inset")
+    assert(D.DockInset("bottom", 24) == 94, "bottom dock clears the adjoining visible action bars")
+    assert(D.DockInset("top") == 0, "bottom action bars do not move the top dock")
+end
+
 print("PASSED: databar snapshots, event batching, safe reads, cleanup and stable layout IDs")

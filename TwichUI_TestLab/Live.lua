@@ -636,6 +636,9 @@ Live.captures = {
     { id = "design-databars-interactions", label = "Data Bars interactions", command = "design capture databars interactions",
         about = "Photographs the live Gold, equipment, performance and quick-access panels.",
         start = function() Call("DesignStudio", "Capture", "databars", "interactions") end },
+    { id = "design-databars-providers", label = "Databars provider readouts", command = "design capture databars providers",
+        about = "Photographs the additional instrument panels and bottom-dock coexistence in live gameplay.",
+        start = function() Call("DesignStudio", "Capture", "databars", "providers") end },
     { id = "hover", label = "Pointer observation", command = "modern hover",
         about = "Waits for you: move the pointer as the prompt asks.", start = function() Call("NativeHover", "Start") end },
     { id = "auction-inputs", label = "Auction House input states", command = "modern inputs",
@@ -683,6 +686,8 @@ SlashCmdList["TWICHUILAB"] = function(arg)
     elseif arg == "design capture databars" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "databars")
     elseif arg == "design capture databars interactions" and TL.DesignStudio then
         Live.Request(TL.DesignStudio.Capture, "databars", "interactions")
+    elseif arg == "design capture databars providers" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "providers")
     elseif arg == "design databars" and TL.DesignStudio then
         TL.DesignStudio.Show()
         TL.DesignStudio.Page("Instruments")

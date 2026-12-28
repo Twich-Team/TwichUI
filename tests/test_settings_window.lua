@@ -252,8 +252,9 @@ do
       assert(inSide[page.key], page.key .. " is in the sidebar")
     end
   end
-  assert(children == 26, "twenty-six secondary pages including Data Bar Designer: " .. children)
-  assert(K.Tabs("databars")[2].key == "databarDesigner", "Data Bars opens a Design workspace")
+  assert(children == 27, "twenty-seven secondary pages including Databar Designer and Presets: " .. children)
+  assert(K.Tabs("databars")[2].key == "databarDesigner", "Databars opens a Design workspace")
+  assert(K.Tabs("databars")[3].key == "databarPresets", "Databars opens a Presets workspace")
   assert(R.SettingsCenter.CardArt("databars") == R.DesignTheme.Root .. "Cards\\databars", "Data Bars uses its feature art")
   local art = assert(io.open(ROOT .. "media/design-v1/Cards/databars.blp", "rb"))
   assert(art:read(4) == "BLP2", "Data Bars card art ships as a WoW texture")

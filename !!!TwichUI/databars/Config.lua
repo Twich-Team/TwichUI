@@ -61,7 +61,9 @@ local function Presence(raw, optional)
     local mode = Choice(value.mode, presenceModes, not optional and "never" or nil)
     if mode then
         local rule = List(value.rule)
-        local result = { mode = mode, opacity = D.Whole(value.opacity, 0, 100) or 70 }
+        local result = { mode = mode, opacity = D.Whole(value.opacity, 0, 100) or 70,
+            restOpacity = D.Whole(value.restOpacity, 0, 100), combatOpacity = D.Whole(value.combatOpacity, 0, 100),
+            hoverOpacity = D.Whole(value.hoverOpacity, 0, 100) }
         if mode == "rule" then
             local conditions = {}
             for _, rawCondition in ipairs(List(rule.conditions)) do
@@ -153,9 +155,16 @@ local function NormalizeInstance(row, provider, id)
         style = NormalizeStyle(row.style),
         currencyID = D.Whole(row.currencyID, 1, 2147483647), itemID = D.Whole(row.itemID, 1, 2147483647),
         factionID = D.Whole(row.factionID, 1, 2147483647),
+        brokerName = D.BrokerName(row.brokerName),
         text = Text(row.text, 160),
         presence = Presence(row.presence, true),
     }
+    if (provider == "bags" or provider == "durability") and D.PlainTable(row.attention) then
+        local fallback = provider == "bags" and 4 or 30
+        local warning = D.Whole(row.attention.warning, 0, 100) or fallback
+        instance.attention = { warning = warning,
+            critical = math.min(warning, D.Whole(row.attention.critical, 0, 100) or (provider == "bags" and 1 or 10)) }
+    end
     if D.Launchers then
         instance.destination = Choice(row.destination, D.Launchers)
         local function Click(value)
@@ -210,6 +219,14 @@ function C.Normalize(raw)
             }
             local groups = List(row.groups)
             for side in pairs(group) do bar.groups[side] = NormalizeStyle(groups[side]) end
+            local behavior = List(row.groupPresence)
+            for side in pairs(group) do
+                local policy = Presence(behavior[side], true)
+                if policy then
+                    bar.groupPresence = bar.groupPresence or {}
+                    bar.groupPresence[side] = policy
+                end
+            end
             for _, instance in ipairs(List(row.instances)) do
                 if D.PlainTable(instance) then
                     local provider = ProviderId(instance.provider)
@@ -232,13 +249,21 @@ function D.GetLayout()
 end
 
 -- Designer writes replace one normalized layout. Unlock positions and ownership are stored separately.
-function D.SetLayout(raw)
+function D.SetLayout(raw, resetPositionFor)
     local ui = TwichUIDB and TwichUIDB.ui
     if not ui or (InCombatLockdown and InCombatLockdown()) then return false end
     if raw ~= nil and not D.PlainTable(raw) then return false end
     if ui.databars ~= nil and not C.Normalize(ui.databars) then return false end
     local layout = raw ~= nil and C.Normalize(raw)
     if raw ~= nil and not layout then return false end
+    if resetPositionFor then
+        local found
+        for _, bar in ipairs(layout and layout.bars or {}) do
+            if bar.id == resetPositionFor then found = true; break end
+        end
+        if not found then return false end
+        if D.PlainTable(ui.databarPositions) then ui.databarPositions[resetPositionFor] = nil end
+    end
     ui.databars = layout or nil
     if D.Refresh then D.Refresh() end
     return true

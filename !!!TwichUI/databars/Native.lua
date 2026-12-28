@@ -367,7 +367,7 @@ Source("friends", {
                 if D.PlainTable(friend) and Readable(friend.connected) and friend.connected and Text(friend.name) then
                     local status = Readable(friend.dnd) and friend.dnd and "Do not disturb"
                         or Readable(friend.afk) and friend.afk and "Away" or nil
-                    list[#list + 1] = { name = friend.name, area = Text(friend.area), status = status }
+                    list[#list + 1] = { name = friend.name, area = Text(friend.area), class = Text(friend.className), status = status }
                     if #list == 8 then break end
                 end
             end
@@ -407,7 +407,13 @@ Source("guild", {
             if status == presence.Online or status == presence.OnlineMobile
                 or status == presence.Away or status == presence.Busy then
                 online = online + 1
-                if #list < 8 and Text(info.name) then list[#list + 1] = { name = info.name } end
+                if #list < 8 and Text(info.name) then
+                    local classID = Whole(info.classID, 1, 100)
+                    local class = classID and GetClassInfo and Text((GetClassInfo(classID)))
+                    local state = status == presence.Away and "Away" or status == presence.Busy and "Do not disturb"
+                        or status == presence.OnlineMobile and "Mobile" or nil
+                    list[#list + 1] = { name = info.name, area = Text(info.zone), class = class, status = state }
+                end
             end
         end
         return "ready", { amount = online, members = list }
@@ -442,4 +448,55 @@ Provider("module_launcher", { label = "Module launcher", category = "Utilities",
     local link = D.Launchers and D.Launchers[instance.destination or "settings"]
     return link and link.name or "TwichUI"
 end })
+
+local function BrokerLibrary()
+    return LibStub and LibStub:GetLibrary("LibDataBroker-1.1", true)
+end
+
+function D.BrokerObject(name)
+    local library = D.BrokerName(name) and BrokerLibrary()
+    local object = library and type(library.GetDataObjectByName) == "function" and library:GetDataObjectByName(name)
+    if D.PlainTable(object) then return object end
+end
+
+function D.BrokerOptions()
+    local result, library = {}, BrokerLibrary()
+    if library and type(library.DataObjectIterator) == "function" then
+        for name, object in library:DataObjectIterator() do
+            if D.BrokerName(name) and D.PlainTable(object) then result[#result + 1] = { value = name, label = name } end
+        end
+        table.sort(result, function(a, b) return a.label < b.label end)
+    end
+    return result
+end
+
+Source("external_broker", {
+    provenance = "LibDataBroker-1.1", events = { ADDON_LOADED = true }, available = BrokerLibrary,
+    read = function(name)
+        local object = D.BrokerObject(name)
+        if not object then return "unavailable", nil, "broker-missing" end
+        local label, raw, icon = object.label, object.text, object.icon
+        if not Readable(raw) then return "restricted", nil, "broker-text" end
+        local text = Text(raw)
+        if text then text = text:gsub("[%c]", " "):sub(1, 160) end
+        label = Text(label)
+        return "ready", { label = label and label:sub(1, 80) or name, text = text,
+            icon = Whole(icon, 1, 2147483647) or Text(icon) }
+    end,
+    watch = function(name, changed)
+        local library = BrokerLibrary()
+        if not library then return end
+        local consumer = {}
+        local event = "LibDataBroker_AttributeChanged_" .. name
+        library.RegisterCallback(consumer, event, function(_, _, key)
+            if key == "text" or key == "label" or key == "icon" then changed() end
+        end)
+        library.RegisterCallback(consumer, "LibDataBroker_DataObjectCreated", function(_, id)
+            if id == name then changed() end
+        end)
+        return function() library.UnregisterAllCallbacks(consumer) end
+    end,
+})
+Provider("external_broker", { source = "external_broker", selector = "brokerName", label = "External broker", category = "Utilities",
+    format = function(_, data) return data.text or data.label end })
 Provider("dungeon", { label = "Dungeon Tracker", category = "Progression", format = function() return "No active run", "empty" end })

@@ -55,6 +55,7 @@ end
 local condensedBags = { provider = "bags", format = "compact" }
 
 local function Locked() return InCombatLockdown and InCombatLockdown() end
+local function HoverPresence(policy) return policy and (policy.mode == "mouse" or policy.hoverOpacity ~= nil) end
 
 local function Plain(text)
     return text and text:gsub("[%c]", function(c) return c == "\n" and c or " " end):gsub("|", "||")
@@ -64,16 +65,6 @@ local function Place(frame, parent, rect)
     frame:ClearAllPoints()
     frame:SetPoint("TOPLEFT", parent, "TOPLEFT", rect.x, -rect.y)
     frame:SetSize(rect.w, rect.h)
-end
-
-local function Severity(provider, data)
-    if not data then return end
-    if provider == "durability" and data.lowest then
-        return D.DurabilitySeverity(data.lowest)
-    elseif provider == "bags" and data.free then
-        if data.free <= 1 then return "critical" end
-        if data.free <= 4 then return "warning" end
-    end
 end
 
 local function Cell(ctx, root, review, contextChanged, capture)
@@ -135,7 +126,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         local instance, rect, sample = self.instance, self.rect, self.sample
         if not instance or not rect or instance.provider == "separator" or instance.provider == "spacer" then return end
         local style, data = rect.style, sample and sample.data
-        local rawState = Severity(instance.provider, sample and sample.status == "ready" and data)
+        local rawState = sample and sample.status == "ready" and D.Attention(instance, data)
         local display = rawState and instance.provider == "bags" and not instance.format and condensedBags
         local text, validity, nativeIcon = D.Present(display or instance, sample)
         local base, short, condensed = text or ""
@@ -289,8 +280,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         self.pointer = enabled
         local interact = CanInteract()
         local click = interact and Clickable() == true or false
-        local policy = self.instance and self.instance.presence
-        local reveal = enabled and policy and policy.mode == "mouse"
+        local reveal = enabled and HoverPresence(self.presence)
         local motion = reveal == true or interact and (click or self.instance.tooltip ~= "off") or false
         if (not Locked() or frame.IsProtected and not frame:IsProtected()) and (click ~= self.mouseClick or motion ~= self.mouseMotion) then
             frame:EnableMouse(motion)
@@ -303,7 +293,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
     end
     function cell:Context(live, still)
         local instance, sample = self.instance, self.sample
-        local policy = not review and instance and instance.presence
+        local policy = not review and self.presence
         local relevant = not (sample and (sample.status == "empty" or
             instance.provider == "mail" and sample.data and sample.data.pending == false)
             or instance and instance.provider == "dungeon" and not self.dungeon)
@@ -344,7 +334,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
         end
         if expanded then
             model.sections = model.sections or {}
-            for _, group in ipairs(RichSpec().commands) do
+            for _, group in ipairs(D.ReadoutCommands(cell.instance)) do
                 local section = { title = group.title }
                 for _, command in ipairs(group) do
                     local id, key, label = command[1], command[2], command[3]
@@ -609,14 +599,30 @@ function D.CreateView(parent, ctx, options)
     local bar, dock, samples, presence, shown
     local live = {}
     local function ContextCell(cell, still)
-        local policy = cell.instance and cell.instance.presence
-        live.over = policy and policy.mode == "mouse" and (cell.over or cell.interactionPinned) or nil
+        live.over = HoverPresence(cell.presence) and (cell.over or cell.interactionPinned) or nil
+        if not live.over and HoverPresence(cell.presence) and not cell.instance.presence then
+            for _, sibling in pairs(active) do
+                if sibling.instance.group == cell.instance.group and (sibling.over or sibling.interactionPinned) then
+                    live.over = true
+                    break
+                end
+            end
+        end
         cell:Context(live, still)
         live.over = nil
     end
     local function PointerChanged(cell)
-        ContextCell(cell)
-        if bar and bar.presence.mode == "mouse" then view:SetContext(live.state, live.facts) end
+        if bar and HoverPresence(bar.presence) then
+            view:SetContext(live.state, live.facts)
+        else
+            ContextCell(cell)
+            local group = cell.instance.group
+            if bar and bar.groupPresence and HoverPresence(bar.groupPresence[group]) then
+                for _, sibling in pairs(active) do
+                    if sibling ~= cell and sibling.instance.group == group and not sibling.instance.presence then ContextCell(sibling) end
+                end
+            end
+        end
     end
     local function Stop(cell)
         if cell.stop then cell.stop(); cell.stop = nil end
@@ -638,7 +644,7 @@ function D.CreateView(parent, ctx, options)
                 cell.sample = sample
                 cell:Paint()
                 cell:Pointer(cell.pointer)
-                if node.presence and node.presence.mode == "relevant" then ContextCell(cell) end
+                if cell.presence and cell.presence.mode == "relevant" then ContextCell(cell) end
             end
             cell.stop, cell.sample = D.Subscribe(node, Changed)
             local broker = R.Adventure and R.Adventure.Broker
@@ -646,7 +652,7 @@ function D.CreateView(parent, ctx, options)
                 cell.stopDungeon = broker.ObserveTracker(function(data)
                     cell.dungeon = data
                     cell:Paint()
-                    if node.presence and node.presence.mode == "relevant" then ContextCell(cell) end
+                    if cell.presence and cell.presence.mode == "relevant" then ContextCell(cell) end
                 end)
             end
             if node.coordinates and not cell.stopCoordinates then
@@ -699,6 +705,7 @@ function D.CreateView(parent, ctx, options)
                     view.cells[index] = cell
                 end
                 if cell.instance ~= instance then Stop(cell) end
+                cell.presence = D.InstrumentPresence(bar, instance)
                 cell.frame:SetFrameLevel(root:GetFrameLevel() + (rect.kind == "centerpiece" and 3 or 2))
                 cell:Layout(instance, rect)
                 cell:Pointer(shown and (presence or 1) > 0)
@@ -732,7 +739,7 @@ function D.CreateView(parent, ctx, options)
     function view:SetBar(nextBar)
         bar = nextBar
         if options.hud and root.SetMouseMotionEnabled and not Locked() then
-            local reveal = bar and bar.presence.mode == "mouse" or false
+            local reveal = bar and HoverPresence(bar.presence) or false
             root:EnableMouse(reveal)
             root:SetMouseClickEnabled(false)
             root:SetMouseMotionEnabled(reveal)
@@ -769,7 +776,7 @@ function D.CreateView(parent, ctx, options)
     local targetAlpha
     function view:SetContext(state, facts, still)
         live.state, live.facts, live.combat = state, facts, state and state.combat
-        if bar and bar.presence.mode == "mouse" then
+        if bar and HoverPresence(bar.presence) then
             live.over = root:IsMouseOver()
             if not live.over then
                 for _, cell in pairs(active) do
@@ -787,7 +794,7 @@ function D.CreateView(parent, ctx, options)
     end
     if options.hud then
         local function Reveal()
-            if shown and bar and bar.presence.mode == "mouse" then view:SetContext(live.state, live.facts) end
+            if shown and bar and HoverPresence(bar.presence) then view:SetContext(live.state, live.facts) end
         end
         root:HookScript("OnEnter", Reveal)
         root:HookScript("OnLeave", Reveal)

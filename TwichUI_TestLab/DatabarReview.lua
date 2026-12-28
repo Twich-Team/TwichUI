@@ -329,7 +329,20 @@ local interactionPoses = {
     { interaction = "menu", id = "instrument-10", name = "quick-access", quickAccess = true, actionHover = "adventure" },
 }
 
+local providerPoses = {
+    { dock = "bottom", interaction = "menu", id = "instrument-6", name = "bags-popover", actionHover = "bags" },
+    { dock = "top", interaction = "tooltip", id = "instrument-8", name = "experience-tooltip", provider = "xp" },
+    { interaction = "tooltip", id = "instrument-8", name = "reputation-tooltip", provider = "watched_reputation" },
+    { dock = "top", interaction = "menu", id = "instrument-5", name = "location-popover", plainLocation = true },
+    { interaction = "menu", id = "instrument-8", name = "item-popover", provider = "item_quantity", itemID = 6948 },
+    { interaction = "tooltip", id = "instrument-8", name = "travel-tooltip", provider = "hearthstone" },
+    { interaction = "menu", id = "instrument-8", name = "friends-popover", provider = "friends" },
+    { interaction = "tooltip", id = "instrument-8", name = "mail-tooltip", provider = "mail" },
+    { interaction = "menu", id = "instrument-8", name = "launcher-popover", provider = "module_launcher", destination = "designer" },
+}
+
 function Review.GameplayCount(selection)
+    if selection == "providers" then return #providerPoses end
     return #interactionPoses + (selection == "interactions" and 0 or #gameplayPoses)
 end
 
@@ -338,19 +351,27 @@ local function GameplayPose(t, index, view, pose)
     local position = (dock or "floating") .. (pose.name and "-" .. pose.name or pose.interaction and "-" .. pose.interaction or "")
     local key = pose.name and ("db." .. pose.name) or "databar.scene." .. position
     local bar = D.CombatLens().bars[1]
+    for _, item in ipairs(bar.instances) do
+        if item.id == pose.id and pose.provider then
+            item.provider, item.itemID, item.destination = pose.provider, pose.itemID, pose.destination
+            item.format, item.width = nil, 154
+        elseif item.id == pose.id and pose.plainLocation then
+            item.dungeon = nil
+        end
+    end
     D.Config.PlaceInstrument(bar, { id = "instrument-9", provider = "server_clock", style = {}, display = "text" }, "center")
     if pose.quickAccess then
         D.Config.PlaceInstrument(bar, { id = "instrument-10", provider = "micro_menu", style = {}, display = "icon" }, "right")
     end
     view:CloseInteractions()
     local screenHeight = UIParent:GetHeight()
-    local inset = dock and D.DockInset(dock) or 0
+    local inset = dock and D.DockInset(dock, D.Layout.Height(bar)) or 0
     local top = dock == "top" and inset or dock == "bottom" and screenHeight - D.Layout.Height(bar) - inset or screenHeight * .24
     bar.fullWidth = dock ~= nil
     if not dock then bar.width = math.floor(UIParent:GetWidth() * .68) end
     view.frame:ClearAllPoints()
     view.frame:SetPoint("TOP", UIParent, "TOP", 0, -top)
-    view.frame:SetSize(D.HUDSize(bar, top))
+    view.frame:SetSize(D.HUDSize(bar, top, dock))
     view:SetDock(dock)
     view:SetBar(bar)
     view.frame:Show()
@@ -449,6 +470,7 @@ function Review.Gameplay(t, index, keep, selection)
         end
         return true
     end
+    if selection == "providers" then return Capture(providerPoses) end
     if not Capture(interactionPoses) then return false end
     return selection == "interactions" or Capture(gameplayPoses)
 end

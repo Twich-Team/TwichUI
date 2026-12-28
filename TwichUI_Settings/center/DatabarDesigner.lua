@@ -24,6 +24,7 @@ local values = {
 }
 local samples = { dungeonAvailable = { name = "Ragefire Chasm", killed = 2, required = 8, time = "04:23" } }
 for provider, data in pairs(values) do samples[provider] = { status = "ready", data = data } end
+S.DatabarSamples = samples
 
 local function Options(list)
     local out = {}
@@ -51,15 +52,16 @@ end
 
 local function Build(w)
     local ctx, width = w.ctx, w.width
-    local gap, left, right, top, height = V.GUTTER, 184, 244, 46, 526
+    local gap, left, right, top, height = V.GUTTER, width < 920 and 150 or 176,
+        width < 920 and 204 or 236, 46, 540
     local canvasX = left + gap
     w.hasWorkspace = true
     w:SetHeight(top + height)
     local stage, view, toolbar, context, library, drag, barPicker, refresh
     local layout, bar, barID, selection, dock, peek, expanded
-    local groupScope, previewAspect, presetChoice, presetPicker, presetPreview
+    local groupScope, inspector = nil, "layout"
     local readings, resultPanel, resultView, resultTitle, lastDrop
-    local reviewLayout, priorSelection
+    local reviewLayout, priorSelection, resizedBar, resizeBase
     local function Selected() return bar and Find(bar.instances, selection) end
     local function CanWrite()
         return not (peek or reviewLayout or S.reviewPrivacy or (InCombatLockdown and InCombatLockdown())) and R.Profiles.Available()
@@ -79,7 +81,6 @@ local function Build(w)
         end,
     })
     local function Edit(change)
-        if presetPreview then return false end
         local updated = history.Do("layout", function()
             local draft = D.GetLayout()
             if not draft then return end
@@ -93,7 +94,6 @@ local function Build(w)
         return updated
     end
     local function Write(field, value, styled)
-        if presetPreview then return end
         return Edit(function(_, target)
             local item = target
             if item and selection then item = Find(item.instances, selection) end
@@ -106,7 +106,6 @@ local function Build(w)
         end)
     end
     local function AddBar()
-        presetPreview = nil
         Edit(function(draft)
             local id = D.Config.NextID(draft, "bar")
             draft.bars[#draft.bars + 1] = {
@@ -135,7 +134,7 @@ local function Build(w)
         end)
     end
     local function Select(id)
-        selection, groupScope = id, nil
+        selection, groupScope, inspector = id, nil, id and "content" or "layout"
         refresh()
     end
     local function Name(instance)
@@ -143,10 +142,9 @@ local function Build(w)
         return spec and spec.label or "Unavailable instrument"
     end
     local function Preview()
-        local bar = presetPreview or bar
+        local bar = resizedBar or bar
         local screenWidth = UIParent:GetWidth()
-        if type(previewAspect) == "number" then screenWidth = UIParent:GetHeight() * previewAspect
-        elseif not previewAspect then screenWidth = math.min(screenWidth, 920) end
+        screenWidth = math.min(screenWidth, math.max(560, stage.width + 28))
         local previewWidth = bar and (bar.fullWidth and screenWidth or bar.width or (bar.orientation == "vertical" and 180 or 620)) or 620
         previewWidth = math.min(previewWidth, screenWidth)
         local previewHeight = bar and D.Layout.Height(bar) or 34
@@ -182,14 +180,16 @@ local function Build(w)
     end
     local function Nodes(scale)
         local out = {}
-        if not bar or presetPreview then return out end
+        if not bar then return out end
         local geometry = view:Geometry()
         if not geometry then return out end
         for _, instance in ipairs(bar.instances) do
             local rect = geometry.nodes[instance.id]
             if rect then
                 out[#out + 1] = { key = instance.id, title = Name(instance), x = rect.x, y = rect.y,
-                    w = rect.w, h = rect.h, drag = CanWrite() and instance.id or nil }
+                    w = rect.w, h = rect.h, drag = CanWrite() and instance.id or nil,
+                    resize = CanWrite() and { value = instance.width or math.floor(rect.w + .5), min = 1, max = 4096,
+                        label = "%d px" } or nil }
             end
         end
         if bar.orientation ~= "vertical" then
@@ -229,7 +229,7 @@ local function Build(w)
     end
     local function Destination(id)
         local x, y, inside = stage:Cursor()
-        if CanWrite() and bar and not presetPreview and x and inside then return DestinationAt(id, x, y) end
+        if CanWrite() and bar and x and inside then return DestinationAt(id, x, y) end
     end
     local function ShowDrop(destination, id)
         stage:ShowDestination(destination, id)
@@ -288,6 +288,23 @@ local function Build(w)
     stage = V.Stage(w, w, canvasX, top, width - canvasX - right - gap, height, {
         measure = Preview, nodes = Nodes, margins = { 16, 80 }, maxFit = 1.5,
         select = function(node) Select(node and not node.slot and node.key or nil) end,
+        resize = function(node, value, commit)
+            if not commit and CanWrite() and bar then
+                if not resizeBase then resizeBase = Snapshot() end
+                resizedBar = resizedBar or R.Persist.DeepCopy(bar)
+                local draft = Find(resizedBar.instances, node.key)
+                if draft then draft.width = value; stage:Refresh() end
+                return
+            end
+            local changed = resizeBase and Same(resizeBase, Snapshot()) and resizeBase.bar == barID and value ~= node.resize.value
+            resizedBar, resizeBase = nil, nil
+            if changed then
+                Edit(function(_, target)
+                    local instance = target and Find(target.instances, node.key)
+                    if instance then instance.width = value; return true, nil, instance.id end
+                end)
+            else refresh() end
+        end,
         menu = function(node)
             if not node or node.slot or not CanWrite() then return {} end
             local id = node.key
@@ -355,10 +372,10 @@ local function Build(w)
     library = V.Library(w, w, 0, top, left, height, catalog, {
         title = "Instruments", search = true, groups = true,
         click = function(provider)
-            if CanWrite() and bar and not presetPreview then local part = Selected(); Place(provider, part and part.group or "left") end
+            if CanWrite() and bar then local part = Selected(); Place(provider, part and part.group or "left") end
         end,
         bind = function(button, provider)
-            drag.Bind(button, function() if CanWrite() and bar and not presetPreview then return provider end end)
+            drag.Bind(button, function() if CanWrite() and bar then return provider end end)
         end,
     })
     local panel = V.Panel(ctx, w, width - right, top, right, height)
@@ -369,34 +386,39 @@ local function Build(w)
         return choices
     end, nil, function(value)
         if value ~= "instrument" then
-            presetPreview = nil
             selection, groupScope = nil, groups[value] and value or nil
+            inspector = groupScope and "style" or "layout"
             refresh()
         end
     end, { current = function() return Selected() and "instrument" or groupScope or "bar" end })
-    local scopeWidth = math.floor((right - 32) * .55)
-    scope:SetWidth(scopeWidth)
-    U.Place(scope, panel, 12, 44, scopeWidth)
-    local stack = V.Stack(w, panel, 12, 86, right - 26, height - 102)
-    local paints, sections = {}, {}
-    local jumpWidth = right - 32 - scopeWidth
-    local jump = C.Dropdown(ctx, panel, jumpWidth, function()
-        local choices = Options({ {"readout", "Readout"}, {"appearance", "Appearance"} })
-        if not groupScope then choices[#choices + 1] = { value = "behavior", label = "Behavior" } end
-        if not groupScope and not Selected() then choices[#choices + 1] = { value = "presets", label = "Presets" } end
-        return choices
-    end, nil, function(value)
-        if value == "readout" then stack:Top() elseif sections[value] then stack:Reveal(sections[value]) end
-    end, { emptyLabel = "Jump to" })
-    U.Place(jump, panel, 18 + scopeWidth, 44, jumpWidth)
+    U.Place(scope, panel, 12, 42, right - 24)
+    local stack = V.Stack(w, panel, 12, 112, right - 26, height - 128)
+    local paints = {}
+    local buildingSection = "layout"
+    local function Here(shown)
+        local section = buildingSection
+        return function() return inspector == section and (not shown or shown()) end
+    end
+    local tabs = C.Segmented(ctx, panel, right - 24,
+        Options({ {"content", "Content"}, {"type", "Type"}, {"style", "Style"}, {"layout", "Layout"} }),
+        inspector, function(value) inspector = value; stack:Top(); refresh() end)
+    U.Place(tabs, panel, 12, 78, right - 24)
+    local function PlaceInspectorControls()
+        local y = 84 + tabs:GetHeight()
+        U.Place(stack.scroll, panel, 12, y, right - 26, height - y - 16)
+    end
+    tabs:HookScript("OnSizeChanged", PlaceInspectorControls)
+    PlaceInspectorControls()
+    local function InspectorField(label, shown, build) return stack:Field(label, Here(shown), build) end
     local function Field(label, key, build, shown, styled, fallback)
-        local row = stack:Field(label, shown, function(holder)
+        local visible = Here(shown)
+        local row = stack:Field(label, visible, function(holder)
             return build(holder, function(value) Write(key, value, styled) end)
         end)
         paints[#paints + 1] = function()
             local item = Selected() or bar
             local data = item and (styled and (groupScope and bar.groups[groupScope] or item.style) or item)
-            if not shown or shown() then
+            if visible() then
                 if row.control.Refresh and key ~= "itemID" then row.control:Refresh() end
                 if data then row.control:SetValue(data[key] == nil and fallback or data[key]) end
                 if row.control.SetEnabled then row.control:SetEnabled(CanWrite() and item ~= nil) end
@@ -439,14 +461,6 @@ local function Build(w)
     local function OnInstrument() return Selected() ~= nil end
     local function Terminals() return OnBar() and D.Layout.HasRailTerminals(bar) end
     local function Centerpiece() return OnBar() and D.Layout.HasHorizontalCenterpiece(bar) end
-    stack:Field("Preview resolution", OnBar, function(holder)
-        return C.Dropdown(ctx, holder, stack.width, Options({ {"workspace", "Workspace"}, {"screen", "Current screen"},
-            {"1080", "1920 × 1080"}, {"wide", "3440 × 1440"} }),
-            "workspace", function(value)
-                previewAspect = value == "1080" and 1920 / 1080 or value == "wide" and 3440 / 1440 or value == "screen" or nil
-                stage:Fit()
-            end)
-    end)
     Input("Bar name", "name", OnBar)
     Choice("Arrangement", "arrangement", { {"continuous","Continuous rail"}, {"groups","Separate groups"}, {"floating","Floating instruments"} }, OnBar)
     Choice("Bar surface", "presentation", { {"rail","Forged rail"}, {"instrument","Forged instruments"},
@@ -459,14 +473,14 @@ local function Build(w)
     Input("Height", "height", OnBar, true)
     Input("Spacing", "spacing", OnBar, true)
     Input("Width", "width", OnBar, true)
-    local wide = stack:Field("Width on screen", OnBar, function(holder)
+    local wide = InspectorField("Width on screen", OnBar, function(holder)
         return C.Check(ctx, holder, "Full width", false, function(value) Write("fullWidth", value) end, false, { width = stack.width })
     end)
     paints[#paints + 1] = function()
         wide.control:SetValue(bar and bar.fullWidth == true)
         wide.control:SetEnabled(CanWrite())
     end
-    local groupField = stack:Field("Group", OnInstrument, function(holder)
+    local groupField = InspectorField("Group", OnInstrument, function(holder)
         return C.Dropdown(ctx, holder, stack.width, Options({ {"left","Left"}, {"center","Center"}, {"right","Right"} }), nil,
             function(side) local part = Selected(); if part and part.group ~= side then Place(part.id, side) end end)
     end)
@@ -477,8 +491,9 @@ local function Build(w)
     end
     Choice("Presentation", "presentation", { {"inherit","Use bar arrangement"}, {"bare","Bare datatext"}, {"instrument","Instrument"},
         {"centerpiece","Centerpiece"}, {"ribbon","Progress ribbon"} }, OnInstrument, false, "inherit")
-    Choice("Readout", "display", { {"both","Icon and text"}, {"icon","Icon"}, {"text","Text"} }, OnInstrument, false, "both")
     Input("Width", "width", OnInstrument, true)
+    buildingSection = "content"
+    Choice("Readout", "display", { {"both","Icon and text"}, {"icon","Icon"}, {"text","Text"} }, OnInstrument, false, "both")
     Input("Custom text", "text", function() local node = Selected(); return node ~= nil and node.provider == "custom_text" end)
     local function IsProvider(first, second)
         return function()
@@ -550,7 +565,11 @@ local function Build(w)
     Input("Advanced item ID", "itemID", hasItem, true)
     Choice("Clock source", "provider", { {"local_clock", "Local time"}, {"server_clock", "Server time"} },
         IsProvider("local_clock", "server_clock"))
-    Choice("Destination", "destination", { {"settings", "Settings"}, {"designer", "Data Bar Designer"}, {"gold", "Gold Ledger"},
+    Field("Broker", "brokerName", function(holder, write)
+        return C.Dropdown(ctx, holder, stack.width, D.BrokerOptions, nil, write,
+            { searchable = true, emptyLabel = "Choose a loaded broker", placeholder = "Search brokers" })
+    end, IsProvider("external_broker"))
+    Choice("Destination", "destination", { {"settings", "Settings"}, {"designer", "Databar Designer"}, {"gold", "Gold Ledger"},
         {"performance", "Observatory"}, {"adventure", "Adventure Center"}, {"workshop", "Workshop"} }, IsProvider("module_launcher"), false, "settings")
     local function HasFormat()
         local part = Selected()
@@ -564,147 +583,10 @@ local function Build(w)
         table.insert(options, 1, { value = "inherit", label = "Default" })
         return options
     end, HasFormat, false, "inherit")
-    local function HasActions()
-        local part = Selected()
-        return part ~= nil and D.Actions(part) ~= nil
-    end
-    local function ClickOptions()
-        local part = Selected()
-        local list = part and D.Actions(part) or {}
-        local options = Options({ {"inherit", "Default"}, {"none", "No action"}, {"menu", "Open instrument menu"} })
-        for _, id in ipairs(list) do
-            local action = D.ActionInfo(id)
-            options[#options + 1] = { value = id, label = action.label }
-        end
-        return options
-    end
-    Choice("Left click", "leftClick", ClickOptions, HasActions, false, "inherit")
-    Choice("Right click", "rightClick", ClickOptions, HasActions, false, "inherit")
-    Choice("Tooltip", "tooltip", { {"inherit", "Details"}, {"compact", "Compact"}, {"off", "Off"} }, OnInstrument, false, "inherit")
-    local function BehaviorScope() return OnBar() or OnInstrument() end
-    local visibilityModes = { {"never", "Always visible"}, {"living", "Living presence"},
-        {"combat", "In combat"}, {"outcombat", "Out of combat"}, {"mouse", "Mouseover reveal"},
-        {"dungeon", "Dungeon or raid"}, {"group", "In a group"}, {"rule", "Custom context rule"} }
-    local function VisibilityChoices()
-        local choices = Options(visibilityModes)
-        if Selected() then
-            table.insert(choices, 1, { value = "inherit", label = "Follow bar behavior" })
-            choices[#choices + 1] = { value = "relevant", label = "When relevant" }
-        end
-        return choices
-    end
-    local function CurrentPolicy()
-        local instance = Selected()
-        if instance then return instance.presence end
-        return bar and bar.presence
-    end
-    sections.behavior = stack:Heading("Behavior", BehaviorScope)
-    local mode = stack:Field("Visibility", BehaviorScope, function(holder)
-        return C.Dropdown(ctx, holder, stack.width, VisibilityChoices, nil, function(value)
-            local previous = CurrentPolicy()
-            local opacity = previous and previous.mode ~= "never" and previous.opacity or (value == "living" and 70 or 0)
-            Write("presence", value ~= "inherit" and { mode = value, opacity = opacity, rule = previous and previous.rule } or nil)
-        end)
-    end)
-    local function PolicyControls()
-        local policy = CurrentPolicy()
-        return BehaviorScope() and policy ~= nil and policy.mode ~= "never"
-    end
-    local rest = stack:Field("Opacity outside context (%)", PolicyControls, function(holder)
-        local field = C.Input(ctx, holder, stack.width, "", nil, function(value)
-            return D.Whole(tonumber(value), 0, 100) ~= nil
-        end)
-        field:SetScript("OnEnterPressed", function(self)
-            local alpha = D.Whole(tonumber(self:GetText()), 0, 100)
-            local policy = CurrentPolicy()
-            self:ClearFocus()
-            if alpha and policy then Write("presence", { mode = policy.mode, opacity = alpha, rule = policy.rule }) end
-        end)
-        field:HookScript("OnEditFocusLost", function(self)
-            local policy = CurrentPolicy()
-            if policy then self:SetText(tostring(policy.opacity)) end
-        end)
-        return field
-    end)
-    paints[#paints + 1] = function()
-        local policy = CurrentPolicy()
-        mode.control:Refresh()
-        mode.control:SetValue(policy and policy.mode or "inherit")
-        mode.control:SetEnabled(CanWrite() and BehaviorScope())
-        if policy and not rest.control:HasFocus() then rest.control:SetText(tostring(policy.opacity)) end
-        rest.control:SetEnabled(CanWrite() and BehaviorScope())
-    end
-    local rulesDialog, rulesEditor, ruleDraft, ruleStamp
-    local function OpenRule()
-        if not (CanWrite() and CurrentPolicy()) then return end
-        ruleDraft = R.Persist.DeepCopy(CurrentPolicy().rule or { match = "all", conditions = {} })
-        ruleStamp = Snapshot()
-        if not rulesDialog then
-            local E = U.RuleEditor
-            local all = {}
-            for _, state in ipairs(R.ReminderConditions.STATES) do
-                if D.Config.presenceStates[state[1]] and R.ReminderConditions.StateSupported(state[1]) then
-                    all[#all + 1] = { value = state[1], label = state[3]:gsub("^%l", string.upper) }
-                end
-            end
-            local function Title(entry)
-                local state = R.ReminderConditions.State(entry.raw.state)
-                return state and state[entry.raw.negate and 4 or 3]:gsub("^%l", string.upper) or ""
-            end
-            local function Art(texture) texture:SetTexture(Icon("zone")) end
-            rulesDialog = C.Modal(ctx, w, 548, 420)
-            U.Text(rulesDialog, "Visibility rule", "heading", 18, 14, 500)
-            rulesEditor = E.Conditions(rulesDialog, 514, 306, {
-                hostHistory = true,
-                view = function()
-                    return E.View(ruleDraft, "databar", {
-                        match = function(node) return node.match end,
-                        children = function(node) return node.conditions end,
-                    })
-                end,
-                history = function() return false, false, false end,
-                title = Title, sentence = function() return "Player context" end, art = Art,
-                entries = function() return all end, entryTitle = function(entry) return entry.label end,
-                entryArt = Art,
-                add = function(_, entry)
-                    if #ruleDraft.conditions >= 12 then return false end
-                    table.insert(ruleDraft.conditions, { state = entry.value, type = "player" })
-                    return true, #ruleDraft.conditions
-                end,
-                setMatch = function(_, match) ruleDraft.match = match; rulesEditor:Refresh(); return true end,
-                remove = function(path)
-                    table.remove(ruleDraft.conditions, path[1]); rulesEditor:Refresh(); return true
-                end,
-                fields = function(entry)
-                    return { { kind = "choice", label = "Match when", value = entry.raw.negate and "no" or "yes",
-                        choices = { { value = "yes", label = "Condition is true" }, { value = "no", label = "Condition is false" } },
-                        set = function(value) entry.raw.negate = value == "no"; rulesEditor:Refresh() end } }
-                end,
-            })
-            U.Place(rulesEditor, rulesDialog, 18, 50, 514, 306)
-            U.Button(rulesDialog, "Cancel", 18, 370, 110, function() rulesDialog:Close() end, "secondary")
-            U.Button(rulesDialog, "Apply rule", 410, 370, 120, function()
-                local policy = CurrentPolicy()
-                if CanWrite() and policy and Same(ruleStamp, Snapshot()) then
-                    Write("presence", { mode = "rule", opacity = policy.opacity, rule = ruleDraft })
-                    rulesDialog:Close()
-                end
-            end, "primary")
-        end
-        rulesEditor:Refresh()
-        rulesDialog:Open()
-    end
-    local buttonHolder = stack:Frame(32, function()
-        local policy = CurrentPolicy()
-        return BehaviorScope() and policy ~= nil and policy.mode == "rule"
-    end)
-    local ruleButton = C.Button(ctx, buttonHolder, "Edit rule", stack.width, "secondary", OpenRule)
-    ruleButton:SetPoint("TOPLEFT")
-    paints[#paints + 1] = function() ruleButton:SetEnabled(CanWrite()) end
-    sections.appearance = stack:Heading("Appearance", function() return bar ~= nil end)
-    stack:Text("Inherited fields follow the group and bar defaults.", "supporting", function()
+    buildingSection = "style"
+    stack:Text("Clear an override to follow the parent style.", "supporting", Here(function()
         return groupScope ~= nil or Selected() ~= nil
-    end)
+    end))
     local function Media(label, key, kind, options, transform)
         Field(label, key, function(holder, write)
             options.allowClear = true
@@ -724,8 +606,6 @@ local function Build(w)
     for name in pairs(R.DesignTheme.Materials) do materials["Materials/" .. name] = true end
     Media("Material", "material", "texture", { role = "background", allowed = materials }, function(value) return value:sub(11) end)
     Choice("Border", "border", { {"inherit","Inherit"}, {"forged","Forged"}, {"quiet","Quiet"}, {"off","Off"} }, nil, true, "inherit")
-    Media("Font family and weight", "font", "font", {})
-    Input("Font size", "fontSize", nil, true, true)
     Choice("Gradient", "gradient", { {"inherit","Inherit"}, {"warm","Warm"}, {"cool","Cool"}, {"off","Off"} }, nil, true, "inherit")
     Choice("Alignment", "alignment", { {"inherit","Inherit"}, {"LEFT","Left"}, {"CENTER","Center"}, {"RIGHT","Right"} }, nil, true, "inherit")
     Choice("Icon finish", "iconFinish", { {"inherit","Inherit"}, {"gold","Gold"}, {"brass","Aged brass"} }, nil, true, "inherit")
@@ -758,104 +638,34 @@ local function Build(w)
             return select
         end, shown, true)
     end
-    Color("Text color", "textColor", "bodyText")
     Color("Icon color", "iconColor", "accentText")
     Color("Progress color", "fillColor", "frameAccent", ProgressStyle)
-    local studio = R.LayoutStudio
-    local function PresetItems()
-        local options = {}
-        for _, entry in ipairs(D.Presets) do options[#options + 1] = { value = entry.id, label = entry.name } end
-        for index, entry in ipairs(studio.List("databar")) do
-            options[#options + 1] = { value = index, label = entry.name }
-        end
-        return options
-    end
-    local function ChosenPreset()
-        if type(presetChoice) == "number" then return studio.List("databar")[presetChoice] end
-        return Find(D.Presets, presetChoice)
-    end
-    local function EndPresetPreview()
-        presetPreview = nil
-        refresh()
-        stage:Fit()
-    end
-    local function ApplyPreset(replace)
-        local entry = ChosenPreset()
-        if not (CanWrite() and entry) then return end
-        local source = D.PresetBar(entry)
-        if not source then return end
-        presetPreview = nil
-        Edit(function(draft, target)
-            if replace and not target then return false end
-            local next = D.Config.CopyBar(draft, source, replace and target.id or nil)
-            if replace then
-                for i, current in ipairs(draft.bars) do if current == target then draft.bars[i] = next; break end end
-            else
-                draft.bars[#draft.bars + 1] = next
-            end
-            return true, next.id
-        end)
-        stage:Fit()
-    end
+    buildingSection = "type"
+    Media("Font family and weight", "font", "font", {})
+    Input("Font size", "fontSize", nil, true, true)
+    Color("Text color", "textColor", "bodyText")
+    buildingSection = "content"
+    local behavior = stack:Frame(32, Here(OnInstrument))
+    local behaviorLink = C.Button(ctx, behavior, "Interaction behavior", stack.width, "secondary", function()
+        S.DatabarSelection = { bar = barID, instrument = selection }
+        R:OpenSettings("databars")
+    end)
+    behaviorLink:SetPoint("TOPLEFT")
     local function Confirm(owner, title, message, action)
         if not owner.databarConfirm then
             owner.databarConfirm = C.Popover(ctx, owner, { title = title, text = message, onAction = action })
         end
         owner.databarConfirm:Open()
     end
-    sections.presets = stack:Heading("Presets", OnBar)
-    local presetRow = stack:Field("Arrangement", OnBar, function(holder)
-        presetPicker = C.Dropdown(ctx, holder, stack.width, PresetItems, nil, function(value)
-            presetChoice = value
-            local entry = ChosenPreset()
-            presetPreview = entry and D.PresetBar(entry)
-            refresh()
-            stage:Fit()
-        end, { searchable = true, current = function() return presetChoice end, emptyLabel = "Browse presets" })
-        return presetPicker
-    end)
-    local function PresetAction(label, visible, action)
-        local holder = stack:Frame(32, visible)
+    buildingSection = "layout"
+    local function LayoutAction(label, action)
+        local holder = stack:Frame(32, Here(OnBar))
         local button
         button = C.Button(ctx, holder, label, stack.width, "secondary", function() action(button) end)
         button:SetPoint("TOPLEFT")
         paints[#paints + 1] = function() button:SetEnabled(CanWrite()) end
-        return button
     end
-    local function HasPreset() return OnBar() and ChosenPreset() ~= nil end
-    local function HasCustomPreset() return HasPreset() and type(presetChoice) == "number" end
-    PresetAction("Add preset as new bar", HasPreset, function() ApplyPreset(false) end)
-    PresetAction("Restore preset to this bar", HasPreset, function(owner)
-        Confirm(owner, "Restore arrangement?", "This replaces the selected bar’s instruments and styles. You can undo it.", function() ApplyPreset(true) end)
-    end)
-    local closePreview = stack:Frame(32, function() return OnBar() and presetPreview ~= nil end)
-    local close = C.Button(ctx, closePreview, "Return to current bar", stack.width, "secondary", EndPresetPreview)
-    close:SetPoint("TOPLEFT")
-    PresetAction("Save current bar as preset", OnBar, function()
-        local entry, why = studio.SaveDatabarArrangement(bar)
-        if not entry then R.Print(why == "full" and "The arrangement library is full." or "The arrangement could not be saved.")
-        else presetChoice = #studio.List("databar"); EndPresetPreview() end
-    end)
-    local renamePreset = stack:Field("Rename saved preset", HasCustomPreset, function(holder)
-        local edit = C.Input(ctx, holder, stack.width)
-        edit:SetScript("OnEnterPressed", function(self)
-            if CanWrite() then studio.Rename("databar", presetChoice, self:GetText()) end
-            self:ClearFocus()
-            refresh()
-        end)
-        return edit
-    end)
-    PresetAction("Delete saved preset", HasCustomPreset, function(owner)
-        Confirm(owner, "Delete saved preset?", "The bars you have already created will stay in your layout.", function()
-            if CanWrite() then studio.Delete("databar", presetChoice); presetChoice = nil; EndPresetPreview() end
-        end)
-    end)
-    PresetAction("Share saved preset", HasCustomPreset, function()
-        local entry = ChosenPreset()
-        if entry then S.ShareDialog({ feature = "databarArrangements", databar = entry.name }) end
-    end)
-    PresetAction("Duplicate bar", OnBar, function()
-        presetPreview = nil
+    LayoutAction("Duplicate bar", function()
         Edit(function(draft, target)
             local copy = D.Config.CopyBar(draft, target)
             copy.name = copy.name:sub(1, 73) .. " copy"
@@ -863,14 +673,13 @@ local function Build(w)
             return true, copy.id
         end)
     end)
-    PresetAction("Reset bar appearance", OnBar, function(owner)
+    LayoutAction("Reset bar appearance", function(owner)
         Confirm(owner, "Reset bar appearance?", "This clears the bar defaults. Group and instrument overrides stay in place.", function()
             Edit(function(_, target) target.style = {}; target.terminalStyle, target.centerpieceOrientation = nil, nil; return true end)
         end)
     end)
-    PresetAction("Delete bar", OnBar, function(owner)
+    LayoutAction("Delete bar", function(owner)
         Confirm(owner, "Delete this bar?", "This removes the selected bar and its instruments. You can undo it.", function()
-            presetPreview = nil
             Edit(function(draft, target)
                 for i, entry in ipairs(draft.bars) do
                     if entry == target then table.remove(draft.bars, i); return true end
@@ -878,19 +687,13 @@ local function Build(w)
             end)
         end)
     end)
-    paints[#paints + 1] = function()
-        presetRow.control:Refresh()
-        local entry = HasCustomPreset() and ChosenPreset()
-        if entry and not renamePreset.control:HasFocus() then renamePreset.control:SetText(entry.name) end
-        renamePreset.control:SetEnabled(CanWrite())
-    end
     local function BarOptions()
         local options = {}
         for _, entry in ipairs(layout and layout.bars or {}) do options[#options + 1] = { value = entry.id, label = entry.name } end
         return options
     end
     barPicker = C.Dropdown(ctx, w, 192, BarOptions, nil, function(id)
-        drag.Cancel(); barID, selection, groupScope, presetPreview = id, nil, nil, nil; refresh(); stage:Fit()
+        drag.Cancel(); barID, selection, groupScope, inspector = id, nil, nil, "layout"; refresh(); stage:Fit()
     end, { current = function() return barID end, emptyLabel = "Select a bar" })
     U.Place(barPicker, w, 0, 0, 192)
     local add = U.Button(w, "New bar", 202, 0, 96, AddBar, "secondary", 32)
@@ -902,7 +705,7 @@ local function Build(w)
     context = V.ContextBar(w, w, toolsX, toolsY, toolsWidth, 118)
     context:Scope(function()
         local part = Selected()
-        return peek and "" or presetPreview and presetPreview.name or part and Name(part) or groupScope and groups[groupScope] .. " group" or "Bar layout"
+        return peek and "" or part and Name(part) or groupScope and groups[groupScope] .. " group" or "Bar layout"
     end)
     local whole = U.Button(w, "Whole bar", 0, 0, 102, function() Select(nil) end, "secondary", 30)
     context:Add(whole, { group = "scope", shown = function() return not peek end, enabled = function() return OnInstrument() or groupScope ~= nil end })
@@ -950,8 +753,9 @@ local function Build(w)
         add:SetEnabled(CanWrite() and layout ~= nil)
         unlock:SetEnabled(bar ~= nil and not (InCombatLockdown and InCombatLockdown()))
         local selected = Selected()
-        title:SetText(presetPreview and "Preset preview" or selected and Name(selected) or groupScope and groups[groupScope] .. " group" or bar and bar.name or "No bar selected")
+        title:SetText(selected and Name(selected) or groupScope and groups[groupScope] .. " group" or bar and bar.name or "No bar selected")
         scope:Refresh()
+        tabs:SetValue(inspector)
         scope:SetEnabled(bar ~= nil)
         for _, paint in ipairs(paints) do paint() end
         stack:Layout()
@@ -974,11 +778,11 @@ local function Build(w)
     w:HookScript("OnHide", function()
         drag.Cancel()
         ctx:ClosePopovers()
-        presetPreview = nil
         if priorSelection then
             local previous = priorSelection
             priorSelection, reviewLayout = nil, nil
             barID, selection, dock, groupScope = previous.bar, previous.instrument, previous.dock, previous.group
+            inspector = previous.inspector
             dockPicker:SetValue(dock or "floating")
             if previous.expanded ~= (expanded == true) then toolbar:SetMaximized(previous.expanded) end
             if previous.peek ~= (peek == true) then toolbar:SetPreview(previous.peek) end
@@ -987,10 +791,9 @@ local function Build(w)
     local function ReviewBar()
         drag.Cancel()
         priorSelection = priorSelection or { bar = barID, instrument = selection, dock = dock,
-            peek = peek == true, expanded = expanded == true, group = groupScope }
+            peek = peek == true, expanded = expanded == true, group = groupScope, inspector = inspector }
         if peek then toolbar:SetPreview(false) end
         if expanded then toolbar:SetMaximized(false) end
-        presetPreview = nil
         reviewLayout = D.CombatLens()
         stack:Top()
         barID, dock = reviewLayout.bars[1].id, nil
@@ -1004,19 +807,10 @@ local function Build(w)
         local clock = NewInstrument("server_clock", "instrument-21")
         D.Config.PlaceInstrument(bar, clock, "center")
         bar.groups.center.textColor = { .83, .9, .72 }
-        groupScope = "center"
+        groupScope, inspector = "center", "style"
         refresh()
-        stack:Reveal(sections.appearance)
+        stack:Top()
         return stage.byKey[clock.id] ~= nil and view:Geometry().shells[1].kind == "connected"
-    end
-    w.review.presetLibrary = function()
-        ReviewBar()
-        presetPreview = D.PresetBar(Find(D.Presets, "progression"))
-        refresh()
-        stack:Reveal(sections.presets)
-        presetPicker:SetEnabled(true)
-        presetPicker:OpenMenu()
-        return presetPicker:IsMenuOpen()
     end
     w.review.itemPicker = function()
         ReviewBar()
@@ -1056,6 +850,3 @@ local function Build(w)
 end
 
 S.Register("databarDesigner", Build)
-S.Register("databars", function(w)
-    U.Workspace(w, { quickTitle = "Display", quick = function(row) return row.kind ~= "header" end })
-end)
