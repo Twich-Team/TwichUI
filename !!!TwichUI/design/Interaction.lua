@@ -141,6 +141,187 @@ function C.Popover(ctx, anchor, config)
     return p
 end
 
+-- Structured readings share the floating surface and the same body layout in
+-- passive tooltips and pinned popovers. Only the latter contain buttons.
+function C.ReadoutPanel(ctx, anchor, config)
+    local interactive = config.interactive == true
+    local p = Popup(ctx, anchor, config.width, interactive)
+    local padding, gap = G.panelPadding, S.xs
+    local title = C.Text(ctx, p, "controlLabel", "", "titleText")
+    local icon = p:CreateTexture(nil, "ARTWORK")
+    local divider = C.Divider(ctx, p)
+    C.Fill(ctx, divider, "frameAccent", .45, "ARTWORK")
+    local viewport, body
+    if interactive then viewport, body = C.Scroll(ctx, p)
+    else body = C.Frame(ctx, "Frame", p) end
+    local rows = {}
+    local scrollbarWidth = viewport and viewport.ScrollBar:GetWidth() + G.scrollbarGap or 0
+
+    local function Text(parent, role, color, justify)
+        local t = C.Text(ctx, parent, role, "", color)
+        t:SetWordWrap(false)
+        t:SetJustifyH(justify or "LEFT")
+        return t
+    end
+    local function PlaceText(t, row, left, right)
+        t:ClearAllPoints()
+        t:SetPoint("LEFT", row, "LEFT", left, 0)
+        t:SetPoint("RIGHT", row, "RIGHT", -right, 0)
+    end
+    local function Row(kind, index)
+        rows[kind] = rows[kind] or {}
+        local row = rows[kind][index]
+        if row then return row end
+        row = C.Frame(ctx, "Frame", body)
+        if kind == "action" then
+            row.button = C.Button(ctx, row, "", 160, "nav", function() row.run() end, G.controlHeight)
+            row.button:SetAllPoints(row)
+            row.mark = Text(row.button, "controlLabel", "accentText", "RIGHT")
+            row.mark:SetPoint("RIGHT", -S.sm, 0)
+            row.mark:SetText("›")
+            row.label = row.button.text
+            row.icon = row.button:CreateTexture(nil, "ARTWORK")
+        elseif kind == "rule" then
+            row.rule = C.Divider(ctx, row)
+            row.rule:SetPoint("LEFT"); row.rule:SetPoint("RIGHT")
+            C.Fill(ctx, row.rule, "frameAccent", .32, "ARTWORK")
+        else
+            local role = kind == "primary" and "sectionTitle" or kind == "caption" and "supporting" or "tooltip"
+            row.label = Text(row, role, kind == "primary" and "titleText" or "supportText")
+            row.value = Text(row, "gameplayValue", "bodyText", "RIGHT")
+            ctx:Bind(row, function() ctx:Font(row.value, "gameplayValue", row.tone or "bodyText") end)
+            row.icon = row:CreateTexture(nil, "ARTWORK")
+            if kind == "condition" then
+                row.track, row.bar = C.Progress(ctx, row, 80, S.sm, { ctx:Color("bodyText") }, 0, false)
+                ctx:Bind(row, function() row.bar:SetStatusBarColor(ctx:Color(row.tone or "bodyText")) end)
+            end
+        end
+        if row.icon then row.icon:SetPoint("LEFT", kind == "action" and S.sm or 0, 0) end
+        rows[kind][index] = row
+        return row
+    end
+
+    local function Measure(model, width)
+        local counts, y, readouts, actions = {}, 0, 0, 0
+        local function Add(kind, entry, height)
+            local index = (counts[kind] or 0) + 1
+            counts[kind] = index
+            local row = Row(kind, index)
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -y)
+            row:SetSize(width, height)
+            row:Show()
+            y = y + height
+            if kind == "rule" then return end
+            local hasIcon = config.paintIcon(row.icon, entry.icon, kind == "action" and 18 or 16)
+            local left = hasIcon and S.xl or 0
+            row.label:SetText(entry.label or "")
+            if kind == "action" then
+                PlaceText(row.label, row.button, hasIcon and S.xxl or S.sm, S.xl)
+                row.run = entry.run
+                row.button:SetEnabled(not entry.disabled)
+                row.mark:SetShown(not entry.disabled)
+                actions = actions + 1
+            else
+                row.value:SetText(entry.value or "")
+                row.tone = entry.tone or "bodyText"
+                ctx:Font(row.value, "gameplayValue", row.tone)
+                local valueWidth = entry.value and math.min(width * .48, math.ceil(C.TextWidth(row.value)) + gap) or 0
+                if kind == "condition" then
+                    valueWidth = math.max(valueWidth, S.xxl + S.xl)
+                    local trackWidth = math.min(104, width * .34)
+                    row.track:SetWidth(trackWidth)
+                    row.track:ClearAllPoints(); row.track:SetPoint("RIGHT", -valueWidth - gap, 0)
+                    row.bar:SetStatusBarColor(ctx:Color(entry.tone or "bodyText"))
+                    row.bar:SetValue(entry.progress)
+                    PlaceText(row.label, row, left, valueWidth + trackWidth + 2 * gap)
+                else
+                    PlaceText(row.label, row, left, valueWidth > 0 and valueWidth + gap or 0)
+                end
+                PlaceText(row.value, row, width - valueWidth, 0)
+                row.value:SetShown(valueWidth > 0)
+                readouts = readouts + 1
+            end
+        end
+        if model.primary then Add("primary", { label = model.primary }, D.Tokens.typography.sectionTitle.lineHeight) end
+        if model.summary then Add("caption", { label = model.summary }, D.Tokens.typography.supporting.lineHeight) end
+        local hasContent = y > 0
+        for _, section in ipairs(model.sections or {}) do
+            local header = true
+            for _, entry in ipairs(section) do
+                if interactive or not entry.run then
+                    if header then
+                        if hasContent then Add("rule", {}, S.md) end
+                        if section.title then Add("caption", { label = section.title }, D.Tokens.typography.supporting.lineHeight) end
+                        header, hasContent = false, true
+                    end
+                    if entry.run then Add("action", entry, G.controlHeight)
+                    else Add(entry.progress and "condition" or "reading", entry, D.Tokens.typography.tooltip.lineHeight + gap) end
+                end
+            end
+        end
+        for kind, pool in pairs(rows) do
+            for index = (counts[kind] or 0) + 1, #pool do
+                pool[index].run = nil
+                pool[index]:Hide()
+            end
+        end
+        p.readouts, p.actions = readouts, actions
+        return y
+    end
+
+    function p:Render(model)
+        local available, screenHeight, above, below = C.FloatingSpace(self, anchor, 4)
+        local width = math.min(config.width, available - 2 * padding)
+        self:SetWidth(width)
+        local hasIcon = config.paintIcon(icon, model.icon, 22)
+        icon:SetPoint("TOPLEFT", padding, -padding)
+        title:SetPoint("TOPLEFT", padding + (hasIcon and S.xxl or 0), -padding)
+        title:SetPoint("TOPRIGHT", -padding, -padding)
+        title:SetHeight(S.xl)
+        title:SetText(model.title)
+        local header = padding + S.xl + gap
+        divider:SetPoint("TOPLEFT", padding, -header)
+        divider:SetPoint("TOPRIGHT", -padding, -header)
+        local innerWidth = width - 2 * padding
+        local contentHeight = Measure(model, innerWidth)
+        local maxBodyHeight = math.max(G.controlHeight, math.min(screenHeight * .48, math.max(above, below) - header - 2 * padding))
+        local scrolling = viewport and contentHeight > maxBodyHeight
+        if scrolling then contentHeight = Measure(model, innerWidth - scrollbarWidth) end
+        local visibleHeight = scrolling and maxBodyHeight or contentHeight
+        local region = viewport or body
+        region:SetPoint("TOPLEFT", padding, -header - gap)
+        region:SetSize(innerWidth - (scrolling and scrollbarWidth or 0), math.max(1, visibleHeight))
+        body:SetHeight(math.max(1, contentHeight))
+        self:SetHeight(header + gap + visibleHeight + padding)
+    end
+
+    local open = p.Open
+    function p:Open(model)
+        if not model or C.InScrollViewport(anchor, false) == false then self:Close(); return false end
+        local wasShown = self:IsShown()
+        if viewport and not wasShown then viewport:SetVerticalScroll(0) end
+        self:Render(model)
+        if not wasShown then open(self) else C.PlaceFloating(self, anchor, nil, interactive and 4 or 8) end
+        if viewport then viewport:RefreshLayout() end
+        return self:IsShown()
+    end
+    function p:ReviewDetails()
+        local clipped = 0
+        for _, pool in pairs(rows) do
+            for _, row in ipairs(pool) do
+                if row:IsShown() and (row.label and row.label:IsTruncated()
+                    or row.value and row.value:IsShown() and row.value:IsTruncated()) then
+                    clipped = clipped + 1
+                end
+            end
+        end
+        return { menuStrata = self:GetFrameStrata(), truncatedRows = clipped,
+            readouts = self.readouts, actions = self.actions }
+    end
+    return p
+end
+
 local strataOrder={BACKGROUND=1,LOW=2,MEDIUM=3,HIGH=4,DIALOG=5,FULLSCREEN=6,FULLSCREEN_DIALOG=7,TOOLTIP=8}
 
 -- Modal surfaces share the exact floating border and material. The blocker is

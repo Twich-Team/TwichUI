@@ -14,7 +14,8 @@ local function Settings(id, label, page)
 end
 Settings("gold", "Open Gold Ledger", "goldLedger")
 Settings("settings", "Open TwichUI Settings")
-Settings("designer", "Open Instrument Designer", "databarDesigner")
+Settings("designer", "Open Data Bar Designer", "databarDesigner")
+Settings("layout", "Layout Studio", "layoutStudio")
 Native("bags", "Open bags", "ToggleAllBags")
 Native("equipment", "Open equipment", "ToggleCharacter", "PaperDollFrame")
 Native("reputation", "Open reputation", "ToggleCharacter", "ReputationFrame")
@@ -23,6 +24,9 @@ Native("calendar", "Open calendar", "ToggleCalendar")
 Native("map", "Open map", "ToggleWorldMap")
 Native("friends", "Open friends", "ToggleFriendsFrame")
 Native("guild", "Open guild", "ToggleGuildFrame")
+Action("spellbook", "Spellbook", function()
+    return PlayerSpellsUtil and type(PlayerSpellsUtil.ToggleSpellBookFrame) == "function"
+end, function() PlayerSpellsUtil.ToggleSpellBookFrame() end)
 Action("performance", "Open Observatory", function() return type(R.OpenPerformance) == "function" end,
     function() R.OpenPerformance() end)
 local function AdventureAvailable()
@@ -55,36 +59,43 @@ end, function(cell)
     GameTooltip:Show()
 end)
 D.Launchers = {
-    settings = { name = "Settings" }, designer = { name = "Instrument Designer" },
+    settings = { name = "Settings" }, designer = { name = "Data Bar Designer" },
     gold = { name = "Gold Ledger" }, performance = { name = "Observatory" },
     adventure = { name = "Adventure Center" }, workshop = { name = "Workshop" },
 }
 for id, launcher in pairs(D.Launchers) do launcher.actions = { id } end
 
 local function Money(copper) return D.providers.money.format({}, { copper = copper }) end
-local function Gold(_, data, review)
-    local lines = { "Balance  " .. Money(data.copper) }
+local function Reading(label, value, tone)
+    return { label = label, value = value, tone = tone }
+end
+local function Gold(_, data, review, expanded)
+    local model = { title = "Character gold", icon = "coins", primary = Money(data.copper), sections = {} }
     local ledger = not review and R.Ledger
     local earned, spent
     if ledger and ledger.Session then earned, spent = ledger.Session() end
     if review then earned, spent = 180000, 56000 end
-    if earned then
-        lines[#lines + 1] = "Session earned  " .. Money(earned)
-        lines[#lines + 1] = "Session spent  " .. Money(spent)
+    if earned ~= nil and spent ~= nil then
+        local net = earned - spent
+        local direction = net > 0 and "+" or net < 0 and "−" or ""
+        model.sections[1] = { Reading("Session", direction .. Money(math.abs(net)),
+            net > 0 and "success" or net < 0 and "error" or nil), Reading("Income", Money(earned)),
+            Reading("Expenses", Money(spent)) }
+    else
+        model.sections[1] = { Reading("Session", "Unavailable", "supportText") }
     end
-    if ledger and ledger.Characters then
+    if expanded and ledger and ledger.Characters then
+        local balances = { title = "Last seen balances" }
         local current = ledger.CharKey()
-        local count = 0
         for _, character in ipairs(ledger.Characters()) do
             if character.key ~= current and character.lastBalance then
-                if count == 0 then lines[#lines + 1] = "Last seen balances" end
-                lines[#lines + 1] = character.name .. "  " .. Money(character.lastBalance)
-                count = count + 1
-                if count == 5 then break end
+                balances[#balances + 1] = Reading(character.name, Money(character.lastBalance))
+                if #balances == 5 then break end
             end
         end
+        if #balances > 0 then model.sections[#model.sections + 1] = balances end
     end
-    return table.concat(lines, "\n")
+    return model
 end
 local function Bags(_, data)
     local lines = { ("%d used · %d free · %d total"):format(data.amount, data.free, data.total) }
@@ -99,25 +110,53 @@ end
 local slots = { [1] = "HEADSLOT", [3] = "SHOULDERSLOT", [5] = "CHESTSLOT", [6] = "WAISTSLOT",
     [7] = "LEGSSLOT", [8] = "FEETSLOT", [9] = "WRISTSLOT", [10] = "HANDSSLOT",
     [16] = "MAINHANDSLOT", [17] = "SECONDARYHANDSLOT" }
-local function Durability(_, data)
-    local lines = { ("Lowest %d%% · Weighted %d%%"):format(data.lowest, 100 * data.amount / data.total) }
-    for _, slot in ipairs(data.slots or {}) do
-        local label = slots[slot.slot] and _G[slots[slot.slot]] or ("Slot %d"):format(slot.slot)
-        lines[#lines + 1] = ("%s  %d%%"):format(label, slot.percent)
-    end
-    return table.concat(lines, "\n")
+function D.DurabilitySeverity(percent)
+    if percent <= 10 then return "critical" end
+    if percent <= 30 then return "warning" end
 end
-local function BothClocks(cell)
+
+local function Durability(_cell, data, _review, expanded)
+    local equipment = {}
+    for _, slot in ipairs(data.slots or {}) do equipment[#equipment + 1] = slot end
+    if not expanded then
+        table.sort(equipment, function(a, b)
+            if a.percent == b.percent then return a.slot < b.slot end
+            return a.percent < b.percent
+        end)
+    end
+    local conditions = {}
+    for index, slot in ipairs(equipment) do
+        if not expanded and index > 4 then break end
+        local label = slots[slot.slot] and _G[slots[slot.slot]] or ("Slot %d"):format(slot.slot)
+        local severity = D.DurabilitySeverity(slot.percent)
+        local tone = severity == "critical" and "error" or severity == "warning" and "warning" or "success"
+        local state = severity == "critical" and "Critical" or severity == "warning" and "Worn" or "Good"
+        local row = Reading(label, ("%d%% · %s"):format(slot.percent, state), tone)
+        row.icon, row.progress = slot.icon or "durability", slot.percent
+        conditions[#conditions + 1] = row
+    end
+    if not expanded and #equipment > #conditions then
+        conditions[#conditions + 1] = Reading(("%d more equipped"):format(#equipment - #conditions))
+    end
+    return { title = "Equipment durability", icon = "durability", primary = ("%d%% lowest"):format(data.lowest),
+        summary = ("%d%% weighted overall"):format(100 * data.amount / data.total),
+        sections = #conditions > 0 and { conditions } or nil }
+end
+
+local function Performance(cell)
     local format = cell.instance.format
+    local fps = cell:DetailSample("fps")
+    local network = cell:DetailSample("world_latency") or cell:DetailSample("home_latency")
     local localTime = D.Present({ provider = "local_clock", format = format }, cell:DetailSample("local_clock"))
     local server = D.Present({ provider = "server_clock", format = format }, cell:DetailSample("server_clock"))
-    return "Local  " .. localTime .. "\nServer  " .. server
-end
-local function Network(_, data)
-    local sample = { status = "ready", data = data }
-    local home = D.Present({ provider = "home_latency" }, sample)
-    local world = D.Present({ provider = "world_latency" }, sample)
-    return "Home  " .. home .. "\nWorld  " .. world
+    local rate, rateStatus = D.Present({ provider = "fps" }, fps)
+    local latency = {
+        Reading("Home latency", (D.Present({ provider = "home_latency" }, network))),
+        Reading("World latency", (D.Present({ provider = "world_latency" }, network))),
+    }
+    if rateStatus ~= "ready" then table.insert(latency, 1, Reading("Frame rate", rate)) end
+    return { title = "Performance & clock", icon = "fps", primary = rateStatus == "ready" and rate or nil,
+        sections = { latency, { title = "Clock", Reading("Local", localTime), Reading("Server", server) } } }
 end
 local function Location(cell, data)
     local sample = cell:DetailSample("coordinates")
@@ -143,14 +182,14 @@ local function Define(id, list, details, formats, hoverSource, primary)
 end
 local clocks = { {"12h", "12 hour"}, {"24h", "24 hour"} }
 local latencies = { {"home", "Home"}, {"world", "World"}, {"both", "Home and world"} }
-Define("money", { "gold" }, Gold, { {"compact", "Gold and silver"}, {"whole_gold", "Whole gold"}, {"full", "All denominations"} })
+Define("money", { "gold", "details" }, nil, { {"compact", "Gold and silver"}, {"whole_gold", "Whole gold"}, {"full", "All denominations"} })
 Define("bags", { "bags" }, Bags, { {"free", "Free slots"}, {"total", "Total slots"}, {"compact", "Occupied / total"} })
-Define("durability", { "equipment" }, Durability, { {"lowest", "Lowest equipped"}, {"weighted", "Weighted overall"} })
-Define("local_clock", { "calendar", "designer" }, BothClocks, clocks, "server_clock")
-Define("server_clock", { "calendar", "designer" }, BothClocks, clocks, "local_clock")
-Define("fps", { "performance", "details" }, function(_, data) return ("Frame rate  %.0f fps"):format(data.amount) end)
-Define("home_latency", { "details", "performance" }, Network, latencies)
-Define("world_latency", { "details", "performance" }, Network, latencies)
+Define("durability", { "equipment", "details" }, nil, { {"lowest", "Lowest equipped"}, {"weighted", "Weighted overall"} })
+Define("local_clock", { "calendar", "designer", "performance", "details" }, nil, clocks)
+Define("server_clock", { "calendar", "designer", "performance", "details" }, nil, clocks)
+Define("fps", { "performance", "details", "calendar" })
+Define("home_latency", { "details", "performance", "calendar" }, nil, latencies)
+Define("world_latency", { "details", "performance", "calendar" }, nil, latencies)
 Define("zone", { "map" }, Location, nil, "coordinates")
 Define("subzone", { "map" }, Location, nil, "coordinates")
 Define("coordinates", { "copy", "map" }, nil)
@@ -178,10 +217,36 @@ Define("mail", { "details" }, function(cell, data)
     local senders = data.senders or {}
     return #senders > 0 and cell.fullValue .. "\n" .. table.concat(senders, "\n") or cell.fullValue
 end)
-Define("micro_menu", { "equipment", "bags", "map", "friends", "guild", "calendar", "settings" }, nil, nil, nil, "menu")
+Define("micro_menu", { "equipment", "spellbook", "bags", "map", "friends", "guild", "calendar", "adventure", "workshop",
+    "layout", "settings" }, nil, nil, nil, "menu")
 Define("module_launcher", {}, nil, nil, nil, "destination")
 Define("dungeon", { "adventure", "details" }, nil,
     { {"full", "Run, progress and time"}, {"name", "Run name"}, {"progress", "Progress"}, {"time", "Time"} })
+
+local nativeDestinations = { title = "Game", { "equipment", "classPortrait", "Character" }, { "spellbook", "journeyChronicle" },
+    { "bags", "bags", "Bags" }, { "map", "location", "Map" }, { "friends", "social", "Friends" },
+    { "guild", "social", "Guild" }, { "calendar", "clock", "Calendar" } }
+local addonDestinations = { title = "TwichUI", { "adventure", "workspaceAdventure", "Adventure Center" },
+    { "workshop", "workspaceEconomy", "Workshop" }, { "layout", "settingsLayout" }, { "settings", "workspaceSystem", "Settings" } }
+local function QuickAccess()
+    return { title = "Quick access", icon = "micromenu" }
+end
+
+D.providers.money.interaction.readout = Gold
+D.providers.money.interaction.commands = { { { "gold", "coins" } } }
+D.providers.durability.interaction.readout = Durability
+D.providers.durability.interaction.commands = { { { "equipment", "durability" } } }
+D.providers.micro_menu.interaction.readout = QuickAccess
+D.providers.micro_menu.interaction.commands = { nativeDestinations, addonDestinations }
+for _, provider in ipairs({ "fps", "home_latency", "world_latency", "local_clock", "server_clock" }) do
+    local spec = D.providers[provider].interaction
+    spec.readout = Performance
+    spec.detailSources = { "fps", "world_latency", "local_clock", "server_clock" }
+    spec.commands = { { { "performance", "diagOperations" }, { "calendar", "clock" } } }
+    if provider == "local_clock" or provider == "server_clock" then
+        spec.commands[1][3] = { "designer", "settingsLayout" }
+    end
+end
 
 function D.InteractionSpec(instance)
     if instance.dungeon and instance.provider == "zone" then return D.providers.dungeon.interaction end
@@ -227,6 +292,19 @@ function D.Details(cell, review)
     end
     local spec = D.InteractionSpec(cell.instance)
     return spec and spec.details and spec.details(cell, data, review) or cell.fullValue
+end
+
+function D.Readout(cell, review, compact, expanded)
+    local spec = D.InteractionSpec(cell.instance)
+    local provider = D.providers[cell.instance.provider]
+    if not spec or not spec.readout then return end
+    local sample, title = cell.sample, provider.label
+    local status = sample and sample.status
+    if provider.source and status ~= "ready" and (compact or not spec.detailSources) then
+        return { title = title, summary = D.Details(cell, review) }
+    end
+    if compact then return { title = title, primary = cell.fullValue } end
+    return spec.readout(cell, sample and sample.data, review, expanded)
 end
 
 -- The visibility decision has no geometry effects. Preserve a slot, readout

@@ -318,16 +318,25 @@ end
 
 local gameplayPoses = {
     { dock = "top" }, { dock = "bottom" }, {}, { dock = "top", interaction = "tooltip", id = "instrument-6" },
-    { dock = "bottom", interaction = "menu", id = "instrument-3" },
+    { dock = "top", interaction = "tooltip", id = "instrument-8", name = "gold-tooltip" },
+    { dock = "bottom", interaction = "menu", id = "instrument-8", name = "gold-popover" },
+    { dock = "top", interaction = "tooltip", id = "instrument-7", name = "durability-tooltip" },
+    { dock = "bottom", interaction = "menu", id = "instrument-7", name = "durability-popover" },
+    { dock = "top", interaction = "tooltip", id = "instrument-2", name = "performance-clock-tooltip" },
+    { dock = "bottom", interaction = "menu", id = "instrument-3", name = "performance-clock-popover" },
+    { interaction = "menu", id = "instrument-10", name = "quick-access", quickAccess = true },
 }
 Review.gameplayCount = #gameplayPoses
 
 local function GameplayPose(t, index, view, pose)
     local dock = pose.dock
-    local position = (dock or "floating") .. (pose.interaction and "-" .. pose.interaction or "")
-    local key = "databar.scene." .. position
+    local position = (dock or "floating") .. (pose.name and "-" .. pose.name or pose.interaction and "-" .. pose.interaction or "")
+    local key = pose.name and ("db." .. pose.name) or "databar.scene." .. position
     local bar = D.CombatLens().bars[1]
     D.Config.PlaceInstrument(bar, { id = "instrument-9", provider = "server_clock", style = {}, display = "text" }, "center")
+    if pose.quickAccess then
+        D.Config.PlaceInstrument(bar, { id = "instrument-10", provider = "micro_menu", style = {}, display = "icon" }, "right")
+    end
     view:CloseInteractions()
     local screenHeight = UIParent:GetHeight()
     local top = dock == "top" and 0 or dock == "bottom" and screenHeight - D.Layout.Height(bar) or screenHeight * .24
@@ -344,7 +353,7 @@ local function GameplayPose(t, index, view, pose)
         if not (view.frame:IsVisible() and not InCombatLockdown()) then return false end
         if not pose.interaction then return true end
         local cell = view:Find(pose.id)
-        if not (cell and cell.sample and cell.sample.status == "ready") then return false end
+        if not (cell and (pose.quickAccess or cell.sample and cell.sample.status == "ready")) then return false end
         return cell:ReviewDetails()[pose.interaction] or cell:Review(pose.interaction)
     end
     local function Check()
@@ -357,6 +366,18 @@ local function GameplayPose(t, index, view, pose)
         t:Check(plan.nodes["instrument-5"].housed and plan.nodes["instrument-9"].housed,
             "both center instruments share the connected housing")
         if pose.interaction then t:Fact(key .. ".interaction", "staged popup with live readings") end
+        if pose.name then
+            local readout = view:Find(pose.id):ReviewDetails()
+            t:Fact(key .. ".readouts", readout.panelReadouts or 0)
+            t:Fact(key .. ".actions", readout.panelActions or 0)
+            t:Check(readout.panelClips == 0, "instrument panel rows fit their columns")
+            if pose.interaction == "menu" then
+                t:Check(readout.menuStrata == "FULLSCREEN_DIALOG" and (readout.panelActions or 0) > 0,
+                    "interactive panel has its own stratum and action rows")
+            else
+                t:Check(readout.tooltipStrata == "TOOLTIP" and not readout.panelActions, "passive panel contains readings only")
+            end
+        end
         t:Fact(key .. ".rail.width", shell.w)
         SurfaceFacts(t, key, shell, surface)
         t:Check(surface.flipped == (dock == "top") and surface.terminals == (dock and "flush" or "decorative"),

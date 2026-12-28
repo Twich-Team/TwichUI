@@ -550,7 +550,7 @@ local function Build(w)
     Input("Advanced item ID", "itemID", hasItem, true)
     Choice("Clock source", "provider", { {"local_clock", "Local time"}, {"server_clock", "Server time"} },
         IsProvider("local_clock", "server_clock"))
-    Choice("Destination", "destination", { {"settings", "Settings"}, {"designer", "Instrument Designer"}, {"gold", "Gold Ledger"},
+    Choice("Destination", "destination", { {"settings", "Settings"}, {"designer", "Data Bar Designer"}, {"gold", "Gold Ledger"},
         {"performance", "Observatory"}, {"adventure", "Adventure Center"}, {"workshop", "Workshop"} }, IsProvider("module_launcher"), false, "settings")
     local function HasFormat()
         local part = Selected()

@@ -116,6 +116,36 @@ for _, file in ipairs({ "Registry", "Snapshots", "Native", "Progress", "Interact
     dofile(ROOT .. file .. ".lua")
 end
 local D = TwichUI.Databars
+
+do
+    local function Readout(provider, data, extra, expanded)
+        local spec = { instance = { provider = provider }, sample = { status = "ready", data = data },
+            DetailSample = function(_, id) return extra and extra[id] end }
+        return D.Readout(spec, true, false, expanded)
+    end
+    local gold = Readout("money", { copper = 2483612 })
+    assert(gold.primary == "248g 36s 12c" and gold.sections[1][1].value == "+12g 40s 00c")
+    assert(gold.sections[1][1].tone == "success" and gold.sections[1][3].label == "Expenses")
+    local slots = { { slot = 1, percent = 82, icon = 77 }, { slot = 5, percent = 8 }, { slot = 8, percent = 28 },
+        { slot = 9, percent = 64 }, { slot = 10, percent = 90 } }
+    local condition = { lowest = 8, amount = 272, total = 500, slots = slots }
+    local glance = Readout("durability", condition)
+    local all = Readout("durability", condition, nil, true)
+    assert(glance.sections[1][1].progress == 8 and glance.sections[1][1].tone == "error")
+    assert(glance.sections[1][2].tone == "warning" and glance.sections[1][5].label == "1 more equipped")
+    assert(all.sections[1][1].progress == 82 and all.sections[1][1].icon == 77 and #all.sections[1] == #slots)
+    local performance = Readout("fps", { amount = 60 }, {
+        fps = { status = "ready", data = { amount = 60 } },
+        world_latency = { status = "ready", data = { home = 0, worldRestricted = true } },
+        server_clock = { status = "ready", data = { hour = 7, minute = 12 } },
+    })
+    assert(performance.primary == "60 fps" and performance.sections[1][1].value == "0 ms")
+    assert(performance.sections[1][2].value == "Restricted" and performance.sections[1][2].tone == nil)
+    assert(performance.sections[2][1].value == "Loading" and performance.sections[2][2].value == "7:12 AM")
+    local quick = { provider = "micro_menu" }
+    assert(D.ResolveClick(quick, "LeftButton") == "menu" and D.CheckedAction(quick, "layout") == "layout")
+    assert(#D.InteractionSpec(quick).commands == 2 and D.CheckedAction(quick, "bags") == "bags")
+end
 do
     local layout = D.Config.Normalize({ bars = { { instances = {
         { provider = "money", leftClick = "menu", rightClick = "gold" },

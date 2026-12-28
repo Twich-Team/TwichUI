@@ -29,6 +29,36 @@ local count=MI_MADE; Load("design/Interaction.lua"); assert(MI_MADE==count,"fact
 local D,C=c.TwichUI.DesignTheme,c.TwichUI.DesignComponents; local ctx=D.New()
 local p=Frame("Frame",nil,c.UIParent); p:SetSize(900,600)
 do
+    local anchor = Frame("Button", nil, p)
+    anchor:SetSize(80, 24)
+    anchor.GetTop = function() return 52 end
+    anchor.GetBottom = function() return 28 end
+    local config = { width = 300, paintIcon = function(texture, key)
+        texture:SetShown(key ~= nil)
+        return key ~= nil
+    end }
+    local called = false
+    local model = { title = "Balance", icon = "coins", primary = "24g", sections = {
+        { { label = "Income", value = "14g", tone = "success" } },
+        { { label = "Open ledger", run = function() called = true end } },
+    } }
+    local passive = C.ReadoutPanel(ctx, anchor, config)
+    assert(passive:Open(model) and passive:GetFrameStrata() == "TOOLTIP")
+    assert(passive:ReviewDetails().actions == 0 and passive:ReviewDetails().readouts == 2)
+    config.interactive = true
+    local interactive = C.ReadoutPanel(ctx, anchor, config)
+    assert(interactive:Open(model) and not passive:IsShown() and interactive:GetFrameStrata() == "FULLSCREEN_DIALOG")
+    assert(interactive:ReviewDetails().actions == 1 and interactive:ReviewDetails().readouts == 2)
+    assert(interactive.points[1][1] == "BOTTOMLEFT", "bottom-docked anchor opens upward")
+    anchor:Fire("OnLeave")
+    assert(interactive:IsShown() and interactive.events.GLOBAL_MOUSE_DOWN)
+    interactive:Fire("OnKeyDown", "ESCAPE")
+    assert(not interactive:IsShown() and not interactive.events.GLOBAL_MOUSE_DOWN and not called)
+    assert(interactive:Open({ title = "Equipment unavailable" }) and interactive:ReviewDetails().actions == 0)
+    anchor:Hide()
+    assert(not interactive:IsShown() and not interactive.events.GLOBAL_MOUSE_DOWN)
+end
+do
     local took, cancelled
     local capture = C.KeyCapture(ctx, p, 220, {
         read = function(key) return key end,

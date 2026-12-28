@@ -22,13 +22,13 @@ local function SelectedBar()
 end
 
 K.Page({
-    key = "databars", name = "Forged Instruments", icon = "diagOperations", group = "interface", order = 10,
+    key = "databars", name = "Data Bars", icon = "diagOperations", group = "interface", order = 10,
     tab = "Settings",
     description = "Compose information bars and configure their appearance.",
-    keywords = "databars combat lens rail centerpiece dock floating orientation terminal caps",
+    keywords = "databars forged instruments combat lens rail centerpiece dock floating orientation terminal caps",
     build = function()
         K.Header("Display")
-        K.Toggle("databars", "Show Forged Instruments", "Show your information bars on the screen.")
+        K.Toggle("databars", "Show Data Bars", "Show your information bars on the screen.")
         local barRow = K.Choice("databarOrientationBar", "Instrument bar", "Choose a bar with a centerpiece.", K.STRING, nil,
             function()
                 local bar = SelectedBar()
@@ -74,7 +74,7 @@ K.Page({
 })
 
 K.Page({
-    key = "databarDesigner", name = "Instrument Designer", tab = "Design", parent = "databars", order = 10,
+    key = "databarDesigner", name = "Data Bar Designer", tab = "Design", parent = "databars", order = 10,
     description = "Compose bars and arrange their instruments.", keywords = "databar instrument designer layout canvas drag and drop",
     build = function() end,
 })

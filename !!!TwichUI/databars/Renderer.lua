@@ -69,8 +69,7 @@ end
 local function Severity(provider, data)
     if not data then return end
     if provider == "durability" and data.lowest then
-        if data.lowest <= 10 then return "critical" end
-        if data.lowest <= 30 then return "warning" end
+        return D.DurabilitySeverity(data.lowest)
     elseif provider == "bags" and data.free then
         if data.free <= 1 then return "critical" end
         if data.free <= 4 then return "warning" end
@@ -86,7 +85,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
     local alert = C.StatusIcon(ctx, frame, "warning", 11)
     alert:Hide()
     local light, statusLight, divider, progress, satinTrack, customTrack
-    local state, tooltip, menu, details, copy, art, artSize, artTint, faceState
+    local state, tooltip, menu, details, popover, copy, art, artSize, artTint, faceState
     local alpha = 1
     local cellFade = ctx:Fader(frame, function(value)
         frame:SetAlpha(value)
@@ -94,8 +93,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
         alpha = value
         if changed and cell.Pointer then cell:Pointer(cell.pointer) end
     end, 1)
-    local extraStop, extraSample
-    local secure, UpdateSecure
+    local extraStops, extraSamples = {}, {}
+    local secure, UpdateSecure, RefreshInteractions, OpenReadout, Invoke
 
     local function Inset()
         local kind, style = cell.rect.kind, cell.rect.style
@@ -231,9 +230,7 @@ local function Cell(ctx, root, review, contextChanged, capture)
             if statusLight then statusLight(nextState or "dormant", review or not frame:IsVisible()) end
             faceState = nextState
         end
-        if tooltip and tooltip:IsShown() then
-            if Locked() then tooltip:Close() else tooltip:Open() end
-        end
+        if RefreshInteractions then RefreshInteractions() end
     end
 
     local function CanInteract()
@@ -251,29 +248,40 @@ local function Cell(ctx, root, review, contextChanged, capture)
         return ActionEnabled(D.ResolveClick(cell.instance, "LeftButton")) or ActionEnabled(D.ResolveClick(cell.instance, "RightButton"))
     end
     local function StopDetails()
-        if extraStop then extraStop() end
-        extraStop, extraSample = nil, nil
+        for provider, stop in pairs(extraStops) do stop(); extraStops[provider] = nil end
+        wipe(extraSamples)
     end
     function cell:DetailSample(provider)
-        if self.instance.provider == provider then return self.sample end
+        local instance = { provider = provider }
+        local key = D.SourceKey(D.providers[provider], instance)
+        if self.instance.provider == provider or key and key == D.SourceKey(D.providers[self.instance.provider], self.instance) then
+            return self.sample
+        end
         if provider == "coordinates" and self.coordinates then return self.coordinates end
         if review then return self.reviewSamples and self.reviewSamples[provider] end
-        return extraSample or D.Peek({ provider = provider })
+        return extraSamples[provider] or D.Peek(instance)
     end
     local function StartDetails()
-        if review or extraStop then return end
+        if review then return end
         local spec = D.InteractionSpec(cell.instance)
-        if spec and spec.hoverSource and not (cell.coordinates and spec.hoverSource == "coordinates") then
-            extraStop, extraSample = D.Subscribe({ provider = spec.hoverSource }, function(sample)
-                extraSample = sample
-                if tooltip and tooltip:IsShown() then tooltip:Open() end
-            end)
+        if not spec then return end
+        local ownSource = D.SourceKey(D.providers[cell.instance.provider], cell.instance)
+        for _, provider in ipairs(spec.detailSources or { spec.hoverSource }) do
+            local instance = { provider = provider }
+            if not extraStops[provider] and not (provider == "coordinates" and cell.coordinates)
+                and ownSource ~= D.SourceKey(D.providers[provider], instance) then
+                extraStops[provider], extraSamples[provider] = D.Subscribe(instance, function(sample)
+                    extraSamples[provider] = sample
+                    RefreshInteractions()
+                end)
+            end
         end
     end
     function cell:CloseInteractions()
         if tooltip then tooltip:Close() end
         if menu then menu:CloseMenu() end
         if details then details:Hide() end
+        if popover then popover:Close() end
         if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(frame) then GameTooltip:Hide() end
         StopDetails()
     end
@@ -319,14 +327,50 @@ local function Cell(ctx, root, review, contextChanged, capture)
     local function DetailText()
         return Plain(cell.dungeon and DungeonText(cell.dungeon) or D.Details(cell, review))
     end
+    local function PaintReadoutIcon(region, key, size)
+        return C.PaintInstrumentIcon(ctx, frame, region, key, size) ~= nil
+    end
+    local function RichSpec()
+        local spec = D.InteractionSpec(cell.instance)
+        return spec and spec.readout and spec
+    end
+    local function Readout(expanded)
+        local compact = not expanded and cell.instance.tooltip == "compact"
+        local model = D.Readout(cell, review, compact, expanded)
+        model.title, model.primary, model.summary = Plain(model.title), Plain(model.primary), Plain(model.summary)
+        model.icon = model.icon or fallbackIcons[cell.instance.provider]
+        for _, section in ipairs(model.sections or {}) do
+            for _, row in ipairs(section) do row.label, row.value = Plain(row.label), Plain(row.value) end
+        end
+        if expanded then
+            model.sections = model.sections or {}
+            for _, group in ipairs(RichSpec().commands) do
+                local section = { title = group.title }
+                for _, command in ipairs(group) do
+                    local id, key, label = command[1], command[2], command[3]
+                    section[#section + 1] = { label = label or D.ActionInfo(id).label, icon = key,
+                        disabled = not ActionEnabled(id), run = function() popover:Close(); Invoke(id, true) end }
+                end
+                model.sections[#model.sections + 1] = section
+            end
+        end
+        return model
+    end
     local function Tooltip()
         if Locked() or not CanInteract() or cell.instance.tooltip == "off" then return false end
+        if ctx.instrumentPopover then return false end
+        local rich = RichSpec()
+        if rich and cell.instance.provider == "micro_menu" then return false end
         if cell.instance.tooltip ~= "compact" then StartDetails() end
+        if rich then
+            if not tooltip then tooltip = C.ReadoutPanel(ctx, frame, { width = 318, paintIcon = PaintReadoutIcon }) end
+            return tooltip:Open(Readout(false))
+        end
         if not tooltip then
             tooltip = C.Tooltip(ctx, frame, {
                 width = 248, canOpen = function()
                     return not Locked() and CanInteract() and cell.instance.tooltip ~= "off"
-                        and (not menu or not menu:IsMenuOpen()) and (not details or not details:IsShown())
+                        and not ctx.instrumentPopover and (not menu or not menu:IsMenuOpen()) and (not details or not details:IsShown())
                 end,
                 title = Title,
                 text = function() return cell.instance.tooltip == "compact" and Plain(cell.fullValue) or DetailText() end,
@@ -343,7 +387,33 @@ local function Cell(ctx, root, review, contextChanged, capture)
         end
         return tooltip:Open()
     end
+    function OpenReadout()
+        if Locked() or not CanInteract() then return false end
+        if not popover then
+            popover = C.ReadoutPanel(ctx, frame, { width = 330, interactive = true, paintIcon = PaintReadoutIcon })
+            popover:HookScript("OnShow", function()
+                ctx.instrumentPopover = popover
+                cell.interactionPinned = true
+                if contextChanged then contextChanged(cell) end
+            end)
+            popover:HookScript("OnHide", function()
+                if ctx.instrumentPopover == popover then ctx.instrumentPopover = nil end
+                cell.interactionPinned = nil
+                StopDetails()
+                if contextChanged then contextChanged(cell) end
+            end)
+        end
+        StartDetails()
+        return popover:Open(Readout(true))
+    end
+    function RefreshInteractions()
+        if Locked() then
+            if (tooltip and tooltip:IsShown()) or (popover and popover:IsShown()) then cell:CloseInteractions() end
+        elseif popover and popover:IsShown() then OpenReadout()
+        elseif tooltip and tooltip:IsShown() then Tooltip() end
+    end
     function cell:ShowDetails(copyCoordinates)
+        if not copyCoordinates and RichSpec() then return OpenReadout() end
         if tooltip then tooltip:Close() end
         if not details then
             details = C.Floating(ctx, root)
@@ -373,17 +443,21 @@ local function Cell(ctx, root, review, contextChanged, capture)
         ctx:Refresh(details)
         if copyCoordinates then copy:SetText(self.fullValue); copy:SetFocus(); copy:HighlightText() end
     end
-    local function Invoke(id)
+    function Invoke(id, hasFeedback)
         if Locked() or not CanInteract() or not ActionEnabled(id) then return end
         local action = D.ActionInfo(id)
         if action.secure then return end
         if not review then
-            if R.Experience.Audio then R.Experience.Audio.Play("click") end
+            if not hasFeedback and R.Experience.Audio then R.Experience.Audio.Play("click") end
             action.run(cell)
         end
     end
     local function Menu()
         if Locked() or not CanInteract() or not ActionEnabled("menu") then return false end
+        if RichSpec() then
+            if popover and popover:IsShown() then popover:Close(); return true end
+            return OpenReadout()
+        end
         if tooltip then tooltip:Close() end
         if not menu then
             menu = C.ContextMenu(ctx, frame, 232, function()
@@ -417,7 +491,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
         cell.over = nil
         if contextChanged then contextChanged(cell) end
         if light then Hover("rest") end
-        StopDetails()
+        if tooltip then tooltip:Close() end
+        if not popover or not popover:IsShown() then StopDetails() end
     end
     local function Down()
         if CanInteract() and Clickable() and not Locked() then Hover("pressed") end
@@ -467,7 +542,10 @@ local function Cell(ctx, root, review, contextChanged, capture)
     end)
 
     function cell:Layout(instance, rect)
-        if self.instance ~= instance then self:CloseInteractions() end
+        local old = self.rect
+        if self.instance ~= instance or old and (old.x ~= rect.x or old.y ~= rect.y or old.w ~= rect.w or old.h ~= rect.h) then
+            self:CloseInteractions()
+        end
         self.instance, self.rect = instance, rect
         if self.pointer and light then Hover("rest", true) end
         Place(frame, root, rect)
@@ -497,7 +575,9 @@ local function Cell(ctx, root, review, contextChanged, capture)
         local font, fontSize = value:GetFont()
         local glow = self.hoverLight and self.hoverLight:IsShown() and self.hoverLight or self.cueLight
         local reason = self.instance.display == "text" and "text-only" or self.hasArt and "width" or self.iconVariant
-        local popup = menu and menu:IsMenuOpen() and menu:ReviewDetails()
+        local popup = popover and popover:IsShown() and popover:ReviewDetails()
+            or menu and menu:IsMenuOpen() and menu:ReviewDetails()
+        local reading = tooltip and tooltip:IsShown() and tooltip:ReviewDetails()
         return { width = frame:GetWidth(), height = frame:GetHeight(), value = self.value, state = faceState or state or "rest",
             cap = surface.cap, center = surface.center, rightCap = surface.rightCap, surface = surface,
             font = font, fontSize = fontSize, track = track,
@@ -509,7 +589,9 @@ local function Cell(ctx, root, review, contextChanged, capture)
             pressed = state == "pressed", hover = state == "hover", dungeon = self.dungeon ~= nil,
             tooltipStrata = tooltip and tooltip:GetFrameStrata(),
             menuStrata = popup and popup.menuStrata, menuClips = popup and popup.truncatedRows,
-            tooltip = tooltip and tooltip:IsShown(), menu = menu and menu:IsMenuOpen() }
+            panelReadouts = popup and popup.readouts or reading and reading.readouts, panelActions = popup and popup.actions,
+            panelClips = popup and popup.truncatedRows or reading and reading.truncatedRows,
+            tooltip = tooltip and tooltip:IsShown(), menu = popup ~= nil }
     end
     return cell
 end
@@ -525,7 +607,7 @@ function D.CreateView(parent, ctx, options)
     local live = {}
     local function ContextCell(cell, still)
         local policy = cell.instance and cell.instance.presence
-        live.over = policy and policy.mode == "mouse" and cell.over or nil
+        live.over = policy and policy.mode == "mouse" and (cell.over or cell.interactionPinned) or nil
         cell:Context(live, still)
         live.over = nil
     end
@@ -684,7 +766,14 @@ function D.CreateView(parent, ctx, options)
     local targetAlpha
     function view:SetContext(state, facts, still)
         live.state, live.facts, live.combat = state, facts, state and state.combat
-        live.over = bar and bar.presence.mode == "mouse" and root:IsMouseOver() or nil
+        if bar and bar.presence.mode == "mouse" then
+            live.over = root:IsMouseOver()
+            if not live.over then
+                for _, cell in pairs(active) do
+                    if cell.interactionPinned then live.over = true; break end
+                end
+            end
+        end
         local alpha = D.ContextAlpha(bar and bar.presence, live)
         live.over = nil
         if still or alpha ~= targetAlpha then

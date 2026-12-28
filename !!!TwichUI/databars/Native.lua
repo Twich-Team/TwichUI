@@ -166,7 +166,9 @@ Source("durability", {
                     local percent = 100 * amount / total
                     low = math.min(low, percent)
                     current, maximum = current + amount, maximum + total
-                    details[#details + 1] = { slot = slot, amount = amount, total = total, percent = percent }
+                    local texture = type(GetInventoryItemTexture) == "function" and GetInventoryItemTexture("player", slot)
+                    details[#details + 1] = { slot = slot, amount = amount, total = total, percent = percent,
+                        icon = Whole(texture, 1, 2147483647) or Text(texture) }
                 end
             end
         end

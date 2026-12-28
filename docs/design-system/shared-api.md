@@ -41,6 +41,7 @@ Constructors receive `(context,parent,...)`. Sizes use logical units. Consumers 
 | Scroll, Scrollbar | Native scrolling. Scroll returns viewport and content. RequestLayout coalesces clip updates and cancels on hide. Scrollbar exposes SetMetrics, SetPosition, MoveBy. |
 | Table | Stable row pool. SetItems, SetQuery, SetFilter, SetState, SetSelection, SetDense, SetCapacity, Scroll. Items require stable ids. States include ready, refreshing, Loading… and explicit error text. |
 | Tooltip, Popover | Anchor replaces parent argument. Open/Close follow owner visibility, screen bounds and nested strata. |
+| ReadoutPanel | `C.ReadoutPanel(ctx, anchor, { width, interactive, paintIcon })` opens a structured HUD reading with `Open(model)` and closes with `Close()`. Models carry an icon, title, optional primary value and summary, and sections of labeled readings, condition bars or actions. Interactive panels scroll when needed and use shared outside-click and Escape dismissal. |
 | Tabs, Segmented, Chip, ChipStrip, Disclosure, IconButton | Shared selection and utility controls. |
 | Loading, Progress, Socket | Approved artwork and motion. Hidden loading groups stop. |
 | LineChart | `C.LineChart(ctx,parent,width,height)` (`design/Chart.lua`): `SetData(series, {formatX, formatY, zero, empty})`. Theme color roles only, thins long series keeping peaks, hover readout, no work unless hovered. Awaiting owner visual approval. |
