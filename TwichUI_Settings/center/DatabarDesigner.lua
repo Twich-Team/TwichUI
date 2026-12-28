@@ -100,11 +100,19 @@ local function MenuEditor(w, slot, width, source, change, writable, preview)
         stamp = source, same = function(a, b) return a == b and writable() end,
         describe = function(id) return D.MenuLabel(id) end,
         find = function()
-            if not scroll:IsMouseOver() then return end
-            local _, y = GetCursorPosition()
+            -- The button receives mouse input, while its row and the scroll
+            -- viewport may not. Clip to the viewport before testing row bounds.
+            local x, y = GetCursorPosition()
+            local scale = scroll:GetEffectiveScale()
+            x, y = x / scale, y / scale
+            local function Contains(region)
+                return x >= region:GetLeft() and x <= region:GetRight()
+                    and y >= region:GetBottom() and y <= region:GetTop()
+            end
+            if not panel:IsVisible() or not Contains(scroll) then return end
             for _, entry in ipairs(targets) do
-                if entry.frame:IsMouseOver() then
-                    entry.after = y / entry.frame:GetEffectiveScale() < select(2, entry.frame:GetCenter())
+                if Contains(entry.frame) then
+                    entry.after = y < select(2, entry.frame:GetCenter())
                     return entry
                 end
             end

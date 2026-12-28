@@ -95,6 +95,20 @@ Add("Mail")
 Add("Micro menu")
 Find(ui.Frame(), "Edit Quick Access"):Click()
 Lab.Settle(.1)
+local spellbook = Find(ui.Frame(), "Spellbook")
+local character = Find(ui.Frame(), "Character")
+local rowX, rowY = spellbook:GetCenter()
+local rowScale = character:GetEffectiveScale()
+GetCursorPosition = function() return rowX * rowScale, rowY * rowScale end
+IsMouseButtonDown = function() return true end
+spellbook:GetScript("OnDragStart")(spellbook)
+rowX, rowY = character:GetCenter()
+rowY = rowY + 6
+Lab.Settle(.1)
+spellbook:GetScript("OnDragStop")(spellbook)
+GetCursorPosition, IsMouseButtonDown = oldCursor, oldButton
+Lab.Settle(.1)
+assert(spellbook:GetTop() > character:GetTop(), "Quick Access row did not move")
 Find(ui.Frame(), "Preview menu"):Click()
 Lab.Settle(.1)
 Find(ui.Frame(),"Apply draft"):Click()
@@ -102,6 +116,18 @@ local saved = D.GetLayout().bars[1]
 assert(saved.id == bar.id and #saved.instances == #bar.instances + 3 and saved.placement == "anchored")
 assert(saved.centerAnchor == 50 and saved.centerOffset == 0, "converted centerpiece anchor and offset")
 Lab.Settle(.25)
+local function CheckMenu(layout)
+    for _, node in ipairs(layout.instances) do
+        if node.provider == "micro_menu" then
+            local entries = D.MicroEntries(node)
+            assert(entries[1].id == "spellbook" and entries[2].id == "equipment", "menu order lost")
+            A_Print("MENU", entries[1].id, entries[2].id)
+            return
+        end
+    end
+    error("missing Micro Menu")
+end
+CheckMenu(saved)
 local resolved = D.ResolveHUDPlacement(saved,1)
 assert(resolved.safeRight > resolved.width * .20 and resolved.left == 0, "real right-side avoidance")
 local function Check(rows,label)
@@ -150,4 +176,5 @@ assert(D.HUDView(saved.id):Find("instrument-8").rect.w > initialWidth, "Gold mus
 assert(D.SetLayout(R.Persist.DeepCopy(TwichUIDB.ui.databars)))
 Lab.Settle(.3)
 Verify("roundtrip")
+CheckMenu(D.GetLayout().bars[1])
 A_Print("INTERACTIONS PASSED",width,height,UIParent:GetEffectiveScale())
