@@ -762,6 +762,7 @@ do
   end
   TL.Category{ id = "native-save", label = "Screenshot completion" }
   TL.Case{ id = "native-save.capture", cat = "native-save", class = "owned", run = function(ctx)
+    if mode == "setup-error" then error("font string requires text") end
     ctx:Fact("capture.expected", (mode == "missing" or mode == "delayed") and 2 or 1)
     live.Capture(ctx, 1, "native", nil, function() return true end)
     if mode == "delayed" then
@@ -854,6 +855,10 @@ do
     Sweep(reason)
     Check(not timer and reloads == 0, "no countdown for " .. reason)
   end
+  Sweep("setup-error")
+  Check(not timer and reloads == 0 and message:find("font string requires text", 1, true),
+    "a case error before the first request appears in chat")
+  Check(ReportText():find("capture-finalized: pending", 1, true))
   Sweep("clipped")
   Check(not timer and reloads == 0 and message:find("reputation panel rows fit their columns", 1, true),
     "a native check failure names the failed check without a reload prompt")

@@ -32,8 +32,9 @@ function G.Build(ctx, page)
         end
     end
     local function Add(x, y, width, spec)
-        local frame, bar, text = C.Progress(ctx, page, width, spec.size or size, spec.tint or tint, spec.level or level,
-            spec.label or false)
+        local value = spec.level or level
+        local label = spec.label and ("%d%%"):format(value) or false
+        local frame, bar, text = C.Progress(ctx, page, width, spec.size or size, spec.tint or tint, value, label)
         Put(frame, x, y)
         spec.frame, spec.bar, spec.text = frame, bar, text
         variants[#variants + 1] = spec

@@ -51,7 +51,10 @@ local function Frame(kind, name, parent)
     f.SetColorTexture = function(self, ...) self.rgba = { ... } end
     f.SetFont = function(self, path, size) self.fontPath, self.fontSize = path, size end -- native may return nil
     f.GetFont = function(self) return self.fontPath or "Fonts\\FRIZQT__.TTF", self.fontSize or 12, "" end
-    f.SetText = function(self, t) self.text = tostring(t or ""); self:Fire("OnTextChanged", false) end
+    f.SetText = function(self, t)
+        if kind == "FontString" then assert(type(t) ~= "boolean", "FontString:SetText requires text") end
+        self.text = tostring(t or ""); self:Fire("OnTextChanged", false)
+    end
     f.Disable = function(self) self:SetEnabled(false) end
     f.Enable = function(self) self:SetEnabled(true) end
     f.CreateTexture = function(self) return Frame("Texture", nil, self) end
@@ -983,6 +986,7 @@ do
     Same(databars.ReviewHUDState().positions, saved.positions)
     local lab = c.TwichUI.TestLab
     local reviewPanels = lab.DatabarReview
+    local galleryCapture = lab.Live.Capture
     local queued, capturedPanels, finished = {}, {}, false
     local values = {
         money = { copper = 2483612 }, durability = { lowest = 28, amount = 110, total = 200,
@@ -1020,7 +1024,17 @@ do
     end
     lab.Live.Finish = function() finished = true end
     registered = {}
+    Load(c, core .. "StatusBars.lua")
+    Load(c, base .. "StatusBarGallery.lua")
     Load(c, base .. "DesignStudio.lua")
+    local gameplayCapture = lab.Live.Capture
+    lab.Live.Capture = galleryCapture
+    assert(lab.DesignStudio.Capture("databars", "materials"))
+    assert(finished, "materials capture reaches report finalization")
+    Same(captureFacts["capture.expected"], "4")
+    Same(table.concat(captured, ","), "materials-identical-65,materials-empty,materials-full,materials-reduced-ink")
+    lab.Live.Capture = gameplayCapture
+    finished = false
     assert(lab.DesignStudio.Capture("databars", "interactions"))
     assert(finished, "interaction-only capture reaches report finalization")
     Same(captureFacts["capture.expected"], "7")

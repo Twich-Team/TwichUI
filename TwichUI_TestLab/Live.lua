@@ -540,9 +540,6 @@ local function Complete(run, summary, report)
     if run.cleanupFailed then return false, "Capture cleanup failed." end
     if run.blocked > 0 then return false, "The client blocked a TwichUI action during capture." end
     if run.obstructed then return false, "Capture interrupted by " .. run.obstructed .. "." end
-    if run.capture or run.attempts == 0 or run.acknowledged ~= run.attempts or run.diagnosed ~= run.attempts then
-        return false, ("%d of %d screenshot requests acknowledged, %d diagnosed."):format(run.acknowledged, run.attempts, run.diagnosed or 0)
-    end
     for _, result in ipairs(summary.results) do
         if result.status ~= "pass" then
             local detail = result.fails and result.fails[1] or result.detail
@@ -550,6 +547,10 @@ local function Complete(run, summary, report)
             if detail and detail ~= "" then reason = reason .. " " .. TL.Report.Clean(detail, 160) end
             return false, reason
         end
+    end
+    if run.attempts == 0 then return false, "The capture suite ended before requesting a screenshot." end
+    if run.capture or run.acknowledged ~= run.attempts or run.diagnosed ~= run.attempts then
+        return false, ("%d of %d screenshot requests acknowledged, %d diagnosed."):format(run.acknowledged, run.attempts, run.diagnosed or 0)
     end
     if type(report) ~= "string" or not report:match("^TWICHUI%-TESTLAB REPORT schema %d+\n")
         or not report:find(" | ended: complete\n", 1, true)
