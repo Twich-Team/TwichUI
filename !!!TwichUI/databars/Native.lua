@@ -350,12 +350,19 @@ Source("hearthstone", {
             icon = Whole(C_Item.GetItemIconByID(id), 1, MAX_INTEGER) }, nil, remaining > 0 and 1 or nil
     end,
 })
+function D.TravelCooldown(data)
+    if data.remaining > 0 then
+        return ("%d:%02d"):format(math.floor(data.remaining / 60), data.remaining % 60)
+    end
+end
 Provider("hearthstone", { source = "hearthstone", selector = "itemID", optionalSelection = true, defaultSelection = 6948,
     label = "Hearthstone", category = "Utilities", format = function(_, data)
         local destination = data.destination or data.name
-        return data.remaining == 0 and destination
-            or ("%s · %d:%02d"):format(destination, math.floor(data.remaining / 60), data.remaining % 60)
-    end })
+        local cooldown = D.TravelCooldown(data)
+        return cooldown and (destination .. " · " .. cooldown) or destination
+    end,
+    compact = function(data) return nil, D.TravelCooldown(data) end,
+})
 
 Source("friends", {
     world = true, provenance = "C_FriendList", events = { FRIENDLIST_UPDATE = true },

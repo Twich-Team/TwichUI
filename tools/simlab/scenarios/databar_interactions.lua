@@ -177,4 +177,40 @@ assert(D.SetLayout(R.Persist.DeepCopy(TwichUIDB.ui.databars)))
 Lab.Settle(.3)
 Verify("roundtrip")
 CheckMenu(D.GetLayout().bars[1])
+-- A saved Hearthstone with no item or artwork override uses the default
+-- source and state glyphs, including when its full destination cannot fit.
+local travelBar = D.Config.Normalize({ bars = { { instances = {
+    { provider = "hearthstone", id = "instrument-1", width = 100 },
+} } } }).bars[1]
+local travelView = D.CreateView(UIParent, nil, { review = true })
+travelView.frame:SetPoint("CENTER")
+travelView.frame:SetSize(100, D.Layout.Height(travelBar))
+local travelSample = { status = "ready", data = {
+    name = "Hearthstone", icon = 134414, remaining = 83,
+    destination = "The Valley of the Watchers and the Keepers of the Eastern Kingdoms",
+} }
+local function TravelReading()
+    travelView:SetReviewBar(travelBar, { [travelBar.instances[1].id] = travelSample })
+    travelView.frame:Show()
+    local cell = assert(travelView:Find(travelBar.instances[1].id))
+    local details = cell:ReviewDetails()
+    A_Print("TRAVEL", cell.rect.w, details.value, cell.fullValue, details.glyph.key, details.icon, details.truncated)
+    assert(cell.fullValue:find(travelSample.data.destination, 1, true), "missing travel destination")
+    assert(details.icon and not details.truncated, "missing artwork or truncated travel reading")
+    return cell, details
+end
+local cooling, coolingDetails = TravelReading()
+assert(coolingDetails.glyph.key:find("hearth_cooldown", 1, true))
+assert(cooling.value == "1:23" and not cooling.iconAlone, "timer fits beside the cooldown glyph")
+travelSample.data.remaining = 0
+local ready, readyDetails = TravelReading()
+assert(readyDetails.glyph.key:find("hearth_ready", 1, true))
+assert(ready.iconAlone, "ready glyph survives a destination wider than the cell")
+travelSample.data.destination = "Undercity"
+travelBar.instances[1].width = 160
+travelView.frame:SetWidth(160)
+local shortDestination = TravelReading()
+assert(shortDestination.value == "Undercity" and not shortDestination.iconAlone)
+travelView.frame:Hide()
+A_Print("HEARTHSTONE FIT PASSED",width,height)
 A_Print("INTERACTIONS PASSED",width,height,UIParent:GetEffectiveScale())

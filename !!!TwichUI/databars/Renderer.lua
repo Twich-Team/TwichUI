@@ -300,7 +300,8 @@ local function Cell(ctx, root, review, contextChanged, capture)
                     iconShown = false
                     if not Fits(text, budget) and not Fits(base, budget) and not Fits(short, budget) then
                         if self.hasArt and (budget >= style.iconSize or rect.compactIcon)
-                            and (rect.compactIcon or instance.provider == "mail" or instance.provider == "profession") then
+                            and (rect.compactIcon or instance.provider == "mail" or instance.provider == "profession"
+                                or instance.provider == "hearthstone" and validity == "ready") then
                             iconShown, showText = true, false
                             if budget < style.iconSize then alertShown = false; alert:Hide() end
                         else

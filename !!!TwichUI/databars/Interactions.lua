@@ -416,7 +416,7 @@ local function Item(_, data)
     return { title = data.name, icon = data.icon or "currency", primary = tostring(data.amount), primaryUnit = "carried" }
 end
 local function Travel(cell, data)
-    local cooldown = data.remaining == 0 and "Ready" or ("%d:%02d"):format(math.floor(data.remaining / 60), data.remaining % 60)
+    local cooldown = D.TravelCooldown(data) or "Ready"
     return { title = data.name, icon = data.icon or "hearth", primary = data.destination or data.name,
         sections = { { Reading("Cooldown", cooldown) } } }
 end
