@@ -761,6 +761,8 @@ do
         "explicit flush placement overrides nearby controls")
     assert(D.ResolveDockOffset({ dock = "bottom", dockOffset = 4, safeArea = "automatic" }, "bottom", 24, true) == 94,
         "automatic avoidance remains available with explicit docking")
+    assert(D.ResolveDockOffset({ dock = "bottom", dockOffset = 0, safeArea = "automatic" }, "bottom", 24, true) == 0)
+    assert(D.ResolveDockOffset({ safeArea = "automatic" }, "bottom", 24, true, 4) == 4)
     local refresh, calls = D.Refresh, 0
     D.Refresh = function() calls = calls + 1 end
     init()
@@ -798,6 +800,10 @@ do
     zone.presentation = "centerpiece"
     local clock, gold = Node(2, "local_clock", 86, 0), Node(4, "money", 104, 100, "right")
     local anchored = Fixture("anchored", { clock, zone, gold })
+    local unfinished = { id = "instrument-20", provider = "durability", style = {} }
+    assert(D.Config.PositionInstrument(anchored, unfinished, { anchor = 73 }))
+    assert(Fit(anchored, 1920).nodes[unfinished.id], "a library drag can preview a new instrument before normalization")
+    table.remove(anchored.instances)
     for _, width in ipairs({1920, 3440}) do
         local plan = Fit(anchored, width)
         assert(plan.nodes[clock.id].x == 0 and plan.nodes[gold.id].x + plan.nodes[gold.id].w == width)

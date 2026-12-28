@@ -44,7 +44,7 @@ end
 
 local function NewInstrument(provider, id)
     if not D.providers[provider] then return end
-    local instance = { id = id, provider = provider, style = {} }
+    local instance = { id = id, provider = provider, group = "left", style = {} }
     if provider == "xp" or provider == "watched_reputation" then instance.presentation = "ribbon" end
     if provider == "custom_text" then instance.text, instance.display = "Custom text", "text" end
     return instance

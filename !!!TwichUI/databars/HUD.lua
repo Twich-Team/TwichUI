@@ -268,13 +268,25 @@ function D.HUDSize(bar, topInset, dock)
     return width, height
 end
 
-function D.ResolveDockOffset(bar, dock, height, saved)
+function D.ResolveDockOffset(bar, dock, height, saved, screenOffset)
+    if screenOffset ~= nil then return screenOffset end
     local explicit = bar.dock == dock
     local offset = explicit and (bar.dockOffset or 0) or 0
+    if explicit and bar.dockOffset == 0 then return 0 end
     local automatic = bar.safeArea == "automatic" or not bar.safeArea and not explicit
         and (dock == "bottom" or not saved)
     if automatic then offset = math.max(offset, D.DockInset(dock, dock == "bottom" and height or nil)) end
     return offset
+end
+
+local function UnlockScreenDock(bar, ui)
+    local anchors = ui and ui.unlockAnchors
+    local anchor = D.PlainTable(anchors) and anchors["twichui.databar." .. bar.id]
+    if not (D.PlainTable(anchor) and D.Readable(anchor.to) and D.Readable(anchor.point) and D.Readable(anchor.rel)) then return end
+    local offset = D.Number(anchor.y)
+    if not offset then return end
+    if anchor.to == "screen:TOP" and anchor.point == "TOP" and anchor.rel == "TOP" then return "top", math.max(0, -offset) end
+    if anchor.to == "screen:BOTTOM" and anchor.point == "BOTTOM" and anchor.rel == "BOTTOM" then return "bottom", math.max(0, offset) end
 end
 
 function D.ResolveHUDPlacement(bar, index, viewport)
@@ -285,7 +297,8 @@ function D.ResolveHUDPlacement(bar, index, viewport)
     local screenHeight, height = viewport.height, HUDHeight(bar, viewport)
     local hasSaved = D.PlainTable(saved)
     if hasSaved then x, top = D.Number(saved.x) or x, D.Number(saved.top) or top end
-    local dock = bar.dock
+    local dock, screenOffset = bar.dock
+    if not dock then dock, screenOffset = UnlockScreenDock(bar, UI()) end
     if not dock and (bar.fullWidth or D.Layout.HasHorizontalCenterpiece(bar)) then
         if hasSaved then
             if saved.dock == "top" or saved.dock == "bottom" then dock = saved.dock
@@ -296,7 +309,7 @@ function D.ResolveHUDPlacement(bar, index, viewport)
     local offset
     if dock then
         offset = math.min(math.max(0, screenHeight - height),
-            R.DesignTheme.SnapLength(D.ResolveDockOffset(bar, dock, height, hasSaved),
+            R.DesignTheme.SnapLength(D.ResolveDockOffset(bar, dock, height, hasSaved, screenOffset),
                 viewport.ppu))
         top = dock == "top" and offset or screenHeight - height - offset
     end
@@ -306,7 +319,8 @@ function D.ResolveHUDPlacement(bar, index, viewport)
     x = bar.fullWidth and shift or math.max(-free, math.min(free, x))
     return { x = x, left = free + x, top = top, width = width, height = height, dock = dock, offset = offset,
         ppu = viewport.ppu, railWidth = bar.fullWidth and (dock or bar.placement ~= "anchored") and viewport.width or nil,
-        shift = shift, safeLeft = left, safeRight = right, edge = offset == 0 and bar.safeArea == "full" }
+        shift = shift, safeLeft = left, safeRight = right, edge = offset == 0,
+        docking = bar.dock and "designer" or screenOffset ~= nil and "unlock" or "implicit" }
 end
 
 function D.PlaceHUDView(view, bar, index)
@@ -370,6 +384,7 @@ local function Unlock(bar)
             if layout then local place = D.ResolveHUDPlacement(layout, index); return place.width, place.height end
             return 1, 1
         end,
+        anchorChanged = Resize,
         frames = function() return byID[id] and { byID[id].frame } or {} end,
     })
 end

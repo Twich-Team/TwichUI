@@ -945,6 +945,12 @@ do
     Same(placed.left, 0, "the docked origin stays at the screen edge")
     assert(placed.safeRight > placed.safeLeft, "the production placement records the right-side obstruction")
     bar.dock = nil
+    c.TwichUIDB.ui.unlockAnchors = { ["twichui.databar." .. bar.id] = { to = "screen:TOP", point = "TOP", rel = "TOP", y = 0 } }
+    local unlock = databars.ResolveHUDPlacement(bar, 1)
+    Same(unlock.dock, "top"); Same(unlock.docking, "unlock"); Same(unlock.offset, 0); assert(unlock.edge)
+    c.TwichUIDB.ui.unlockAnchors["twichui.databar." .. bar.id].y = -4
+    assert(databars.ResolveHUDPlacement(bar, 1).offset > 0, "an intentional Unlock offset is retained")
+    c.TwichUIDB.ui.unlockAnchors = nil
     bar.placement, bar.safeArea = nil, nil
     auras:Hide()
     assert(databars.HUDSize(bar, 33) > span, "hidden replacement releases the inset")

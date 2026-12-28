@@ -426,7 +426,8 @@ function L.Plan(bar, width, height, defaults, ppu, railWidth, dock, viewportOffs
     for _, node in ipairs(bar.instances) do
         local kind = Presentation(bar, node)
         local cluster = positioned and bar.clusters and bar.clusters[node.cluster]
-        local groupStyle = cluster and cluster.style or bar.groups[node.group]
+        local group = groups[node.group] and node.group or "left"
+        local groupStyle = cluster and cluster.style or bar.groups[group]
         local style = D.Config.Style(widthStyle, bar.style, groupStyle, node.style)
         if kind ~= "bare" and kind ~= "rail"
             and not (bar.style.font or groupStyle.font or node.style.font) then
@@ -441,7 +442,7 @@ function L.Plan(bar, width, height, defaults, ppu, railWidth, dock, viewportOffs
         end
         local preferred, minimum = Size(node, style, kind, bar)
         local override = node.priority or 50
-        local list = items or groups[node.group]
+        local list = items or groups[group]
         list[#list + 1] = { instance = node, style = style, kind = kind, width = preferred,
             minimum = minimum, priority = override }
     end

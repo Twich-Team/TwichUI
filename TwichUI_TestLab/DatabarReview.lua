@@ -506,10 +506,64 @@ end
 
 function Review.GameplayCount(selection)
     if selection == "parity" then return 2 end
+    if selection == "edge" then return 4 end
     if selection == "providers" then return #providerPoses end
     if selection == "layouts" then return #Review.LayoutFixtures() + (D.VisibleHUD() and 2 or 0) end
     if selection == "style" then return 2 end
     return #interactionPoses + (selection == "interactions" and 0 or #gameplayPoses)
+end
+
+local function OwnerRail()
+    local layout = D.GetLayout()
+    for index, bar in ipairs(layout and layout.bars or {}) do
+        local place = D.ResolveHUDPlacement(bar, index)
+        if place.edge and D.Layout.HasRailTerminals(bar) and D.HUDView(bar.id) then return bar, place end
+    end
+end
+
+function Review.CanCaptureEdge()
+    if R.SettingsCenter and R.SettingsCenter.IsShown() then return false, "Close Settings before capturing the rail edge." end
+    if not OwnerRail() then return false, "Save a visible Combat Lens at the top or bottom edge with zero offset first." end
+    return true
+end
+
+local function CaptureEdge(t, index, keep)
+    local bar, placement = OwnerRail()
+    if not bar then t:Check(false, "the owner's zero-offset rail is visible"); return false end
+    local before = D.ReviewHUDState()
+    local hud = D.HUDView(bar.id)
+    local function Visible() return D.HUDView(bar.id) == hud end
+    local function Shot(number, label, shown, edge)
+        return TL.Live.Capture(t, number, label, nil, shown, true, nil, "db.edge." .. label,
+            { report = true, badgeAtBottom = edge ~= "bottom" })
+    end
+    local persisted = PersistenceResult()
+    t:Fact("db.edge.reload-verified", persisted)
+    t:Fact("db.edge.owner-dock", placement.dock)
+    t:Fact("db.edge.owner-placement", placement.docking)
+    t:Fact("db.edge.owner-offset", placement.offset)
+    if not Shot(index, "owner-edge-" .. placement.dock, Visible, placement.dock) then return false end
+    local release = D.BeginHUDReview(function() TL.DesignStudio.StopCapture("databars") end)
+    if not release then return false end
+    local function Cleanup()
+        if layoutView then layoutView.frame:Hide() end
+        release()
+    end
+    keep(Cleanup)
+    if not Shot(index + 1, "edge-background", function() return D.ReviewHUDState().alpha == 0 end, placement.dock) then return false end
+    layoutView = layoutView or D.CreateView(UIParent, nil, { hud = true, capture = true })
+    local copy = Bar(bar)
+    for i, dock in ipairs({ "top", "bottom" }) do
+        copy.dock, copy.dockOffset = dock, 0
+        D.PlaceHUDView(layoutView, copy, 1)
+        layoutView.frame:Show()
+        if not Shot(index + 1 + i, "designer-dock-" .. dock, function() return layoutView.frame:IsVisible() end, dock) then return false end
+    end
+    Cleanup()
+    local after = D.ReviewHUDState()
+    t:Check(before.layout == after.layout and before.positions == after.positions and before.profile == after.profile,
+        "the native edge capture preserved the owner's layout, positions and profile")
+    return true
 end
 
 local function OwnerFreeBar()
@@ -725,6 +779,7 @@ end
 
 function Review.Gameplay(t, index, keep, selection)
     if selection == "parity" then return CaptureParity(t, index, keep) end
+    if selection == "edge" then return CaptureEdge(t, index, keep) end
     local before = D.ReviewHUDState()
     local release
     local function Cleanup()

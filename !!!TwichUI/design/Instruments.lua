@@ -137,9 +137,10 @@ function C.InstrumentSurface(ctx, host)
         tileKey = "Materials/" .. (D.Materials[style.material] and style.material or "warm_charcoal_bronze")
         local x, topUV, bottomUV = 0, flipped and 1 or 0, flipped and 0 or 1
         if edge and kind == "connected" then
-            -- V4 has an antialiased outer texel on its 64 px canvas.
-            -- Sample inside it at the physical edge, leaving other UVs intact.
-            local inset = 1.5 / 64
+            -- The V4 scanlines at both edges are transparent and then partially
+            -- covered. Start at the center of the first opaque scanline, on the
+            -- screen-facing edge only. Body, rim and material mask share the UV.
+            local inset = 2.5 / 64
             if edge == "top" then topUV = flipped and 1 - inset or inset
             else bottomUV = flipped and inset or 1 - inset end
         end

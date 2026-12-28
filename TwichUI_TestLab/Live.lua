@@ -701,6 +701,8 @@ SlashCmdList["TWICHUILAB"] = function(arg)
         Live.Request(TL.DesignStudio.Capture, "databars", "layouts")
     elseif arg == "design capture databars parity" and TL.DesignStudio then
         Live.Request(TL.DesignStudio.Capture, "databars", "parity")
+    elseif arg == "design capture databars edge" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "edge")
     elseif arg == "design capture databars style" and TL.DesignStudio then
         Live.Request(TL.DesignStudio.Capture, "databars", "style")
     elseif arg == "databars mark" and TL.DatabarReview then TL.DatabarReview.Persistence("mark")
