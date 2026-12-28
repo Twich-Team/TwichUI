@@ -947,6 +947,10 @@ do
             slots = { { slot = 1, percent = 82 }, { slot = 5, percent = 28 } } },
         fps = { amount = 162 }, world_latency = { home = 38, world = 46 },
         local_clock = { hour = 8, minute = 55 }, server_clock = { hour = 9, minute = 55 },
+        bags = { amount = 64, total = 80, free = 16 }, xp = { level = 24, amount = 68, total = 100, rested = 12 },
+        watched_reputation = { name = "Argent Dawn", rank = "Friendly", amount = 42, total = 100 },
+        zone = { zone = "Durotar" }, item_quantity = { name = "Hearthstone", amount = 1 },
+        hearthstone = { name = "Hearthstone", remaining = 0 }, friends = { amount = 0 }, mail = { pending = false },
     }
     databars.Subscribe = function(instance, deliver)
         local value = values[instance.provider]
@@ -955,9 +959,12 @@ do
     end
     databars.Peek = function() end
     c.ToggleCharacter = function() end
+    c.ToggleAllBags = function() end
+    c.ToggleWorldMap = function() end
+    c.ToggleFriendsFrame = function() end
     lab.Live.Capture = function(_, i, name, _, visible, _, _, _, options)
         assert(visible(), "the HUD is visible before its first sample")
-        if not name:find("quick-access", 1, true) then
+        if not name:find("quick-access", 1, true) and not name:find("launcher-popover", 1, true) then
             local ready, reason = options.ready()
             Same(ready, false, "the first sample is asynchronous")
             Same(reason, "waiting for live instrument reading")
@@ -980,6 +987,14 @@ do
     Same(capturedPanels[1], "combat-lens-native-top-gold-tooltip")
     Same(capturedPanels[7], "combat-lens-native-floating-quick-access")
     Same(next(queued), nil, "capture teardown releases any pending samples")
+    finished, capturedPanels = false, {}
+    assert(lab.DesignStudio.Capture("databars", "providers"))
+    assert(finished, "provider capture reaches report finalization")
+    Same(captureFacts["capture.expected"], "9")
+    Same(#capturedPanels, reviewPanels.GameplayCount("providers"))
+    Same(capturedPanels[1], "combat-lens-native-bottom-bags-popover")
+    Same(capturedPanels[9], "combat-lens-native-floating-launcher-popover")
+    Same(next(queued), nil, "provider capture teardown releases pending samples")
 end
 print("PASSED: Design Studio theme, assets, layouts, control states, expansion pages and reuse")
 

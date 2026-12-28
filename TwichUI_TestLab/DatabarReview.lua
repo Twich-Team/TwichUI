@@ -384,7 +384,8 @@ local function GameplayPose(t, index, view, pose)
         if not pose.interaction then return true end
         local cell = view:Find(pose.id)
         if not cell then return false, "instrument anchor unavailable" end
-        if not pose.quickAccess and (not cell.sample or cell.sample.status == "loading") then
+        local provider = D.providers[cell.instance.provider]
+        if provider and provider.source and (not cell.sample or cell.sample.status == "loading") then
             return false, "waiting for live instrument reading"
         end
         if not cell:ReviewDetails()[pose.interaction] then cell:Review(pose.interaction) end
