@@ -18,6 +18,7 @@ R.PinsBroker = B
 local NAME = "TwichUI Party Pins"
 local obj
 local loggedIn = false
+local listeners = {}
 
 local function Enabled() return R:Enabled("partyPins") end
 
@@ -38,10 +39,10 @@ local function Short(name)
     return name:sub(1, cut) .. "..."
 end
 
-local function Text()
+local function Text(plain, total, party)
     if flash then
         local words = flash.count == 1 and ("New pin: " .. flash.name) or ("%d new pins"):format(flash.count)
-        return ("|c%s%s|r"):format(PL.Bar.Get("flashColor"), words)
+        return plain and words or ("|c%s%s|r"):format(PL.Bar.Get("flashColor"), words)
     end
     local choice = PL.Bar.Get("text")
     if choice == "none" then return "" end
@@ -51,7 +52,7 @@ local function Text()
     elseif choice == "label" then
         text = LABEL
     else
-        local total, party = R.PinsWindow.Count()
+        if total == nil then total, party = R.PinsWindow.Count() end
         if choice == "number" then
             text = tostring(total)
         elseif party > 0 then
@@ -62,7 +63,7 @@ local function Text()
     end
     -- A color code, only when the player picked a color: a data bar then keeps its own otherwise. (Some bars
     -- remove color codes from broker text; that is theirs to say.)
-    if PL.Bar.Get("customColor") then return ("|c%s%s|r"):format(PL.Bar.Get("color"), text) end
+    if not plain and PL.Bar.Get("customColor") then return ("|c%s%s|r"):format(PL.Bar.Get("color"), text) end
     return text
 end
 
@@ -72,7 +73,23 @@ local function Icon()
     return nil
 end
 
+-- Native Data Bars consume the same reading without LibDataBroker.
+function B.Snapshot()
+    local enabled = Enabled()
+    local total, party = 0, 0
+    if enabled then total, party = R.PinsWindow.Count() end
+    return { text = Text(true, total, party), icon = Icon() and "mapPinsBroker", enabled = enabled,
+        localCount = total - party, party = party, kept = enabled and PN.KeptCount() or 0,
+        removed = enabled and PN.DismissedCount() or 0 }
+end
+
+function B.Watch(listener)
+    listeners[listener] = true
+    return function() listeners[listener] = nil end
+end
+
 function B.Update()
+    for listener in pairs(listeners) do listener() end
     if not obj then return end
     obj.text = Text()
     obj.icon = Icon()
@@ -91,7 +108,7 @@ end
 
 -- Pins that arrived from other players (pins/Pins.lua). Several within the time are counted together.
 local function OnReceived(pins)
-    if not (obj and Enabled() and PL.Bar.Get("flash")) then return end
+    if not ((obj or next(listeners)) and Enabled() and PL.Bar.Get("flash")) then return end
     local n = #pins
     if n == 0 then return end
     if flash then flash.count = flash.count + n else flash = { count = n } end
@@ -131,7 +148,7 @@ local function OnTooltipShow(tip)
     tip:AddLine("Right-click for options", K.stone[1], K.stone[2], K.stone[3])
 end
 
-local function OnClick(frame, button)
+function B.Click(frame, button)
     if GameTooltip then GameTooltip:Hide() end
     if button == "RightButton" then
         if not (InCombatLockdown and InCombatLockdown()) then R:OpenSettings("pins") end
@@ -149,7 +166,7 @@ local function Create()
         label = "Pins",
         text = Text(),
         icon = Icon(),
-        OnClick = OnClick,
+        OnClick = B.Click,
         OnTooltipShow = OnTooltipShow,
     })
 end

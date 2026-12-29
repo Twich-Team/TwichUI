@@ -221,6 +221,10 @@ function C.ReadoutPanel(ctx, anchor, config)
 
     local function Measure(model, width)
         local counts, y, readouts, actions = {}, 0, 0, 0
+        local function CoinText(amount)
+            local size = ctx:Get("typography.supporting.size")
+            return C.CoinText(amount, size, model.coinStyle, size * D.PixelsPerUnit(p))
+        end
         wipe(ordered)
         local function Add(kind, entry, height)
             local index = (counts[kind] or 0) + 1
@@ -246,7 +250,7 @@ function C.ReadoutPanel(ctx, anchor, config)
                 return wanted
             end
             if kind == "primary" then
-                if entry.coins ~= nil then row.label:SetText(C.CoinText(entry.coins, ctx:Get("typography.supporting.size"))) end
+                if entry.coins ~= nil then row.label:SetText(CoinText(entry.coins)) end
                 local wrap = entry.wrap == true and entry.unit == nil
                 if wrap then
                     row.label:ClearAllPoints()
@@ -278,7 +282,7 @@ function C.ReadoutPanel(ctx, anchor, config)
                 local value = entry.value or ""
                 if entry.coins ~= nil then
                     local sign = entry.delta and (entry.coins > 0 and "+" or entry.coins < 0 and "−" or "") or ""
-                    value = sign .. C.CoinText(math.abs(entry.coins), ctx:Get("typography.supporting.size"))
+                    value = sign .. CoinText(math.abs(entry.coins))
                 end
                 row.value:SetWidth(0)
                 row.value:SetHeight(0)

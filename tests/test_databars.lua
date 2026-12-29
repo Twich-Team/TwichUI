@@ -118,14 +118,17 @@ end
 local D = TwichUI.Databars
 
 do
-    local function Readout(provider, data, extra, expanded)
+    local function Readout(provider, data, extra, expanded, compact)
         local spec = { instance = { provider = provider }, sample = { status = "ready", data = data },
             DetailSample = function(_, id) return extra and extra[id] end }
-        return D.Readout(spec, true, false, expanded)
+        return D.Readout(spec, true, compact, expanded)
     end
     local gold = Readout("money", { copper = 2483612 })
     assert(gold.primary == "248g 36s 12c" and gold.sections[1][1].value == "+12g 40s 00c")
     assert(gold.primaryCoins == 2483612 and gold.sections[1][1].coins == 124000 and gold.sections[1][1].delta)
+    assert(gold.coinStyle == "forged" and Readout("money", { copper = 2483612 }, nil, true).coinStyle == "forged")
+    local compactGold = Readout("money", { copper = 2483612 }, nil, false, true)
+    assert(compactGold.coinStyle == "forged" and compactGold.primaryCoins == 2483612 and not compactGold.sections)
     assert(gold.sections[1][1].tone == "success" and gold.sections[1][3].label == "Expenses")
     local slots = { { slot = 1, percent = 82, icon = 77 }, { slot = 5, percent = 8 }, { slot = 8, percent = 28 },
         { slot = 9, percent = 64 }, { slot = 18, percent = 90 } }
@@ -164,6 +167,14 @@ do
     assert(reputation.title == faction and reputation.summary == "Honored")
     assert(reputation.sections[1][1].label == "Standing progress" and reputation.sections[1][1].compactProgress)
     assert(D.Attention({ provider = "bags", attention = { critical = 2, warning = 6 } }, { free = 2 }) == "critical")
+    local durability = { provider = "durability" }
+    local worn = { lowest = 40, amount = 82, total = 200 }
+    assert(D.InstrumentTextColor(durability, worn, "ready") == "error")
+    durability.format = "weighted"
+    assert(D.InstrumentTextColor(durability, worn, "ready") == "bodyText")
+    worn.amount = 80
+    assert(D.InstrumentTextColor(durability, worn, "ready", "warning") == "error")
+    assert(D.InstrumentTextColor(durability, nil, "unavailable") == "supportText")
 end
 do
     local layout = D.Config.Normalize({ bars = { { instances = {
@@ -255,6 +266,50 @@ do
     assert(D.SelectedCooldown(selected, ReadSkill()).value == "Unknown", "other player's recipes ignored")
     linked = false
     assert(D.SelectedCooldown(selected, ReadSkill()).value == "Ready")
+
+    local oldDB, oldGUID = TwichUIDB, UnitGUID
+    local character, epoch = "Player-1-1", 1798473600
+    local book, learned, cooldownAPI = true, true, C_TradeSkillUI.GetRecipeCooldown
+    TwichUIDB = { ui = { databarPositions = {} } }
+    UnitGUID = function(unit) assert(unit == "player"); return character end
+    GetServerTime = function() return epoch end
+    C_TradeSkillUI.GetBaseProfessionInfo = function() if book then return { professionID = 171 } end end
+    C_TradeSkillUI.GetRecipeInfo = function(id)
+        if id == 11479 then return { learned = learned, name = "Recipe " .. id } end
+    end
+    state, seconds = {}, 3670
+    local captured = D.SelectedCooldown(selected, ReadSkill())
+    assert(captured.availableAt == epoch + 3670)
+    assert(TwichUIDB.professionCooldowns[character][171][11479].availableAt == captured.availableAt)
+
+    book, seconds, now, epoch = false, 0, 4, epoch + 70
+    character, state = "Player-1-2", {}
+    assert(D.SelectedCooldown(selected, ReadSkill()).status == "Unknown", "another character's cooldown is isolated")
+    character, state = "Player-1-1", {}
+    local resumed = D.SelectedCooldown(selected, ReadSkill())
+    assert(resumed.name == "Recipe 11479" and resumed.value == "1h 00m" and resumed.remaining == 3600)
+    assert(resumed.availableAt == captured.availableAt and resumed.progress > 0, "saved expiry and progress survive a new session")
+    learned, state = false, {}
+    assert(D.SelectedCooldown(selected, ReadSkill()).status == "Cooling", "an unloaded book cannot disprove a saved observation")
+    learned = true
+    C_TradeSkillUI.GetRecipeCooldown = nil
+    assert(D.SelectedCooldown(selected, ReadSkill()).status == "Cooling", "a missing API can still show a verified countdown")
+    epoch = captured.availableAt
+    local expired = D.SelectedCooldown(selected, ReadSkill())
+    assert(expired.status == "Unavailable" and not expired.remaining and not expired.availableAt)
+    assert(not TwichUIDB.professionCooldowns[character][171][11479], "expired cooldown removed from the cache")
+
+    C_TradeSkillUI.GetRecipeCooldown, book, seconds = cooldownAPI, true, 120
+    assert(D.SelectedCooldown(selected, ReadSkill()).remaining == 120)
+    seconds = 0
+    assert(D.SelectedCooldown(selected, ReadSkill()).status == "Ready")
+    assert(not TwichUIDB.professionCooldowns[character][171][11479], "confirmed readiness clears a saved cooldown")
+    seconds = 120
+    assert(D.SelectedCooldown(selected, ReadSkill()).remaining == 120)
+    learned, state = false, {}
+    assert(D.SelectedCooldown(selected, ReadSkill()).status == "Unknown")
+    assert(not TwichUIDB.professionCooldowns[character][171][11479], "confirmed unlearning invalidates the saved cooldown")
+    TwichUIDB, UnitGUID, GetServerTime = oldDB, oldGUID, previousClock
     C_TradeSkillUI.GetRecipeCooldown = nil
     assert(D.SelectedCooldown(selected, ReadSkill()).value == "Unavailable")
     C_TradeSkillUI, now = nil, oldTime
@@ -335,8 +390,13 @@ do
     assert(not toggle.available() and toggle.state() == "Off")
     TwichUI.GuildLoc, TwichUI.SettingsBrokerMenu = nil, nil
     local curated = D.ReadoutCommands({ provider = "micro_menu" })
-    assert(#curated[1] == 3 and #curated[2] == 4 and #curated[3] == 4)
+    assert(#curated[1] == 3 and #curated[2] == 5 and #curated[3] == 4)
     assert(curated[1][3][1] == "friends" and curated[3][4][1] == "reload_ui")
+    local menuOwner = D.MenuOwner(owner, owner.instances[1])
+    local centerpieceMenu = D.ReadoutCommands({ provider = "micro_menu", menuEntries = menuOwner.menuEntries })
+    local foundPins
+    for _, entry in ipairs(centerpieceMenu[2]) do if entry[1] == "map_pins" then foundPins = entry end end
+    assert(foundPins and foundPins[3] == "Map Pins", "existing centerpiece menus gain Map Pins")
 
     local currency = { provider = "currency", currencyNearCap = 75 }
     assert(D.Attention(currency, { cap = 80, capAmount = 60 }) == "warning")
@@ -481,6 +541,33 @@ local function Follow(instance)
     return stop, seen, cached
 end
 
+do
+    local changed, clicked, count = nil, nil, 2
+    local broker, enabled = TwichUI.PinsBroker, TwichUI.Enabled
+    TwichUI.Enabled = function(_, id) return id == "partyPins" end
+    TwichUI.PinsBroker = {
+        Snapshot = function() return { text = count .. " pins", icon = "mapPinsBroker", enabled = true,
+            localCount = count, party = 0, kept = 0, removed = 0 } end,
+        Watch = function(listener) changed = listener; return function() changed = nil end end,
+        Click = function(frame, button) clicked = frame; assert(button == "LeftButton") end,
+    }
+    local pins = { provider = "map_pins" }
+    local stop, seen = Follow(pins)
+    Advance(0)
+    local text, status, icon = D.Present(pins, seen[1])
+    assert(text == "2 pins" and status == "ready" and icon == "mapPinsBroker")
+    count = 3; changed(); Advance(1)
+    assert(D.Present(pins, seen[2]) == "3 pins")
+    local cell = { instance = pins, sample = seen[2], frame = {} }
+    assert(D.Readout(cell).sections[1][1].value == "3")
+    local action = D.ActionInfo(D.ResolveClick(pins, "LeftButton"))
+    assert(action.available(cell)); action.run(cell)
+    assert(clicked == cell.frame and D.ResolveClick(pins, "RightButton") == "map_pins_settings")
+    stop(); assert(changed == nil)
+    TwichUI.PinsBroker, TwichUI.Enabled = broker, enabled
+    Inactive()
+end
+
 local marks = { provider = "currency", currencyID = 12, format = "compact" }
 local otherMarks = { provider = "currency", currencyID = 12 }
 local tokens = { provider = "currency", currencyID = 24 }
@@ -616,6 +703,21 @@ Advance(0)
 assert(D.Present(gold, moneySeen[1]) == "248g 36s")
 assert(D.Present({ provider = "money" }, moneySeen[1]) == "248g 36s 12c")
 assert(moneySeen[1].data.copper == 2483612)
+do
+    local layout = D.Config.Normalize({ bars = { { instances = {
+        { provider = "money", moneyDenominations = "forged" },
+        { provider = "money", moneyDenominations = "inherit" },
+    } } } })
+    local instances = D.Config.Normalize(layout).bars[1].instances
+    assert(instances[1].moneyDenominations == "forged" and instances[2].moneyDenominations == nil)
+    assert(D.Present(instances[1], moneySeen[1]) == "248g 36s 12c", "provider output stays plain for tooltips")
+    local suffix = { gold = "[G]", silver = "[S]", copper = "[C]" }
+    local format = D.providers.money.format
+    assert(format(instances[1], moneySeen[1].data, suffix) == "248[G] 36[S] 12[C]")
+    assert(format(gold, moneySeen[1].data, suffix) == "248[G] 36[S]")
+    assert(format({ format = "whole_gold" }, moneySeen[1].data, suffix) == "248[G]")
+    assert(format(gold, { copper = 78 }, suffix) == "0[G] 00[S] 78[C]")
+end
 money = 0
 Event("PLAYER_MONEY")
 stopMoney()

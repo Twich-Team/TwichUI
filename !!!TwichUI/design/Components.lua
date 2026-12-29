@@ -2042,22 +2042,34 @@ local function CoinParts(copper)
 end
 
 local coinArt = { "Interface\\MoneyFrame\\UI-GoldIcon", "Interface\\MoneyFrame\\UI-SilverIcon", "Interface\\MoneyFrame\\UI-CopperIcon" }
-function C.CoinText(copper, size)
+local denominations = { "gold", "silver", "copper" }
+function C.ForgedCoinSuffixes(size, physicalSize)
+    local suffixes = {}
+    for i, kind in ipairs(denominations) do
+        local path = D.Asset(D.SizedAsset("Currency/" .. kind, physicalSize)) or coinArt[i]
+        suffixes[kind] = ("|T%s:%d:%d:0:0|t"):format(path, size, size)
+    end
+    return suffixes
+end
+
+function C.CoinText(copper, size, style, physicalSize)
     local gold, silver, small = CoinParts(copper)
     if gold == nil then return "" end
     size = size or D.Tokens.typography.table.size
     local currency = C_CurrencyInfo
-    if currency and currency.GetCoinTextureString then
+    if style ~= "forged" and currency and currency.GetCoinTextureString then
         local ok, text = pcall(currency.GetCoinTextureString, copper, size)
         if ok and not (issecretvalue and issecretvalue(text)) and type(text) == "string" and text:find("|T", 1, true) then return text end
     end
     local parts = {}
-    local function Coin(n, kind)
-        parts[#parts + 1] = string.format("%.0f |TInterface\\MoneyFrame\\UI-%sIcon:%d:%d:0:0|t", n, kind, size, size)
+    local forged = style == "forged" and C.ForgedCoinSuffixes(size, physicalSize or size)
+    local function Coin(n, index)
+        local suffix = forged and forged[denominations[index]] or ("|T%s:%d:%d:0:0|t"):format(coinArt[index], size, size)
+        parts[#parts + 1] = ("%.0f %s"):format(n, suffix)
     end
-    if gold > 0 then Coin(gold, "Gold") end
-    if silver > 0 then Coin(silver, "Silver") end
-    if small > 0 or #parts == 0 then Coin(small, "Copper") end
+    if gold > 0 then Coin(gold, 1) end
+    if silver > 0 then Coin(silver, 2) end
+    if small > 0 or #parts == 0 then Coin(small, 3) end
     return table.concat(parts, "  ")
 end
 

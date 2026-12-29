@@ -219,6 +219,9 @@ TwichUI.DesignTokens = {
     },
     -- Registered pre-filtered copies of the original square art, ordered by physical size.
     ["artSizes"] = {
+        ["Currency/gold"] = { 32, 64, 128 },
+        ["Currency/silver"] = { 32, 64, 128 },
+        ["Currency/copper"] = { 32, 64, 128 },
         ["Gameplay/Databars/Glyphs/bags_brass"] = { 32, 64 },
         ["Gameplay/Databars/Glyphs/bags_neutral"] = { 32, 64 },
         ["Gameplay/Databars/Glyphs/clock_brass"] = { 32, 64 },
@@ -291,6 +294,15 @@ TwichUI.DesignTokens = {
         ["developerOnlyFirst"] = true,
     },
     ["assets"] = {
+        ["Currency/gold_32"] = "Currency/gold_32.tga",
+        ["Currency/gold_64"] = "Currency/gold_64.tga",
+        ["Currency/gold"] = "Currency/gold_128.tga",
+        ["Currency/silver_32"] = "Currency/silver_32.tga",
+        ["Currency/silver_64"] = "Currency/silver_64.tga",
+        ["Currency/silver"] = "Currency/silver_128.tga",
+        ["Currency/copper_32"] = "Currency/copper_32.tga",
+        ["Currency/copper_64"] = "Currency/copper_64.tga",
+        ["Currency/copper"] = "Currency/copper_128.tga",
         ["Gameplay/Databars/Supplemental/Awakening/filament_long"] = "Gameplay/Databars/Supplemental/Awakening/filament_long.tga",
         ["Gameplay/Databars/Supplemental/Awakening/kindle_point"] = "Gameplay/Databars/Supplemental/Awakening/kindle_point.tga",
         ["Gameplay/Databars/Supplemental/Awakening/micro_glint"] = "Gameplay/Databars/Supplemental/Awakening/micro_glint.tga",

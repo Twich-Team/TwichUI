@@ -7,7 +7,7 @@ local groupOrder = { "left", "center", "right" }
 local glyphs = {
     local_clock = "clock", server_clock = "clock", home_latency = "latency", world_latency = "latency",
     fps = "fps", zone = "location", subzone = "location", coordinates = "location", money = "coins",
-    adaptive_centerpiece = "location",
+    adaptive_centerpiece = "location", map_pins = "mapPinsBroker",
     bags = "bags", durability = "durability", xp = "xp", watched_reputation = "reputation",
     currency = "currency", item_quantity = "currency", hearthstone = "hearth", friends = "social",
     guild = "social", mail = "mail", micro_menu = "micromenu", module_launcher = "launcher", dungeon = "dungeon",
@@ -22,6 +22,7 @@ local values = {
     watched_reputation = { name = "Argent Dawn", rank = "Friendly", amount = 2520, total = 6000 },
     hearthstone = { name = "Hearthstone", destination = "Razor Hill", remaining = 0 },
     friends = { amount = 4 }, guild = { amount = 12 }, mail = { pending = true },
+    map_pins = { text = "5 pins, 2 party", icon = "mapPinsBroker", enabled = true, localCount = 3, party = 2, kept = 1, removed = 0 },
 }
 local samples = { dungeonAvailable = { name = "Ragefire Chasm", killed = 2, required = 8, time = "04:23" } }
 for provider, data in pairs(values) do samples[provider] = { status = "ready", data = data } end
@@ -1075,6 +1076,8 @@ local function Build(w)
     Choice("Progress", "progressBar", { { "inherit", "Match presentation" }, { "on", "Show progress bar" }, { "off", "Hide progress bar" } },
         CanShowProgress, false, "inherit")
     local currency = IsProvider("currency")
+    Choice("Denominations", "moneyDenominations", { { "inherit", "Letters (g, s, c)" }, { "forged", "Quiet Forged coins" } },
+        IsProvider("money"), false, "inherit")
     Choice("Currency icon", "currencyIconMode", { { "inherit", "Custom artwork or native" }, { "native", "Always use native icon" } },
         currency, false, "inherit")
     Toggle("Cap indicators", "currencyAttention", currency)

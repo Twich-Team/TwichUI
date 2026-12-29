@@ -25,15 +25,20 @@ Source("money", {
     end,
 })
 
+local moneyLetters = { gold = "g", silver = "s", copper = "c" }
+D.MoneyLetters = moneyLetters
 Provider("money", {
     source = "money", label = "Gold", category = "Resources",
-    format = function(instance, data)
+    format = function(instance, data, suffix)
+        suffix = suffix or moneyLetters
         local copper = data.copper % 100
         local silver = math.floor(data.copper / 100) % 100
         local gold = math.floor(data.copper / 10000)
-        if instance.format == "whole_gold" and gold > 0 then return ("%.0fg"):format(gold) end
-        if instance.format == "compact" and gold > 0 then return ("%.0fg %02ds"):format(gold, silver) end
-        return ("%.0fg %02ds %02dc"):format(gold, silver, copper)
+        local whole = ("%.0f%s"):format(gold, suffix.gold)
+        if instance.format == "whole_gold" and gold > 0 then return whole end
+        local compact = ("%s %02d%s"):format(whole, silver, suffix.silver)
+        if instance.format == "compact" and gold > 0 then return compact end
+        return ("%s %02d%s"):format(compact, copper, suffix.copper)
     end,
 })
 
@@ -178,12 +183,14 @@ Source("durability", {
     end,
 })
 
+function D.DurabilityPercent(instance, data)
+    local percent = instance.format == "weighted" and (100 * data.amount / data.total) or data.lowest
+    return math.floor(percent)
+end
+
 Provider("durability", {
     source = "durability", label = "Durability", category = "Resources",
-    format = function(instance, data)
-        local percent = instance.format == "weighted" and (100 * data.amount / data.total) or data.lowest
-        return ("%d%%"):format(math.floor(percent))
-    end,
+    format = function(instance, data) return ("%d%%"):format(D.DurabilityPercent(instance, data)) end,
 })
 
 Source("fps", {

@@ -201,6 +201,7 @@ local function NormalizeInstance(row, provider, id)
         instance.progressWidth = D.Whole(row.progressWidth, 24, 1024)
     end
     if provider == "hearthstone" then instance.travelIconMode = Choice(row.travelIconMode, { native = true }) end
+    if provider == "money" then instance.moneyDenominations = Choice(row.moneyDenominations, { forged = true }) end
     if provider == "currency" then
         instance.currencyIconMode = Choice(row.currencyIconMode, { native = true })
         instance.currencyNearCap = D.Whole(row.currencyNearCap, 1, 99)

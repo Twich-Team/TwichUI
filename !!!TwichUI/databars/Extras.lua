@@ -32,11 +32,48 @@ local major = {
     [197] = { 18560 }, -- Mooncloth
     [171] = { 11479, 11480, 17187, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566 },
 }
-local observed = {}
+local observed, observedCharacter = {}, nil
 local function Query(fn, ...)
     if type(fn) ~= "function" then return end
     local ok, value = pcall(fn, ...)
     if ok and D.Readable(value) then return value end
+end
+
+local function SavedCooldowns()
+    local character = UnitGUID and Text(Query(UnitGUID, "player"))
+    if character ~= observedCharacter then observed, observedCharacter = {}, character end
+    if not character or not D.PlainTable(TwichUIDB) then return end
+    if not D.PlainTable(TwichUIDB.professionCooldowns) then TwichUIDB.professionCooldowns = {} end
+    local cache = TwichUIDB.professionCooldowns
+    if not D.PlainTable(cache[character]) then cache[character] = {} end
+    return cache[character]
+end
+
+local function RestoreCooldowns(saved, epoch, now)
+    if not saved or not epoch then return end
+    for skill, recipes in pairs(saved) do
+        if not Whole(skill, 1, 2147483647) or not D.PlainTable(recipes) then
+            saved[skill] = nil
+        else
+            local list = observed[skill] or {}
+            for id, entry in pairs(recipes) do
+                local remaining = D.PlainTable(entry) and Number(entry.availableAt)
+                remaining = remaining and remaining - epoch
+                local span = remaining and Number(entry.span)
+                if not Whole(id, 1, 2147483647) or not remaining or remaining <= 0 or not span
+                    or remaining > span + 1 or not Text(entry.name) then
+                    recipes[id] = nil
+                elseif not list[id] or not list[id].ends then
+                    list[id] = { name = entry.name, ends = now + remaining, span = span, availableAt = entry.availableAt }
+                end
+            end
+            if next(list) then observed[skill] = list end
+        end
+    end
+end
+
+local function ForgetCooldown(saved, skill, id)
+    if saved and D.PlainTable(saved[skill]) then saved[skill][id] = nil end
 end
 
 local function RecipeSource(api)
@@ -60,26 +97,33 @@ local function ReadCooldown(api, id, row, confirmed)
         row.span = math.max(row.span or 0, seconds)
         return "Cooling", math.ceil(seconds)
     end
-    if (seconds == 0 or confirmed and seconds == nil) and not (Whole(maximum, 1, 1000) and charges == 0) then
+    if confirmed and (seconds == 0 or seconds == nil) and not (Whole(maximum, 1, 1000) and charges == 0) then
         row.ends, row.span = nil, nil
         return "Ready"
     end
     return "Unknown"
 end
 
-local function Discover(api, skills)
+local function Discover(api, skills, saved)
     if not RecipeSource(api) then return end
     local base = Query(api.GetBaseProfessionInfo)
     local open = D.PlainTable(base) and Whole(base.professionID, 1, 2147483647)
     for _, skill in ipairs(skills) do
         local id = skill.id
+        local confirmed = open == id and Query(api.IsTradeSkillReady) ~= false
         local list = observed[id] or {}
         observed[id] = list
         local function Inspect(recipe, known)
             if not Whole(recipe, 1, 2147483647) then return end
             local info = Query(api.GetRecipeInfo, recipe)
             if not D.PlainTable(info) or not D.Readable(info.learned) then return end
-            if info.learned == false then list[recipe] = nil; return end
+            if info.learned == false then
+                if confirmed then
+                    list[recipe] = nil
+                    ForgetCooldown(saved, id, recipe)
+                end
+                return
+            end
             if not info.learned or not Text(info.name) then return end
             local row = list[recipe] or {}
             if not known and not list[recipe] and not (D.Readable(info.hasCooldown) and info.hasCooldown) then
@@ -90,7 +134,7 @@ local function Discover(api, skills)
             list[recipe] = row
         end
         for _, recipe in ipairs(major[id] or {}) do Inspect(recipe, true) end
-        if open == id and Query(api.IsTradeSkillReady) ~= false then
+        if confirmed then
             local ids = Query(api.GetFilteredRecipeIDs)
             if D.PlainTable(ids) then
                 for i = 1, math.min(#ids, 4096) do Inspect(ids[i]) end
@@ -106,13 +150,16 @@ end
 
 local function ProfessionSample(_, state)
     local skills, api, now, delay = D.Professions(), C_TradeSkillUI, GetTime()
+    local saved, epoch = SavedCooldowns(), Whole(Query(GetServerTime), 1, 9007199254740991)
+    RestoreCooldowns(saved, epoch, now)
     state = state or {}
-    if state.discover ~= false then Discover(api, skills); state.discover = false end
+    if state.discover ~= false then Discover(api, skills, saved); state.discover = false end
     local own = RecipeSource(api)
     local base = own and Query(api.GetBaseProfessionInfo)
     local open = D.PlainTable(base) and Whole(base.professionID, 1, 2147483647)
     for _, skill in ipairs(skills) do
         local rows = {}
+        local confirmed = open == skill.id and Query(api.IsTradeSkillReady) ~= false
         skill.cooldowns = rows
         skill.missing = api and api.GetRecipeCooldown and "Unknown" or "Unavailable"
         for id, recipe in pairs(observed[skill.id] or {}) do
@@ -122,14 +169,29 @@ local function ProfessionSample(_, state)
             local status, remaining = "Unknown"
             -- A nil duration is meaningful only in a confirmed own list.
             -- Outside it, never turn an elapsed observation into Ready.
-            if learned == false then
+            if learned == false and confirmed then
                 observed[skill.id][id] = nil
+                ForgetCooldown(saved, skill.id, id)
             else
                 if learned then
-                    status, remaining = ReadCooldown(api, id, recipe, open == skill.id and Query(api.IsTradeSkillReady) ~= false)
+                    status, remaining = ReadCooldown(api, id, recipe, confirmed)
                 end
-                if status == "Unknown" and recipe.ends and recipe.ends > now then
-                    status, remaining = "Cooling", math.ceil(recipe.ends - now)
+                if status == "Cooling" and epoch then
+                    local availableAt = epoch + remaining
+                    if not recipe.availableAt or math.abs(recipe.availableAt - availableAt) > 1 then recipe.availableAt = availableAt end
+                    if saved then
+                        saved[skill.id] = saved[skill.id] or {}
+                        local cached = saved[skill.id][id]
+                        if not cached or cached.availableAt ~= recipe.availableAt or cached.span ~= recipe.span or cached.name ~= recipe.name then
+                            saved[skill.id][id] = { name = recipe.name, availableAt = recipe.availableAt, span = recipe.span }
+                        end
+                    end
+                elseif status == "Ready" then
+                    recipe.availableAt = nil
+                    ForgetCooldown(saved, skill.id, id)
+                else
+                    local estimate = epoch and recipe.availableAt and recipe.availableAt - epoch or recipe.ends and recipe.ends - now
+                    if estimate and estimate > 0 then status, remaining = "Cooling", math.ceil(estimate) end
                 end
                 local value = status
                 if remaining then
@@ -137,9 +199,8 @@ local function ProfessionSample(_, state)
                     local unit = remaining >= 86400 and 3600 or remaining >= 3600 and 60 or 1
                     delay = math.min(delay or 3600, remaining % unit + 1, remaining)
                 end
-                local epoch = remaining and GetServerTime and Number(GetServerTime())
                 rows[#rows + 1] = { id = id, name = recipe.name, status = status, value = value, remaining = remaining,
-                    availableAt = epoch and epoch + remaining,
+                    availableAt = remaining and (recipe.availableAt or epoch and epoch + remaining),
                     progress = status == "Ready" and 100 or remaining and recipe.span and
                         math.max(0, 100 * (1 - remaining / recipe.span)) }
             end
@@ -201,6 +262,15 @@ D.RegisterProvider("profession", {
         return skill and skill.icon
     end,
 })
+
+D.RegisterSource("map_pins", {
+    world = true, provenance = "TwichUI Map Pins",
+    available = function() return R.PinsBroker and R.PinsBroker.Snapshot end,
+    read = function() return "ready", R.PinsBroker.Snapshot() end,
+    watch = function(_, changed) if R.PinsBroker then return R.PinsBroker.Watch(changed) end end,
+})
+D.RegisterProvider("map_pins", { source = "map_pins", label = "Map Pins", category = "Utilities",
+    format = function(_, data) return data.text end })
 
 D.RegisterSource("battleground_honor", {
     world = true, provenance = "C_PvP.GetScoreInfoByPlayerGuid",

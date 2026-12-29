@@ -33,6 +33,9 @@ Native("reputation", "Open reputation", "ToggleCharacter", "ReputationFrame")
 Native("currency", "Open currencies", "ToggleCharacter", "TokenFrame")
 Native("calendar", "Open calendar", "ToggleCalendar")
 Native("map", "Open map", "ToggleWorldMap")
+Action("map_pins", "Map Pins", function() return R.PinsBroker and R:Enabled("partyPins") end,
+    function(cell) R.PinsBroker.Click(cell.frame, "LeftButton") end)
+Settings("map_pins_settings", "Map Pins settings", "pins")
 Native("friends", "Open friends", "ToggleFriendsFrame")
 Native("guild", "Open guild", "ToggleGuildFrame")
 Action("spellbook", "Spellbook", function()
@@ -200,7 +203,8 @@ local function MoneyReading(label, copper, tone, delta)
     return row
 end
 local function Gold(_, data, review, expanded)
-    local model = { title = "Character gold", icon = "coins", primary = Money(data.copper), primaryCoins = data.copper, sections = {} }
+    local model = { title = "Character gold", icon = "coins", primary = Money(data.copper), primaryCoins = data.copper,
+        coinStyle = "forged", sections = {} }
     local ledger = not review and R.Ledger
     local earned, spent
     if ledger and ledger.Session then earned, spent = ledger.Session() end
@@ -284,6 +288,12 @@ function D.Attention(instance, data, percent)
     if thresholds then critical, warning = thresholds.critical, thresholds.warning end
     if amount <= critical then return "critical" end
     if amount <= warning then return "warning" end
+end
+
+function D.InstrumentTextColor(instance, data, validity, attention)
+    if validity ~= "ready" then return "supportText" end
+    if instance.provider == "durability" and D.DurabilityPercent(instance, data) <= 40 then return "error" end
+    return attention == "critical" and "error" or attention == "warning" and "warning" or "bodyText"
 end
 
 local function Durability(cell, data, review, expanded)
@@ -465,6 +475,10 @@ if D.providers.profession then Define("profession", { "profession", "details" })
 Define("friends", { "friends", "details" }, nil, nil, nil, "menu")
 Define("guild", { "guild", "details" }, nil, nil, nil, "menu")
 Define("mail", { "details" })
+if D.providers.map_pins then
+    Define("map_pins", { "map_pins", "map_pins_settings", "details" })
+    D.providers.map_pins.interaction.right = "map_pins_settings"
+end
 Define("micro_menu", { "equipment", "spellbook", "bags", "map", "friends", "guild", "calendar", "adventure", "workshop",
     "layout", "settings" }, nil, nil, nil, "menu")
 Define("module_launcher", {}, nil, nil, nil, "destination")
@@ -490,7 +504,8 @@ local nativeDestinations = { title = "Game", { "equipment", "classPortrait", "Ch
     { "bags", "bags", "Bags" }, { "map", "location", "Map" }, { "friends", "social", "Friends" },
     { "guild", "social", "Guild" }, { "calendar", "clock", "Calendar" } }
 local addonDestinations = { title = "TwichUI", { "adventure", "workspaceAdventure", "Adventure Center" },
-    { "workshop", "workspaceEconomy", "Workshop" }, { "layout", "settingsLayout" }, { "settings", "workspaceSystem", "Settings" } }
+    { "workshop", "workspaceEconomy", "Workshop" }, { "map_pins", "mapPinsBroker" },
+    { "layout", "settingsLayout" }, { "settings", "workspaceSystem", "Settings" } }
 local utilityDestinations = { title = "Utilities", { "spoken", "social" }, { "restedxp", "xp" },
     { "quiet", "workspaceSystem" }, { "leave", "workspaceSystem" }, { "performance", "diagOperations" },
     { "support", "diagOperations" }, { "devlab", "diagOperations" }, { "sharing", "location" },
@@ -609,6 +624,18 @@ end
 Rich("friends", Members, { { "friends", "social" } })
 Rich("guild", Members, { { "guild", "social" } })
 Rich("mail", Mail)
+if D.providers.map_pins then
+    Rich("map_pins", function(_, data)
+        local model = { title = "Map Pins", icon = "mapPinsBroker", summary = not data.enabled and "Off" or nil }
+        if data.enabled then
+            local counts = { Reading("Local pins", tostring(data.localCount)), Reading("Party pins on your map", tostring(data.party)) }
+            if data.kept > 0 then counts[#counts + 1] = Reading("Kept", tostring(data.kept)) end
+            if data.removed > 0 then counts[#counts + 1] = Reading("Removed from your map", tostring(data.removed)) end
+            model.sections = { counts }
+        end
+        return model
+    end, { { "map_pins", "mapPinsBroker", "Manage map pins" }, { "map_pins_settings", "launcher" } })
+end
 Rich("module_launcher", function(cell)
     return { title = "Quick access", icon = "launcher", primary = cell.fullValue }
 end)
@@ -739,7 +766,13 @@ function D.Readout(cell, review, compact, expanded)
     if (provider.source or provider.observe) and status ~= "ready" and (compact or not spec.detailSources) then
         return { title = title, summary = D.Details(cell, review) }
     end
-    if compact then return { title = title, primary = cell.fullValue } end
+    if compact then
+        if provider.id == "money" then
+            local copper = sample.data.copper
+            return { title = title, primary = Money(copper), primaryCoins = copper, coinStyle = "forged" }
+        end
+        return { title = title, primary = cell.fullValue }
+    end
     return spec.readout(cell, sample and sample.data, review, expanded)
 end
 

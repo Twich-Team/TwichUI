@@ -26,18 +26,19 @@ local forgeColors = {
     raid = { .867, .529, .235 }, encounter = { .773, .482, .322 }, activity = { .510, .714, .788 },
 }
 local coordinateProvider = { provider = "coordinates" }
-local function Compact(provider, data, validity, text, format)
+local function Compact(provider, data, validity, text, format, coinSuffixes)
     if validity ~= "ready" then
         if validity == "restricted" then return "Locked" end
         return validity == "loading" and "Wait" or "N/A"
     end
     if not data then return end
     if provider == "money" then
+        local suffix = coinSuffixes or D.MoneyLetters
         local gold = math.floor(data.copper / 10000)
-        if gold >= 1000000 then return ("%.1fM g"):format(math.floor(gold / 100000) / 10) end
-        if gold >= 10000 then return ("%dk g"):format(math.floor(gold / 1000)) end
-        if gold > 0 then return gold .. "g" end
-        return data.copper .. "c"
+        if gold >= 1000000 then return ("%.1fM %s"):format(math.floor(gold / 100000) / 10, suffix.gold) end
+        if gold >= 10000 then return ("%dk %s"):format(math.floor(gold / 1000), suffix.gold) end
+        if gold > 0 then return gold .. suffix.gold end
+        return data.copper .. suffix.copper
     end
     if provider == "fps" then return ("%.0ffps"):format(data.amount) end
     if provider == "world_latency" or provider == "home_latency" then return (text:gsub(" ms", "ms")) end
@@ -248,6 +249,13 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
             text = base .. "  ·  " .. D.Present(coordinateProvider, self.coordinates)
         end
         self.fullValue = text or base
+        local coinSuffixes
+        if instance.provider == "money" and validity == "ready" and instance.moneyDenominations == "forged" then
+            local size = math.floor(style.fontSize or ctx:Get("typography.gameplayValue.size"))
+            coinSuffixes = C.ForgedCoinSuffixes(size, size * Theme.PixelsPerUnit(frame))
+            text = provider.format(instance, data, coinSuffixes)
+            base = text
+        end
         local fallback = self.dungeon and "dungeon" or fallbackIcons[instance.provider]
         local themed, finish = style.icon, style.iconFinish
         local supplied = D.ReadingArtwork and D.ReadingArtwork(instance, data)
@@ -259,8 +267,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         else themed = themed or supplied end
         local nextArt = D.InstrumentShowsIcon(instance) and (themed or nativeIcon or fallback) or nil
         local nextState = validity == "ready" and (rawState or (review and sample and sample.cue)) or nil
-        local color = nextState == "critical" and "error" or nextState == "warning" and "warning"
-            or validity ~= "ready" and "supportText" or "bodyText"
+        local color = D.InstrumentTextColor(instance, data, validity, nextState)
         local showText = (instance.display ~= "icon" or not nextArt or nextArt == "off" or validity ~= "ready")
             and (text ~= "" or validity ~= "ready")
         local percent
@@ -303,12 +310,15 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         local function Fits(candidate, width, decorated)
             if not candidate or candidate == "" then return false end
             value:SetWidth(math.max(1, width + 2))
-            value:SetText(decorated and candidate or Plain(candidate))
+            value:SetText((decorated or coinSuffixes) and candidate or Plain(candidate))
             return C.TextWidth(value) <= width and not value:IsTruncated()
         end
         if showText then
             local available = budget - iconWidth
             local fitted
+            if coinSuffixes and iconShown and not Fits(text, available) and Fits(text, budget) then
+                iconShown, fitted = false, true
+            end
             if instance.provider == "adaptive_centerpiece" and data and data.metrics and #data.metrics > 0 then
                 local metrics = { Plain(data.title) }
                 local size = math.floor(style.fontSize or 13)
@@ -325,7 +335,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
             if not fitted and not Fits(text, available) and not Fits(condensed, available) and not Fits(short, available)
                 and not (base ~= text and Fits(base, available)) then
                 if instance.provider ~= "watched_reputation" then
-                    short = short or Compact(instance.provider, data, validity, base, instance.format)
+                    short = short or Compact(instance.provider, data, validity, base, instance.format, coinSuffixes)
                 end
                 if not Fits(short, available) then
                     iconShown = false

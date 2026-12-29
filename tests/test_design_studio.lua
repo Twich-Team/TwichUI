@@ -90,7 +90,7 @@ for key in pairs(tokens.assets) do
     local f = assert(io.open(path, "rb"), path); local h = f:read(18); f:close()
     Same(h:byte(3), 2, "TGA uncompressed truecolor"); Same(h:byte(17), 32, "TGA 32 bit")
 end
-Same(count, 835, "registered Quiet Forged artwork including Tempered and trim roles")
+Same(count, 844, "registered Quiet Forged artwork including denomination coins")
 do
     local ctx = D.New()
     local keycap = C.Keycap(ctx, c.UIParent, 96, 30)
@@ -305,13 +305,28 @@ Same(canceled,1,"hidden viewport cancels pending layout refresh")
 c.C_Timer=previousTimer
 scrollArea:Show(); scrollArea:RefreshLayout()
 local function Coins(v) return C.CoinText(v) end
+do
+    local small = C.ForgedCoinSuffixes(13, 26)
+    local medium = C.ForgedCoinSuffixes(20, 47)
+    local large = C.ForgedCoinSuffixes(28, 88)
+    for _, kind in ipairs({ "gold", "silver", "copper" }) do
+        assert(small[kind]:find("Currency\\" .. kind .. "_32.tga:13:13:0:0|t", 1, true))
+        assert(medium[kind]:find("Currency\\" .. kind .. "_64.tga:20:20:0:0|t", 1, true))
+        assert(large[kind]:find("Currency\\" .. kind .. "_128.tga:28:28:0:0|t", 1, true))
+    end
+end
 c.C_CurrencyInfo = nil
 assert(Coins(72):find("72 ",1,true) and Coins(72):find("CopperIcon",1,true) and not Coins(72):find("SilverIcon",1,true))
 assert(Coins(110):find("SilverIcon",1,true) and Coins(110):find("CopperIcon",1,true) and not Coins(110):find("GoldIcon",1,true))
 assert(Coins(10203):find("GoldIcon",1,true) and Coins(10203):find("SilverIcon",1,true) and Coins(10203):find("CopperIcon",1,true))
 Same(Coins(-1), ""); Same(Coins(.5), "")
 c.C_CurrencyInfo = { GetCoinTextureString = function(n,size) return tostring(n) .. "|TNativeCoin:14|t" end }
-Same(Coins(72),"72|TNativeCoin:14|t"); c.C_CurrencyInfo=nil
+Same(Coins(72),"72|TNativeCoin:14|t")
+local forgedBalance = C.CoinText(10203, 13, "forged", 26)
+for _, kind in ipairs({ "gold", "silver", "copper" }) do
+    assert(forgedBalance:find("Currency\\" .. kind .. "_32.tga", 1, true))
+end
+c.C_CurrencyInfo=nil
 local money = C.MoneyCell(ctx,c.UIParent)
 local function Denominations()
     local n=0; for _, child in ipairs(money.children) do if child.kind == "Texture" and child:IsShown() then n=n+1 end end; return n

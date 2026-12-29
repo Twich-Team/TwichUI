@@ -1427,6 +1427,8 @@ do
     elseif e.source == "settingsCenterV25" then
       center = center + 1
       if not e.aspect then assert(TgaSide(e.small) == 32, id .. " has its small icon") end
+    elseif e.source == "mapPins" then
+      assert(id == "mapPinsBroker" and e.file:match("map%-pins%-broker$"), "Map Pins reuses the broker texture")
     else
       assert(OWN[id] or e.source == "lootRolls" or e.source == "settingsHome" or e.source == "echoesOfFaith", id .. " is an icon of a known source")   -- Loot Rolls: tools/make_loot_roll_art.py
       own = own + 1
