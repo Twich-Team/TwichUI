@@ -99,6 +99,7 @@ db.modules.chronicle = false
 db.shareTransport = "PARTY"
 db.setup.trusted["Pal-Forever"] = true
 db.pins = { list = { { id = "p1", label = "kept pin" } } }
+db.professionCooldowns = { ["Player-1-1"] = { [171] = { [11479] = { name = "Transmute", availableAt = 1798473600, span = 3600 } } } }
 db.storedData = db.storedData or {}
 db.setup.received.Pal = { tables = {}, created = 5 }
 ST.db.selection.FooDB = true
@@ -108,6 +109,7 @@ local own = point.own
 assert(own.schema == R.Persist.SCHEMA and own.keys.ui.backupTest == "before" and own.keys.modules.chronicle == false)
 assert(own.keys.shareTransport == "PARTY" and own.keys.setup.trusted["Pal-Forever"] == true)
 assert(own.keys.pins == nil and own.keys.storedData == nil and own.keys.welcome == nil and own.keys.schema == nil, "records left out")
+assert(own.keys.professionCooldowns == nil, "character cooldown observations stay outside exported settings")
 assert(own.keys.setup.received == nil and own.keys.setup.pending == nil and own.keys.setup.detected == nil, "sharing records left out")
 assert(point.tables.FooDB, "addon settings still in it")
 assert(not shares(own, c.TwichUIDB), "a copy, sharing nothing with the live settings")
@@ -123,6 +125,7 @@ db.ui.backupTest = "after"
 db.shareTransport = "GUILD"
 db.setup.trusted["Pal-Forever"] = nil
 db.pins.list[2] = { id = "p2", label = "made after the backup" }
+db.professionCooldowns["Player-1-1"][171][11479].availableAt = 1798480800
 c.FooDB.a = 2
 c.reloaded = nil
 local ok, note = RS:Restore(point.id)
@@ -140,6 +143,7 @@ assert(db2.groupFinder.presets.players.Healers.roles.HEALER)
 assert(db2.ui.backupTest == "before" and db2.modules.chronicle == false, "settings back")
 assert(db2.shareTransport == "PARTY" and db2.setup.trusted["Pal-Forever"] == true)
 assert(#db2.pins.list == 2 and db2.pins.list[2].id == "p2", "map pins made since stay")
+assert(db2.professionCooldowns["Player-1-1"][171][11479].availableAt == 1798480800, "restore preserves the most recent cooldown")
 assert(db2.setup.received.Pal, "received setups stay")
 assert(c2.FooDB.a == 1, "the addon settings were restored too")
 assert(c2.TwichUIRestoreDB.applyOwn == nil, "the job runs once")

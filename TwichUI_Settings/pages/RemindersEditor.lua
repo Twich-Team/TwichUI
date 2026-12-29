@@ -687,6 +687,18 @@ local function GlowSection(parent, env)
     s.note = Note(s)
     s.parts = { s.enable, s.enable.label, s.spellLabel, s.spellBox, s.spellName, s.lookLabel, s.look, s.motionLabel, s.motion, s.colorLabel,
         s.color, s.sample, s.note }
+    local sliders = {}
+    for i, field in ipairs({ {"opacity", "Strength (%)"}, {"halo", "Halo strength (%)"},
+        {"speed", "Animation speed (%)"}, {"trail", "Trail intensity (%)"} }) do
+        local key, label = field[1], field[2]
+        local range = RM().GLOW_LIMITS[key]
+        local control = G.Slider(s, 220, function(value) Set(key, math.floor(value + .5)) end)
+        control:SetRange(range[1], range[2], 1)
+        local title = Label(s, label)
+        sliders[i] = { key = key, label = title, control = control }
+        s.parts[#s.parts + 1] = title
+        s.parts[#s.parts + 1] = control
+    end
 
     local function StopSample()
         if R.ReminderGlow then R.ReminderGlow.Sample(s.sample, nil) end
@@ -738,7 +750,21 @@ local function GlowSection(parent, env)
             Put(self.color, self, CTRL_X + 162, h + 2)
         end
         self.color:SetValue(g.color)
+        if R.GlowStyles and not R.GlowStyles.UsesColor(g.look) then
+            self.color:Hide()
+            self.colorLabel:Hide()
+        end
         h = h + ROW
+        local styles = R.GlowStyles
+        for _, item in ipairs(sliders) do
+            local key = item.key
+            if key == "opacity" or key == "speed" and g.motion ~= "still"
+                or key == "halo" and styles and styles.ByID[g.look]
+                or key == "trail" and styles and g.look == styles.METAL and g.motion == "moving" then
+                item.control:SetValue(g[key])
+                h = Line(self, item.label, item.control, h)
+            end
+        end
         Put(self.sample, self, sampleX, top + 4)
         local icon = g.spell and C_Spell and C_Spell.GetSpellTexture and Plain(C_Spell.GetSpellTexture(g.spell)) or nil
         self.sampleIcon:SetTexture(icon or 134400)

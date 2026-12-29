@@ -16,7 +16,7 @@
 -- Defaults are read, never written: a value is stored only when the player changes it.
 
 local R = TwichUI
-local C = R.BarGlowCatalog
+local C, G = R.BarGlowCatalog, R.GlowStyles
 local BG = {}
 R.BarGlows = BG
 
@@ -66,11 +66,12 @@ end
 -- The look of a glow (a kind's defaults, or one entry's own)
 ---------------------------------------------------------------------------
 BG.LOOKS = {
-    { "proc", "Spell alert", "The game's own spell alert: a bright loop around the button." },
+    { "proc", "Native spell alert", "Blizzard's spell alert artwork." },
     { "ants", "Marching ants", "A thin line that runs around the button." },
     { "soft", "Soft frame", "A soft, glowing square frame. Calm, and easy on the eyes." },
     { "pixel", "Pixel border", "A crisp line of your chosen thickness on the button's edge." },
 }
+if R.GlowStyles then R.GlowStyles.Append(BG.LOOKS) end
 BG.MOTIONS = {
     { "moving", "Moving", "The glow runs around the button (the soft frame and pixel border breathe instead)." },
     { "breathing", "Breathing", "It stands still and slowly fades out and in." },
@@ -99,6 +100,8 @@ BG.STYLE_FIELDS = {
     opacity = function(v) return Whole(v) and v >= 10 and v <= 100 end,
     size = function(v) return Whole(v) and v >= 70 and v <= 170 end,
     speed = function(v) return Whole(v) and v >= 25 and v <= 300 end,
+    halo = function(v) return Whole(v) and v >= 0 and v <= 150 end,
+    trail = function(v) return Whole(v) and v >= 0 and v <= 150 end,
     motion = function(v) return MOTION_SET[v] == true end,
     thickness = function(v) return Whole(v) and v >= 1 and v <= 6 end,
     when = function(v) return WHEN_SET[v] == true end,
@@ -107,11 +110,13 @@ BG.STYLE_FIELDS = {
     message = function(v) return type(v) == "boolean" end,
     sound = function(v) return type(v) == "string" and #v >= 1 and #v <= 64 and not v:find("[%c|]") end,
 }
-BG.STYLE_ORDER = { "look", "color", "opacity", "size", "speed", "motion", "thickness", "when", "glowTime", "repeat", "message", "sound" }
+BG.STYLE_ORDER = { "look", "color", "opacity", "size", "speed", "motion", "halo", "trail", "thickness",
+    "when", "glowTime", "repeat", "message", "sound" }
 BG.NO_SOUND = "none"
 
 local function Base(color, extra)
-    local s = { look = "proc", color = color, opacity = 100, size = 100, speed = 100, motion = "moving", thickness = 2,
+    local s = { look = "proc", color = color, opacity = 100, size = 100, speed = 100, motion = "moving",
+        halo = 100, trail = 100, thickness = 2,
         when = "always", glowTime = 0, ["repeat"] = 0, message = false, sound = BG.NO_SOUND }
     for k, v in pairs(extra or {}) do s[k] = v end
     return s
@@ -128,6 +133,9 @@ BG.TYPE_DEFAULTS = {
     proc = Base("ffff5a2a"),
     oldRank = Base("ffc9a24a", { look = "pixel", motion = "still", opacity = 70, message = true }),
 }
+if G then
+    for _, style in pairs(BG.TYPE_DEFAULTS) do style.look = G.METAL end
+end
 
 -- Whether a "when" fits a kind: Alert in town only for what you buy in a town.
 function BG.WhenFits(kind, when)
@@ -337,13 +345,22 @@ end
 -- Both the kind and the entry are on.
 function BG.On(kind, key) return BG.TypeEnabled(kind) and BG.SpellEnabled(kind, key) end
 
+local function DefaultField(kind, field, look)
+    if G and look == G.METAL then
+        if field == "color" then return G.METAL_COLOR end
+        if field == "motion" then return "moving" end
+    end
+    local defaults = BG.TYPE_DEFAULTS[kind]
+    return defaults and defaults[field]
+end
+
 -- A kind's look: its shipped defaults with the player's changes (each field checked).
-function BG.TypeField(kind, field)
+function BG.TypeField(kind, field, look)
     local t = TypeTable(kind, false)
     local v = t and t[field]
     if v ~= nil and BG.ValidStyleField(kind, field, v) then return v end
-    local d = BG.TYPE_DEFAULTS[kind]
-    return d and d[field]
+    if not look and (field == "color" or field == "motion") then look = BG.TypeField(kind, "look") end
+    return DefaultField(kind, field, look)
 end
 -- Whether the player changed this field of the kind's look.
 function BG.TypeChanged(kind, field)
@@ -355,8 +372,7 @@ function BG.SetTypeField(kind, field, v)
     if v ~= nil and not BG.ValidStyleField(kind, field, v) then return false end
     local t = TypeTable(kind, true)
     if not t then return false end
-    local d = BG.TYPE_DEFAULTS[kind]
-    if v ~= nil and d and d[field] == v then v = nil end   -- the default itself is not stored
+    if v ~= nil and DefaultField(kind, field, BG.TypeField(kind, "look")) == v then v = nil end
     if t[field] == v then return true end
     t[field] = v
     Prune(kind)
@@ -431,7 +447,8 @@ function BG.Style(kind, key)
     local cached = resolved[id]
     if cached then return cached end
     local s = {}
-    for _, f in ipairs(BG.STYLE_ORDER) do s[f] = BG.TypeField(kind, f) end
+    local look = key and BG.SpellField(kind, key, "look") or BG.TypeField(kind, "look")
+    for _, f in ipairs(BG.STYLE_ORDER) do s[f] = BG.TypeField(kind, f, look) end
     local e = key and C.Find(kind, key)
     if e and e.when and not BG.TypeChanged(kind, "when") and BG.WhenFits(kind, e.when) then s.when = e.when end
     if key then
@@ -440,6 +457,7 @@ function BG.Style(kind, key)
             if own ~= nil then s[f] = own end
         end
     end
+    if G then s.tint = G.MetalTint(s.look, s.color) end
     resolved[id] = s
     return s
 end

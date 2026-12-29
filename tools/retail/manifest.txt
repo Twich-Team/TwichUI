@@ -58,7 +58,12 @@
 !!!TwichUI/glows/Catalog.lua
 !!!TwichUI/glows/Config.lua
 !!!TwichUI/glows/Logic.lua
+!!!TwichUI/glows/Styles.lua
+!!!TwichUI/glows/IlluminatedMetal.lua
+!!!TwichUI/glows/MetalRibbon.lua
+!!!TwichUI/glows/LivingHighlights.lua
 !!!TwichUI/glows/Draw.lua
+!!!TwichUI/glows/TestHighlight.lua
 
 # --- Core: Unlock Mode and Layout Studio (where the bars are moved and Interface ownership is chosen)
 !!!TwichUI/unlock/Registry.lua

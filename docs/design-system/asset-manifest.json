@@ -613,5 +613,3624 @@
       "sha256": "315184664b3753d10111668467b564a990ff43a84bc42f223e62f3fb0c28258f",
       "grayscale": false
     }
+  },
+  "forgedInstruments": {
+    "runtimeRoot": "!!!TwichUI/media/design-v1",
+    "encoding": "TGA type 2, BGRA32, straight alpha, top-left, POT",
+    "assets": {
+      "Gameplay/Databars/LivingEmber/center_rim_complete": {
+        "file": "Gameplay/Databars/LivingEmber/center_rim_complete.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "528a52637712eaa78865018f279ffc55315b2b7a8bac8dbfb8f21adf2885bf25",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_rim_ornament": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_rim_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "973faf1d6fa987e8d692a78accd4079ddac9767eb0ecc0a9d727398572bfebba",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_rim_rail_screen_edge": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_rim_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "d0a61a3c7b926e5e8f76d099215306bda586f49b57d760cbb6562f9f952b6494",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_rim_rail_world_edge": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_rim_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "7d89b203e37812201936309005445ab8c4e91c9317878e410558cb94ef9a5695",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_rim_ornament": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_rim_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "dab3a711e7c34d7b79c6a96d198aa7e9157c78852717550c2d685426d36b435b",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_rim_rail_screen_edge": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_rim_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "657369c933353099bf29ede9592c722c421581b4acb9ab066ff8aaf079836441",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_rim_rail_world_edge": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_rim_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "d110d6292770add39e61123939658e922f57f1aa9df3db23c3b85d3a31423cbc",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_rim_neutral_ornament": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_rim_neutral_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "05c838bc0ad1cb0575dbfe031ec9b1b64fffb9381b2e149e989ad243ca837709",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_rim_neutral_rail_screen_edge": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_rim_neutral_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "9b47379c50f8cf4b5725c9974bfa80dbe402478a7ca35bcaefd9eb8a6e55dfe2",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_rim_neutral_rail_world_edge": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_rim_neutral_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "fadc825e45309153916a5f5092efda444314bee490c019d88ea6358265bbaf6e",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_rim_ornament": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_rim_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "c02405ec56135dfe5663165948810afebe7017fa2c45580c53df4bcca9bded26",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_rim_rail_screen_edge": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_rim_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "f8ab55603b96ab2cf5097ad7d0a809fab632e67f5bb42e091ad131ee453a30ec",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_rim_rail_world_edge": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_rim_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "710702e5a4744316f8602ed3af5ce68290a2256dee0f0f2df2134eafe9ad63f0",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_rim_neutral_ornament": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_rim_neutral_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "806e525b417c2fef903f1bd20ed1cd90d1d8bd48df9943dcc6c0e422de47ab21",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_rim_neutral_rail_screen_edge": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_rim_neutral_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "8f7bb63c783df6c35e377ec4e0977c32360c62e8cd9b3536c6edd95b73159f9d",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_rim_neutral_rail_world_edge": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_rim_neutral_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "f24f3e538545035f336f2c466e03e35ae2d89209e66d578670c7687a647b6fb4",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_rim_ornament": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_rim_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "7fd3c8df35efcd0f18cdbf58a8cdb97877c762d9bdfada42d0c864f558bfd494",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_rim_rail_screen_edge": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_rim_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "de0f15d63341e82e57c900666a0b652c753859104cd18f8df63d1b6653cb344f",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_rim_rail_world_edge": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_rim_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "5ecd0e397d9fb9fef426294ebf963b8b82bb78c262f8182c7a3c748a3f038e37",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_neutral_ornament": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_neutral_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "232228431a577c64b7b36dd4c3c554ac7d759c6bc0978ed009e5513e2455f321",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_neutral_rail_screen_edge": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_neutral_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "b821dbf82cfae29e8ce3146125f4e7d54db11e6feaa1b2f3fd0042ef9b82d03d",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_neutral_rail_world_edge": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_neutral_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "1ce62a63638d66cdb420183cdebecba4d8a32f76c799066b4ddc6091d5fde7f1",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_ornament": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "9aff3038ec414ab191615fd5d5033c33065891beb2b2d48d0b5d3cfd83dffc2a",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_rail_screen_edge": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "69564b39af5932f89f507339eab90631d612b9c39b0637e8a9bcd45b19f4ce68",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_rail_world_edge": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "e9f25762b001002e4a8e6f93fea21293b85cd7f0101bed4ce0c80f62132f7f42",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_neutral_ornament": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_neutral_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "1543ef8d0b7b971a73699c4dc50be61d6d5b27dd69004d766cf2c1f57c86005d",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_neutral_rail_screen_edge": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_neutral_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "1977911e2f9609adf859efad34b08cd1d768225de6f120bf435cb1862a82ae22",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_neutral_rail_world_edge": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_neutral_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "7a7dacfe230797b503a374475736a10a5b3201428f53745f07a6a74a7070401f",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_ornament": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "2bac9291adbb35ed22d3ee2c5e466b118a9346c3d5fb9c537bd875f1c06cfdad",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_rail_screen_edge": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "81c02c273e104a8fa5c7b934a874227c34b00f898ddb6c43a6dc741fa61a59c6",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_rail_world_edge": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "379097415e7d1038e387f8ef92390e6a529e5239eb1b041e808c39c0aa077bb1",
+        "role": "trim role"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_body": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_body.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "5aa1c3b9b187823555e54a55936e4febf0613f204ae7568280e32ca0c826de10",
+        "role": "body"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_heat_120": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_heat_120.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "313ef22e43492151a394c22023756e75e89c55ee890ea74e237538bd544458b3",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_heat_260": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_heat_260.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "64785c5feffeef5110cda9802714b787b145ab67464c12420c568f1a13555a57",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_heat_420": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_heat_420.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "fb44f28c0d08dfaf8cb134107fb9dc0f92698fe47622705023f0b826d7dd6a5c",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_heat_560": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_heat_560.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "a6f17f18dc6efe738ea7485bd3b75384920316bc1441ab9c103b77e2c5881092",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_heat_780": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_heat_780.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "2d4bb76bdd097fed9e45bab784f5c498dcce134bfa4665367b5d906331c62986",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_heat_980": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_heat_980.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "2319bb93ebd226781170bc9320e70327ce9ef8079f54d582134f26f4a7d6022b",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_mask": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_mask.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "3bf79e70ca08b06b2a3ae171f0b53c94f0638252ba74b562f055a8bd96902ec8",
+        "role": "mask"
+      },
+      "Gameplay/Databars/TemperedAwakening/center_ornament": {
+        "file": "Gameplay/Databars/TemperedAwakening/center_ornament.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "4ff65278cf3194b10a3cef83583ee994f78c69bac07f066483fa8c00cf386ec8",
+        "role": "complete-ornament"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_body": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_body.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "a5ddd75a4aa9d08041d746d5f978fa7a965dca5d12d48f316cdddba87516b793",
+        "role": "body"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_120": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_120.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "71ee50c7295819be68198721f813a04d778f320cceb14bbcf09b726cf0728863",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_260": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_260.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "2850f51df30dcf4bc4fb0ed2805aaf41df1f1128f850c067c5bbdb6ca4e28f96",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_420": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_420.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "378fc1245a7761c2eda8f54a5734708633956b51ed6aa100c8c3b858d7f2f735",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_560": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_560.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "6ebd58a0b7816dc8c367e7c9da69de9e5d0ee92d79845d782f169af7b6643e38",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_780": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_780.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "f9c9c71fa84591755d46ff8804f461194b1cc8bb3f4e0aa1ff2b450e1632c26e",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_980": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_heat_980.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "fd1c48ed34eb603fc944f6840720cab5b489007dd0914aa7fd1ef7910629a56e",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_mask": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_mask.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "b384aedb2485efd4beb916cf6a32cb3009c871df3e274bb9d21171d2ce741a3d",
+        "role": "mask"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_ornament": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "eb78d59eeddd9e7a1bc8aced94a2d17479488322bc5bcdfcb74479c8ff6b5000",
+        "role": "complete-ornament"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_rail_screen_edge": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "5a34d299f6c4d9c347bafaf168debd03caef5e6b7f307f917128547ebf19511c",
+        "role": "ordinary-rail"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_left_rail_world_edge": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_left_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "176be84c93e5e7be729c6007313d601720c74541eff96a5435a9905a45d06b88",
+        "role": "ordinary-rail"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_body": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_body.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "15b11550e51fa5dcbeac3ca21bcc67381b995dd5105849ac6ec3fac67b58d467",
+        "role": "body"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_120": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_120.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "9d87615e60cefc2e09c37ea0f988a098a5e0b32924c7a920ede4bac6fd4eb68f",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_260": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_260.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "56840c07b3c2f1ac255cafbe5d9eb67b8d2394ec37db73d3b3d87e4160d2608c",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_420": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_420.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "2dceaff29882a701a422b197f3097feb8aaabe3fd345da0297c82ce3aa1c05df",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_560": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_560.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "464f05e10880147f6a22946597c150994118536d712277062c68b731cde0c429",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_780": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_780.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "78ac370a8407bd4cbb167daab825ae97054e93a480f866bc8fe94a8da4cce3df",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_980": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_heat_980.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "549bb20b212b9d093c783ee99ab7383b67d40b3d342ad3d2ab0e262716b42381",
+        "role": "heat"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_mask": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_mask.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "1061c7b58ffcd742614c825075216ee394f2bb793e7a8664b3c87df2ef38bd97",
+        "role": "mask"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_ornament": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "0c8a9b59f0a6a10c6cd1fc304df391e4312cfca9c45ef99751839b89bd0aff29",
+        "role": "complete-ornament"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_rail_screen_edge": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "cd3db3d6e2eea82694d994ccb0f0e39faceee9c26cbfbeaea760912cab9be619",
+        "role": "ordinary-rail"
+      },
+      "Gameplay/Databars/TemperedAwakening/shoulder_right_rail_world_edge": {
+        "file": "Gameplay/Databars/TemperedAwakening/shoulder_right_rail_world_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "75f7b070404ce44325d8916321b093c7fc989b76eef0c2c4d539ef69c9451d91",
+        "role": "ordinary-rail"
+      },
+      "Gameplay/Databars/TemperedAwakening/wing_body": {
+        "file": "Gameplay/Databars/TemperedAwakening/wing_body.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "54fea46a4052a7e80862c909527ece0a673071d4b500a60a7f3d885e9ef05b7d",
+        "role": "body"
+      },
+      "Gameplay/Databars/TemperedAwakening/wing_mask": {
+        "file": "Gameplay/Databars/TemperedAwakening/wing_mask.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "c582af38cdea183596c82805b445bc0a8246d5ab1e2efb80d070d9507a44394e",
+        "role": "mask"
+      },
+      "Gameplay/Databars/TemperedAwakening/wing_rail_screen_edge": {
+        "file": "Gameplay/Databars/TemperedAwakening/wing_rail_screen_edge.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "8a8b797d75c664ddcee11e02aa0c611f2e92e2de6435e5c21a7c52ad977c9957",
+        "role": "ordinary-rail"
+      },
+      "Gameplay/Databars/TemperedAwakening/wing_rail_world_edge": {
+        "file": "Gameplay/Databars/TemperedAwakening/wing_rail_world_edge.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "2a7025ad88c66f4f3fdd03c480cc916b1d53e80f0bc465c18d4aef46fe4d3294",
+        "role": "ordinary-rail"
+      },
+      "Gameplay/Databars/LivingEmber/center_body": {
+        "file": "Gameplay/Databars/LivingEmber/center_body.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "00cc38b878347798397aa8a846181dbfb722b7c937127a464d824e6237b0653a",
+        "role": "body"
+      },
+      "Gameplay/Databars/LivingEmber/center_heat_1020": {
+        "file": "Gameplay/Databars/LivingEmber/center_heat_1020.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "bb36648a261d90fc954b9b51fffb68e15fab4b36db52d9c23aab16906981afe8",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/center_heat_120": {
+        "file": "Gameplay/Databars/LivingEmber/center_heat_120.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "961444ce1136f7e7d54dcad06ede01df9db694f296d5c5caa64645ce6e64118c",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/center_heat_180": {
+        "file": "Gameplay/Databars/LivingEmber/center_heat_180.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "0b5c7ad18995488525eb634222bb24e95a21a8113c76ed89082134075cbae843",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/center_heat_300": {
+        "file": "Gameplay/Databars/LivingEmber/center_heat_300.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "7bd9c3c3ee24075443fcf2a36d664b4a073e25f15213611babed89112275c1d8",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/center_heat_420": {
+        "file": "Gameplay/Databars/LivingEmber/center_heat_420.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "0c4122a4a899b3f1f2078097264539dab3a0ba33986d267ea5bba16d9548e908",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/center_heat_500": {
+        "file": "Gameplay/Databars/LivingEmber/center_heat_500.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "3a7780e1c1bcbe4e039743f8c06abbecb409b1229be7457fa798468a1a0bbebe",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/center_heat_650": {
+        "file": "Gameplay/Databars/LivingEmber/center_heat_650.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "9b878aa631b06f12f698c7d52c6927ad89a439b803bc92e5291413f278617179",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/center_heat_850": {
+        "file": "Gameplay/Databars/LivingEmber/center_heat_850.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "2ccecd6ab9567154e445442d439edb8e1eba4c283217d32182bd89f55e51b6a2",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/center_magic_180": {
+        "file": "Gameplay/Databars/LivingEmber/center_magic_180.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "9b78fd8ba947babe99c997a0fc3a2a015c9647db6b9fdfa6c149315394acc29a",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/center_magic_300": {
+        "file": "Gameplay/Databars/LivingEmber/center_magic_300.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "eea460f06d1a32ed30aeade565a7a787d0316698411c1b14900a0ce658a190ed",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/center_magic_420": {
+        "file": "Gameplay/Databars/LivingEmber/center_magic_420.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "4645496429d7b8574544fe1d6e97d9b67b92a655b9a028c6dbf0f5894fdee812",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/center_magic_500": {
+        "file": "Gameplay/Databars/LivingEmber/center_magic_500.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "72311cbff44e1d8e79a2b7de82dcc31d35a98e0d11173f92675252f61bfe4aa7",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/center_magic_650": {
+        "file": "Gameplay/Databars/LivingEmber/center_magic_650.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "26f6acfb8dc0249c2e8019f3c91cb45f05efdbad22c5160f731912b5287809dc",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/center_magic_850": {
+        "file": "Gameplay/Databars/LivingEmber/center_magic_850.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "05a66ca86ab65144c4b70ff711fc0f55a30025b6c26500219b59f7fdc338bded",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/center_mask": {
+        "file": "Gameplay/Databars/LivingEmber/center_mask.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "1ac5693cf3d2f276ec502e379f5d639e76917037f0f35e868c9b4f8e0c36d981",
+        "role": "mask"
+      },
+      "Gameplay/Databars/LivingEmber/center_ornament": {
+        "file": "Gameplay/Databars/LivingEmber/center_ornament.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "36853e5049d5de058c2fbd64ddd77e2202603c7622b78bd9d50d8538eaaa1c36",
+        "role": "ornament"
+      },
+      "Gameplay/Databars/LivingEmber/center_rail_screen_edge": {
+        "file": "Gameplay/Databars/LivingEmber/center_rail_screen_edge.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "aba9071e301bae6e04d5ce4c08e4fd7f88114ef2600355ad694c763db1458460",
+        "role": "rail"
+      },
+      "Gameplay/Databars/LivingEmber/ember_mote_01": {
+        "file": "Gameplay/Databars/LivingEmber/ember_mote_01.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "58decde63f87424f99c38476f1a51b61d3589da2796d2d731011949df165c972",
+        "role": "sprite"
+      },
+      "Gameplay/Databars/LivingEmber/ember_mote_02": {
+        "file": "Gameplay/Databars/LivingEmber/ember_mote_02.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "a91f3a792ce6c5252d93b9b627f37fcbb9fbfd82f7e9fe09c1345feb4ae9aa90",
+        "role": "sprite"
+      },
+      "Gameplay/Databars/LivingEmber/ember_mote_03": {
+        "file": "Gameplay/Databars/LivingEmber/ember_mote_03.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "4e0b8f8f0e923ee2a9e3d0edf22a0b5c00171f1d900494af34c06283824d15bd",
+        "role": "sprite"
+      },
+      "Gameplay/Databars/LivingEmber/ember_mote_04": {
+        "file": "Gameplay/Databars/LivingEmber/ember_mote_04.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "e6ab30cbdac3e49e6e1ba3745c2d444d5e5216667ab294a62424352bb5a2f457",
+        "role": "sprite"
+      },
+      "Gameplay/Databars/LivingEmber/forge_core_glint": {
+        "file": "Gameplay/Databars/LivingEmber/forge_core_glint.tga",
+        "width": 128,
+        "height": 128,
+        "sha256": "5b366a90b4a966b11399839b0ea124c6c8a980fe513f05b5877d3398271d812d",
+        "role": "sprite"
+      },
+      "Gameplay/Databars/LivingEmber/forge_shoulder_glint": {
+        "file": "Gameplay/Databars/LivingEmber/forge_shoulder_glint.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "cf0befc8e02bce01d369b7474cfd23eb1fc3c7fca67e50cba13edfc2f99ee179",
+        "role": "sprite"
+      },
+      "Gameplay/Databars/LivingEmber/forge_wisp_left": {
+        "file": "Gameplay/Databars/LivingEmber/forge_wisp_left.tga",
+        "width": 256,
+        "height": 128,
+        "sha256": "4e9d108f03f00dedb619ed52f10661fa249cbf4468617fdb6391fa65dd1844bf",
+        "role": "sprite"
+      },
+      "Gameplay/Databars/LivingEmber/forge_wisp_right": {
+        "file": "Gameplay/Databars/LivingEmber/forge_wisp_right.tga",
+        "width": 256,
+        "height": 128,
+        "sha256": "0b82caaef7a147544db5e8848dec6e7fbb08542ea7ee5fb23d2e8b62686ddd7b",
+        "role": "sprite"
+      },
+      "Gameplay/Databars/LivingEmber/satin_micrograin_tile": {
+        "file": "Gameplay/Databars/LivingEmber/satin_micrograin_tile.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "9ca00d0ba3750a10d229c9372d325328e19369ac80520dfc26c288663a011363",
+        "role": "optional-grain"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_body": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_body.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "7f9d8a7910a6198372cf800b94136ade57d7148c7108422acbb169703f8769ef",
+        "role": "body"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_heat_1020": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_heat_1020.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "fee18e233faa6ba051556d840ecc3800339413414f2c29a35cd121520096cc77",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_heat_120": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_heat_120.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "cca1bd2440aea851868a4e53267354e36b1984a140b07bb988ebe5393455d430",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_heat_180": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_heat_180.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "e7a8b937320450efcc076d32322ea52b7b6a150b562085fe5396d56392663f35",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_heat_300": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_heat_300.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "d4a37b6991620fc21599170d9d5f71b7a393086204f25b9ff0199582418e72b9",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_heat_420": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_heat_420.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "8335e7b998e618c8dabfa25b100c0c909285ef8dfb1369cc3dec836c4e2d1c9b",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_heat_500": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_heat_500.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "8a43df893be25bdd27b1a38ed0967673d386e2a7da4bec76790f55ab427b37fe",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_heat_650": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_heat_650.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "52cd7f06a8114a11c0804e06a51fee6c7dce3ccc3d88a31287cf1d05c29b10bd",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_heat_850": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_heat_850.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "edf700e5725e81ef46e33990ff8bedcc2205936e8ddeda4658443d844cdd76c9",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_magic_180": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_magic_180.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "5034c04bd8b86246aa3d04310a8083c848b79b4506410491eedf83da112cd13a",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_magic_300": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_magic_300.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "a43f997357089922b177a1e29f204da2afa16f9f1e98c41f21e96d10ef223485",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_magic_420": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_magic_420.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "10471b2f9e032b88639c829e33b3335dea598061d4aa8cfdf63d75550f2352a4",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_magic_500": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_magic_500.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "f1bc108e26a8b16e05c3f4aabcdeae456db130817a0a363aaaa8eae325d8e19a",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_magic_650": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_magic_650.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "63eb11739b6ce8f9366d855f0c3629fbac7ca09a5a19d7f2d9799a6329bde09c",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_mask": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_mask.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "b3a747261bb63b1012f94bd2c5ece05eb35aabdffbeaf526043b71fd33aab7bd",
+        "role": "mask"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_ornament": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "15efcbc660af4c657dcb5ab8100e119e05cb8e89f5b30d32bf92725479f196a2",
+        "role": "ornament"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_left_rail_screen_edge": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_left_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "c27c8393ff559e3e9aecbc6bcb7d770b053b48fc97ea8911393267fa53b8dc98",
+        "role": "rail"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_body": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_body.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "44e296a468e849c5b0aec1520a3a290c912725e82e6c8f7d363e30313dce3fd7",
+        "role": "body"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_heat_1020": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_heat_1020.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "32b624312f6ac5900da680a330219f1ca672c80dcdaee8c671da897d8c439c6e",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_heat_120": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_heat_120.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "99bfb69ea2f46ea48cd6830cdfdd9bfa4ab6a7378382f9a10b47d71faaf2b59d",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_heat_180": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_heat_180.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "8423714227ad5f0403bbb1e156d53beba23bc1c11c05e85fb182681e3fa7d522",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_heat_300": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_heat_300.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "50bca06a3090ff2eaa0c498b03e3f09aa4ea3da4147676eb34b5184333b29278",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_heat_420": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_heat_420.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "bfe268bc7be0f66a35461cf30224c537fc5474533890ff5aa745fa37aa3fb2e9",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_heat_500": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_heat_500.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "00ad51ee01d4c4fd8be76f508bd07c40d091560b42b8f76eeaa4e6f695c16040",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_heat_650": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_heat_650.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "7f09bf810e3eb56cbb6c6ff972e1b5a94942000e8445720ae740879f679422dc",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_heat_850": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_heat_850.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "7ec9868c57a4b376b978d8b800f08979957759d954c6c1487b1ba2bf4dbd63a9",
+        "role": "heat"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_magic_180": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_magic_180.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "84f7a36b0b21bde34e56487f4e479b1850b2b043daf7436aa5c02f5f9aad5ba3",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_magic_300": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_magic_300.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "07fb39f1a16e153b3e00fd829d45a626ec70624c598ecb11e4f57841c53ebbd1",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_magic_420": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_magic_420.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "bf17f104d024fcb7538d4414539cd3605c50a2a1aca9611aaa8f4bc9b197e7ef",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_magic_500": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_magic_500.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "aa7f688c63625f5031219ffedb0d03f9de3c895383aeb8fee3805e316ecfc859",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_magic_650": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_magic_650.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "72ffb85b6006afa9e87dbaa7545355bdff3eb4c4d1cd327c22480959fdd85f62",
+        "role": "magic"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_mask": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_mask.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "5ab0ec4794d4ae26b40c748c4568260631487c7ab419593482dad0adcc3e9b8b",
+        "role": "mask"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_ornament": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_ornament.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "abf35b3f9962993bcc7e72a2be3a7565a0937f762eb804867fc4da9eb20d039f",
+        "role": "ornament"
+      },
+      "Gameplay/Databars/LivingEmber/shoulder_right_rail_screen_edge": {
+        "file": "Gameplay/Databars/LivingEmber/shoulder_right_rail_screen_edge.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "cfc70ab1c4bffec6f6cf2f0f5e181d3a8edd86137b045183e1f0dec36467cc35",
+        "role": "rail"
+      },
+      "Gameplay/Databars/LivingEmber/wing_body": {
+        "file": "Gameplay/Databars/LivingEmber/wing_body.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "b4fcf1aee865891e3e9fb70337a491affc859080505c830c2e961e553f268a23",
+        "role": "body"
+      },
+      "Gameplay/Databars/LivingEmber/wing_mask": {
+        "file": "Gameplay/Databars/LivingEmber/wing_mask.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "e2321d93ff13e02972dda548e23a06c7e50058b433b0dc18e8ef421b1943c564",
+        "role": "mask"
+      },
+      "Gameplay/Databars/LivingEmber/wing_rail_screen_edge": {
+        "file": "Gameplay/Databars/LivingEmber/wing_rail_screen_edge.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "dc1eed3ad826b53d7a7afca66fa4ebc0ea385d617860f51c05f216ff71dcca40",
+        "role": "rail"
+      },
+      "Gameplay/Databars/LivingEmber/wing_rail_world_edge": {
+        "file": "Gameplay/Databars/LivingEmber/wing_rail_world_edge.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "1bb482ff2633542b5e5d0ad3c7c8d19e00ca9c0b82b8f6ccba0a44645980bebb",
+        "role": "rail"
+      },
+      "Gameplay/Databars/ObsidianForge/center_body_detail": {
+        "file": "Gameplay/Databars/ObsidianForge/center_body_detail.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "c4636b55b9164ab351ab35f8630499dfa458c4b950a75282350f02ddbebce891"
+      },
+      "Gameplay/Databars/ObsidianForge/center_body": {
+        "file": "Gameplay/Databars/ObsidianForge/center_body.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "37183a09621156f6e9ed436431d1d06441f2f713243cdb99e9ac48f9b2a927ed"
+      },
+      "Gameplay/Databars/ObsidianForge/center_channel_dormant": {
+        "file": "Gameplay/Databars/ObsidianForge/center_channel_dormant.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "25c6f24bb32cdb2a9d3d7d0e16c7befd710fe197bcabad131635142cabb7a2da"
+      },
+      "Gameplay/Databars/ObsidianForge/center_pulse_170": {
+        "file": "Gameplay/Databars/ObsidianForge/center_pulse_170.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "85d2730dd98f414300328c592a02a6a15183f68ad3d5664a5fcb5d9258f575c8"
+      },
+      "Gameplay/Databars/ObsidianForge/center_pulse_230": {
+        "file": "Gameplay/Databars/ObsidianForge/center_pulse_230.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "ca1cc6073c5a766a82c16193acc42cd9aa034aa17d0da4147d2893f713f7ebaa"
+      },
+      "Gameplay/Databars/ObsidianForge/center_pulse_290": {
+        "file": "Gameplay/Databars/ObsidianForge/center_pulse_290.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "d3ce51d2a6aead4048cb2431160864606c30a159dd6282283607eca4f26cb68d"
+      },
+      "Gameplay/Databars/ObsidianForge/center_pulse_345": {
+        "file": "Gameplay/Databars/ObsidianForge/center_pulse_345.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "de96543e5bb608cedd5960648391e88259676106adb4f81b2b085d8f809b29f7"
+      },
+      "Gameplay/Databars/ObsidianForge/center_pulse_420": {
+        "file": "Gameplay/Databars/ObsidianForge/center_pulse_420.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "9bc989093975fc518b2f76149c188ebfd9f13ef6c57e84bfadc6e975a0c07ea6"
+      },
+      "Gameplay/Databars/ObsidianForge/center_pulse_560": {
+        "file": "Gameplay/Databars/ObsidianForge/center_pulse_560.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "8168fe7a125e512430b5088bf46205ebdef146d1ae6f3cbed9a29b45b459be81"
+      },
+      "Gameplay/Databars/ObsidianForge/center_pulse_680": {
+        "file": "Gameplay/Databars/ObsidianForge/center_pulse_680.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "0a667fb3ec320824a894d601da67a0aad7356454e4081414859381b823337d91"
+      },
+      "Gameplay/Databars/ObsidianForge/center_rim_neutral": {
+        "file": "Gameplay/Databars/ObsidianForge/center_rim_neutral.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "c8d326efbea9588fa2a295e6c76a3fb1940a7ede1c48f52b5459ce2dbde87a57"
+      },
+      "Gameplay/Databars/ObsidianForge/center_rim": {
+        "file": "Gameplay/Databars/ObsidianForge/center_rim.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "fc72065463064997d67196cf62c116eaf33f6cc46597062eb2d8ec3b27ff0331"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_body": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_body.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "88bbfc1c364da0b1098641e523c8c1d9a87099d85e11920136227083944ab62b"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_channel_dormant": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_channel_dormant.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "9f8cdc15c166b106360f933a0227e8260548fdbf47680b87192830d622d53b43"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_100": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_100.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "b7655ab6907d991dae647dec263ceb3db76431b80354f51cf299d4d8d5daebab"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_170": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_170.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "0bec770307979ceaba9ecff94dec41e69a09653403eeb0ba954575e470dda858"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_230": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_230.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "83c0671587ccbba90e0de36ebc0d2c1217fb55437aaacafcf137d390437ae24c"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_290": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_290.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "ef4299ad9c905a442a44fb0bb619175bf0ead6b2f9281d1863e65cfd87a71e9d"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_345": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_345.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "7a6534efb1893813014151d5167935080e7a5974cf22ccb8108105164280c502"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_560": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_560.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "475d9b5ae1873820773fff069358435b3c9f51ab88d9c56680f4f24fb5ce0846"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_680": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_pulse_680.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "9ccdc3dcae0275ec8d13542732575f9f01891dde0e40cca7e43e8b8d0d4da28b"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_rim_neutral": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_rim_neutral.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "e0c0c9417a741f7371e6166f4293e15038fc592dbe5457c88918ca928674e13c"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_left_rim": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_left_rim.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "e05ce29e0d83f11e0750b976f46273df0c848a79499a03ba7da8a8b761dcd5b3"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_body": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_body.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "f9f341e3ecaf0fff7ea70864cd632fada8468c3917d59c61ac807881646bd682"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_channel_dormant": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_channel_dormant.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "e89e94e0e98f1e172597c6dd2ef3bbdb534aafeda3d0946c67d11a689e8511e2"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_100": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_100.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "d0929a18e359887d1925bbb52e31ddfea57f901e18ea9ef886fb220d541933fc"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_170": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_170.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "965e3ed1d67b076ac34664e45ddc62b9e9bb197f7112b407aac629174167241f"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_230": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_230.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "19e7a09b3f25760a5e68d11a6d0ce46a637c613178e5d25ccd92fb23b12b316e"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_290": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_290.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "55f19252ff965d088f294e78fdb1484d8d98a5528fb24c57bfe5f420f84814a4"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_345": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_345.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "970a23995060b59965e922e907faaf0a069ff3e64b5823eb67d971b1c20a7f4a"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_560": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_560.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "bc2121cae9773f617f0341809b614682174cd158502d72fe1f97fc334bd7eea3"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_680": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_pulse_680.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "306aa048d5e3f8c0be8d272f4629c7ebf673eb0533f308fd557e75d993319776"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_rim_neutral": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_rim_neutral.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "4d42dcedd962b6245b9f6d60eaa628d22ca5ee4ad618496b09d2c7275c1f1f1a"
+      },
+      "Gameplay/Databars/ObsidianForge/shoulder_right_rim": {
+        "file": "Gameplay/Databars/ObsidianForge/shoulder_right_rim.tga",
+        "width": 128,
+        "height": 64,
+        "sha256": "4117ecf1162cbe882e008a0b2065a350c047ea376d35c93e945734953ca7d87e"
+      },
+      "Gameplay/Databars/ObsidianForge/wing_body_detail": {
+        "file": "Gameplay/Databars/ObsidianForge/wing_body_detail.tga",
+        "width": 512,
+        "height": 64,
+        "sha256": "3e55f14e9b2c0a7204a40416a7ef5155fe72d63895d47b8293781f04824fe07c"
+      },
+      "Gameplay/Databars/ObsidianForge/wing_body": {
+        "file": "Gameplay/Databars/ObsidianForge/wing_body.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "694c1a359e97fe3b2c0039598828da5afca5f326a4357220622ab8f769407b9c"
+      },
+      "Gameplay/Databars/ObsidianForge/wing_rim_neutral": {
+        "file": "Gameplay/Databars/ObsidianForge/wing_rim_neutral.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "d5e636991f3ace86ef8c5a9a4d3d8dc7a2040fa4b04a73c0a916da5d030b8e23"
+      },
+      "Gameplay/Databars/ObsidianForge/wing_rim": {
+        "file": "Gameplay/Databars/ObsidianForge/wing_rim.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "b6b596ebf740b4af3288e01823523dfc55ce9fa56b42406c75cdb2ed121bb58d"
+      },
+      "Gameplay/Databars/Supplemental/Awakening/filament_long": {
+        "file": "Gameplay/Databars/Supplemental/Awakening/filament_long.tga",
+        "width": 128,
+        "height": 128,
+        "sha256": "6ae0b3e425ec96a235f06219ce6f0b6ba253e9d5ad961a90a5442151c963f247"
+      },
+      "Gameplay/Databars/Supplemental/Awakening/kindle_point": {
+        "file": "Gameplay/Databars/Supplemental/Awakening/kindle_point.tga",
+        "width": 128,
+        "height": 128,
+        "sha256": "102d785fe467655d55a8b1064101912e676dc72c7a26d2526391e5d099ca1429"
+      },
+      "Gameplay/Databars/Supplemental/Awakening/micro_glint": {
+        "file": "Gameplay/Databars/Supplemental/Awakening/micro_glint.tga",
+        "width": 128,
+        "height": 128,
+        "sha256": "adc031ce83cb76c134ea9290307620c937e7044d057921676e35d74363ffb7c6"
+      },
+      "Gameplay/Databars/Supplemental/Awakening/reveal_veil": {
+        "file": "Gameplay/Databars/Supplemental/Awakening/reveal_veil.tga",
+        "width": 128,
+        "height": 128,
+        "sha256": "69d805b169af4851478b2f54980fbede7696d83dcebbdc54b40c28d3586c6ce6"
+      },
+      "Gameplay/Databars/Supplemental/Awakening/rim_sweep_gradient": {
+        "file": "Gameplay/Databars/Supplemental/Awakening/rim_sweep_gradient.tga",
+        "width": 128,
+        "height": 32,
+        "sha256": "6e60ed2f6c866cf8ea46f2d09ea4d3164a978c599ea598df5e0c35f48bf49669"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/bag_slot_cleanup_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/bag_slot_cleanup_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "393781b51c13c1a71104dbb70b595a2821168ccea0447d2d0df5c7515b7c7c73"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/bag_slot_cleanup_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/bag_slot_cleanup_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "990cdfa7cea1cbe4c9c98f73ea5e626da4489d816cc696e16eff52b661a40dfd"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/bag_slot_cleanup_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/bag_slot_cleanup_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "744d771cf742d412f3c125f7711b21a7e2703d3f4403178e6d699bed87184d9e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/bag_slot_cleanup_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/bag_slot_cleanup_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "7aceb6b739080a28f9d1d168cb96552d8686a39e0c367e96a68c88e702566960"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/boss_progress_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/boss_progress_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "9eec75b54acd27a118c3272951e24d64cdcae9c5ec1faa30253c98a4aeed8c49"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/boss_progress_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/boss_progress_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "9410d518505e2088746a718a8151fe2ad1a2a26e313d05391465bc2aa6ec62c8"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/boss_progress_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/boss_progress_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "699736d815a0d4881f05df330bfb9028fe39a611d4a81c169d2dbdbbea11ac3c"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/boss_progress_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/boss_progress_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "6ff7dee83fe298dacc2b683bedd13dc56488df38e6886e31dd2c5f7d69775474"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/calendar_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/calendar_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "77be0bd8407ef0c2049d7f8615ad9fff7848a5fecfa4264f78e0ef1cb2e59de5"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/calendar_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/calendar_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "d2e5638e05c9cb7b0da8005704bf0071028a11e1f8b0de7ee922fb3597e383c2"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/calendar_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/calendar_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "5924e472eeea2f171b87665f5ae9c84e7d2b60b171e896b76b07c21bfb06b3da"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/calendar_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/calendar_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "37d2f8fc7c08eedbe9e822ea806db300430fd5f52655cd367942b3aa1b81d640"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_city_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_city_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "5f1cea201c4ac339e90f3bdd7cdcdfb0b6ed224d8d3b59d35cc28d6c7d08055b"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_city_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_city_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "4235a05b911f72092088193f204b224bde119f01dd3cb49734bc8167756279c0"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_city_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_city_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "b4771965b399fed23e1b9db9af06be21b419015be9eed4407750683ea2bdd0a2"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_city_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_city_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "a3a9c2abdbb71fd84613877f843585b72e30cc353957ed62ecb1e33940e5c8a4"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "269cf97b97359e8613aef114d6e976306d8c2315ba39c072b84a885841a979fd"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "c885328b6340821b703e748527388fc883e4ad9d345e7238c5253acddc217e7b"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "feb3602585a3c14e90d44441af14544ed820deddd0952308a023577460f3be88"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "fba65276cb4c7b137670a6fc82d6bdc7bd1b69e2be04013d1e5910d525201647"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_exploration_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_exploration_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "1a510ac138a7bce3cc55162f96c140cb8b7515a62520b7107ba75edbd0f5e522"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_exploration_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_exploration_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "46bb11f9603ecfafb3458fa976b1a78103d737aa12608d1f3bd22752004d36d7"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_exploration_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_exploration_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "fb29423b97ab7274e5206d2d81fa59e1daf628e42678d7c363f1f320245d9c4f"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_exploration_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_exploration_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "63735670977afa8eac0a2e4bab41f67f3252910e90b6ac4f3d1c2186d2262e96"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_raid_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_raid_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "ec8b471995a079d67d6e3c0ee146709df5c17c963fac255e545b30874caafa90"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_raid_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_raid_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "8b9bdd8f8f54ecbc093a403fc07eaded28f439009ccef8aed86b6e65d0e0dda8"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_raid_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_raid_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "e5e90f6a6505a94e73ab60c916cffb0b8b16cd744bd51c57987735b7facf08c7"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_raid_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_raid_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "cbf4a0db02acd086ee5941fd902312ca30451a7996f6b0153b4dc92765a51216"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_honor_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_honor_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "3c1de7e0f140aa0749493bcb05c7c73c238fcf96fd62f377ab444c890efc61ee"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_honor_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_honor_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "c99bdc1eb8a4d2b072345f56c4665433df281f74c03a3184f489754815b2a63c"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_honor_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_honor_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "a7f09041b6a46ea330e9eca39f7a061f0146305bf5ba37f20183847c22d87da3"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_honor_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_honor_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "87defbfe0064b3d56bc520db322923cad1ab907b4e6a98846aee458263230c77"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_merchants_favor_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_merchants_favor_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "34f539c3fa62b16f21bb5c82224f24d86ff7b8fa025a1fd6ba3758b68c95394d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_merchants_favor_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_merchants_favor_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "e57120389749da594d0488d80567e3de1dae3eba76398cabb674baeeb4aff148"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_merchants_favor_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_merchants_favor_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "f30de96e825a780c03a7b90ebc3f3d70cea9fc5c647e594bf4d370154a84db5d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_merchants_favor_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_merchants_favor_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "f68b33a715a7c9e19711455edf83ef4bded3f3b5e579725fcfd8d3619b65cad9"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_undermine_real_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_undermine_real_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "a1ffa8aeed2daf12426b37e1823bf08c45cb555c5ffa25bb5bf0e9e3572f98aa"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_undermine_real_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_undermine_real_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "0676dfb0f9263bd7561dad6b1416dfaf827548a9d477f768d19609e4d6e49814"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_undermine_real_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_undermine_real_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "823bce1de823f3e5b36eef53b7f4a5a2ebecdc874609af8e28d75429d289527a"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/currency_undermine_real_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/currency_undermine_real_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "84b4673b0a5e961e15cfc5428cd3a6a842ca238de817e09f9796c9bb7f4f2684"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/death_count_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/death_count_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "68f86b74d046af325aaebf637804d1378120b21c2031cedb8f948df9153de2c6"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/death_count_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/death_count_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "99a0a7c3c9dd862f78743a1d6730bd9ac3b8daaa72a3bff3f42a7c4963a94896"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/death_count_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/death_count_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "630903b8bf858db68ce1e122f054dfbf9910ea19d80b67f1b2785259cb3211b4"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/death_count_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/death_count_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "d9acc734dd3e4cf04b99a0599f76a1e8127ffdfc60bdbdbee4d22d71429d3010"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/elapsed_time_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/elapsed_time_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "5ba6ba129209d4acd1722d81692f986ef33bfeba81b73f88c11e2d2622d61a72"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/elapsed_time_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/elapsed_time_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "b27f6fe6b1193bbbc20ca2d095678fa893ba7faad9582378861512bfb037b6ab"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/elapsed_time_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/elapsed_time_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "3bd82942af67991256509ab5513b4ff156ae5bf113c14d0d69c498a98643e001"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/elapsed_time_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/elapsed_time_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "d0c479dec512ed3116848cb34fef7441dacdbe58d0af7d72471c103df29480f1"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/external_broker_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/external_broker_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "62b6ea1df5bb401c8b641f0787b10f80716d57ea3a15f3ffddb00f928e9d37a7"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/external_broker_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/external_broker_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "ef26359b65bb919449292ee8876690b082690bd3303303badd566a4b01acc768"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/external_broker_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/external_broker_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "2e848bf6028d3dc8649047940494e55efec6d4265e4056b91d75758c1e1d77af"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/external_broker_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/external_broker_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "30cb9e13b4752459e41c06a0974bc9777e2d599f99cb7d971e75a39b96a1e7bf"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/garbage_collect_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/garbage_collect_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "76d320a88c416e5c22ad9411f528911f98d8721494b6ad22841dd8b4e67dc30f"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/garbage_collect_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/garbage_collect_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "9d303f02e4786ef3081ced987d294cc439bfbf1f0c9e74836cdd1975e77c5c9a"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/garbage_collect_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/garbage_collect_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "180c18516dfab0a4642c97fb561fa7fdb6578e2ba2b93d09d87c063f8d916410"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/garbage_collect_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/garbage_collect_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "ef46f95c7dee0a34604460400f85f13209bbb52cbc2de7c23f514a9a43a4ca14"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/hearth_cooldown_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/hearth_cooldown_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "24f85ab59d74def6728ff84481a5e217f34aa1db76c3b30f547300a1bbbe0660"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/hearth_cooldown_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/hearth_cooldown_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "fc935a33a90c0658c5a2dfa62bfa1b72efd41b2ee26f103bd57c9c9b4788cc95"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/hearth_cooldown_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/hearth_cooldown_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "95ba150f38e744ee7a36f0d4e9708b8a3b05137ed6d176b2d9ec1978e86ceaa2"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/hearth_cooldown_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/hearth_cooldown_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "277f229d86ddc232896c7b96cfc1adec71ab0753e617f0b628b547cbe696361e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/hearth_ready_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/hearth_ready_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "82bfb386fc73464f145e42f35d672f9d0c8b828f8f057372abfc54661c07dd3d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/hearth_ready_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/hearth_ready_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "ed96147f67a5e6f7b56e94f1ef2e89915d8bb427c2353da9fca3289bc6a4355d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/hearth_ready_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/hearth_ready_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "18358a378ae8438679e178d2b75d54b167190c7608839661050971d15fc8bad2"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/hearth_ready_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/hearth_ready_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "bdf7be55399c7152d14989fe369a4ff28fd6ff9297cc4eac383c37c20d3a6609"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/honor_earned_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/honor_earned_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "cae29f8974da0d5d06b9aca337eb498d6d187079a38ee9fbff09f10699fc626d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/honor_earned_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/honor_earned_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "3ac4a3358bb23fd0389ef88bcdfb81671922720241ba20404734b25916885b33"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/honor_earned_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/honor_earned_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "91aa2c614668a9cd70edd0c4ed552a60b5e89d0493a0908cc262a22f86913a5c"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/honor_earned_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/honor_earned_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "b2ba2527f468558b86640eb38c29c189833eb25eaaf7852312a3bc4fc8e249b1"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/ledger_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/ledger_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "400b0b424dc69cdacb0ea5339dcaa3d783e66a48043f6a0540a4df10fb08b8bd"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/ledger_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/ledger_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "162a523fab150e1ca307e44ee27e3e2b2608f54ba5500929cbbd37fee5c08d51"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/ledger_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/ledger_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "d7bfb64c7a4b2fe89175b04bc7ccebf1292e389444d4cd72ae4bd73edbe9032e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/ledger_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/ledger_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "354a98823ba554bf06fe541fa311108f9f321e85d09f204350b9da48d5a6ceb8"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/mail_absent_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/mail_absent_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "ea2aeeaed3fe1dda9663906c1d16a29d64838e0c171ac5b9801e592258ca2868"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/mail_absent_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/mail_absent_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "95c54fa41d6bbf8b464a52a98abda7af1cc119a7967a9be73e60af71975a3d20"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/mail_absent_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/mail_absent_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "87a6705e3ff36fc8d3ebfa40b18f45a8af91f8f39d26949570fec350bb253259"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/mail_absent_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/mail_absent_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "40830a1b81937e1d549ef075f186843e7255f3fa3d1f853a6425175062101ae0"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/mail_present_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/mail_present_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "9d33898984e22cdf1375a18885eda666a3067e2d7be8f6493fdf92dcd530ff9b"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/mail_present_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/mail_present_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "0930683f78a5156e92af4e8f21e18e96a78aa457a5f56248bb768566e65b1276"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/mail_present_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/mail_present_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "3faf1181474e87003166c57c2bb8d39806ad7429880ee80d67b837fe6e7bbfe6"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/mail_present_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/mail_present_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "341cf1134bdc981f77aec415f9de2e839433e6b04a13a06fb043c5454785d8e0"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/micro_menu_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/micro_menu_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "ebeb5d4fbf0f1acafb3efb5b741d38c4860b3449897de85066c730ac0ff1b551"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/micro_menu_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/micro_menu_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "71960e3c943588d89fb84bd8165343295d7c28394849f1b02b8e79188e14a9ba"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/micro_menu_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/micro_menu_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "bb340edcce7be0285f5df198be39e8bc8fe22b6de1494613347a1b3ae6bb3eb3"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/micro_menu_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/micro_menu_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "f007a46d0529669f74026bdd080b07a5bc38b7dbe465e6438624dc2eb47f1ff5"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/performance_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/performance_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "4c0e0b6d30735a390aa7936e1db8f056c7ca61a66f89cbc238577afba631c359"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/performance_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/performance_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "872fab2448df5b41b8f7d63d858a4a3c8a0b72510eff6e947496930595e1ff0e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/performance_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/performance_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "9e24a2e4648fdba65279d98d64ed0b154188fcc59ff4d8f6bbb8b8227a98139b"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/performance_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/performance_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "d8f0d590c95e059ef86c5a7715a81639b16c848b29808a21ed39dcc2897d903c"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_alchemy_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_alchemy_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "4eacb7f593ea0692e729ec06a5390cfd2bd81967e21312e3b1c8c272fbc2a80d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_alchemy_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_alchemy_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "c3529715f1bf7931b862ae688929a7702bd35b216f8c448ed917f72154dae8ed"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_alchemy_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_alchemy_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "257d19a1eddd525057b060dce2684b3a0f80525fd4f276ffb16cc6aff1ddb61a"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_alchemy_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_alchemy_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "7d299f4ad9fb273558474677d3793bc6df8afad5fbc1f1c0a715b0cd326f1aff"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_blacksmithing_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_blacksmithing_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "a10f6c2505e2f6c4ece35ea7c04ce8e436c228deaf178aa7c95f18b666b17475"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_blacksmithing_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_blacksmithing_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "79d4b0f0de19c8508ef6510892700b48e680fc3e6c08e9067277397c0cd2540c"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_blacksmithing_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_blacksmithing_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "df9d3fe0d819e27cdb9f3a35921bf36e8d25505e9c58dd06f87d33ec77c10088"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_blacksmithing_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_blacksmithing_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "0be01dd0c25ffa038bf88d748d8ba8e613249d7e573f27aad4b290097d1395f7"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_cooking_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_cooking_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "20b55adf33c1bfc0eac0cbef3bec582b8b6a080fb48a42904a350acaf61d2250"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_cooking_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_cooking_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "730270ad59b46500ffa1e3cc7f26e9da91e381195a43e342ec17e25f4bdfe0cd"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_cooking_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_cooking_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "25ced68f5bcb3565d7d7de7fc561e8c8b2411282fbaeeaf28adfb9fbd168d421"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_cooking_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_cooking_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "b8ec7346988125f04aa6a8a8a6c07c6cbb43618d55ab72d901347b6c6a49f78a"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_enchanting_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_enchanting_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "cd10c1c732aa438ecac51e9167a0817632f45374949426c56e861baf2a1dd82c"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_enchanting_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_enchanting_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "3618035ae7341ee17fdbd6c365da7df7a8942c72909b57eba713e8c9246bf6f5"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_enchanting_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_enchanting_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "8903b0b3be87ae4f9c663de0941756114e65b08b5e3d131c3d4b53693fa44691"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_enchanting_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_enchanting_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "e7a1721b567cfe66528471f2fc70e574394f10b9c354cf3ec04d0635a16a0bb0"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_engineering_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_engineering_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "bd5d35f4945240c77e31926b9f4a6875cefda5e82c0e9071bc103c79fc3cb870"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_engineering_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_engineering_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "01a4892398d6e27f169bd9d30d283f0207c1f3c0bf962f1b10c80c14c360c3a1"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_engineering_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_engineering_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "21a3ded8632f89d483d31a85253ab393497c04c32954dbc5e51a907f10f970d3"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_engineering_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_engineering_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "78e2eeb0a4f83afe1a2cc3cc7ac1fcf97f87271b519c27e7dba3fe5409105a52"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_first_aid_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_first_aid_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "398a49404de1a1a5bc26ad1865419d1dde51c268d502aa850ab538b0c62bee11"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_first_aid_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_first_aid_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "956f5eb0c445877ad2707acb5d02f37a5ac1052243a86c1cfe678644f7f3b66e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_first_aid_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_first_aid_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "18a7210bafe0180fd4305635800084c2a924a33898ae47b368ad9a3b479008ed"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_first_aid_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_first_aid_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "907ff7ee4a31651c1dcc0f8784d125b0f00cf702fb2f0f4acc8c3f32a1dcc482"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_fishing_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_fishing_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "5c8df93c6527fd480ca67a32b3b96c70c59b5f167f4ce30b8d5a761b70036f68"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_fishing_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_fishing_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "a82865ca9228b97d1f43a48084c9cc7add304edcd3d0289c1174cf7a27e45ea9"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_fishing_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_fishing_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "31de75a0afb257dc6fbc566b8c3b06a3fec68e437b88ac96630058e1ead74046"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_fishing_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_fishing_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "b7b567d439241cc8a78eedcf27dd288cdf8dfef84d6eca1acb07e40ee5e21bc7"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_generic_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_generic_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "aff13f1622f8b477ccc0e67bde6ec7abc5106810365210a39663276be009e2d1"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_generic_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_generic_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "deb2bd6164c483bedbe7ea012bda8be3561a68934bdcc08609ae5b70cd0bac01"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_generic_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_generic_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "65f1a8e08b84a61e2353bb59b71da033029c347d5879af8a11cc07059e86a4fd"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_generic_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_generic_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "79af35495fe2f3d4d9a507d9c250143d8fc159dd769d77b53bee5c01c689cf50"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_herbalism_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_herbalism_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "37a1ba2a58a2492c7cead26c0eef4bc89df003efee7b5402a8bdaf9e7e22e660"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_herbalism_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_herbalism_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "58decad956a799856f91fd942a2ede07e6b4682c2700b37f27ef6b21c2be0a3c"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_herbalism_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_herbalism_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "bc18dc8d358f8a2e409ba32bed237d96da1498f735fcf13c1be9335b206b51c1"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_herbalism_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_herbalism_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "d1b5c29e848e7fbc7f07468139f61aecea2171a49c90ed4422f6ed4930fe9a68"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_inscription_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_inscription_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "71c503e0701c47c29cf601881a43692543d60268700695150b50853a567d00b6"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_inscription_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_inscription_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "fe9086c183430873118020300288024bd9be3464541f7b84bcd89a3c228e82bd"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_inscription_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_inscription_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "926ed3350012c0cfa31b0df80ccf4e78db166d74d1d670ac9fd39eec00aafcfb"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_inscription_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_inscription_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "126f592ccf2dc72dfe0cc0939d48394e0f2c8286126119432c5834ddce988786"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_jewelcrafting_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_jewelcrafting_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "503e0b656c1d07ddff992ab39878b460b6a55601a8cf011d5b1c230ab150810d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_jewelcrafting_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_jewelcrafting_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "e1ecbb185852a5d7cfe9892b77b6d88624ca9719938c8e74dfcba8853c234a63"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_jewelcrafting_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_jewelcrafting_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "0ac5be34e4b3cd935a90b91600be64df3efe2495c0c628dff646af34c7b93568"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_jewelcrafting_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_jewelcrafting_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "62d1c2bece3ef03406e840676cef2c4effa6d136ab254509121a34ae863d9ed6"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_leatherworking_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_leatherworking_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "cd51700fbba2f9e487fc0f7f4f904293671cf7f43e3c2508c82564c1ed59ed98"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_leatherworking_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_leatherworking_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "5f724a3ef5a9515890649c0f33af48763f1378bd58b6156bf22ca880ca2db507"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_leatherworking_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_leatherworking_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "ce457625c329d4244ced3692886a8d5e50e0cc1ea786bb9f24389d08b0fae9b3"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_leatherworking_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_leatherworking_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "2fa82d3bb5ddbbbbd743ebdc57d1bed8f2dfbce2c4325b6928408ed516c75b56"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_mining_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_mining_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "718832c22042e8636ea121883f737d9a72a71151e71101d09fc47d9d1ad72990"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_mining_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_mining_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "9ec1bd205fbc786c16fb8a3bb62caec7ed6bca6c5e47f30af32aa6e30ed98311"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_mining_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_mining_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "ff130ea26eaa14c5e8e41fa4da8833b4b78d35f5cc5f2a9d2cce0223b2cfb78d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_mining_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_mining_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "9d4359c8f397970e18bc3fabe1450f98375a24012b4aa6088a436796d43edbdf"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_skinning_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_skinning_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "23195b79115fc9be42a4ed3160e41238511952acf6af3ce2e8bec186c354f884"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_skinning_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_skinning_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "0c4d62a109c947a495c547050eadf497ab1a45ad6c3df36a38cccb630d528870"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_skinning_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_skinning_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "c4e5fb2db7323207f6a923270d32a74adb89efb206c7c6347b8bfa0a69eb08bf"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_skinning_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_skinning_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "c5a4dc9af0e61d7feac2c53e0072dbac10019dc948eb1b6e987fc613f0783d1e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_tailoring_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_tailoring_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "f1c08aced7dbeedd71e5c0b699f645b5561cbffa5dd17460491290a12abb9497"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_tailoring_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_tailoring_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "e24b75b089b9f5e7191c35f19d1b76bfb850d557477db0e4d6111cfc2e7876ce"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_tailoring_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_tailoring_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "7d0948ac4364e03d9c87813e5d7ab07717ab32af4034418f2fb29405fdcce4dd"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/profession_tailoring_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/profession_tailoring_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "c1fbd6f5ee3ee9db093c6bab3edfb718b0fa8c05aeb0f100cad92786a9c1d609"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/quiet_screen_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/quiet_screen_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "29f50a378e58d4a7079f7e6bd80289fe98b58b60fe0f550249eaf23a67463e03"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/quiet_screen_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/quiet_screen_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "b651ae5a529edb2c7a3a428aee0812174e92dddf5d17eddcb4942e3d676a9497"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/quiet_screen_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/quiet_screen_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "3383a468ced4600286afb1ac4c69d85e1b6ce657cc28a4813540d754c97915bf"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/quiet_screen_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/quiet_screen_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "cf156175092e4c51468efab4227e524a7a94bb832a9d4dbba9a43ab72c0292de"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/reload_ui_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/reload_ui_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "745334eaf9fdd7a3bf56976ee0eee72ad0a671b30d04d180264cfb7010019c2e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/reload_ui_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/reload_ui_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "194b0bb6116c0bf4d0c8be268016fee7d6627d27b13d22c57b78c5787f01a411"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/reload_ui_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/reload_ui_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "dd074a10a1ef4ee01e794b076bcc841c62177b1e227acf3c3381e5f2bc0ea159"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/reload_ui_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/reload_ui_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "9c0626a87159eff9cf964ef3461aa90e6d31fa036fd8e5fcfd03c46673dc6123"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/rested_xp_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/rested_xp_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "ab695230bc5d0925242f8d8775967b2bc8a8a9316b76cfe09456c4991e6c986a"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/rested_xp_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/rested_xp_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "3047d502b971e95d7ac4f2f987a582cc5958702c2ee0aeb686e7f5a277436a68"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/rested_xp_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/rested_xp_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "6732f6e8c9ee06835ab7f96f76a16524970d54e534b893638b9fd7280c1f9554"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/rested_xp_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/rested_xp_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "c629aac1d1da76f01cb2c394662966bf4f6a43211168e62bc8e446fcc52820d0"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/search_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/search_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "9a687a7e7cfdaef98c48ccd14d240f5e2ded47914f5c2b434e502b80a5effaf8"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/search_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/search_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "0f5ff168879a902521d8d58aa7b68685dca7ef10633b479403c7e71ea46425d3"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/search_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/search_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "f5c82155fa3d1b5f202a17ebd04c9987af75c01b0012b466fea89e0fb5e74170"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/search_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/search_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "234c7067a4741ad2fe2b10d8f31a171f5c697d4540e4995e17449a1160e97f4e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/settings_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/settings_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "db5b4cc63ca11bd92bceccdc6d211b6cadd3e7bea7ae035f8d6459ee591910e9"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/settings_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/settings_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "3c7f01785041ad828a6007cc3e37091755f71a47b80118e383a79153df5fedd4"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/settings_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/settings_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "3cc1283be8bdae2dfdf2a15142c6990e586bdb3e3da77b53d10ed4a59c346a6a"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/settings_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/settings_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "592a07ae19334bd249879e6082f7fdfe366c6538ff752ef70a2421362cf060b6"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/spoken_muted_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/spoken_muted_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "f79f32004884fdf1e0daa99330dac629c6d70caa38cdb7e3978891d9916268f9"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/spoken_muted_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/spoken_muted_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "7b88d993a0bc8eb782aae29e6638894b9fae8c19b4b323bf8c50ef12413dea9d"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/spoken_muted_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/spoken_muted_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "bd188da41ea1a051f294e2ea1096f3ea69e238c780eebec2e62b6ff8341b38e6"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/spoken_muted_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/spoken_muted_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "7bae7fd4077b47e64976346dd0f001683c13a07934ff24b2e5deb32241b55ba5"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/spoken_on_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/spoken_on_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "3a261dc1de59c22e542986d5089f53834fb2276d16a0ea2b5fced8644aa12631"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/spoken_on_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/spoken_on_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "6050af55370be132c23b64cc463d4e0e5958f2de38ea2eb63d3ad4dbfbaa382b"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/spoken_on_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/spoken_on_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "2823212cb5e578cd3a2864b56f029ab288855dc51c9ca271e527bd06e2e7f387"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/spoken_on_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/spoken_on_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "b4543331946095fc10054c35c1e87a7f0c8700c157757bd78ac9df986d65dfb5"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/support_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/support_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "5285e9245187a8d02cb85b69ed9bb36648737745c9febd4c7b0bf329cc67b7c7"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/support_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/support_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "5455a29ba04cb06d0733f112449a0181c351432432485d84c3867e74dd29e9d0"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/support_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/support_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "e5bf84f1abc45814d7c04de875789af7166439b13454d1a3dceabe2d0516a28c"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/support_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/support_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "3b63e8d48e4d6fa61133874529a31028876a6a883e2bfc97e4aa7fdca9d65da1"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/unlock_mode_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/unlock_mode_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "068fb78bc27ade4d2a746c5550af1c67c2011bbf5d85508c3000acf2bbc9cae7"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/unlock_mode_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/unlock_mode_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "958f54c6f5e8ddb481c8aab9cc8c8ca0049e47724e2df559ef1069fac7ee865e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/unlock_mode_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/unlock_mode_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "91870d0c21cbe080a773f59f7577840ddf567e21e9b886b0b3c46b1c442e7b2b"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/unlock_mode_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/unlock_mode_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "5a1c507cf08d252fd641cab1730516a844709b362ea9f6fff5bc50791c7fae46"
+      },
+      "Gameplay/Databars/Frames/quiet_rail_lip": {
+        "file": "Gameplay/Databars/Frames/quiet_rail_lip.tga",
+        "width": 16,
+        "height": 8,
+        "bits": 32,
+        "sha256": "6d7c933f2d7849a1a58e674fead888de6a9b1faade488b827cf9f4455f102ba8",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Frames/quiet_rail_lip.png"
+      },
+      "Gameplay/Databars/Frames/quiet_rail_shade": {
+        "file": "Gameplay/Databars/Frames/quiet_rail_shade.tga",
+        "width": 16,
+        "height": 32,
+        "bits": 32,
+        "sha256": "8efc171010e3bd764ff120327e3dc0a31b34a9fc9a2a826f157fa546abf5e2df",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Frames/quiet_rail_shade.png"
+      },
+      "Gameplay/Databars/Frames/separator_trim": {
+        "file": "Gameplay/Databars/Frames/separator_trim.tga",
+        "width": 8,
+        "height": 32,
+        "bits": 32,
+        "sha256": "0ef3c3ecd9117fef186747977615b8345b9c4e98d7ab6bb5d4e1a55639301a5c",
+        "source": "Forged Instruments visual refinement v2.0/Source/PNG/Frames/separator_trim.png"
+      },
+      "Gameplay/Databars/Glyphs/bags_brass": {
+        "file": "Gameplay/Databars/Glyphs/bags_brass_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "b02026be1e97c92ff3e4506798a26bf94bd4624419de66a8121141f3c4669c3a",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/bags_brass_64.png"
+      },
+      "Gameplay/Databars/Glyphs/bags_brass_32": {
+        "file": "Gameplay/Databars/Glyphs/bags_brass_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "2e73a79a7adf7f657689e439ce0cb8f250927bc8375fd31ae2e24486813ef88e",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/bags_brass_32.png"
+      },
+      "Gameplay/Databars/Glyphs/bags_neutral": {
+        "file": "Gameplay/Databars/Glyphs/bags_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "9b4f6a0d019fcf570a074b0797a6a4c73e0e9392449ab5c587a11246c6f0e611",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/bags_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/bags_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/bags_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "3f6c70b94d9a2de7b69385d1ddb034fff309c55056a2f922f6d6c3b494a5e837",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/bags_neutral_32.png"
+      },
+      "Gameplay/Databars/Glyphs/clock_brass": {
+        "file": "Gameplay/Databars/Glyphs/clock_brass_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "6b86206abc579b7f7e72f7bbffc98ad28512a57aceaab3248cb58d03871c40e0",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/clock_brass_64.png"
+      },
+      "Gameplay/Databars/Glyphs/clock_brass_32": {
+        "file": "Gameplay/Databars/Glyphs/clock_brass_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "e7543767dde723ca63a9d4038bfe35897c7bc5db4688276f193b5e0e29f53d1c",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/clock_brass_32.png"
+      },
+      "Gameplay/Databars/Glyphs/clock_neutral": {
+        "file": "Gameplay/Databars/Glyphs/clock_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "cca44072b1c90e19cfc1e72c8853a12c35378758cb3d284a6d30bb510e5db2ee",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/clock_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/clock_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/clock_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "ee5578fc21424874aaee02efc3f72b6cb2a923acac96afb85b72afea94ae8d4c",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/clock_neutral_32.png"
+      },
+      "Gameplay/Databars/Glyphs/coins_brass": {
+        "file": "Gameplay/Databars/Glyphs/coins_brass_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "19e0a010e0a2f13dd6e7ac81fa2be103e75f07d931c01c12f5e4cde21c255738",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/coins_brass_64.png"
+      },
+      "Gameplay/Databars/Glyphs/coins_brass_32": {
+        "file": "Gameplay/Databars/Glyphs/coins_brass_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "30c2902855c97ee24079d902e831812f584f60e6e6b1ace58303168e2aa4c3f3",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/coins_brass_32.png"
+      },
+      "Gameplay/Databars/Glyphs/coins_neutral": {
+        "file": "Gameplay/Databars/Glyphs/coins_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "d0f533be3c36ac0fd6c8ea0ab492dcca8b136a9f28b15ddf9c818b888cffbbac",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/coins_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/coins_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/coins_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "28cade399978863073d65bb234805c99f83827c6d14d621c4b3a97ac2ef4c405",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/coins_neutral_32.png"
+      },
+      "Gameplay/Databars/Glyphs/currency_brass": {
+        "file": "Gameplay/Databars/Glyphs/currency_brass_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "9410479d1babacc50325a778614b0aad5758fb30092914fd5c29087b35ecde94",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/currency_brass_64.png"
+      },
+      "Gameplay/Databars/Glyphs/currency_brass_32": {
+        "file": "Gameplay/Databars/Glyphs/currency_brass_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "5be00003b41acec9ccbb0553aa2912a35b0c121b99bdc5ecd448e1e87423d8c2",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/currency_brass_32.png"
+      },
+      "Gameplay/Databars/Glyphs/currency_neutral": {
+        "file": "Gameplay/Databars/Glyphs/currency_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "45075d2856332a29ee3ccb4fc4af17c8ed79b2177a0af086bfa9375324883ad4",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/currency_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/currency_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/currency_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "8e97dc3cc15bb7be81b7ded73c54fd0ed8a9be070afe24896ae6735e6f6a0c66",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/currency_neutral_32.png"
+      },
+      "Gameplay/Databars/Glyphs/dungeon_brass": {
+        "file": "Gameplay/Databars/Glyphs/dungeon_brass_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "6bd3c733a90f9e584454668fb2e35fedede6dbfbde28a8748df14ade1d48a0d0",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/dungeon_brass_64.png"
+      },
+      "Gameplay/Databars/Glyphs/dungeon_brass_32": {
+        "file": "Gameplay/Databars/Glyphs/dungeon_brass_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "0dfc13a05e47d2a2fc72a57943c5709f85d964dbab719a58fb410d756dae00ab",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/dungeon_brass_32.png"
+      },
+      "Gameplay/Databars/Glyphs/dungeon_neutral": {
+        "file": "Gameplay/Databars/Glyphs/dungeon_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "a571a896bb8054639d4e0084363413b5dcfc0a5812a7e8a7296e82de9c1ff310",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/dungeon_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/dungeon_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/dungeon_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "d5853e077085d51297d7098f35d21252bf5f1d43edf01bb40a9f727c2191cc9d",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/dungeon_neutral_32.png"
+      },
+      "Gameplay/Databars/Glyphs/durability_brass": {
+        "file": "Gameplay/Databars/Glyphs/durability_brass_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "e0c9583112ba43b40afee860904523d40d912f950d399eafd57e75519363bb0d",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/durability_brass_64.png"
+      },
+      "Gameplay/Databars/Glyphs/durability_brass_32": {
+        "file": "Gameplay/Databars/Glyphs/durability_brass_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "e6cdde61299700a30b1c5d3931d90fb7ba5a15f32b5cbd138c02ba234854f840",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/durability_brass_32.png"
+      },
+      "Gameplay/Databars/Glyphs/durability_neutral": {
+        "file": "Gameplay/Databars/Glyphs/durability_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "a9cb8c29cc12b4bd33b7c35978056a495d44da97388fe2f4b05dc52942fd0c94",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/durability_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/durability_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/durability_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "da6d5e148bef97238faeebeb3eb299ed053213ff4f5ad79cea79565c61034564",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/durability_neutral_32.png"
+      },
+      "Gameplay/Databars/Glyphs/fps_brass": {
+        "file": "Gameplay/Databars/Glyphs/fps_brass_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "3f6884e834b9387033b47ce33408c7c03f1f3b36cecb8ae3bd42c68f769ceadf",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/fps_brass_64.png"
+      },
+      "Gameplay/Databars/Glyphs/fps_brass_32": {
+        "file": "Gameplay/Databars/Glyphs/fps_brass_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "bf86832cb1b329cadaf8e71fee98c7594fdf5cc34c2c2475ead84c7827165040",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/fps_brass_32.png"
+      },
+      "Gameplay/Databars/Glyphs/fps_neutral": {
+        "file": "Gameplay/Databars/Glyphs/fps_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "0495ac489e6221c91c73d5d447e4dc7535cc25989f2a197d1306db67594940b0",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/fps_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/fps_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/fps_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "5c62a79b9833d256011095cef1c4ee16e9fa50ebed61a2d3a4db90a506be0e45",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/fps_neutral_32.png"
+      },
+      "Gameplay/Databars/Glyphs/hearth_brass": {
+        "file": "Gameplay/Databars/Glyphs/hearth_brass_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "ad3fff045587d9d4ae5dff5e63d4893da80ccab9934aecb29f8354ad210bbd7c",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/hearth_brass_64.png"
+      },
+      "Gameplay/Databars/Glyphs/hearth_brass_32": {
+        "file": "Gameplay/Databars/Glyphs/hearth_brass_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "37c8174cd2739d4b9fd8a51e69ab1f780b72fbb6468298758bdbdfe581dc65b0",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/hearth_brass_32.png"
+      },
+      "Gameplay/Databars/Glyphs/hearth_neutral": {
+        "file": "Gameplay/Databars/Glyphs/hearth_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "4ef1c3e6f3d6ed538150edc7dd474ce57adff86e0320d9c955768de6b2a1673b",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/hearth_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/hearth_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/hearth_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "5b851882e0bcf96eaf53c7c18891b1ce789fa8817205b86981c3afb3d199cfbc",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/hearth_neutral_32.png"
+      },
+      "Gameplay/Databars/Glyphs/latency_brass": {
+        "file": "Gameplay/Databars/Glyphs/latency_brass_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "327df7f03f117ce09ed3f2e52b979fa2281508c194c454da545ec7a236c966c7",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/latency_brass_64.png"
+      },
+      "Gameplay/Databars/Glyphs/latency_brass_32": {
+        "file": "Gameplay/Databars/Glyphs/latency_brass_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "9caa62f7b70fa9b8331ded89f1dd4f5c08d576cf5af98195ed03b6082b56a2cb",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/latency_brass_32.png"
+      },
+      "Gameplay/Databars/Glyphs/latency_neutral": {
+        "file": "Gameplay/Databars/Glyphs/latency_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "ed71f89e431b9091ba5c93e6dca340bd8c050f800da986b97d75268cb570d588",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/latency_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/latency_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/latency_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "c37b1026792477bf3d98cf28f687187b7a4d8ce76df69015cbe093aa3fdc6d77",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/latency_neutral_32.png"
+      },
+      "Gameplay/Databars/Glyphs/launcher_brass": {
+        "file": "Gameplay/Databars/Glyphs/launcher_brass_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "a2a2a7c31119028a78b810c0d1c0fcb7607df2d504a59a6108265936d6eeaae7",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/launcher_brass_64.png"
+      },
+      "Gameplay/Databars/Glyphs/launcher_brass_32": {
+        "file": "Gameplay/Databars/Glyphs/launcher_brass_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "fb5a060a74a43bd01d557d653ef22ddfba9b16eee657ad427d6da6f9fc182133",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/launcher_brass_32.png"
+      },
+      "Gameplay/Databars/Glyphs/launcher_neutral": {
+        "file": "Gameplay/Databars/Glyphs/launcher_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "4215fc24f5d57b08908301cb654daf9055ebc763a4ee9e1d75dc168057dd513c",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/launcher_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/launcher_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/launcher_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "a2676286396b6e3e8b6424645144e72defaa664bd4ee8bf81a775eeeda977c03",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/launcher_neutral_32.png"
+      },
+      "Gameplay/Databars/Glyphs/location_brass": {
+        "file": "Gameplay/Databars/Glyphs/location_brass_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "a7832fc26a6a47711328e0ec16507b25ec918d09ec5e32b812a471fe341259f4",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/location_brass_64.png"
+      },
+      "Gameplay/Databars/Glyphs/location_brass_32": {
+        "file": "Gameplay/Databars/Glyphs/location_brass_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "cca64b612c6e8634da07b1304ea31d633b74bd213a4b1646b1f2e0557fbe58e1",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/location_brass_32.png"
+      },
+      "Gameplay/Databars/Glyphs/location_neutral": {
+        "file": "Gameplay/Databars/Glyphs/location_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "997e5bed5e492c45fb69e5766e86189bdbcb911e1f2c13db8cc05d0c7a4c7523",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/location_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/location_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/location_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "eda17d85cfc533f4a31cdca325a5fa4070d9818b3546f85a727d2935b98cf844",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/location_neutral_32.png"
+      },
+      "Gameplay/Databars/Glyphs/mail_brass": {
+        "file": "Gameplay/Databars/Glyphs/mail_brass_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "80bd888375f6873086116e78bbe8ecaeed03c8f5e8fbfd1701f0803322ce8750",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/mail_brass_64.png"
+      },
+      "Gameplay/Databars/Glyphs/mail_brass_32": {
+        "file": "Gameplay/Databars/Glyphs/mail_brass_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "9d3af051835e4dc03df87921b871b4a7064e8ad65143f96badcd49b134b61ad7",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/mail_brass_32.png"
+      },
+      "Gameplay/Databars/Glyphs/mail_neutral": {
+        "file": "Gameplay/Databars/Glyphs/mail_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "fbf1f78497261e684f37ea33a2ddbc92f733a93ac5ff009e1ef48b73b886408a",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/mail_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/mail_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/mail_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "cfa2d2f6ae8ad75af63dfaaefce9751d9802e15fafe2adc768b7342ad7d0090c",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/mail_neutral_32.png"
+      },
+      "Gameplay/Databars/Glyphs/micromenu_brass": {
+        "file": "Gameplay/Databars/Glyphs/micromenu_brass_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "ddd11fbb2e757b6742a7bdcecd55024115130de9deaccc71be7553ba17c972c9",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/micromenu_brass_64.png"
+      },
+      "Gameplay/Databars/Glyphs/micromenu_brass_32": {
+        "file": "Gameplay/Databars/Glyphs/micromenu_brass_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "bd8b532ec2398c78481d3f2c6eef3a2dbe48e89713725a45b2098fbbaa6119dc",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/micromenu_brass_32.png"
+      },
+      "Gameplay/Databars/Glyphs/micromenu_neutral": {
+        "file": "Gameplay/Databars/Glyphs/micromenu_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "dc676f60769cba4b5beab25c0993ccc2778e6a749b71c69dac72641e7b39069a",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/micromenu_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/micromenu_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/micromenu_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "757843d7f1e4de66547b360f78e5b6f04ba872666a93fd3ff4a59576ab11a452",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/micromenu_neutral_32.png"
+      },
+      "Gameplay/Databars/Glyphs/reputation_brass": {
+        "file": "Gameplay/Databars/Glyphs/reputation_brass_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "d693a86f772363a01dd468945b811b1fed9b03b38c196c7485d596faad47766d",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/reputation_brass_64.png"
+      },
+      "Gameplay/Databars/Glyphs/reputation_brass_32": {
+        "file": "Gameplay/Databars/Glyphs/reputation_brass_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "8a3ac57f85234d00404df189171eea5f368e940808393d886123bc8b088707c2",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/reputation_brass_32.png"
+      },
+      "Gameplay/Databars/Glyphs/reputation_neutral": {
+        "file": "Gameplay/Databars/Glyphs/reputation_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "c68b6f4497bbd4fc11bb3503b4cc1bcfb76fd5c50a7004459eeaaeb7581ec7d4",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/reputation_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/reputation_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/reputation_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "4a7605eefdc34173dc9842d05653fdc08d92f617fa94bea96d6256a5cd6d5207",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/reputation_neutral_32.png"
+      },
+      "Gameplay/Databars/Glyphs/social_brass": {
+        "file": "Gameplay/Databars/Glyphs/social_brass_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "741c4f855d3811710fa20f6a56009a6e50fc6120f8e14cd901d2871538747245",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/social_brass_64.png"
+      },
+      "Gameplay/Databars/Glyphs/social_brass_32": {
+        "file": "Gameplay/Databars/Glyphs/social_brass_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "d62cb4b849c1bc36ca111b8b35b79fb8bb6b7e48d72d9a517039ae431a96c207",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/social_brass_32.png"
+      },
+      "Gameplay/Databars/Glyphs/social_neutral": {
+        "file": "Gameplay/Databars/Glyphs/social_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "cdcef4de4812d141b41c6d9255e38c11c32890effc8c77158d67f7c9774c3880",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/social_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/social_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/social_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "969cbc8aa8e31ce7aca8275c3fff0171e0cfea4e4c2d443c69ced6d3cfd55479",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/social_neutral_32.png"
+      },
+      "Gameplay/Databars/Glyphs/xp_brass": {
+        "file": "Gameplay/Databars/Glyphs/xp_brass_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "b7511a11bdb0281384d3fcdee65585d8f4a5399bf6751ef8dac435b47ab261cd",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/xp_brass_64.png"
+      },
+      "Gameplay/Databars/Glyphs/xp_brass_32": {
+        "file": "Gameplay/Databars/Glyphs/xp_brass_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "b1a0736690ee45095464417bdb9be0b99545e50ec134731c8895cb3d6c970967",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/xp_brass_32.png"
+      },
+      "Gameplay/Databars/Glyphs/xp_neutral": {
+        "file": "Gameplay/Databars/Glyphs/xp_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "e4d1e89685bbab1dbb0b97bb913a0fb4719b9717096e402cbec58f9b8f53c015",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/xp_neutral_64.png"
+      },
+      "Gameplay/Databars/Glyphs/xp_neutral_32": {
+        "file": "Gameplay/Databars/Glyphs/xp_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "fef1a61126260ccec8bd3bd921b6a15e01c7af6f6750f32b7da2d016807bb7f9",
+        "source": "Forged Instruments material lab v3.0/Source/PNG/Glyphs/xp_neutral_32.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_center_body": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_center_body.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "1ddeabf25cf869b6b3ab11e4cfedc703100948fe843d0fb1890c6a85bbc87d91",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_center_body.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_center_mask": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_center_mask.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "1ac5693cf3d2f276ec502e379f5d639e76917037f0f35e868c9b4f8e0c36d981",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_center_mask.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_center_rim": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_center_rim.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "33b78796f88ec3654d5465beecbbe0d42beaac2d2e15829b71a52aa0441d2f6a",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_center_rim.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_center_rim_neutral": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_center_rim_neutral.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "23c3d2ee6a7419991ecfb02aaa78bc3818ca523604c8e39e381f5166ff4441f5",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_center_rim_neutral.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_left_body": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_left_body.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "5d336f255159b992ee6d9d032ed9893075cd1986a8ea7828401888c70cff45da",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_left_body.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_left_mask": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_left_mask.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "684214b2354e6c27eb6361ce1ecd6bb3d23d1dd387506ea2c1bc2876616d7e09",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_left_mask.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_left_rim": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_left_rim.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "637723c4835e04c2b491736454f8ef7a0d6d779d1463e929131cf66254952a72",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_left_rim.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_left_rim_neutral": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_left_rim_neutral.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "07c4f0932f2c4258cfacb8205f11c6fefbf3683c269928d39fc74d784592c034",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_left_rim_neutral.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_right_body": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_right_body.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "5535af9c49854ab5b3e759311e015690136f758cd94e7020c096023f0a9f408f",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_right_body.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_right_mask": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_right_mask.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "3455bd34a9d008d8ff1e22e691ab80d2b724964ef1d4281d8c86ce3c608c8183",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_right_mask.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_right_rim": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_right_rim.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "b523836b94d37f309e3b6941d194ae8a90f064c070aeb5ce4219464f4a7695e6",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_right_rim.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_right_rim_neutral": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_right_rim_neutral.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "fceb057ba14f7c9dc46ac89924bf742facb74943f71822d7b299b826cef49aa1",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_right_rim_neutral.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_body": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_body.tga",
+        "width": 128,
+        "height": 64,
+        "bits": 32,
+        "sha256": "f2ec4b8b4ef89a8c0b46bb2d6c617aab0d99cbfc3eba4e08f888943fb6d92fc4",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_shoulder_left_body.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_mask": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_mask.tga",
+        "width": 128,
+        "height": 64,
+        "bits": 32,
+        "sha256": "b3a747261bb63b1012f94bd2c5ece05eb35aabdffbeaf526043b71fd33aab7bd",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_shoulder_left_mask.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim.tga",
+        "width": 128,
+        "height": 64,
+        "bits": 32,
+        "sha256": "63a14daf192015f3b33b70bcd56a1acc115e6dc7840e82d4032aef6b7736be26",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_shoulder_left_rim.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_neutral": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_left_rim_neutral.tga",
+        "width": 128,
+        "height": 64,
+        "bits": 32,
+        "sha256": "bf12fde8516069c601e63e256f88288b12cd9400a3cbc93f382ad9d8c4fdcfe9",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_shoulder_left_rim_neutral.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_body": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_body.tga",
+        "width": 128,
+        "height": 64,
+        "bits": 32,
+        "sha256": "e512ccd933946cc885ca467f0b27e414b7e8344571db70b7de0759caba414ee6",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_shoulder_right_body.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_mask": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_mask.tga",
+        "width": 128,
+        "height": 64,
+        "bits": 32,
+        "sha256": "5ab0ec4794d4ae26b40c748c4568260631487c7ab419593482dad0adcc3e9b8b",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_shoulder_right_mask.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim.tga",
+        "width": 128,
+        "height": 64,
+        "bits": 32,
+        "sha256": "4948511dcbc860861692847bce134b208215f211c8549f33cf71b24d7d127f88",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_shoulder_right_rim.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_neutral": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_shoulder_right_rim_neutral.tga",
+        "width": 128,
+        "height": 64,
+        "bits": 32,
+        "sha256": "140eeb44de10385b372f1ced1337097008698b3a1dddd6de0d1357cf3c6395f8",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_shoulder_right_rim_neutral.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_wing_body": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_wing_body.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "452534a3b247a8608152a52c6b585c2dd465c2bbf5f85513b9e5d9d3bf7bbe84",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_wing_body.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_wing_mask": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_wing_mask.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "e2321d93ff13e02972dda548e23a06c7e50058b433b0dc18e8ef421b1943c564",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_wing_mask.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_wing_rim": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_wing_rim.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "6e6ed8d6a25c3dcfefdca6fa6012475a7f760dab653378fc64a48bb3fb8f09ff",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_wing_rim.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/connected_wing_rim_neutral": {
+        "file": "Gameplay/Databars/Refinement/Frames/connected_wing_rim_neutral.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "a1f35625f35388e4434b2bd621f68328d3d9c9771862b2559d75f06e17ce7434",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/connected_wing_rim_neutral.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/floating_left_body": {
+        "file": "Gameplay/Databars/Refinement/Frames/floating_left_body.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "875d0ecc26f1768ff8630d95a86444252e3a07cd9ec882a1f93e3bd788e3bcd2",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/floating_left_body.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/floating_left_mask": {
+        "file": "Gameplay/Databars/Refinement/Frames/floating_left_mask.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "472834f5ff26bc2d7cffc64fedcf4783755bf959578ad7c6d63090ff51162d0f",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/floating_left_mask.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/floating_left_rim": {
+        "file": "Gameplay/Databars/Refinement/Frames/floating_left_rim.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "3af7114c688e7d1fe21684bdc870ba3f40d9ad1a95cfa108396ab54912e77e62",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/floating_left_rim.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/floating_left_rim_neutral": {
+        "file": "Gameplay/Databars/Refinement/Frames/floating_left_rim_neutral.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "746a40fc8bd8f37ce40394b457c11093e350467f693bd58e5dd5c71df9d98988",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/floating_left_rim_neutral.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/floating_right_body": {
+        "file": "Gameplay/Databars/Refinement/Frames/floating_right_body.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "b3b998b70782e7bd202da86a311d7e2ca0b14337504ef48a5970612d7a0449c0",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/floating_right_body.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/floating_right_mask": {
+        "file": "Gameplay/Databars/Refinement/Frames/floating_right_mask.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "78f4b8f42c44d0046ac93eba27ea8d111a60344681a67e5e4ab4137d44027759",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/floating_right_mask.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/floating_right_rim": {
+        "file": "Gameplay/Databars/Refinement/Frames/floating_right_rim.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "5e341a980e059a08cd6a0bbd049798a783fe9ceeb032d813aa58a057dd4c9be0",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/floating_right_rim.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/floating_right_rim_neutral": {
+        "file": "Gameplay/Databars/Refinement/Frames/floating_right_rim_neutral.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "8f914c10b189bdee66994b6a7a57e7189f9c9c7d2499beb13c998223debd5071",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/floating_right_rim_neutral.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/floating_span_body": {
+        "file": "Gameplay/Databars/Refinement/Frames/floating_span_body.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "eef3fc04940911ab16673206aa5cb48065551d1b9002fa0225782530ad83d41d",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/floating_span_body.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/floating_span_mask": {
+        "file": "Gameplay/Databars/Refinement/Frames/floating_span_mask.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "a20ac98e93578e7f93d54e3675642b4f36c263e2496d2b343180bbc1e17bfbc5",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/floating_span_mask.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/floating_span_rim": {
+        "file": "Gameplay/Databars/Refinement/Frames/floating_span_rim.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "ff659417461a0b6d3a4722ac560c2ef369d8e9187c3a9a663822108dea909c0d",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/floating_span_rim.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/floating_span_rim_neutral": {
+        "file": "Gameplay/Databars/Refinement/Frames/floating_span_rim_neutral.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "94b18834434323604658eb2f8b71f2c5f4cf369b3929edbf2cc180e860e75f6a",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/floating_span_rim_neutral.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/ribbon_left_body": {
+        "file": "Gameplay/Databars/Refinement/Frames/ribbon_left_body.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "c8edb16995399de7065ea20b79911b0dd4bc659bf747226842289a0414565cad",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/ribbon_left_body.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/ribbon_left_mask": {
+        "file": "Gameplay/Databars/Refinement/Frames/ribbon_left_mask.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "aab3a2e89d7a94744a8c0ef85de864a814f4ebb46442ed68b4a8fca7ff7c33fa",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/ribbon_left_mask.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/ribbon_left_rim": {
+        "file": "Gameplay/Databars/Refinement/Frames/ribbon_left_rim.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "56830d65140aad39a669477d907733a9beb6f86b588a21afbab7532018d29176",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/ribbon_left_rim.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/ribbon_left_rim_neutral": {
+        "file": "Gameplay/Databars/Refinement/Frames/ribbon_left_rim_neutral.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "e25c147224f5bad9717e7a79684ac20a06b586943d113de330da54ebd40fdace",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/ribbon_left_rim_neutral.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/ribbon_right_body": {
+        "file": "Gameplay/Databars/Refinement/Frames/ribbon_right_body.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "10227d87a5785e093a62e95a2a0f2adda38a3cd075284123e86c752b987d5c96",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/ribbon_right_body.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/ribbon_right_mask": {
+        "file": "Gameplay/Databars/Refinement/Frames/ribbon_right_mask.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "e41aeb3669494ddc45b30946e9cdc1e19afa5f2157651e5a5a6e6aabab43eacf",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/ribbon_right_mask.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/ribbon_right_rim": {
+        "file": "Gameplay/Databars/Refinement/Frames/ribbon_right_rim.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "bf7e1ca8be20e10a0590f9d74677968dd667c72482c902ff5a91f2d43ca3298a",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/ribbon_right_rim.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/ribbon_right_rim_neutral": {
+        "file": "Gameplay/Databars/Refinement/Frames/ribbon_right_rim_neutral.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "a98be6dc221f4fde80762b5a51326da2ea978bc4edf993a88f0f3ca73afdab52",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/ribbon_right_rim_neutral.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/ribbon_span_body": {
+        "file": "Gameplay/Databars/Refinement/Frames/ribbon_span_body.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "2e9e7b8444468bf2cae79c046b157fbd06c29d21d58445efd44f3f1cb8a8211d",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/ribbon_span_body.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/ribbon_span_mask": {
+        "file": "Gameplay/Databars/Refinement/Frames/ribbon_span_mask.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "b6c69f5f1f058c0954730e7068a4235d4af19e316321f3d23300fb246c6691c5",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/ribbon_span_mask.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/ribbon_span_rim": {
+        "file": "Gameplay/Databars/Refinement/Frames/ribbon_span_rim.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "ca6a255b3b144c8767308013c1d097187d7dba486fb08bd3a186ef5dac712641",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/ribbon_span_rim.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/ribbon_span_rim_neutral": {
+        "file": "Gameplay/Databars/Refinement/Frames/ribbon_span_rim_neutral.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "985b3889ea7d8c6cd04b0993cbb61f70da05e41296cef0bbe41524f2af37c1e8",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/ribbon_span_rim_neutral.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/satin_fill_left": {
+        "file": "Gameplay/Databars/Refinement/Frames/satin_fill_left.tga",
+        "width": 16,
+        "height": 16,
+        "bits": 32,
+        "sha256": "76dd6395cce8d70955772f7314115d78aac6b27894b1fffbacb7e977f5e1581a",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/satin_fill_left.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/satin_fill_right": {
+        "file": "Gameplay/Databars/Refinement/Frames/satin_fill_right.tga",
+        "width": 16,
+        "height": 16,
+        "bits": 32,
+        "sha256": "95fbe49f26e34e31ec0acf973d1c8a29dc8cf7d132816e6e41582db059c157f1",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/satin_fill_right.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/satin_fill_span": {
+        "file": "Gameplay/Databars/Refinement/Frames/satin_fill_span.tga",
+        "width": 64,
+        "height": 16,
+        "bits": 32,
+        "sha256": "71837f389ee41cf89c17e46d8c95680d5e075d011b6a8d3e4ae7d6666767072e",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/satin_fill_span.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/satin_track_left": {
+        "file": "Gameplay/Databars/Refinement/Frames/satin_track_left.tga",
+        "width": 16,
+        "height": 16,
+        "bits": 32,
+        "sha256": "c6b4fa295fd3cc9aa7dc53be4bbd5ec60244b54491bb0dfa12ffc19114a40399",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/satin_track_left.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/satin_track_right": {
+        "file": "Gameplay/Databars/Refinement/Frames/satin_track_right.tga",
+        "width": 16,
+        "height": 16,
+        "bits": 32,
+        "sha256": "2892f3ee5b3afd02a1096446bf85c1d86441a38014b6b13932c5dbc065989574",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/satin_track_right.png"
+      },
+      "Gameplay/Databars/Refinement/Frames/satin_track_span": {
+        "file": "Gameplay/Databars/Refinement/Frames/satin_track_span.tga",
+        "width": 64,
+        "height": 16,
+        "bits": 32,
+        "sha256": "3befbbcb7767e2efcf1b1ccf6e8565e72c12ac014b3930c30a49c9aaa9650af2",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Frames/satin_track_span.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/bags_gold": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/bags_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "8ed930c272457efafe488683b386cb6fa08dcd5a4d48311442cddff222f66870",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/bags_gold_64.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/bags_gold_32": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/bags_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "c35f02f011453dd6fc9fc655a50a9fb35311b3ee88aadac86584c3296394f37b",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/bags_gold_32.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/clock_gold": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/clock_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "7aab792cf6b87b17b57bee8ed2e67e97a58d06b20dc6445cfe258f1487db7ce5",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/clock_gold_64.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/clock_gold_32": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/clock_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "0591b21d2f7789f247b708d70e3e20803c9a3c008dd94deb7a30f7e949127846",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/clock_gold_32.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/coins_gold": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/coins_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "219494c13c2d2ee3acfa05330b8e4da1cc4c8526fc0390823b9aeda1709f433b",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/coins_gold_64.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/coins_gold_32": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/coins_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "d032261266408aa73b43370545e629652182d020e125cd2509726f15ffbab33a",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/coins_gold_32.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/currency_gold": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/currency_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "dd8ed783c43280825329c27e006c5b5d061c2681495426db62c0cbd6a7a28d05",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/currency_gold_64.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/currency_gold_32": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/currency_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "41da77883f8b9761a7485f749943e2dc0187edb21cbfca7886bc44f486aa2eef",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/currency_gold_32.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/dungeon_gold": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/dungeon_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "4b809a5709b0afdc1679e1706106146d4d5c6129437a385035f85679c6dbd928",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/dungeon_gold_64.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/dungeon_gold_32": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/dungeon_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "2c41a6db010f87b2b06d8d61666c0a39aab55d793471817c0c0d186dc998cbf6",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/dungeon_gold_32.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/durability_gold": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/durability_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "056d8b5da06d1aec6611cf4d929b58acb69e19221fca42c6f7e21eb71133054a",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/durability_gold_64.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/durability_gold_32": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/durability_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "e8caec0853b2e55ddbc4542121de64c7155f028e6a4a47e56b5d349507799f69",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/durability_gold_32.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/fps_gold": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/fps_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "833bfde8baf90ce7c3543a13cea69acd164f1302671961ace80310ac385afe74",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/fps_gold_64.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/fps_gold_32": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/fps_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "5d90b9d8eb88b8555ffa66fb85af6accdc8ce16107be441400d8cbb2cc7f6682",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/fps_gold_32.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/hearth_gold": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/hearth_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "1d205df92efbe79e0ed964d252b84ced1955e611f71ac52e0d1f16024338a75f",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/hearth_gold_64.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/hearth_gold_32": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/hearth_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "04a34b60fbf9fc20fefc72fe3d67b27a1a0f8a93ec4072391960e2136c0899a6",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/hearth_gold_32.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/latency_gold": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/latency_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "43fdf6281e29e078b65659c68d24991b55b550ca7fc29a8a01d889f950b40612",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/latency_gold_64.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/latency_gold_32": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/latency_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "e9abd1685075c6c2fdfbed7c257145620b904bb217b5bcdb213cc7a03a4f29ed",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/latency_gold_32.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/launcher_gold": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/launcher_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "6bab900da4687d479ffbae657b0152ece61a7ceceb6a67045f0f9ee1a6b7e3b4",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/launcher_gold_64.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/launcher_gold_32": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/launcher_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "6c073af5c523328aaeebd5fc6c9f857c85e0ca3528bb36a161996dde0192f0fe",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/launcher_gold_32.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/location_gold": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/location_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "5e5f9298949768ef354084c4ed6f5c29c542980b0fbe423caa4aad3d01bf4fd7",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/location_gold_64.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/location_gold_32": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/location_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "717fc75e824db9bef918965428e30e46022665f3595f32216b81369947795a4f",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/location_gold_32.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/mail_gold": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/mail_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "4bb2d71f85f0f2facb64f34c2b260039d4c62f845af1baf28f3172cbb315c7cc",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/mail_gold_64.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/mail_gold_32": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/mail_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "f47a27fccf5df95a1781c94aeb0ea7d03a368f2d7a0ee1954bdbd40f16f933de",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/mail_gold_32.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/micromenu_gold": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/micromenu_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "c1805c31e5d397c0ef4f538ba5a050e3753a5396e0087ea1c2f2681093a2eee4",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/micromenu_gold_64.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/micromenu_gold_32": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/micromenu_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "db3ad050a2502bdb37bc0a1a54843f48d3f9df378a27fc0fbc683f49c63f776c",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/micromenu_gold_32.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/reputation_gold": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/reputation_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "7df811f4ea8536e5111492792303a355f25682a899abd0e08208e5784af2e8a5",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/reputation_gold_64.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/reputation_gold_32": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/reputation_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "1c7ee57329c71490a882b57edd3b0c0055738e7030bf0d5ec0ee6fa2d54d3746",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/reputation_gold_32.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/social_gold": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/social_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "2a3f03a9b0eb28bba75af1bf50956c5cfae059ba265af4771efc2b9ad36059d6",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/social_gold_64.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/social_gold_32": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/social_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "530d2e455bba8d2599a3cbe1491cac01d57e2b71a0df079a761adbd9c4371532",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/social_gold_32.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/xp_gold": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/xp_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "bits": 32,
+        "sha256": "8e10fc52c613c6e775056e98abb7b9666a72e31798f3c48d5869c7dd1d0f0ade",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/xp_gold_64.png"
+      },
+      "Gameplay/Databars/Refinement/Glyphs/xp_gold_32": {
+        "file": "Gameplay/Databars/Refinement/Glyphs/xp_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "bits": 32,
+        "sha256": "f388f752bf9d8fae52d7afb3d5efc7e6e9e0efd9a18f44001c6aca02fe6d6308",
+        "source": "Forged Instruments visual refinement v4.0/Source/PNG/Glyphs/xp_gold_32.png"
+      }
+    }
+  },
+  "quietForgedStatusBars": {
+    "twui.status.forged_satin": {
+      "file": "media/design-v1/StatusBars/forged_satin.tga",
+      "source": "forged_satin.png",
+      "category": "fill",
+      "width": 256,
+      "height": 32,
+      "sha256": "9ec305cb3caeaf07e4a1d394c911311e7439369860ba8a429a44c6d900750caa",
+      "sourceSha256": "f8b61f23dc03f424db69ce19e6d5209959a995a7fcb810966dca0cd1bd56a161"
+    },
+    "twui.status.gilded_enamel": {
+      "file": "media/design-v1/StatusBars/gilded_enamel.tga",
+      "source": "gilded_enamel.png",
+      "category": "fill",
+      "width": 256,
+      "height": 32,
+      "sha256": "3b6bef92ac1c564382191971786f0b221de07b64b026a30d7c8114120d6995ac",
+      "sourceSha256": "5433fd15c832986c2e68266d62feb82e7e5edc1bbaf5f0d187a5646d2beb84ef"
+    },
+    "twui.status.living_vitals": {
+      "file": "media/design-v1/StatusBars/living_vitals.tga",
+      "source": "living_vitals.png",
+      "category": "fill",
+      "width": 256,
+      "height": 32,
+      "sha256": "6288d4e1ffb6a2033ed070913f771155da1a72acae139c3e2150d6d08a0f3a3d",
+      "sourceSha256": "8b4e5e4a245d7ea3e4850a0fccb195b104734638ad4a28af5ffad39401ca015e"
+    },
+    "twui.status.quiet_ink": {
+      "file": "media/design-v1/StatusBars/quiet_ink.tga",
+      "source": "quiet_ink.png",
+      "category": "fill",
+      "width": 256,
+      "height": 32,
+      "sha256": "a884e7d28138d26f359d96d72d4e5070d9c70e971e207f6a689dd3a29f2a3e5a",
+      "sourceSha256": "f7da59f1152fd81c9575039da63dca36cda2797a7bec4f8be5c3896f279be81a"
+    },
+    "twui.status.living_ink": {
+      "file": "media/design-v1/StatusBars/living_ink.tga",
+      "source": "living_ink.png",
+      "category": "fill",
+      "width": 256,
+      "height": 32,
+      "sha256": "e5ec613207ad27543fc5875e2094c2fef2956a75e66515e57a4180e767f573b5",
+      "sourceSha256": "a4d100a081076ea6373f3dd351a4159217758e15554bdbee2f07c8b0672f887f"
+    },
+    "twui.status.enchanted_ink": {
+      "file": "media/design-v1/StatusBars/enchanted_ink.tga",
+      "source": "enchanted_ink.png",
+      "category": "fill",
+      "width": 256,
+      "height": 32,
+      "sha256": "663ff278f345c8bdc2df0ec1059cb7694548e5f6604bcb494a4a28af00c8f8ec",
+      "sourceSha256": "4896fbb2f35ffe37d8c6c7eff34865acef90b1e194e9919e59ef846e9a2f92cd"
+    },
+    "twui.status.refined_satin": {
+      "file": "media/design-v1/StatusBars/refined_satin.tga",
+      "source": "refined_satin.png",
+      "category": "fill",
+      "width": 256,
+      "height": 32,
+      "sha256": "115fc3c1d632dc5da74bf487fd500095fe0cf3bc392965934fd7a6564ebc77f0",
+      "sourceSha256": "bad00546d891df3bcbd5532bbf53146709d7bfc0cfc787f53f2ad8932d624327"
+    },
+    "twui.status.charcoal_track": {
+      "file": "media/design-v1/StatusBars/charcoal_track.tga",
+      "source": "charcoal_track.png",
+      "category": "track",
+      "width": 256,
+      "height": 32,
+      "sha256": "4e0eac4ed20a315e9f60a166639ce8cb41f8ed15859f295eee0f9bd201c5dd67",
+      "sourceSha256": "eb70d42b1ae0d820e1df4584c65aa9ff750f2cd08492516ca3aee4477a43fcb0"
+    },
+    "twui.status.graphite_track": {
+      "file": "media/design-v1/StatusBars/graphite_track.tga",
+      "source": "graphite_track.png",
+      "category": "track",
+      "width": 256,
+      "height": 32,
+      "sha256": "aa19986ad5a1d580e99a9d8b7cc80b9cb8b844f6b1b61c65f2c130a2a215e8d9",
+      "sourceSha256": "6fc0ade800d70f88f7d8aea635626e3464b46f30a39fe95de1ed23b341b66633"
+    },
+    "twui.status.top_light": {
+      "file": "media/design-v1/StatusBars/top_light.tga",
+      "source": "top_light.png",
+      "category": "overlay",
+      "width": 256,
+      "height": 32,
+      "sha256": "70acf4968dc2c43a8f8e9185f1fe79a34098518d306eff12267d9c47467e10ce",
+      "sourceSha256": "a4f969be1db32d7e1757b6cde2cc4c292717c2695634a8c630757c3fc9191281"
+    },
+    "twui.status.bottom_shade": {
+      "file": "media/design-v1/StatusBars/bottom_shade.tga",
+      "source": "bottom_shade.png",
+      "category": "overlay",
+      "width": 256,
+      "height": 32,
+      "sha256": "0a9872d797a0ebc988a07a90cd51b775585eba990c2ea3f376f3334e671548b3",
+      "sourceSha256": "cb9b2c67a27a8464428a2cff0513685fc4942dce8525e08a4b22598069d5edc7"
+    },
+    "twui.status.ink_filament": {
+      "file": "media/design-v1/StatusBars/ink_filament.tga",
+      "source": "ink_filament.png",
+      "category": "overlay",
+      "width": 256,
+      "height": 32,
+      "sha256": "8aca19b53f59b4aa6a6d7abad5623b3f8e30e3630bb90e6feea81d303986d9fb",
+      "sourceSha256": "f288b8de124103a4f8d27cf7a0310316141a578443c30b671d1e8d638157308e"
+    }
   }
 }

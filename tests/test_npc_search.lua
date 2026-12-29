@@ -865,6 +865,74 @@ do
   tidy()
 end
 
+do
+  local host, closed, placed, hud = c.CreateFrame("Frame"), 0, 0, nil
+  host:SetWidth(200)
+  local context = { Get = function(_, path) return path == "spacing.sm" and 8 or 18 end }
+  R.QuietForged = { Context = function(frame)
+    assert(frame:GetParent() == c.UIParent, "the pooled results have their own presentation context")
+    return context
+  end }
+  R.DesignComponents = { InstrumentSearch = function(_, owner, frame, _, left, right)
+      assert(owner == host and left == 10 and right == 10)
+      frame.magnifier = frame:CreateTexture()
+    end,
+    Floating = function(ctx, _, frame, variant)
+      assert(ctx == context and variant == "instrument" and not hud)
+      hud = frame
+    end,
+    Text = function(ctx, frame, role)
+      assert(ctx == context)
+      local text = frame:CreateFontString()
+      text.role = role
+      return text
+    end,
+    RowState = function(ctx, row, options)
+      assert(ctx == context and row:GetParent() == hud and options.variant == "dropdown")
+      return { SetSelected = function(self, selected) self.selected = selected end }
+    end,
+    Divider = function(_, row) return c.CreateFrame("Frame", nil, row) end,
+    PlaceFloating = function(frame, anchor)
+      assert(frame == hud and frame:GetParent() == host and anchor:GetParent() == host)
+      placed = placed + 1
+    end }
+  c.ToggleWorldMap = openMap
+  local known = c.TwichUIDB.npcs.list
+  known[#known + 1] = { id = 901, n = "Guard Maren", m = 1429, x = 5500, y = 5000, tags = { repair = true }, own = true }
+  NS.Invalidate()
+  closeMap()
+  local field = edit()
+  assert(SB.OpenInline(host, function() closed = closed + 1 end))
+  assert(SB.Snapshot().focused and hud:GetParent() == host and not WMF:IsShown())
+  assert(not SB.Open() and placed == 0, "inline search waits for a query")
+  typeInto("guard"); FlushTimers()
+  assert(SB.Open() and placed > 0 and hud:IsShown() and not box():IsShown())
+  local first, second = hud.rows[1], hud.rows[2]
+  assert(first.name.role == "gameplayName" and first.meta.role == "supporting")
+  assert(first.state.selected and not second.state.selected, "the first result starts selected")
+  assert(first.rule:IsShown(), "results are separated by the shared divider")
+  key("DOWN")
+  assert(not first.state.selected and second.state.selected)
+  local clear = field:GetParent().clear
+  clear.scripts.OnClick(clear)
+  assert(SB.Snapshot().focused and field:GetText() == "" and closed == 0 and not SB.Open())
+  field.scripts.OnEscapePressed(field)
+  assert(closed == 1 and not SB.Open() and not field:HasFocus() and not WMF:IsShown())
+  assert(SB.OpenInline(host, function() closed = closed + 1 end) and edit() == field)
+  typeInto("guard thomas"); FlushTimers()
+  assert(placed > 0 and SB.Snapshot().results == 1 and hud.rows[1] == first and not first.rule:IsShown())
+  field.scripts.OnEnterPressed(field)
+  assert(closed == 2 and WMF:IsShown() and not SB.Open() and NMAP.Revealed().n == "Guard Thomas")
+  assert(not hud:IsShown() and hud:GetParent() == c.UIParent)
+  assert(box():GetParent() == c.TwichUIMapTools and PL.Pref("npcSearch") == true)
+  field:SetFocus(); typeInto("guard thomas"); FlushTimers()
+  assert(box():IsShown() and rowsShown()[1].on:IsShown() and not hud:IsShown())
+  known[#known] = nil
+  NS.Invalidate()
+  c.ToggleWorldMap, R.DesignComponents, R.QuietForged = nil, nil, nil
+  tidy()
+end
+
 ---------------------------------------------------------------------------
 -- 14. Choosing makes nothing else
 ---------------------------------------------------------------------------

@@ -77,6 +77,95 @@ local MATERIALS = Choices({ { "iron", "Dark Iron" }, { "brass", "Antique Brass" 
 local WEIGHTS = Choices({ { "slim", "Slim" }, { "medium", "Medium" }, { "broad", "Broad" } })
 local EVENTS = { "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }
 
+local function LivingPreview(parent, width, w, y, editable, selection)
+    local D, A = R.BarGlowDraw, R.ActionBars
+    local ctx = w.ctx
+    local bar = A.SHARED
+    local part = math.floor((width - 36) / 3)
+    local choices = Choices(R.BarGlows.LOOKS)
+    choices[#choices + 1] = { value = "none", label = "Off" }
+    local motions = Choices({ { "moving", "Moving" }, { "breathing", "Breathing" }, { "still", "Static" } })
+    U.Section(parent, "Living Highlights", 0, y, width)
+    U.Text(parent, "Shared proc style", "controlLabel", 0, y + 36, part)
+    local look = C.Dropdown(ctx, parent, part, choices, A.Get(bar, "proc"), function(value)
+        if editable() then A.Set(bar, "proc", value); S.Refresh() end
+    end)
+    U.Place(look, parent, 0, y + 57)
+    U.Text(parent, "Motion", "controlLabel", 0, y + 95, part)
+    local motion = C.Dropdown(ctx, parent, part, motions, A.Get(bar, "procMotion"), function(value)
+        if editable() then A.Set(bar, "procMotion", value); S.Refresh() end
+    end)
+    U.Place(motion, parent, 0, y + 116)
+
+    local surface = U.Panel(parent, part + 18, y + 34, part, 153, "worked_iron")
+    local comparison = C.HighlightComparison(ctx, surface, part)
+    comparison:SetPoint("TOP", 0, -4)
+    local status = U.Text(surface, "Resting", "supporting", 8, 126, part - 16)
+    status:SetJustifyH("CENTER")
+
+    local active, overlap = false, 0
+    local function Paint(immediate)
+        local cell = comparison:PremiumButton()
+        if not cell then return end
+        local values = A.Values(bar)
+        local proc = active and R.ActionBarEffects.Style(values)
+        if proc then D.Request("highlightPreviewProc", cell, proc)
+        else D.Release("highlightPreviewProc", cell, immediate) end
+        local shared = { opacity = 100, size = 100, speed = 100, motion = values.procMotion,
+            color = values.procColor, thickness = 2 }
+        if active and overlap >= 1 then
+            shared.look = "living-fire"
+            D.Request("highlightPreviewRule", cell, shared)
+        else D.Release("highlightPreviewRule", cell, immediate) end
+        if active and overlap == 2 then
+            D.Request("highlightPreviewReminder", cell, { look = "living-signal", color = shared.color,
+                opacity = 100, size = 100, speed = 100, motion = shared.motion, thickness = 2 })
+        else D.Release("highlightPreviewReminder", cell, immediate) end
+        status:SetText(not active and "Resting" or overlap == 2 and "Reminder"
+            or overlap == 1 and "Action Bar Glow" or proc and "Proc active" or "Proc style off")
+    end
+
+    local start, stop, nextOwner
+    local function Controls()
+        start:SetEnabled(not active)
+        stop:SetEnabled(active)
+        nextOwner:SetEnabled(active)
+    end
+    local right = 2 * (part + 18)
+    local half = math.floor((part - 8) / 2)
+    start = U.Button(parent, "Start", right, y + 36, half, function()
+        active, overlap = true, 0
+        Paint(); Controls()
+    end)
+    stop = U.Button(parent, "End", right + half + 8, y + 36, half, function()
+        active, overlap = false, 0
+        Paint(); Controls()
+    end)
+    nextOwner = U.Button(parent, "Cycle overlapping glows", right, y + 72, part, function()
+        overlap = (overlap + 1) % 3
+        Paint()
+    end)
+    local test = C.HighlightTestButton(ctx, parent, part, function()
+        return R.ActionBarEffects.Style(A.Values(bar)), { spell = selection() }
+    end)
+    U.Place(test, parent, right, y + 112)
+    if R.Interact then R.Interact.Tip(test, "Test Highlight", "Temporarily light a real action button without changing your settings.") end
+    Controls()
+
+    parent:HookScript("OnHide", function()
+        active, overlap = false, 0
+        Paint(true); Controls()
+    end)
+    return function()
+        local values = A.Values(bar)
+        look:SetValue(values.proc); look:SetEnabled(editable())
+        motion:SetValue(values.procMotion); motion:SetEnabled(editable())
+        test:SetEnabled(not S.reviewPrivacy and not InCombatLockdown())
+        comparison:Configure(values)
+        Paint()
+    end
+end
+
 function S.SpellcraftWorkshop(parent, width, w)
     local A, K, X = R.ActionBars, R.ActionBarLook, R.Experience
     local Light, Embers = R.ActionBarLight, R.ActionBarCharges
@@ -356,6 +445,8 @@ function S.SpellcraftWorkshop(parent, width, w)
         generation, reviewing = R.Profiles.Generation(), S.reviewPrivacy
     end
 
+    local refreshHighlights
+    if R.GlowStyles and R.BarGlowDraw then refreshHighlights = LivingPreview(parent, width, w, 690, Editable, function() return selected end) end
     Refresh = function()
         if not parent:IsVisible() then return end
         if generation ~= R.Profiles.Generation() or reviewing ~= S.reviewPrivacy then
@@ -368,6 +459,7 @@ function S.SpellcraftWorkshop(parent, width, w)
         for _, control in ipairs({ material, weight, awake, charges, motion }) do control:SetEnabled(enabled) end
         intensity:SetEnabled(enabled and P.CanEdit())
         Rebuild(); Redraw()
+        if refreshHighlights then refreshHighlights() end
     end
 
     local function UpdateCatalog()
@@ -413,5 +505,5 @@ function S.SpellcraftWorkshop(parent, width, w)
         if recipe then Play(recipe, effect) end
         return surface
     end
-    return math.max(690, 115 + tableView:GetHeight())
+    return math.max(refreshHighlights and 875 or 690, 115 + tableView:GetHeight())
 end

@@ -19,6 +19,12 @@ local function Frame(kind, name, parent)
     f.SetFont=function(self,path,size) self.fontPath,self.fontSize=path,size end
     f.GetFont=function(self) return self.fontPath or "Fonts\\FRIZQT__.TTF",self.fontSize or 12,"" end
     f.SetText=function(self,value) self.text=tostring(value or ""); self:Fire("OnTextChanged",false) end
+    if kind == "FontString" then
+        f.SetWordWrap = function(self, wrap) self.wordWrap = wrap end
+        f.GetStringHeight = function(self)
+            return self.wordWrap and self.w > 0 and math.max(12, math.ceil(self:GetStringWidth() / self.w) * 12) or 12
+        end
+    end
     if name then c[name]=f end
     return f
 end
@@ -28,6 +34,67 @@ Load("chronicle/Style.lua"); Load("Look.lua"); Load("design/Tokens.lua"); Load("
 local count=MI_MADE; Load("design/Interaction.lua"); assert(MI_MADE==count,"factory registration is lazy")
 local D,C=c.TwichUI.DesignTheme,c.TwichUI.DesignComponents; local ctx=D.New()
 local p=Frame("Frame",nil,c.UIParent); p:SetSize(900,600)
+do
+    local anchor = Frame("Button", nil, p)
+    anchor:SetSize(80, 24)
+    anchor.GetTop = function() return 52 end
+    anchor.GetBottom = function() return 28 end
+    local config = { width = 300, paintIcon = function(texture, key)
+        texture:SetShown(key ~= nil)
+        return key ~= nil
+    end }
+    local called = false
+    local model = { title = "Balance", icon = "coins", primary = "24g", sections = {
+        { { label = "Income", value = "14g", tone = "success" } },
+        { { label = "Open ledger", run = function() called = true end } },
+    } }
+    local passive = C.ReadoutPanel(ctx, anchor, config)
+    assert(passive:Open(model) and passive:GetFrameStrata() == "TOOLTIP")
+    assert(passive:ReviewDetails().actions == 0 and passive:ReviewDetails().readouts == 2)
+    assert(passive:ReviewDetails().shell == "Frames/corner_ul" and passive:ReviewDetails().material == "Materials/charcoal_panel")
+    local shortHeight = passive:GetHeight()
+    model.title = "A reputation faction with a long display name"
+    assert(passive:Open(model) and passive:GetHeight() > shortHeight, "the header reserves enough height for a long name")
+    local title
+    for _, child in ipairs(passive.children) do
+        if child:GetText() == model.title then title = child; break end
+    end
+    assert(title and title.wordWrap)
+    local nativeHeight = title:GetHeight()
+    title:SetHeight(nativeHeight - .0001)
+    assert(passive:ReviewDetails().truncatedRows == 0, "subpixel height readback preserves a fully visible title")
+    title:SetHeight(nativeHeight - 2)
+    local clipped = passive:ReviewDetails()
+    assert(clipped.truncatedRows == 1 and clipped.clipDetails:match("^title height"), "real clipping identifies the title")
+    model.title = "Balance"
+    assert(passive:Open(model) and passive:GetHeight() == shortHeight, "a reused panel restores its compact header")
+    config.interactive = true
+    local interactive = C.ReadoutPanel(ctx, anchor, config)
+    assert(interactive:Open(model) and not passive:IsShown() and interactive:GetFrameStrata() == "FULLSCREEN_DIALOG")
+    assert(interactive:ReviewDetails().actions == 1 and interactive:ReviewDetails().readouts == 2)
+    assert(interactive.points[1][1] == "BOTTOMLEFT", "bottom-docked anchor opens upward")
+    anchor:Fire("OnLeave")
+    assert(interactive:IsShown() and interactive.events.GLOBAL_MOUSE_DOWN)
+    interactive:Fire("OnKeyDown", "ESCAPE")
+    assert(not interactive:IsShown() and not interactive.events.GLOBAL_MOUSE_DOWN and not called)
+    assert(interactive:Open({ title = "Equipment unavailable" }) and interactive:ReviewDetails().actions == 0)
+    anchor:Hide()
+    assert(not interactive:IsShown() and not interactive.events.GLOBAL_MOUSE_DOWN)
+end
+do
+    local row = C.Button(ctx, p, "Gold Ledger", 210, "instrumentMenu", function() end, 28)
+    assert(not row:ReviewDetails().illuminated)
+    row:Fire("OnEnter")
+    assert(row:ReviewDetails().hover)
+    row:Fire("OnMouseDown")
+    assert(row:ReviewDetails().pressed and row:ReviewDetails().illuminated)
+    row:Fire("OnMouseUp")
+    row:SetSelected(true)
+    row:Fire("OnLeave")
+    assert(row:ReviewDetails().selected and row:ReviewDetails().illuminated)
+    row:SetEnabled(false)
+    assert(not row:ReviewDetails().illuminated)
+end
 do
     local took, cancelled
     local capture = C.KeyCapture(ctx, p, 220, {

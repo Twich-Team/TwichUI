@@ -32,6 +32,10 @@ local function Settle(state, now)
     local from = state.header:GetAlpha()
     state.group:Stop()
     state.header:SetAlpha(target)
+    local draw = R.BarGlowDraw
+    if draw and draw.FadeChanged and (target == 0 or from == 0) then
+        for _, record in ipairs(B.Bar(state.id)) do draw.FadeChanged(record.button) end
+    end
     if now or Reduced() or math.abs(from - target) < 0.01 or not state.header:IsVisible() then return end
     state.anim:SetFromAlpha(from)
     state.anim:SetToAlpha(target)
@@ -122,7 +126,7 @@ function F.Apply(id)
     if not header then return end
     local state = bars[id]
     if not state then
-        state = { header = header, combat = UnitAffectingCombat("player") and true or false }
+        state = { id = id, header = header, combat = UnitAffectingCombat("player") and true or false }
         state.look = function() Look(state) end
         state.group = header:CreateAnimationGroup()
         state.anim = state.group:CreateAnimation("Alpha")

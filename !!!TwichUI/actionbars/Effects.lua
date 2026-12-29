@@ -12,7 +12,7 @@
 
 local R = TwichUI
 local A, B, D = R.ActionBars, R.ActionButtons, R.BarGlowDraw
-local H = R.ActionBarCharges
+local H, L = R.ActionBarCharges, R.ActionBarLibrary
 local E = {}
 R.ActionBarEffects = E
 
@@ -44,9 +44,13 @@ local function ClassHex()
 end
 function E.Style(v)
     if v.proc == "none" then return nil end
-    return { look = v.proc, color = v.procTint == "class" and ClassHex() or v.procTint == "color" and v.procColor or GOLD,
+    local G = R.GlowStyles
+    local metal = G and v.proc == G.METAL
+    local color = v.procTint == "class" and ClassHex() or v.procTint == "color" and v.procColor
+        or metal and G.METAL_COLOR or GOLD
+    return { look = v.proc, color = color, tint = metal and G.MetalTint(v.proc, color) or nil,
         motion = Moves() and v.procMotion or "still", speed = v.procSpeed, size = v.procSize, opacity = v.procOpacity,
-        thickness = v.procThickness, arrive = true }
+        halo = v.procHalo, trail = v.procTrail, thickness = v.procThickness, arrive = true }
 end
 
 local settings, styles = {}, {}   -- [bar] = what its settings ask for, read once for each change
@@ -303,16 +307,28 @@ local function Quality(record)
     local quality = action and action.item and C_Item and C_Item.GetItemQualityByID and Plain(C_Item.GetItemQualityByID(action.item))
     R.ActionBarLook.Quality(record.button, quality or nil)
 end
+local function OwnsSpell(button, spell)
+    spell = Plain(spell)
+    local record = B.Of(button)
+    local action = spell and record and B.Action(record)
+    return action ~= nil and action.spell == spell
+end
 local function Check(record)
     Hook(record)
+    if L and L.SetProcOwner(record.button, OwnsSpell) then D.Refresh(record.button) end
     Quality(record)
     Reset(record)
     H.Observe(record, Setting(record.bar), false)
-    Light(record, Procced(record))
+    local on = Procced(record)
+    if on and lit[record.button] and styles[record.bar] then
+        D.Request(OWNER, record.button, styles[record.bar])
+    else
+        Light(record, on)
+    end
 end
 B.OnChange(function(what, record)
     if not running then return end
-    if what == "content" and record then Check(record) elseif what == "added" then Hook(record) end
+    if (what == "content" or what == "added") and record then Check(record) end
 end)
 
 function E.Refresh(id)
@@ -349,7 +365,8 @@ function E.Stop()
     if not running then return end
     running = false
     for event, fn in pairs(EVENTS) do R:Off(event, fn) end
-    D.ReleaseOwner(OWNER)
+    D.ReleaseOwner(OWNER, true)
+    if L then B.Each(function(record) L.SetProcOwner(record.button, false) end) end
     wipe(lit)
     B.Each(Reset)
 end

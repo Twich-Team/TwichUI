@@ -22,7 +22,7 @@ class PackageDesignReviewTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        root = Path(self.temp.name)
+        root = Path(self.temp.name).resolve()
         # The repository runner keeps its temporary fixtures under test-output.
         # Model the repository and external review destination as separate roots.
         self.repo = root / "repository"
@@ -288,6 +288,7 @@ class PackageDesignReviewTest(unittest.TestCase):
         args = ["package_design_review.py", "--wow", str(self.wow), "--output-dir", str(self.output),
                 "--mode", "spellcraft", "--revision", "12345678"]
         with (patch.object(sys, "argv", args),
+              patch.object(sys, "platform", "linux"),
               patch.object(pack, "windows_root", return_value=(self.output, r"C:\Reviews")) as root,
               patch.object(pack.review, "collect", wraps=pack.review.collect) as collector,
               patch.object(pack.review, "design_bundle", wraps=pack.review.design_bundle) as stage):
@@ -452,6 +453,126 @@ class PackageDesignReviewTest(unittest.TestCase):
         self.assertTrue(first.is_dir())
         self.assertEqual(json.loads((second.parent / "latest.json").read_text())["path"], second.name)
 
+    def test_living_highlights_watcher_exports_first_build_reports_and_full_pose_names(self):
+        mode = pack.LIVING_HIGHLIGHTS
+        build = "1234567890ab-dirty-highlights-479f99814b5f"
+        core = self.wow / watcher.CORE_TOC
+        core.parent.mkdir(parents=True)
+        core.write_text("## X-Build: 1234567890ab-dirty-highlights-000000000000\n")
+        self.capture(110)
+        self.capture(112)
+        report = self.report(110, build).replace("run: design-studio", f"run: {mode}")
+        report = report.replace("capture.pose.02=second", "capture.pose.02=Proc activation")
+        report = report.replace(" evidence.kind=native-client-screenshot", "")
+        report = report.replace(" capture.mode=full", " capture.fixture=Native client, synthetic claims on production-rendered buttons")
+        newer_unrelated = self.report(120, "1234567890ab")
+        self.scratch.write_text('TwichUITestLabEvidenceDB = {["schema"]=2,["reports"]={'
+                                + '{["suite"]="living-highlights",["finishedAt"]=113,["reportHex"]="' + report.encode().hex() + '",},'
+                                + '{["suite"]="design-studio",["finishedAt"]=123,["reportHex"]="' + newer_unrelated.encode().hex() + '",}}}')
+        self.assertIsNone(watcher.export_available(self.wow, self.output, mode))
+        core.write_text(f"## X-Build: {build}\n")
+        run = watcher.export_available(self.wow, self.output, mode)
+        self.assertEqual(run.parent, self.output / mode)
+        self.assertEqual((run / "Native screenshots/02-Proc activation.jpg").read_bytes(), b"original-112")
+        self.assertEqual((run / "diagnostics" / pack.review.NATIVE_REPORT).read_text(), report)
+        manifest = json.loads((run / "manifest.json").read_text())
+        self.assertEqual((manifest["mode"], manifest["suite"], manifest["revision"]), (mode, mode, build))
+        self.assertEqual(manifest["screenshots"][1]["pose"], "Proc activation")
+        self.assertIsNone(watcher.export_available(self.wow, self.output, mode))
+        archive = pack.package(self.wow, self.output, mode=mode, revision=build)
+        with ZipFile(archive) as bundle:
+            self.assertEqual(bundle.read("Native screenshots/02-Proc activation.jpg"), b"original-112")
+
+    def test_databar_watcher_uses_the_core_build_and_its_own_series(self):
+        core = self.wow / watcher.CORE_TOC
+        core.parent.mkdir(parents=True)
+        core.write_text("## X-Build: 1234567890ab\n")
+        self.capture(110)
+        self.capture(112)
+        self.save_reports((110, "fedcba987654", "databars"))
+        self.assertIsNone(watcher.export_available(self.wow, self.output, "databars"))
+        self.assertFalse(self.output.exists())
+
+        self.save_reports((110, "1234567890ab", "databars"))
+        self.assertIsNone(watcher.export_available(self.wow, self.output))
+        first = watcher.export_available(self.wow, self.output, "databars")
+        self.assertEqual(first.parent, self.output / "databars")
+        manifest = json.loads((first / "manifest.json").read_text())
+        self.assertEqual(manifest["mode"], "databars")
+        self.assertEqual(manifest["revision"], "1234567890ab")
+        self.assertEqual(manifest["capture"]["actual"], 2)
+        self.assertEqual((first / manifest["screenshots"][0]["path"]).read_bytes(), b"original-110")
+        self.assertFalse((self.output / "spellcraft").exists())
+        with patch.object(pack, "export_directory", side_effect=AssertionError("duplicate export")):
+            self.assertIsNone(watcher.export_available(self.wow, self.output, "databars"))
+
+        core.write_text("## X-Build: fedcba987654\n")
+        self.assertIsNone(watcher.export_available(self.wow, self.output, "databars"))
+        self.capture(120)
+        self.capture(122)
+        self.save_reports((120, "fedcba987654", "databars"))
+        second = watcher.export_available(self.wow, self.output, "databars")
+        self.assertTrue(first.is_dir())
+        self.assertEqual(json.loads((second.parent / "latest.json").read_text())["path"], second.name)
+
+    def test_databar_watcher_exports_designer_reviews_to_a_separate_series(self):
+        core = self.wow / watcher.CORE_TOC
+        core.parent.mkdir(parents=True)
+        core.write_text("## X-Build: 1234567890ab-dirty\n")
+        self.capture(110)
+        self.capture(112)
+
+        def save(mode, revision, selection):
+            report = self.report(110, revision, mode).replace("run: design-studio", "run: migration-review")
+            report += f" capture.surface=migration capture.selection={selection}"
+            self.scratch.write_text('TwichUITestLabEvidenceDB = {["schema"]=2,["reports"]={'
+                                    '{["suite"]="migration-review",["finishedAt"]=113,["reportHex"]="'
+                                    + report.encode().hex() + '",}}}')
+
+        save("focused", "1234567890ab-dirty", "canvasrefine")
+        self.assertIsNone(watcher.export_available(self.wow, self.output, "databars"))
+        save("databardesigner", "unavailable", "databardesigner")
+        self.assertIsNone(watcher.export_available(self.wow, self.output, "databars"))
+        save("databardesigner", "1234567890ab-dirty", "databardesigner")
+        result = watcher.export_available(self.wow, self.output, "databars")
+        self.assertEqual(result.parent, self.output / "databardesigner")
+        self.assertFalse((self.output / "databars").exists())
+        self.assertEqual(json.loads((result.parent / "latest.json").read_text())["path"], result.name)
+        manifest = json.loads((result / "manifest.json").read_text())
+        self.assertEqual(manifest["suite"], "migration-review")
+        self.assertEqual(manifest["capture"]["actual"], 2)
+        self.assertIsNone(watcher.export_available(self.wow, self.output, "databars"))
+
+    def test_mac_watcher_packages_dirty_databars_capture_and_updates_latest(self):
+        (self.wow / "Wow.exe").unlink()
+        executable = self.wow / "World of Warcraft.app/Contents/MacOS/World of Warcraft"
+        executable.parent.mkdir(parents=True)
+        executable.touch()
+        core = self.wow / watcher.CORE_TOC
+        core.parent.mkdir(parents=True)
+        core.write_text("## X-Build: 1234567-dirty\n")
+        args = ["watch_spellcraft_review.py", "--wow", str(self.wow), "--mode", "databars", "--once"]
+        first = self.output / "databars/latest.json"
+        with (patch.object(sys, "argv", args), patch.object(sys, "platform", "darwin"),
+              patch.dict(os.environ, {"TUI_REVIEW_DIR": str(self.output)}), redirect_stdout(StringIO())):
+            for epoch, revision in ((110, "1234567890ab"), (120, "1234567890ab-dirty"), (130, "1234567890ab-dirty")):
+                self.capture(epoch)
+                self.capture(epoch + 2)
+                self.save_reports((epoch, revision, "databars"))
+                self.assertEqual(watcher.main(), 0)
+                if epoch == 110:
+                    self.assertFalse(first.exists())
+                else:
+                    latest = json.loads(first.read_text())
+                    self.assertEqual(latest["revision"], revision)
+                    manifest = first.parent / latest["path"] / "manifest.json"
+                    self.assertEqual(json.loads(manifest.read_text())["capture"]["actual"], 2)
+                    if epoch == 120:
+                        earlier = manifest
+                    else:
+                        self.assertNotEqual(manifest, earlier)
+                        self.assertTrue(earlier.is_file())
+
     def test_interrupted_copy_keeps_latest_complete_run_and_removes_stage(self):
         self.save_spellcraft()
         previous = pack.export_directory(self.wow, self.output)
@@ -491,9 +612,21 @@ class PackageDesignReviewTest(unittest.TestCase):
         self.assertIn("read-only Windows directory", error.getvalue())
         self.assertEqual(list(self.output.rglob("*")), [self.output / "spellcraft"])
 
+    def test_mac_review_exports_native_captures_to_local_directory(self):
+        self.save_spellcraft()
+        (self.wow / "Wow.exe").unlink()
+        executable = self.wow / "World of Warcraft.app/Contents/MacOS/World of Warcraft"
+        executable.parent.mkdir(parents=True)
+        executable.touch()
+        args = ["package_design_review.py", "--wow", str(self.wow)]
+        with (patch.object(sys, "argv", args), patch.object(sys, "platform", "darwin"),
+              patch.dict(os.environ, {"TUI_REVIEW_DIR": str(self.output)}), redirect_stdout(StringIO())):
+            self.assertEqual(pack.main(), 0)
+        self.assertTrue((self.output / "spellcraft/latest.json").is_file())
+
     @unittest.skipIf(os.name == "nt", "WSL path translation and mount behavior")
     def test_windows_root_prefers_override_then_environment_then_config(self):
-        fake_drive = Path(self.temp.name)
+        fake_drive = Path(self.temp.name).resolve()
         config = fake_drive / "settings" / "twichui"
         config.mkdir(parents=True)
         (config / "review.json").write_text(json.dumps({"review_dir": r"C:\Configured"}))

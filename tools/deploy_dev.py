@@ -4,7 +4,7 @@
   deploy_dev.py (--forever | --retail | --all) [--wow-root DIR] [--dry-run]
 
 The World of Warcraft folder (the one holding _forever_ and _retail_) is taken from, in order: --wow-root,
-TWICHUI_WOW_ROOT, "wow_root" in ~/.config/twichui/deploy.json, and the usual places under /mnt/c and /mnt/d.
+TWICHUI_WOW_ROOT, "wow_root" in ~/.config/twichui/deploy.json, and the usual macOS and WSL install locations.
 One client's folder can be named by itself: TWICHUI_FOREVER_DIR / TWICHUI_RETAIL_DIR, or "forever" / "retail" in the
 config file. TWICHUI_DEPLOY_CONFIG names another config file.
 
@@ -28,6 +28,7 @@ FOLDERS = {"forever": "_forever_", "retail": "_retail_"}
 PLACES = ("Program Files (x86)/World of Warcraft", "Program Files/World of Warcraft", "World of Warcraft",
           "Games/World of Warcraft", "Blizzard/World of Warcraft")
 DRIVES = ("/mnt/c", "/mnt/d")
+MAC_WOW_ROOT = Path("/Applications/World of Warcraft")
 
 
 class DeployError(Exception):
@@ -47,6 +48,11 @@ def settings(env):
     return data
 
 
+def has_client_executable(folder):
+    return any((folder / name).is_file() for name in (
+        "Wow.exe", "World of Warcraft.app/Contents/MacOS/World of Warcraft"))
+
+
 def find(client, wow_root, env, config, drives=DRIVES):
     """The client's folder (.../_retail_), or an error that says where was looked."""
     folder = FOLDERS[client]
@@ -58,6 +64,8 @@ def find(client, wow_root, env, config, drives=DRIVES):
         candidates = [Path(root).expanduser() / folder]
     else:
         candidates = [Path(d) / place / folder for d in drives for place in PLACES]
+        if sys.platform == "darwin":
+            candidates.insert(0, MAC_WOW_ROOT / folder)
     for candidate in candidates:
         if candidate.is_dir():
             return candidate
@@ -91,7 +99,9 @@ def verify(client, folder):
     if folder.name.lower() != FOLDERS[client]:
         raise DeployError(f"{folder} is not a {FOLDERS[client]} folder, so it is not taken for {client.capitalize()}")
     addons = folder / "Interface" / "AddOns"
-    if not addons.is_dir():
+    if addons.is_symlink() or addons.parent.is_symlink():
+        raise DeployError(f"{addons} or its parent is a link")
+    if not addons.is_dir() and (addons.exists() or not has_client_executable(folder)):
         raise DeployError(f"{addons} does not exist. Start {client.capitalize()} once, or make the folder, and try again.")
     info = build_info(folder.parent)
     version = None
@@ -171,6 +181,7 @@ def deploy(client, wow_root=None, dry_run=False, env=None, repo=client_build.REP
         if dry_run:
             log("  dry run: nothing was written")
             return
+        addons_dir.mkdir(parents=True, exist_ok=True)
         install(stage, addons_dir, names, client, commit)
         log("  done. Reload the game's interface (/reload), or restart it if addons were added.")
 

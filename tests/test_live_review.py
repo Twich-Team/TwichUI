@@ -1,16 +1,15 @@
 """The review workflow reads only the bounded Test Lab scratch data and explicit artifacts."""
-import importlib.util
 import json
 from pathlib import Path
 import os
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-SPEC = importlib.util.spec_from_file_location("live_review", Path(__file__).resolve().parents[1] / "tools/live_review.py")
-review = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(review)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import live_review as review
 
 
 class LiveReviewTest(unittest.TestCase):

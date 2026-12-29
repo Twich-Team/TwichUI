@@ -68,6 +68,10 @@ local function MediaEntries(kind, options)
             Add(id, pretty, D.Asset(id), "Materials")
         end
         Add("Gameplay/status_fill_neutral", "Neutral tintable fill", D.Asset("Gameplay/status_fill_neutral"), "Status fills")
+        local library = R.StatusBarMaterials
+        for _, material in ipairs(library and library.materials or {}) do
+            Add("twui.status." .. material[1], material[2], library.Path(material[1]), "Status fills")
+        end
         Add("Blizzard", "Blizzard status fill", NATIVE_BAR, "Status fills")
         for name, file in pairs(R.MediaBorders or {}) do Add(name, name, R.PATH .. [[media\borders\]] .. file, "Borders") end
     elseif kind == "artwork" then

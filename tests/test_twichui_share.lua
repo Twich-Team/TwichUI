@@ -391,7 +391,8 @@ Check(byId.gearWeights and byId.gearWeights.state == "changed" and byId.gearWeig
 do   -- an empty list (Custom ammunition) , no saved layouts and an unused look (Pin appearance) are left out, and said
   local absent = {}
   for _, name in ipairs(plan.absent) do absent[name] = true end
-  Check(#plan.absent == 9 and absent["Key bindings"] and absent["Action bars"] and absent["Saved screen layouts"] and absent["Saved feature presets"] and absent["Pin appearance"] and absent["Known ammunition"] and absent["Hazard alert rules"]
+  Check(#plan.absent == 10 and absent["Key bindings"] and absent["Action bars"] and absent["Saved screen layouts"] and absent["Saved feature presets"]
+    and absent["Saved instrument arrangements"] and absent["Pin appearance"] and absent["Known ammunition"] and absent["Hazard alert rules"]
     and absent["Timeflow ability choices"] and absent["Auraweave buff, debuff and player bar looks"], "what the sender left out is said: " .. table.concat(plan.absent, ","))
 end
 local beforeApply = Copy(B.TwichUIDB)
@@ -954,6 +955,37 @@ do
   for code, expected in pairs({ cancelled = "cancelled", ["no-confirmation"] = "timeout", declined = "declined" }) do
     assert(service.OutgoingStatus({ stage = "failed", code = code }) == expected)
   end
+end
+
+do
+  local sender = Boot("InstrumentSender")
+  local receiver = Boot("InstrumentReceiver")
+  local D, from = sender.TwichUI.Databars, sender.TwichUI.LayoutStudio
+  local target, library = receiver.TwichUI.TwichConfig, receiver.TwichUI.LayoutStudio
+  local layout = D.CombatLens()
+  local bar = layout.bars[1]
+  bar.groups.center.fontSize = 18
+  local item = { id = D.Config.NextID(layout, "instrument"), provider = "hearthstone", leftClick = "hearth" }
+  assert(D.Config.PlaceInstrument(bar, item, "center"))
+  assert(D.SetLayout(layout) and from.SaveDatabarArrangement(bar))
+  assert(sender.TwichUI.Profiles.Duplicate("Travel"))
+  assert(D.SetLayout(nil) and #from.List("databar") == 1)
+  assert(sender.TwichUI.Profiles.Switch("Default"))
+  assert(D.GetLayout().bars[1].groups.center.fontSize == 18)
+  local selection = {}
+  for _, group in ipairs(sender.TwichUI.TwichConfig.Groups()) do
+    selection[group.id] = group.id == "databarArrangements"
+  end
+  local package = sender.TwichUI.TwichConfig.Build({ selection = selection })
+  assert(package.groups.databarArrangements)
+  local before = Copy(receiver.TwichUIDB.ui)
+  local clean = target.CleanEntry(package)
+  assert(clean.status == "ok" and clean.groups.databarArrangements)
+  local ok = target.Apply(clean, { from = "InstrumentSender" })
+  assert(ok and #library.List("databar") == 1 and Same(before.databars, receiver.TwichUIDB.ui.databars))
+  local received = library.List("databar")[1].bar
+  assert(received.groups.center.fontSize == 18 and received.instances[#received.instances].leftClick == nil)
+  assert(target.Undo() and #library.List("databar") == 0)
 end
 
 if failures > 0 then

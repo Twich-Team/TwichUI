@@ -390,6 +390,10 @@ end
 
 -- The Studio's builder: fills `root` and says how tall it is.
 function TL.LivingForge.Build(studio, root)
+    if TL.AwakeningGallery and not pages.awakening then
+        table.insert(ORDER, 3, { value = "awakening", label = "Awakening" })
+        pages.awakening = function(parent) TL.AwakeningGallery.Build(ctx, parent) end
+    end
     ctx, panel = studio, root
     X = R.Experience
     if not (X and R.ActionBarLook and R.ActionBars) then

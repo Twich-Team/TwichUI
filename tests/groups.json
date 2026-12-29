@@ -1,4 +1,10 @@
 {
+  "databars": {
+    "tests": ["test_databars*.lua", "test_databars_assets.py"],
+    "syntax": ["!!!TwichUI/databars/*.lua", "!!!TwichUI/design/Instruments.lua", "TwichUI_TestLab/DatabarReview.lua"],
+    "dependencies": [],
+    "simulators": []
+  },
   "devlab": {
     "tests": ["test_devlab*.lua"],
     "syntax": ["TwichUI_DeveloperLab/**/*.lua", "tools/devlab/*.lua"],
@@ -146,8 +152,8 @@
     "simulators": [{"script": "smoke"}]
   },
   "action-bars": {
-    "tests": ["test_action_bars.lua", "test_action_bar_effects.lua", "test_action_bar_fade.lua", "test_bar_glows.lua", "test_backup_own.lua", "test_spellcraft_workshop.lua"],
-    "syntax": ["!!!TwichUI/actionbars/*.lua", "tools/simlab/scenarios/actionbars.lua"],
+    "tests": ["test_action_bars.lua", "test_action_bar_effects.lua", "test_action_bar_fade.lua", "test_bar_glows.lua", "test_backup_own.lua", "test_spellcraft_workshop.lua", "test_living_highlights.lua"],
+    "syntax": ["!!!TwichUI/actionbars/*.lua", "!!!TwichUI/glows/*.lua", "!!!TwichUI/design/HighlightPreview.lua", "tools/simlab/scenarios/actionbars.lua"],
     "dependencies": ["layouts", "settings"],
     "simulators": [{"script": "smoke"}]
   },

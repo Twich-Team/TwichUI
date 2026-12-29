@@ -48,7 +48,8 @@ local PLACEHOLDER_G = "Search NPCs and guildmates\226\128\166"
 local HINT_G = "Type a name, a role like innkeeper, an item a merchant sells, or a guildmate. Only NPCs in your list and guildmates sharing a position are searched."
 
 local installed = false
-local box, edit, list, rows
+local box, edit, list, mapList, inlineList
+local inlineOwner, inlineClosed, openingMap
 local open = false
 local results, total, query = {}, 0, ""
 local spot                                           -- where you were when these results were made
@@ -83,7 +84,10 @@ local function Guild()
 end
 
 function SB.Active()
-    return SR ~= nil and NMAP ~= nil and R:Enabled("partyPins") and R:Enabled("npcMap") and PL.Pref("npcSearch") == true
+    return SB.CanInline() and (inlineOwner ~= nil or R:Enabled("partyPins") and PL.Pref("npcSearch") == true)
+end
+function SB.CanInline()
+    return SR ~= nil and NMAP ~= nil and R:Enabled("npcMap")
 end
 function SB.Built() return box ~= nil end
 function SB.Open() return open end
@@ -98,13 +102,17 @@ local function CloseList(keepFocus)
     if R.NpcItems then R.NpcItems.Release() end
     results, total, sel, spot = {}, 0, 0, nil
     if list and list:IsShown() then list:Hide() end
-    if GameTooltip and GameTooltip.Hide and rows then
-        for _, row in ipairs(rows) do if GameTooltip:IsOwned(row) then GameTooltip:Hide() end end
+    if GameTooltip and GameTooltip.Hide and list then
+        for _, row in ipairs(list.rows) do if GameTooltip:IsOwned(row) then GameTooltip:Hide() end end
     end
     if not keepFocus and edit and edit:HasFocus() then edit:ClearFocus() end
 end
 
-function SB.Close() CloseList(false) end
+local function Dismiss()
+    if inlineOwner then SB.CloseInline(inlineOwner) else CloseList(false) end
+end
+
+function SB.Close() Dismiss() end
 
 -- The map closed, or the field is going away: also the text and whatever it picked out.
 local function PutAway()
@@ -129,7 +137,11 @@ local function RowHeight() return LineHeight() * 2 + 8 end
 
 local function SetSel(i)
     sel = i
-    for n, row in ipairs(rows or {}) do row.on:SetShown(n == sel and row:IsShown()) end
+    if not list then return end
+    for n, row in ipairs(list.rows) do
+        local selected = n == sel and row:IsShown()
+        if row.state then row.state:SetSelected(selected) else row.on:SetShown(selected) end
+    end
 end
 
 local function GuildTip(row, r)
@@ -189,7 +201,7 @@ local function ChooseGuild(r)
         ok, why = false, "gone"
     end
     if ok then
-        CloseList(false)
+        Dismiss()
         return true
     end
     if why == "gone" then
@@ -204,12 +216,18 @@ end
 local function Choose(i)
     local r = results[i]
     if not r then return false end
+    if inlineOwner and not (WorldMapFrame and WorldMapFrame:IsShown()) then
+        if not ToggleWorldMap or InCombatLockdown and InCombatLockdown() then return false end
+        openingMap = true
+        ToggleWorldMap()
+        openingMap = nil
+    end
     if r.kind == "guild" then return ChooseGuild(r) end
     local ok, why = NMAP.Locate(r.e)
     if ok then
         local GM = Guild()
         if GM then GM.ClearPick() end   -- one pick at a time
-        CloseList(false)
+        Dismiss()
         return true
     end
     if why == "gone" then
@@ -221,32 +239,77 @@ local function Choose(i)
     return false
 end
 
-local function NewRow(i)
-    local pal = Pal()
+local function ListText(parent, mapRole, role, color)
+    if list.context then return R.DesignComponents.Text(list.context, parent, role, "", color) end
+    return PL.Text(parent, "GameFontNormalSmall", mapRole)
+end
+
+local function NewRow(i, height)
     local row = CreateFrame("Button", nil, list)
     row:RegisterForClicks("LeftButtonUp")
     row.index = i
-    row.on = Solid(row, "BACKGROUND", pal.tealLo, 0.75)
-    row.on:SetAllPoints()
-    row.on:Hide()
-    row.accent = Solid(row, "BORDER", pal.tealHi, 1)       -- the chosen row is marked by more than its color
-    row.accent:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
-    row.accent:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
-    row.accent:SetWidth(2)
-    row.accent:Hide()
+    row:SetHeight(height)
+    if list.context then
+        local C = R.DesignComponents
+        row.state = C.RowState(list.context, row, { variant = "dropdown" })
+        row.rule = C.Divider(list.context, row)
+        row.rule:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", list.padding, 0)
+        row.rule:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -list.padding, 0)
+    else
+        local pal = Pal()
+        row.on = Solid(row, "BACKGROUND", pal.tealLo, 0.75)
+        row.on:SetAllPoints()
+        row.on:Hide()
+        row.accent = Solid(row, "BORDER", pal.tealHi, 1)
+        row.accent:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+        row.accent:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+        row.accent:SetWidth(2)
+        row.accent:Hide()
+    end
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(ICON, ICON)
-    row.dist = PL.Text(row, "GameFontNormalSmall", "meta")
+    row.dist = ListText(row, "meta", "supporting", "supportText")
     row.dist:SetJustifyH("RIGHT")
     row.dist:SetWordWrap(false)
-    row.name = PL.Text(row, "GameFontNormalSmall", "name")
+    row.name = ListText(row, "name", "gameplayName", "bodyText")
     row.name:SetWordWrap(false)
-    row.meta = PL.Text(row, "GameFontNormalSmall", "meta")
+    row.meta = ListText(row, "meta", "supporting", "supportText")
     row.meta:SetWordWrap(false)
     row:SetScript("OnEnter", function(self) SetSel(self.index); Tip(self) end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row:SetScript("OnClick", function(self) Choose(self.index) end)
     return row
+end
+
+local function BuildList(parent, inline)
+    local frame
+    if inline then
+        local C = R.DesignComponents
+        frame = CreateFrame("Frame", nil, UIParent)
+        frame.context = R.QuietForged.Context(frame)
+        frame.padding = frame.context:Get("spacing.sm")
+        C.Floating(frame.context, UIParent, frame, "instrument")
+        frame.status = C.Text(frame.context, frame, "tooltip", "", "bodyText")
+        frame.foot = C.Text(frame.context, frame, "supporting", "", "supportText")
+        frame:SetClampedToScreen(true)
+    else
+        frame = CreateFrame("Frame", "TwichUIMapSearch", parent, "BackdropTemplate")
+        frame.status = PL.Text(frame, "GameFontNormalSmall", "meta")
+        frame.foot = PL.Text(frame, "GameFontNormalSmall", "meta")
+    end
+    frame:SetFrameStrata("HIGH")
+    frame:EnableMouse(true)
+    frame:Hide()
+    frame.status:SetJustifyH("LEFT")
+    frame.status:SetJustifyV("TOP")
+    frame.status:SetWordWrap(true)
+    frame.foot:SetJustifyH("LEFT")
+    frame.foot:SetWordWrap(true)
+    frame:SetScript("OnLeave", function(self)
+        if not edit:HasFocus() and not self:IsMouseOver() then Dismiss() end
+    end)
+    frame.rows = {}
+    return frame
 end
 
 -- The field's ground, edge and placeholder; also drawn by the settings preview of the bar.
@@ -311,27 +374,14 @@ local function Build(bar)
     box.clear:SetScript("OnLeave", function(self) Paint(self.text, Pal().textDim); GameTooltip:Hide() end)
     box.clear:SetScript("OnClick", function()
         edit:SetText("")                      -- programmatic: OnTextChanged is told it wasn't typed
-        PutAway()
+        if inlineOwner then CloseList(true) else PutAway() end
         edit:SetFocus()
         SB.Show()
     end)
     box.clear:Hide()
 
-    list = CreateFrame("Frame", "TwichUIMapSearch", bar, "BackdropTemplate")
-    list:SetFrameStrata("HIGH")
-    list:EnableMouse(true)                    -- a click on the list is not a click on the map
-    list:Hide()
-    list.status = PL.Text(list, "GameFontNormalSmall", "meta")
-    list.status:SetJustifyH("LEFT")
-    list.status:SetJustifyV("TOP")
-    list.status:SetWordWrap(true)
-    list.foot = PL.Text(list, "GameFontNormalSmall", "meta")
-    list.foot:SetJustifyH("LEFT")
-    list.foot:SetWordWrap(true)
-    list:SetScript("OnLeave", function(self)
-        if not edit:HasFocus() and not self:IsMouseOver() then CloseList(false) end
-    end)
-    rows = {}                                  -- made as results first need them (never more than SR.MAX_RESULTS)
+    mapList = BuildList(bar)
+    list = mapList
 
     edit:SetScript("OnEditFocusGained", function()
         if R.MapTools and R.MapTools.DismissIntro then R.MapTools.DismissIntro() end   -- using the bar counts as seeing the note
@@ -339,8 +389,8 @@ local function Build(bar)
     end)
     edit:SetScript("OnEditFocusLost", function()
         -- a click on a row reaches the row first: keep the list while the pointer is on it
-        if list:IsShown() and list:IsMouseOver() then return end
-        CloseList(true)
+        if openingMap or list:IsShown() and list:IsMouseOver() or inlineOwner and box.clear:IsMouseOver() then return end
+        if inlineOwner then Dismiss() else CloseList(true) end
     end)
     edit:SetScript("OnTextChanged", function(self, user)
         local has = (self:GetText() or "") ~= ""
@@ -350,7 +400,7 @@ local function Build(bar)
         if not SB.Active() then return end
         SB.Schedule()
     end)
-    edit:SetScript("OnEscapePressed", function() CloseList(false) end)
+    edit:SetScript("OnEscapePressed", Dismiss)
     edit:SetScript("OnEnterPressed", function()
         if SB.pendingText then SB.Search(false) end   -- typed a moment ago: search first
         if open and sel >= 1 then Choose(sel) end
@@ -386,18 +436,24 @@ end
 -- Draws the list for the current results (or the one line that stands in for them).
 function SB.Show()
     if not (list and edit) then return end
-    local pal = Pal()
-    local pad = list.pad or Skin(list)
-    local rowH = RowHeight()
+    if inlineOwner and SR.Clean(edit:GetText() or "") == "" then
+        CloseList(true)
+        return
+    end
+    local ctx = list.context
+    local pal = not ctx and Pal()
+    local pad = list.padding or list.pad or Skin(list)
+    local rowH = ctx and (ctx:Get("typography.gameplayName.lineHeight") + ctx:Get("typography.supporting.lineHeight") + pad) or RowHeight()
+    local rows = list.rows
     local nav = WorldMapFrame and WorldMapFrame.NavBar
     local room = WorldMapFrame and WorldMapFrame.GetCanvasContainer and WorldMapFrame:GetCanvasContainer()
     room = room and room:GetWidth() or 0
     local width = room > 0 and math.min(340, math.max(260, math.floor(room * 0.4))) or 300
     list:SetWidth(width)
     list:ClearAllPoints()
-    if nav then
+    if not inlineOwner and nav then
         list:SetPoint("TOPRIGHT", list:GetParent(), "BOTTOMRIGHT", 0, -3)   -- inside the map, whatever the bar's width
-    else
+    elseif not inlineOwner then
         list:SetPoint("TOPLEFT", list:GetParent(), "BOTTOMLEFT", 0, -3)
     end
     list:SetFrameLevel((list:GetParent():GetFrameLevel() or 1) + 20)
@@ -413,10 +469,10 @@ function SB.Show()
         list.status:SetPoint("TOPLEFT", list, "TOPLEFT", pad + 6, y - 3)
         list.status:SetWidth(width - (pad + 6) * 2)
         list.status:SetText(text)
-        Paint(list.status, pal.textDim)
+        if pal then Paint(list.status, pal.textDim) end
         y = y - (list.status:GetStringHeight() or LineHeight()) - 10
     end
-    for i = #rows + 1, n do rows[i] = NewRow(i) end
+    for i = #rows + 1, n do rows[i] = NewRow(i, rowH) end
     for i, row in ipairs(rows) do
         local r = results[i]
         if r then
@@ -430,12 +486,12 @@ function SB.Show()
             row.dist:ClearAllPoints()
             row.dist:SetPoint("TOPRIGHT", row, "TOPRIGHT", -6, -4)
             row.dist:SetText(r.dist and SR.DistanceText(r.dist) or (r.tier == 2 and "this area" or ""))
-            Paint(row.dist, pal.textDim)
+            if pal then Paint(row.dist, pal.textDim) end
             row.name:ClearAllPoints()
             row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 6 + ICON + 6, -4)
             row.name:SetPoint("RIGHT", row.dist, "LEFT", -6, 0)
             row.name:SetText(r.name)
-            Paint(row.name, pal.text)
+            if pal then Paint(row.name, pal.text) end
             row.meta:ClearAllPoints()
             row.meta:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -1)
             row.meta:SetPoint("RIGHT", row, "RIGHT", -6, 0)
@@ -452,14 +508,19 @@ function SB.Show()
                 if r.items then role = SB.ItemsText(r) end
                 row.meta:SetText(r.coords and ("%s \194\183 %s (%s)"):format(role, r.zone, r.place) or ("%s \194\183 %s"):format(role, r.zone))
             end
-            Paint(row.meta, pal.textDim)
-            row.accent:SetShown(i == sel)
-            row.on:SetShown(i == sel)
+            if row.state then
+                row.state:SetSelected(i == sel)
+                row.rule:SetShown(i < n)
+            else
+                Paint(row.meta, pal.textDim)
+                row.accent:SetShown(i == sel)
+                row.on:SetShown(i == sel)
+            end
             row:Show()
             y = y - rowH
         else
             row:Hide()
-            row.on:Hide()
+            if row.state then row.state:SetSelected(false) else row.on:Hide() end
         end
     end
     local foot
@@ -477,10 +538,11 @@ function SB.Show()
         list.foot:SetPoint("TOPLEFT", list, "TOPLEFT", pad + 6, y - 4)
         list.foot:SetWidth(width - (pad + 6) * 2)
         list.foot:SetText(foot)
-        Paint(list.foot, pal.stone)
+        if pal then Paint(list.foot, pal.stone) end
         y = y - (list.foot:GetStringHeight() or LineHeight()) - 8
     end
     list:SetHeight(-y + pad + 3)
+    if inlineOwner then R.DesignComponents.PlaceFloating(list, box, nil, 3) end
     list:Show()
     open = true
 end
@@ -586,6 +648,7 @@ end
 -- wanted and there is room, and returns where the buttons start. room: the width the field may take (nil: not known).
 -- With the choice off, or no room, the field is put away and x comes back unchanged.
 function SB.Layout(bar, x, pad, gap, room)
+    if inlineOwner then return x end
     local width = room == nil and DEFAULT_W or math.min(MAX_W, math.floor(room))
     if not SB.Active() or width < MIN_W then
         if box then
@@ -596,6 +659,9 @@ function SB.Layout(bar, x, pad, gap, room)
         return x
     end
     if not box then Build(bar) end
+    box:SetParent(bar)
+    box:SetFrameLevel(bar:GetFrameLevel() + 1)
+    list:SetParent(bar)
     box:ClearAllPoints()
     box:SetPoint("LEFT", bar, "LEFT", x, 0)
     box:SetWidth(width)
@@ -609,19 +675,96 @@ end
 
 -- The map closed, or the bar went: nothing stays open or picked out.
 function SB.Hide()
-    if not box then return end
+    if inlineOwner or not box then return end
     PutAway()
     Uninstall()
 end
 
 -- The choice or the switch changed: the bar lays itself out again.
 function SB.Refresh()
+    if inlineOwner and not SB.CanInline() then SB.CloseInline(inlineOwner) end
     local T = R.MapTools
     if T and T.Refresh then T.Refresh() end
 end
 
+function SB.OpenInline(host, closed, preview, left, right, ctx)
+    left, right = left or 10, right or 10
+    if not SB.CanInline() or (InCombatLockdown and InCombatLockdown()) or host:GetWidth() < MIN_W + left + right or host:GetHeight() < 16 then return false end
+    if inlineOwner == host then SB.CloseInline(host); return true end
+    if inlineOwner then SB.CloseInline(inlineOwner) end
+    if not box then Build(host) end
+    CloseList(false)
+    Uninstall()
+    inlineOwner, inlineClosed = host, closed
+    box:SetParent(host)
+    inlineList = inlineList or BuildList(UIParent, true)
+    list = inlineList
+    list:SetParent(host)
+    box:ClearAllPoints()
+    R.DesignComponents.InstrumentSearch(ctx, host, box, edit, left, right)
+    if not preview then
+        box:RegisterEvent("GLOBAL_MOUSE_DOWN")
+        box:SetScript("OnEvent", function()
+            if not box:IsMouseOver() and not (list:IsShown() and list:IsMouseOver()) then Dismiss() end
+        end)
+    end
+    box:SetFrameLevel(host:GetFrameLevel() + 2)
+    edit:SetText("")
+    box:Show()
+    if not preview then edit:SetFocus() end
+    return true
+end
+
+function SB.InlineAlpha(host, opacity)
+    if inlineOwner == host then box:SetAlpha(opacity) end
+end
+
+function SB.CloseInline(host)
+    if not inlineOwner or host ~= inlineOwner then return end
+    local closed = inlineClosed
+    inlineOwner, inlineClosed = nil, nil
+    CloseList(false)
+    inlineList:ClearAllPoints()
+    inlineList:SetParent(UIParent)
+    list = mapList
+    if R.Experience and R.Experience.Motion then R.Experience.Motion.Cancel(box, "city-search") end
+    box:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+    box:SetScript("OnEvent", nil)
+    box.magnifier:Hide()
+    box.bg:Show()
+    box:SetHeight(FIELD_H)
+    box.clear:SetHeight(FIELD_H)
+    edit:ClearAllPoints()
+    edit:SetPoint("TOPLEFT", box, "TOPLEFT", 6, 0)
+    edit:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -18, 0)
+    box.hint:ClearAllPoints()
+    box.hint:SetPoint("LEFT", box, "LEFT", 6, 0)
+    box.hint:SetPoint("RIGHT", box, "RIGHT", -18, 0)
+    box.hint:SetText(Guild() and PLACEHOLDER_G or PLACEHOLDER)
+    for _, edge in ipairs(box.line) do edge:Show() end
+    box:SetAlpha(1)
+    box:Hide()
+    edit:SetText("")
+    if WorldMapFrame and WorldMapFrame:IsShown() then SB.Refresh() end
+    if closed then closed() end
+end
+
+function SB.FocusSearch(query)
+    if inlineOwner then SB.CloseInline(inlineOwner) end
+    if not SB.Active() or (InCombatLockdown and InCombatLockdown()) then return false end
+    if not (WorldMapFrame and WorldMapFrame:IsShown()) then
+        if not ToggleWorldMap then return false end
+        ToggleWorldMap()
+    end
+    SB.Refresh()
+    if not (edit and edit:IsVisible()) then return false end
+    edit:SetFocus()
+    if query then edit:SetText(query); SB.Schedule() else edit:HighlightText() end
+    return true
+end
+
 local function LookChanged()
-    if open and list then
+    if open and list == mapList then
         list.pad = nil
         SB.Show()
     end
@@ -632,5 +775,5 @@ PL.MenuLook.Subscribe(LookChanged)
 -- Read only, for /tui diagnostics and the tests: states and counts, never a query or a place.
 function SB.Snapshot()
     return { active = SB.Active(), built = box ~= nil, shown = box ~= nil and box:IsShown() or false, open = open,
-        results = #results, rows = rows and #rows or 0, handler = installed, focused = edit ~= nil and edit:HasFocus() or false }
+        results = #results, rows = list and #list.rows or 0, handler = installed, focused = edit ~= nil and edit:HasFocus() or false }
 end

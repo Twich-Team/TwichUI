@@ -295,6 +295,7 @@ function builders.barGlows(pane, height, w)
             group:SetSize(#icons * (size + gap) - gap, size)
             for i, icon in ipairs(icons) do
                 local f = CreateFrame("Frame", nil, group)
+                if D.Sample then D.Sample(f) end
                 f:SetSize(size, size)
                 f:SetPoint("TOPLEFT", (i - 1) * (size + gap), 0)
                 local art = f:CreateTexture(nil, "BACKGROUND")
@@ -318,10 +319,23 @@ function builders.barGlows(pane, height, w)
                 w:Refresh()
             end, { maxRows = 10 })
             S.Components.Place(spellPicker, pane, 286, 4)
+            local test
+            if C.HighlightTestButton then
+                test = C.HighlightTestButton(pane.ctx, pane, 154, function()
+                    for _, entry in ipairs(Entries(scene)) do
+                        if entry.value == BG.sampleKey and S.HighlightGlowTarget then
+                            return BG.Style(scene, BG.sampleKey), S.HighlightGlowTarget(entry.data)
+                        end
+                    end
+                    return BG.Style(scene)
+                end)
+                S.Components.Place(test, pane, 506, 4)
+            end
             return {
                 scale = function() return 1 end,
                 update = function()
                     if scene ~= "off" then scene = BG.sampleKind end
+                    if test then test:SetEnabled(scene ~= "off" and not S.reviewPrivacy and not InCombatLockdown()) end
                     spellPicker:SetValue(BG.sampleKey or ""); spellPicker:Refresh()
                     local texture = icons[3]
                     for _, entry in ipairs(Entries(scene)) do

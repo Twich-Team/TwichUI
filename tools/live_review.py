@@ -12,6 +12,8 @@ import subprocess
 import time
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from deploy_dev import has_client_executable
+
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tga"}
 NATIVE_REPORT = "Native report.txt"
@@ -24,9 +26,12 @@ SCRATCH_SCHEMA = re.compile(r'\["schema"\]\s*=\s*([12])(?:\s*,|(?=\s*$))')
 SCRATCH_FIELD = re.compile(r'\s*\["(schema|finishedAt|suite|reportHex)"\]\s*=\s*(\d{1,12}|"[\w,.-]*")\s*(?:,|$)', re.ASCII)
 SCRATCH_LIST = re.compile(r'\s*,?\s*\["reports"\]\s*=\s*\{(.*)\}\s*,?\s*', re.DOTALL)
 SCRATCH_ROW = re.compile(r'\s*(?:\[[1-4]\]\s*=\s*)?\{([^{}]*)\}\s*(?:,|$)')
-CAPTURE_POSE = re.compile(r'\bcapture\.pose\.(\d{2,3})=([A-Za-z0-9-]+)(?=\s|$)')
+CAPTURE_POSE = re.compile(r'\bcapture\.pose\.(\d{2,3})=([A-Za-z0-9-]+(?: [A-Za-z0-9-]+)*)(?=\s|$)')
 CAPTURE_EPOCH = re.compile(r'\bcapture\.epoch\.\d{2,3}=(\d{1,12})\b')
 DESIGN_EPOCH = re.compile(r'\bcapture\.epoch\.(\d{2,3})=(\d{1,12})\b')
+LIVING_HIGHLIGHTS = "living-highlights"
+DESIGN_SUITES = ("design-studio", "visual-modernization", "migration-review")
+NATIVE_DESIGN_SUITES = (*DESIGN_SUITES, LIVING_HIGHLIGHTS)
 WOW_SCREENSHOT = re.compile(r'WoWScrnShot_(\d{6}_\d{6})(?:_\d+)?$', re.IGNORECASE)
 
 
@@ -153,13 +158,27 @@ def collect_passive(wow, out):
     return written
 
 
+def design_suite(report):
+    run = re.search(r"^run: ([a-z-]+)(?:[ |]|$)", report, re.MULTILINE)
+    return run[1] if run and run[1] in NATIVE_DESIGN_SUITES else None
+
+
+def native_design_report(report):
+    suite = design_suite(report)
+    # The first deployed Living Highlights suite identifies itself by its
+    # dedicated runner suite and fixture fact. It predates evidence.kind.
+    if suite == LIVING_HIGHLIGHTS:
+        return report_facts(report).get("capture.fixture", [""])[0].startswith(
+            "Native client, synthetic claims on production-rendered")
+    return bool(suite and "evidence.kind=native-client-screenshot" in report)
+
+
 def design_report_matches(report, captures, expected):
     """Use each acknowledged epoch, not just a run's finish time or file count."""
     poses = CAPTURE_POSE.findall(report)
     epochs = DESIGN_EPOCH.findall(report)
     if (not isinstance(expected, int) or len(captures) != expected or len(poses) != expected
-            or len(epochs) != expected or "evidence.kind=native-client-screenshot" not in report
-            or not any(suite in report for suite in ("design-studio", "visual-modernization", "migration-review")) or "ended: complete" not in report):
+            or len(epochs) != expected or not native_design_report(report) or "ended: complete" not in report):
         return False
     pose_indices = [int(i) for i, _ in poses]
     by_index = {int(i): int(epoch) for i, epoch in epochs}
@@ -251,7 +270,7 @@ def collect_design(wow, out, record, quiet, suite="design-studio"):
 
 def collect(wow, out, suite=None, quiet=False):
     record = json.loads((out / "capture-start.json").read_text(encoding="utf-8"))
-    if suite in ("design-studio", "visual-modernization", "migration-review"):
+    if suite in NATIVE_DESIGN_SUITES:
         return collect_design(wow, out, record, quiet, suite)
     reports = []
     account = wow / "WTF" / "Account"
@@ -482,8 +501,7 @@ def design_bundle(run, output, pending=False, quiet=False, image_transform=None,
     paired = (isinstance(expected, int) and expected > 0 and (expected == 26 or facts.get("capture.expected") == [str(expected)]) and len(images) == expected and len(captures) == expected
               and len(epochs) == expected and len(set(epochs)) == expected
               and set(captures) == set(range(1, expected + 1))
-              and facts.get("evidence.kind") == ["native-client-screenshot"]
-              and any(suite in report for suite in ("design-studio", "visual-modernization", "migration-review")) and "ended: complete" in report
+              and native_design_report(report) and "ended: complete" in report
               and all(f"{image.name}) · {captures[number]}" in collector_index for number, image in enumerate(images, 1)))
     if not paired and not pending:
         raise ValueError("Design review needs the marked native captures and completed matching Test Lab report; use --pending-native for incomplete evidence")
@@ -529,11 +547,15 @@ def design_bundle(run, output, pending=False, quiet=False, image_transform=None,
     image_note = ("Screenshots are high-quality review copies; per-image source and review dimensions are in Diagnostics.json. Native display diagnostics retain their original values. Original screenshots remain in the game Screenshots folder."
                   if image_transform else "Full-resolution original bytes are retained.")
     title = "TwichUI V2.5 Settings Center visual review" if settings_review else "TwichUI production visual review" if facts.get("capture.surface") else "Design Studio visual review"
+    if design_suite(report) == LIVING_HIGHLIGHTS:
+        title = "TwichUI 2.10 Living Highlights native review"
     status = "Native captures paired with acknowledged poses; owner visual review pending." if paired else "Native capture incomplete or pending; no visual verdict."
     focused_migration = facts.get("capture.selection") in (["stabilization"], ["qualification"], ["tooltip"])
     input_note = ("Reminders tooltip evidence requires a guided native pointer sample. Capture origins identify synthetic fixtures and owner data. "
                   "Native screenshots of owner data or synthetic review states do not establish live gameplay outcomes." if focused_migration else
                   "Hover/press poses are addon-owned visual-handler states; physical input and visual approval remain manual.")
+    if design_suite(report) == LIVING_HIGHLIGHTS:
+        input_note = "These native images show fixture conditions on the production renderer. Live gameplay footage is separate."
     requested = facts.get("capture.requested", [str(expected or 26)])[0]
     coverage = "\n".join(f"- {key.removeprefix('coverage.')} · {', '.join(values)}" for key, values in sorted(facts.items()) if key.startswith("coverage."))
     coverage_note = "\n\n## Pose coverage\n\n" + coverage if (focused_migration or settings_review) and coverage else ""
@@ -637,8 +659,8 @@ def main():
         bundle(args.before, args.after, args.results, args.issues, args.out, args.pending_native)
         return 0
     wow, out = args.wow.resolve(), args.out.resolve()
-    if out.is_relative_to(wow) or not (wow / "Wow.exe").is_file():
-        parser.error("--wow must contain Wow.exe and --out must be outside the installation")
+    if out.is_relative_to(wow) or not has_client_executable(wow):
+        parser.error("--wow must contain the game executable and --out must be outside the installation")
     if args.mode == "mark":
         mark(wow, out, args.expected)
     elif args.mode == "passive":

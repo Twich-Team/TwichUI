@@ -49,8 +49,8 @@ function C.BindFloatingDismissal(ctx,p,anchor,close)
     if p:IsShown() then Active(p) end
 end
 
-local function Popup(ctx, anchor, width, interactive)
-    local p = C.Floating(ctx, Host(anchor)); p:SetWidth(width); p:SetClampedToScreen(true)
+local function Popup(ctx, anchor, width, interactive, shell)
+    local p = C.Floating(ctx, Host(anchor), nil, shell); p:SetWidth(width); p:SetClampedToScreen(true)
     p:EnableMouse(interactive == true); p:Hide(); ctx.popups[#ctx.popups + 1] = p
     anchor:HookScript("OnHide", function() p:Hide() end)
     function p:Open()
@@ -138,6 +138,348 @@ function C.Popover(ctx, anchor, config)
     p:HookScript("OnHide", function() if not accepted and config.onCancel then config.onCancel() end end)
     function p:ReviewAction(ok) if ok then action:GetScript("OnClick")(action) else p:Close() end end
     function p:ReviewDetails() return { open = self:IsShown(), accepted = accepted, destructive = config.destructive == true } end
+    return p
+end
+
+-- Structured readings share the floating surface and the same body layout in
+-- passive tooltips and pinned popovers. Only the latter contain buttons.
+function C.ReadoutPanel(ctx, anchor, config)
+    local interactive = config.interactive == true
+    local p = Popup(ctx, anchor, config.width, interactive, "instrument")
+    local padding, gap = S.sm, S.xxs or 2
+    local title = C.Text(ctx, p, "controlLabel", "", "titleText")
+    title:SetJustifyV("TOP")
+    local icon = p:CreateTexture(nil, "ARTWORK")
+    local divider = C.Divider(ctx, p, "frameAccent", .62)
+    local viewport, body
+    if interactive then viewport, body = C.Scroll(ctx, p)
+    else body = C.Frame(ctx, "Frame", p) end
+    local rows, wrappedTextHeights = {}, {}
+    local ordered, focus, menuPattern = {}, nil, false
+    local scrollbarWidth = viewport and viewport.ScrollBar:GetWidth() + G.scrollbarGap or 0
+    local typeScale = D.Tokens.typography
+
+    local function Text(parent, role, color, justify)
+        local t = C.Text(ctx, parent, role, "", color)
+        t:SetWordWrap(false)
+        t:SetJustifyH(justify or "LEFT")
+        return t
+    end
+    local function PlaceText(t, row, width, left, right)
+        t:ClearAllPoints()
+        t:SetPoint("LEFT", row, "LEFT", left, 0)
+        t:SetWidth(math.max(1, width - left - right))
+    end
+    local function HeightFor(t, wrap)
+        t:SetWordWrap(wrap)
+        if wrap then
+            if t.SetNonSpaceWrap then t:SetNonSpaceWrap(true) end
+            if t.SetMaxLines then t:SetMaxLines(0) end
+        end
+        local textHeight = t:GetStringHeight() or 0
+        local height = math.ceil(textHeight)
+        wrappedTextHeights[t] = wrap and textHeight or nil
+        if wrap then t:SetHeight(height) end
+        return height
+    end
+    local function Row(kind, index)
+        rows[kind] = rows[kind] or {}
+        local row = rows[kind][index]
+        if row then return row end
+        row = C.Frame(ctx, "Frame", body)
+        if kind == "action" then
+            row.button = C.Button(ctx, row, "", 160, "instrumentMenu", function() row.run() end, G.compactControlHeight)
+            row.button:SetAllPoints(row)
+            row.mark = Text(row.button, "controlLabel", "accentText", "RIGHT")
+            row.mark:SetPoint("RIGHT", -S.sm, 0)
+            row.mark:SetText("›")
+            row.label = row.button.text
+            row.icon = row.button:CreateTexture(nil, "ARTWORK")
+        elseif kind == "rule" then
+            row.rule = C.Divider(ctx, row, "frameAccent", .41)
+            row.rule:SetPoint("LEFT"); row.rule:SetPoint("RIGHT")
+        else
+            local role = kind == "primary" and "controlLabel" or kind == "section" and "controlLabel" or "tooltip"
+            local ink = kind == "primary" and "titleText" or kind == "section" and "accentText" or "supportText"
+            row.label = Text(row, role, ink)
+            if kind == "primary" then
+                row.unit = Text(row, "controlLabel", "accentText")
+            else
+                row.value = Text(row, "gameplayValue", "bodyText", "RIGHT")
+                ctx:Bind(row, function() ctx:Font(row.value, "gameplayValue", row.tone or "bodyText") end)
+            end
+            row.icon = row:CreateTexture(nil, "ARTWORK")
+            if kind == "condition" then
+                row.track = C.InstrumentProgress(ctx, row, false, S.md)
+                ctx:Bind(row, function() if row.track.TintFill then row.track:TintFill(ctx:Color(row.tone or "bodyText")) end end)
+            end
+        end
+        if row.icon then row.icon:SetPoint("LEFT", kind == "action" and S.sm or 0, 0) end
+        rows[kind][index] = row
+        return row
+    end
+
+    local function Measure(model, width)
+        local counts, y, readouts, actions = {}, 0, 0, 0
+        local function CoinText(amount)
+            local size = ctx:Get("typography.supporting.size")
+            return C.CoinText(amount, size, model.coinStyle, size * D.PixelsPerUnit(p))
+        end
+        wipe(ordered)
+        local function Add(kind, entry, height)
+            local index = (counts[kind] or 0) + 1
+            counts[kind] = index
+            local row = Row(kind, index)
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -y)
+            row:SetSize(width, height)
+            row:Show()
+            y = y + height
+            if kind == "rule" then return end
+            local hasIcon = config.paintIcon(row.icon, entry.icon, kind == "action" and 18 or 16)
+            local left = hasIcon and S.xl or 0
+            row.label:SetWidth(0)
+            row.label:SetHeight(0)
+            row.label:SetWordWrap(false)
+            wrappedTextHeights[row.label] = nil
+            row.label:SetText(entry.label or "")
+            local function Extend(textHeight)
+                local wanted = math.max(height, textHeight + 2 * gap)
+                row:SetHeight(wanted)
+                y = y + wanted - height
+                return wanted
+            end
+            if kind == "primary" then
+                if entry.coins ~= nil then row.label:SetText(CoinText(entry.coins)) end
+                local wrap = entry.wrap == true and entry.unit == nil
+                if wrap then
+                    row.label:ClearAllPoints()
+                    row.label:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -gap)
+                    row.label:SetWidth(width)
+                    Extend(HeightFor(row.label, true))
+                else
+                    PlaceText(row.label, row, width, 0, 0)
+                end
+                row.unit:SetText(entry.unit or "")
+                row.unit:SetShown(entry.unit ~= nil)
+                row.unit:SetPoint("LEFT", row, "LEFT", C.TextWidth(row.label) + S.xs, 0)
+                readouts = readouts + 1
+            elseif kind == "action" then
+                local inset = hasIcon and S.xxl or S.sm
+                local intrinsic = C.TextWidth(row.label)
+                row.mark:SetText(entry.state or "›")
+                local right = entry.state and C.TextWidth(row.mark) + S.md or S.xl
+                row.button:SetWidth(width)
+                PlaceText(row.label, row.button, width, inset, right)
+                row.button:SetHeight(Extend(HeightFor(row.label, intrinsic > width - inset - right)))
+                row.run, row.actionID = entry.run, entry.id
+                row.button:SetEnabled(not entry.disabled)
+                row.button:SetSelected(entry.selected == true)
+                row.mark:SetShown(not entry.disabled)
+                ordered[#ordered + 1] = row
+                actions = actions + 1
+            else
+                local value = entry.value or ""
+                if entry.coins ~= nil then
+                    local sign = entry.delta and (entry.coins > 0 and "+" or entry.coins < 0 and "−" or "") or ""
+                    value = sign .. CoinText(math.abs(entry.coins))
+                end
+                row.value:SetWidth(0)
+                row.value:SetHeight(0)
+                row.value:SetWordWrap(false)
+                row.value:SetText(value)
+                row.tone = entry.tone or "bodyText"
+                ctx:Font(row.value, "gameplayValue", row.tone)
+                local wantedLabel, wantedValue = C.TextWidth(row.label), C.TextWidth(row.value)
+                local valueWidth = entry.value and math.min(math.max(width * .48, width - left - wantedLabel - 2 * gap),
+                    wantedValue + gap, width - left - 2 * gap) or 0
+                local reserved
+                if kind == "condition" then
+                    if not entry.compactProgress then
+                        valueWidth = math.min(width * .42, wantedValue + gap)
+                    end
+                    local trackWidth = math.min(104, width * .34)
+                    row.track:SetWidth(trackWidth)
+                    row.track:ClearAllPoints(); row.track:SetPoint("RIGHT", -valueWidth - gap, 0)
+                    row.track:Paint(entry.progress, nil, entry.material, { ctx:Color(row.tone) })
+                    reserved = valueWidth + trackWidth + 2 * gap
+                else
+                    reserved = valueWidth > 0 and valueWidth + gap or 0
+                end
+                PlaceText(row.label, row, width, left, reserved)
+                PlaceText(row.value, row, width, width - valueWidth, 0)
+                local labelHeight = HeightFor(row.label, wantedLabel > width - left - reserved)
+                local valueHeight = valueWidth > 0 and HeightFor(row.value, wantedValue > valueWidth) or 0
+                Extend(math.max(labelHeight, valueHeight))
+                row.value:SetShown(valueWidth > 0)
+                readouts = readouts + 1
+            end
+        end
+        if model.primary then
+            Add("primary", { label = model.primary, unit = model.primaryUnit, coins = model.primaryCoins,
+                wrap = model.wrapPrimary }, typeScale.controlLabel.lineHeight)
+        end
+        if model.summary then Add("caption", { label = model.summary }, typeScale.supporting.lineHeight) end
+        local hasContent = y > 0
+        for _, section in ipairs(model.sections or {}) do
+            local header = true
+            for _, entry in ipairs(section) do
+                if interactive or not entry.run then
+                    if header then
+                        if hasContent then
+                            if section.title or entry.run then Add("rule", {}, S.xs) else y = y + gap end
+                        end
+                        if section.title then Add("section", { label = section.title }, typeScale.controlLabel.lineHeight) end
+                        header, hasContent = false, true
+                    end
+                    if entry.run then Add("action", entry, menuPattern and typeScale.controlLabel.lineHeight + gap or G.compactControlHeight - S.xs)
+                    else Add(entry.progress and "condition" or "reading", entry, typeScale.tooltip.lineHeight + gap) end
+                end
+            end
+        end
+        for kind, pool in pairs(rows) do
+            for index = (counts[kind] or 0) + 1, #pool do
+                pool[index].run = nil
+                pool[index]:Hide()
+            end
+        end
+        p.readouts, p.actions = readouts, actions
+        return y
+    end
+
+    function p:Render(model)
+        local available, screenHeight, above, below = C.FloatingSpace(self, anchor, 4)
+        menuPattern = model.pattern == "menu"
+        local preferred = model.pattern == "compact" and math.min(config.width, 244) or config.width
+        local width = math.min(preferred, available - 2 * padding)
+        self:SetWidth(width)
+        local hasIcon = config.paintIcon(icon, model.icon, 18)
+        icon:SetPoint("TOPLEFT", padding, -padding)
+        local titleLeft = padding + (hasIcon and S.xxl or 0)
+        local titleWidth = width - titleLeft - padding
+        title:SetPoint("TOPLEFT", titleLeft, -padding)
+        title:SetWidth(titleWidth)
+        title:SetHeight(0)
+        title:SetText(model.title)
+        local titleHeight = HeightFor(title, C.TextWidth(title) > titleWidth)
+        local header = padding + math.max(typeScale.controlLabel.lineHeight, titleHeight) + gap
+        divider:SetPoint("TOPLEFT", padding, -header)
+        divider:SetPoint("TOPRIGHT", -padding, -header)
+        local innerWidth = width - 2 * padding
+        local contentHeight = Measure(model, innerWidth)
+        local maxBodyHeight = math.max(G.controlHeight, math.min(screenHeight * (menuPattern and .56 or .48), math.max(above, below) - header - 2 * padding))
+        local scrolling = viewport and contentHeight > maxBodyHeight
+        if scrolling then contentHeight = Measure(model, innerWidth - scrollbarWidth) end
+        local visibleHeight = scrolling and maxBodyHeight or contentHeight
+        local region = viewport or body
+        region:SetPoint("TOPLEFT", padding, -header - gap)
+        region:SetSize(innerWidth - (scrolling and scrollbarWidth or 0), math.max(1, visibleHeight))
+        body:SetHeight(math.max(1, contentHeight))
+        self:SetHeight(header + gap + visibleHeight + padding)
+    end
+
+    local open = p.Open
+    function p:Open(model)
+        if not model or C.InScrollViewport(anchor, false) == false then self:Close(); return false end
+        local wasShown = self:IsShown()
+        if viewport and not wasShown then viewport:SetVerticalScroll(0); focus = nil end
+        self:Render(model)
+        if not wasShown then open(self) else C.PlaceFloating(self, anchor, nil, interactive and 4 or 8) end
+        if viewport then viewport:RefreshLayout() end
+        return self:IsShown()
+    end
+    if interactive then
+        p:HookScript("OnKeyDown", function(self, key)
+            if not menuPattern or not C.IsTopFloating(ctx, p) or #ordered == 0
+                or (InCombatLockdown and InCombatLockdown()) then return end
+            if key == "UP" or key == "DOWN" then
+                self:SetPropagateKeyboardInput(false)
+                local step = key == "UP" and -1 or 1
+                for offset = 1, #ordered do
+                    local at = ((focus or (step < 0 and 1 or 0)) + offset * step - 1) % #ordered + 1
+                    if ordered[at].button:IsEnabled() then
+                        if focus and ordered[focus] then ordered[focus].button:SetFocused(false) end
+                        focus = at
+                        ordered[at].button:SetFocused(true)
+                        local row = ordered[at]
+                        local top = body:GetTop() and row:GetTop() and body:GetTop() - row:GetTop()
+                        if top then
+                            local scroll = viewport:GetVerticalScroll()
+                            local height = viewport:GetHeight()
+                            local target = top < scroll and top or math.max(scroll, top + row:GetHeight() - height)
+                            viewport:SetVerticalScroll(math.min(target, viewport:GetVerticalScrollRange()))
+                        end
+                        break
+                    end
+                end
+            elseif (key == "ENTER" or key == "SPACE") and focus and ordered[focus] then
+                self:SetPropagateKeyboardInput(false)
+                ordered[focus].button:Click()
+            end
+        end)
+        p:HookScript("OnHide", function()
+            if focus and ordered[focus] then ordered[focus].button:SetFocused(false) end
+        end)
+    end
+    function p:ReviewActionHover(id)
+        local candidate
+        for _, row in ipairs(rows.action or {}) do
+            if row:IsVisible() and row.button:IsEnabled() then
+                candidate = candidate or row
+                if row.actionID == id then candidate = row; break end
+            end
+        end
+        if not candidate then return end
+        candidate.button:SetReadoutHover(true)
+        if candidate.button:ReviewDetails().hover then return candidate.actionID end
+    end
+    local function ClipDetails(text, maxHeight)
+        local needed = wrappedTextHeights[text]
+        if needed then
+            local available = math.min(text:GetHeight(), maxHeight)
+            -- Frame sizes round-trip through client floats at fractional UI scales.
+            if available + .001 < needed then
+                return ("height %.4f of %.4f"):format(available, needed)
+            end
+        elseif text:IsTruncated() then
+            return ("width %.4f of %.4f"):format(text:GetWidth(), C.TextWidth(text))
+        end
+    end
+    function p:ReviewDetails()
+        local titleClip = ClipDetails(title, title:GetHeight())
+        local clipped, firstClip = 0, nil
+        if titleClip then clipped, firstClip = 1, "title " .. titleClip end
+        for kind, pool in pairs(rows) do
+            for index, row in ipairs(pool) do
+                if row:IsShown() and row.label then
+                    local rowHeight = row:GetHeight()
+                    local labelClip = ClipDetails(row.label, rowHeight)
+                    local valueClip = row.value and row.value:IsShown() and ClipDetails(row.value, rowHeight)
+                    local unitClip = row.unit and row.unit:IsShown() and C.TextWidth(row.label) + S.sm + C.TextWidth(row.unit) > row:GetWidth()
+                    if labelClip or valueClip or unitClip then
+                        clipped = clipped + 1
+                        if not firstClip then
+                            local detail = labelClip and "label " .. labelClip or valueClip and "value " .. valueClip or "unit width"
+                            firstClip = ("%s %d %s"):format(kind, index, detail)
+                        end
+                    end
+                end
+            end
+        end
+        local x, y, width, height = self:GetRect()
+        local bounds
+        if x and y and width and height then
+            local scale = self:GetEffectiveScale() / UIParent:GetEffectiveScale()
+            local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+            local left, bottom = UIParent:GetLeft() or 0, UIParent:GetBottom() or 0
+            if sw > 0 and sh > 0 then
+                bounds = ("%.5f,%.5f,%.5f,%.5f"):format((x * scale - left) / sw, (y * scale - bottom) / sh,
+                    width * scale / sw, height * scale / sh)
+            end
+        end
+        return { menuStrata = self:GetFrameStrata(), truncatedRows = clipped, clipDetails = firstClip, bounds = bounds,
+            readouts = self.readouts, actions = self.actions, shell = self.surfaceAsset, material = self.surfaceMaterial }
+    end
     return p
 end
 

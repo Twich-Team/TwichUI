@@ -13,6 +13,7 @@ local function Frame(kind, name, parent)
     f.SetFrameStrata = function(self, strata) self.strata = strata end
     f.IsEventRegistered = function(self, event) return self.events[event] == true end
     f.UnregisterAllEvents = function(self) self.events = {} end
+    f.GetMinMaxValues = function(self) return self.min, self.max end
     f.SetMinMaxValues = function(self, lo, hi) self.min, self.max = lo, hi end
     f.SetValue = function(self, v)
         if self.min then v = math.max(self.min, math.min(self.max, v)) end
@@ -22,6 +23,8 @@ local function Frame(kind, name, parent)
     f.SetThumbTexture = function(self, texture) self.thumb = texture end
     f.GetThumbTexture = function(self) return self.thumb end
     f.GetTexture = function(self) return self.texture end
+    f.SetVertexColor = function(self, ...) self.vertex = { ... } end
+    f.GetVertexColor = function(self) return unpack(self.vertex or { 1, 1, 1, 1 }) end
     f.CreateAnimationGroup = function(self)
         local rotation = {}
         function rotation:SetDegrees(degrees) self.degrees = degrees end
@@ -48,10 +51,17 @@ local function Frame(kind, name, parent)
     f.SetColorTexture = function(self, ...) self.rgba = { ... } end
     f.SetFont = function(self, path, size) self.fontPath, self.fontSize = path, size end -- native may return nil
     f.GetFont = function(self) return self.fontPath or "Fonts\\FRIZQT__.TTF", self.fontSize or 12, "" end
-    f.SetText = function(self, t) self.text = tostring(t or ""); self:Fire("OnTextChanged", false) end
+    f.SetText = function(self, t)
+        if kind == "FontString" then assert(type(t) ~= "boolean", "FontString:SetText requires text") end
+        self.text = tostring(t or ""); self:Fire("OnTextChanged", false)
+    end
     f.Disable = function(self) self:SetEnabled(false) end
     f.Enable = function(self) self:SetEnabled(true) end
     f.CreateTexture = function(self) return Frame("Texture", nil, self) end
+    f.CreateMaskTexture = function(self) return Frame("MaskTexture", nil, self) end
+    f.AddMaskTexture = function(self, mask) assert(not self.mask); self.mask = mask end
+    f.RemoveMaskTexture = function(self, mask) Same(self.mask, mask); self.mask = nil end
+    f.GetNumMaskTextures = function(self) return self.mask and 1 or 0 end
     f.CreateFontString = function(self) return Frame("FontString", nil, self) end
     f.SetSize = function(self, w, h) local changed = self.w ~= w or self.h ~= h; self.w, self.h = w, h; if changed then self:Fire("OnSizeChanged", w, h) end end
     f.SetWidth = function(self, w) self:SetSize(w, self.h) end
@@ -80,7 +90,7 @@ for key in pairs(tokens.assets) do
     local f = assert(io.open(path, "rb"), path); local h = f:read(18); f:close()
     Same(h:byte(3), 2, "TGA uncompressed truecolor"); Same(h:byte(17), 32, "TGA 32 bit")
 end
-Same(count, 324, "approved assets, Spellcraft socket sets and Settings Kit")
+Same(count, 844, "registered Quiet Forged artwork including denomination coins")
 do
     local ctx = D.New()
     local keycap = C.Keycap(ctx, c.UIParent, 96, 30)
@@ -295,13 +305,28 @@ Same(canceled,1,"hidden viewport cancels pending layout refresh")
 c.C_Timer=previousTimer
 scrollArea:Show(); scrollArea:RefreshLayout()
 local function Coins(v) return C.CoinText(v) end
+do
+    local small = C.ForgedCoinSuffixes(13, 26)
+    local medium = C.ForgedCoinSuffixes(20, 47)
+    local large = C.ForgedCoinSuffixes(28, 88)
+    for _, kind in ipairs({ "gold", "silver", "copper" }) do
+        assert(small[kind]:find("Currency\\" .. kind .. "_32.tga:13:13:0:0|t", 1, true))
+        assert(medium[kind]:find("Currency\\" .. kind .. "_64.tga:20:20:0:0|t", 1, true))
+        assert(large[kind]:find("Currency\\" .. kind .. "_128.tga:28:28:0:0|t", 1, true))
+    end
+end
 c.C_CurrencyInfo = nil
 assert(Coins(72):find("72 ",1,true) and Coins(72):find("CopperIcon",1,true) and not Coins(72):find("SilverIcon",1,true))
 assert(Coins(110):find("SilverIcon",1,true) and Coins(110):find("CopperIcon",1,true) and not Coins(110):find("GoldIcon",1,true))
 assert(Coins(10203):find("GoldIcon",1,true) and Coins(10203):find("SilverIcon",1,true) and Coins(10203):find("CopperIcon",1,true))
 Same(Coins(-1), ""); Same(Coins(.5), "")
 c.C_CurrencyInfo = { GetCoinTextureString = function(n,size) return tostring(n) .. "|TNativeCoin:14|t" end }
-Same(Coins(72),"72|TNativeCoin:14|t"); c.C_CurrencyInfo=nil
+Same(Coins(72),"72|TNativeCoin:14|t")
+local forgedBalance = C.CoinText(10203, 13, "forged", 26)
+for _, kind in ipairs({ "gold", "silver", "copper" }) do
+    assert(forgedBalance:find("Currency\\" .. kind .. "_32.tga", 1, true))
+end
+c.C_CurrencyInfo=nil
 local money = C.MoneyCell(ctx,c.UIParent)
 local function Denominations()
     local n=0; for _, child in ipairs(money.children) do if child.kind == "Texture" and child:IsShown() then n=n+1 end end; return n
@@ -713,6 +738,474 @@ do
     charges:Hide()
 end
 
+do
+    Load(c, core .. "Illumination.lua")
+    Load(c, core .. "Instruments.lua")
+    for _, file in ipairs({ "Registry", "Snapshots", "Native", "Progress", "Adaptive", "Extras", "Interactions", "Config", "Layout", "Presets", "Renderer" }) do
+        Load(c, ROOT .. "databars/" .. file .. ".lua")
+    end
+    Load(c, ROOT .. "experience/Presence.lua")
+    Load(c, base .. "DatabarReview.lua")
+    local databars = c.TwichUI.Databars
+    local parent = Frame("Frame", nil, c.UIParent); parent:SetSize(1000, 400)
+    -- Forever recomputes UVs at the source texture's logical size when
+    -- automatic tiling is enabled, even after an explicit SetTexCoord.
+    local surfaceHost = Frame("Frame", nil, parent)
+    local rims = {}
+    surfaceHost:SetSize(812, 22)
+    surfaceHost.CreateTexture = function(self, _, _, _, sublevel)
+        local texture = Frame("Texture", nil, self)
+        if sublevel == 2 then rims[#rims + 1] = texture end
+        function texture:SetGradient(_, lower, upper) self.lower, self.upper = lower, upper end
+        function texture:SetHorizTile(on) self.autoX = on end
+        function texture:SetVertTile(on) self.autoY = on end
+        function texture:GetTexCoord()
+            local right = self.autoX and surfaceHost:GetWidth() / 256 or self.coords[2]
+            local bottom = self.autoY and surfaceHost:GetHeight() / 256 or self.coords[4]
+            return 0, 0, 0, bottom, right, 0, right, bottom
+        end
+        return texture
+    end
+    local surface = C.InstrumentSurface(D.New(), surfaceHost)
+    surface:Set("rail", C.InstrumentStyle)
+    Same(surface:Details().repeatsX * 128, 812 * 1.5)
+    Same(surface:Details().repeatsY * 128, 22 * 1.5)
+
+    c.CreateColor = function(...) return { ... } end
+    surfaceHost:SetHeight(36)
+    surface:Set("connected", C.InstrumentStyle, 360, false, false, "decorative")
+    local decorative = surface:Details()
+    surface:Set("connected", C.InstrumentStyle, 360, true, false, "flush")
+    local straight = surface:Details()
+    Same(#straight.pieces, 5)
+    Same(straight.pieces[1].name, "connected_wing")
+    Same(straight.pieces[5].name, "connected_wing")
+    Same(straight.cap, 0)
+    assert(math.abs(straight.pieces[1].width - decorative.pieces[1].width - decorative.pieces[2].width) < .001)
+    Same(straight.pieces[2].width, decorative.pieces[3].width)
+    Same(straight.pieces[4].width, decorative.pieces[5].width)
+    assert(math.abs(straight.pieces[5].width - decorative.pieces[6].width - decorative.pieces[7].width) < .001)
+    assert(rims[1].upper[1] < .4 and rims[1].upper[1] < rims[1].lower[1], "reflected upper seam is muted")
+    Same(rims[2].upper[1], rims[1].upper[1], "the shoulder and wing share a grade at their seam")
+    surface:Set("connected", C.InstrumentStyle, 360, true, true, "borderless")
+    local borderless = surface:Details()
+    Same(#borderless.pieces, 1)
+    Same(borderless.pieces[1].width, 812)
+    assert(not borderless.pieces[1].trimShown and borderless.pieces[1].masked)
+    surface:Set("connected", C.InstrumentStyle, 360, false, false, "decorative")
+    Same(rims[1].upper[1], 1, "reused rim returns to the authored grade")
+    assert(surface:Details().pieces[1].trimShown)
+    c.CreateColor = nil
+
+    local ctx, icon = D.New(), parent:CreateTexture()
+    local function Glyph(source, size, tint, fallback)
+        local key, variant = C.PaintInstrumentIcon(ctx, parent, icon, source, size or 12, tint, fallback)
+        return C.InstrumentIconDetails(parent, icon, key, variant)
+    end
+    Same(Glyph("bags").key, "Gameplay/Databars/Refinement/Glyphs/bags_gold_32")
+    Same(Glyph("fps", 24).key, "Gameplay/Databars/Refinement/Glyphs/fps_gold")
+    Same(Glyph("location", 12, "warning").key, "Gameplay/Databars/Glyphs/location_neutral_32")
+    Same(Glyph("coins").tint, "1.00,1.00,1.00")
+    Same(Glyph(134414).path, 134414)
+    c.GetFileIDFromPath = function(path)
+        Same(path, [[Interface\Icons\INV_Misc_Rune_01]])
+        return 134414
+    end
+    Same(Glyph("Interface/Icons/INV_Misc_Rune_01").path, 134414)
+    Same(Glyph("Interface/AddOns/Other/art").reason, "unresolved")
+    Same(Glyph("off", 12, nil, "coins").reason, "off")
+    Same(Glyph(-1, 12, nil, "currency").key, "Gameplay/Databars/Refinement/Glyphs/currency_gold_32")
+    c.GetFileIDFromPath = nil
+    local brass, finish = C.PaintInstrumentIcon(ctx, parent, icon, "bags", 12, nil, nil, "brass")
+    Same(brass, "Gameplay/Databars/Glyphs/bags_brass_32")
+    Same(finish, "brass")
+    local track, status = C.Progress(ctx, parent, 400, 16, {1,1,1}, 0, false,
+        "Gameplay/Databars/Refinement/Frames/satin")
+    status:SetSize(396,12)
+    for _, amount in ipairs({0, .1, 68, 100, 0}) do
+        status:SetValue(amount)
+        local reading = track:ReviewDetails()
+        assert(math.abs(reading.fillEndpoint - 396 * amount / 100) < .001)
+        Same(track.fillFrame:IsShown(), amount > 0)
+        if amount == .1 then
+            assert(not track.fillSlices[2]:IsShown())
+            assert(math.abs(track.fillSlices[1]:GetWidth() * 2 - reading.fillEndpoint) < .001)
+        end
+    end
+    local registry = c.TwichUI.Icons
+    c.TwichUI.Icons = { Get = function(key) return key == "myOverride" end,
+        Apply = function(texture, key) texture:SetTexture(key) end }
+    Same(Glyph("myOverride").variant, "registry")
+    c.TwichUI.Icons = registry
+    local review = c.TwichUI.TestLab.DatabarReview.Build(D.New(), parent)
+    local checks = { Check = function(_, value, label)
+        assert(value, label)
+    end, Fact = function() end }
+    for _, pose in ipairs(c.TwichUI.TestLab.DatabarReview.poses) do
+        local fixture = review(pose.databar, pose.overlay)
+        if pose.overlay then assert(fixture:ShowOverlay()) end
+        fixture:CheckFixture(checks, pose.id)
+    end
+    local view = databars.CreateView(parent, D.New(), { review = true })
+    view.frame:SetSize(960, 36)
+    view:SetBar(databars.CombatLens().bars[1])
+    view:SetSamples({ money = { status = "ready", data = { copper = 750 } } })
+    view.frame:Show()
+    local gold = assert(view:Find("instrument-8"))
+    local dimensions = gold.frame:GetWidth()
+    local rail = view:Surface(1)
+    Same(rail.kind, "connected")
+    Same(#rail.pieces, 7)
+    Same(rail.cap * rail.ppu, 41)
+    Same(rail.pieces[3].width * rail.ppu, 72)
+    Same(rail.pieces[5].width * rail.ppu, 71)
+    Same(rail.tint, "1.00,1.00,1.00")
+    Same(rail.repeatsX * 128, 960 * rail.ppu)
+    Same(gold:ReviewDetails().glyph.key, "Gameplay/Databars/Refinement/Glyphs/coins_gold_32")
+    Same(gold:ReviewDetails().value, "0g 07s 50c")
+    view:SetSamples({ money = { status = "ready", data = { copper = 1234567890 } } })
+    Same(gold.frame:GetWidth(), dimensions, "larger money values retain the authored width")
+    Same(gold:ReviewDetails().value, "123456g 78s")
+    view.frame:SetWidth(655)
+    view:SetSamples({ world_latency = { status = "restricted" }, fps = { status = "ready", data = { amount = 162 } },
+        money = { status = "ready", data = { copper = 1234567890 } },
+        dungeon = { name = "Ragefire Chasm", killed = 2, required = 8, time = "04:23" } })
+    local fps = view:Find("instrument-4"):ReviewDetails()
+    assert(fps.value:match("^162%s*fps$") and not fps.truncated)
+    local latency = view:Find("instrument-3"):ReviewDetails()
+    assert((latency.value == "Locked" or latency.value == "Restricted") and not latency.truncated)
+    assert(gold:ReviewDetails().value:find("123") and not gold:ReviewDetails().truncated)
+    assert(math.abs(view:Surface(1).repeatsX * 128 - 655 * rail.ppu) < .001)
+    local center = view:Find("instrument-5"):ReviewDetails()
+    assert(center.dungeon)
+    Same(center.glyph.key, "Gameplay/Databars/Refinement/Glyphs/dungeon_gold_32")
+    Same(center.trim, nil, "connected center uses only the shared rail")
+    view:SetSamples({ zone = { status = "ready", data = { zone = "Durotar" } } })
+    Same(view:Find("instrument-5"):ReviewDetails().value, "Durotar")
+    Same(view:Find("instrument-5"):ReviewDetails().glyph.key, "Gameplay/Databars/Refinement/Glyphs/location_gold_32")
+    local savedStudy = databars.Config.Normalize({ bars = { {
+        railMaterial = "tempered", presentation = "rail", arrangement = "continuous", height = 24,
+        instances = { { id = "adaptive", provider = "adaptive_centerpiece", adaptiveTransition = "tempered", width = 370 } },
+    } } }).bars[1]
+    local node = savedStudy.instances[1]
+    local world = databars.Adaptive.Preview(node, "world")
+    local city = databars.Adaptive.Preview(node, "city")
+    view.frame:SetWidth(960)
+    view:SetReviewBar(savedStudy, { [node.id] = world })
+    local bronze = view:Surface(1)
+    assert(bronze and bronze.kind == "connected" and bronze.material ~= "Tempered")
+    Same(savedStudy.railMaterial, "tempered", "production applies Bronze without rewriting the saved study")
+    Same(node.adaptiveTransition, "tempered")
+    local adaptive = assert(view:Find(node.id))
+    local effects = c.TwichUI.Experience.Effects
+    local previousPlay = effects.Play
+    local previousMotion = c.TwichUI.Experience.Motion
+    Load(c, ROOT .. "experience/Motion.lua")
+    effects.Play = function() error("production transition launched a decorative recipe") end
+    assert(adaptive:ReviewAwakening(world, city, { at = .075 }))
+    effects.Play = previousPlay
+    Same(adaptive.sample, city, "actions see the new reading immediately")
+    local fade = adaptive:ReviewDetails()
+    assert(fade.readingFade and fade.outgoingAlpha > 0 and fade.incomingAlpha > 0 and fade.incomingAlpha < 1)
+    adaptive:CancelAwakening()
+    Same(adaptive:ReviewDetails().incomingAlpha, 1)
+    assert(not adaptive:ReviewDetails().readingFade)
+    assert(adaptive:ReviewAwakening(world, city, { policy = { reduced = true } }))
+    assert(not adaptive:ReviewDetails().readingFade and adaptive.sample == city)
+    c.TwichUI.Experience.Motion = previousMotion
+    local instrument = databars.Config.Normalize({bars={{arrangement="floating",height=36,presentation="instrument",
+        instances={{provider="durability",id="instrument-12",width=154}}}}}).bars[1]
+    view:SetBar(instrument)
+    local condition = view:Find("instrument-12")
+    for _, pair in ipairs({{82,"rest"},{28,"warning"},{8,"critical"},{82,"rest"}}) do
+        view:SetSamples({durability={status="ready",data={lowest=pair[1],amount=pair[1],total=100}}})
+        local detail = condition:ReviewDetails()
+        Same(detail.trim,"Gameplay/Databars/Refinement/Frames/floating_left_rim")
+        Same(detail.state,pair[2])
+        Same(detail.marker,pair[1] < 30)
+        Same(detail.cap,26)
+        Same(detail.rightCap,26)
+    end
+    instrument.style.trimColor = {.4,.5,.6}
+    view:SetBar(instrument)
+    Same(condition:ReviewDetails().trim, "Gameplay/Databars/Refinement/Frames/floating_left_rim_neutral")
+    instrument.style.trimColor = false
+    view:SetBar(instrument)
+    Same(condition:ReviewDetails().trim, "Gameplay/Databars/Refinement/Frames/floating_left_rim")
+    view:Presence({ mode = "mouse", full = 1, rest = .4 }, {}, true)
+    Same(view.frame:GetAlpha(), .4)
+    view.frame:Hide()
+
+    local subscriptions, removals = 0, 0
+    databars.Subscribe = function()
+        subscriptions = subscriptions + 1
+        return function() removals = removals + 1 end
+    end
+    local trackerSubscribers = 0
+    c.TwichUI.Adventure = { Broker = { ObserveTracker = function(callback)
+        trackerSubscribers = trackerSubscribers + 1
+        callback({ name="Dungeon", killed=1, required=3, time="2:54" })
+        return function() trackerSubscribers = trackerSubscribers - 1 end
+    end } }
+    local live = databars.CreateView(parent, D.New())
+    live.frame:SetSize(960, 36)
+    live:SetBar(databars.CombatLens().bars[1])
+    Same(subscriptions, 0)
+    live.frame:Show()
+    Same(subscriptions, 8, "seven instruments and one shared coordinate readout")
+    live.frame:SetWidth(1200)
+    Same(subscriptions, 8, "resizing retains the live subscriptions")
+    Same(trackerSubscribers, 1)
+    assert(live:Find("instrument-5"):ReviewDetails().dungeon)
+    live.frame:Hide()
+    Same(trackerSubscribers, 0)
+    Same(removals, 8, "hiding releases the live subscriptions")
+    c.TwichUI.Ownership = { Register = function() end }
+    c.TwichUI.Profiles = { OnApply = function() end, Current = function() return "Test profile" end }
+    local reviewTimer
+    c.C_Timer = { NewTimer = function(delay, callback)
+        if delay == 90 then
+            reviewTimer = callback
+            return { Cancel = function() reviewTimer = nil end }
+        end
+        return { Cancel = function() end }
+    end }
+    Load(c, ROOT .. "databars/HUD.lua")
+    local auras = Frame("Frame", nil, c.UIParent)
+    c.EllesmereUIPlayerAuraBars_Buffs = auras
+    function auras:GetTop() return 700 end
+    function auras:GetBottom() return 652 end
+    function auras:GetLeft() return 1020 end
+    function auras:GetRight() return 1160 end
+    local bar = databars.CombatLens().bars[1]
+    local span = databars.HUDSize(bar, 33)
+    assert((1280 + span) / 2 < auras:GetLeft(), "live Gold clears the replacement buff row")
+    assert(databars.HUDSize(bar, 100) > span, "only overlapping rows reserve space")
+    bar.placement = "anchored"
+    local independent, _, shift = databars.HUDBounds(bar, 33)
+    assert(independent > span and shift < 0, "right-edge avoidance leaves the left edge available")
+    bar.safeArea = "full"
+    local full, _, center = databars.HUDBounds(bar, 33)
+    Same(full, 1280); Same(center, 0)
+    bar.safeArea, bar.dock = "automatic", "top"
+    local placed = databars.ResolveHUDPlacement(bar, 1)
+    Same(placed.width, 1280, "automatic avoidance retains the full docked canvas")
+    Same(placed.left, 0, "the docked origin stays at the screen edge")
+    assert(placed.safeRight > placed.safeLeft, "the production placement records the right-side obstruction")
+    bar.dock = nil
+    c.TwichUIDB.ui.unlockAnchors = { ["twichui.databar." .. bar.id] = { to = "screen:TOP", point = "TOP", rel = "TOP", y = 0 } }
+    local unlock = databars.ResolveHUDPlacement(bar, 1)
+    Same(unlock.dock, "top"); Same(unlock.docking, "unlock"); Same(unlock.offset, 0); assert(unlock.edge)
+    c.TwichUIDB.ui.unlockAnchors["twichui.databar." .. bar.id].y = -4
+    assert(databars.ResolveHUDPlacement(bar, 1).offset > 0, "an intentional Unlock offset is retained")
+    c.TwichUIDB.ui.unlockAnchors = nil
+    bar.placement, bar.safeArea = nil, nil
+    auras:Hide()
+    assert(databars.HUDSize(bar, 33) > span, "hidden replacement releases the inset")
+    local neighbor = Frame("Frame", nil, c.UIParent)
+    c.EllesmereUIDataBarsBar1 = neighbor
+    neighbor.GetTop = function() return 720 end
+    neighbor.GetBottom = function() return 699 end
+    Same(databars.DockInset("top"), 29, "review reserves a visible third-party top bar")
+    Same(databars.DockInset("bottom"), 0, "the opposite edge stays clear")
+    neighbor.GetTop = function() return 20 end
+    neighbor.GetBottom = function() return 0 end
+    Same(databars.DockInset("bottom"), 28, "review also reserves an occupied bottom edge")
+    neighbor:Hide()
+    Same(databars.DockInset("bottom"), 0, "a hidden bar leaves no inset")
+
+    local function AssertRecovery()
+        local before = databars.ReviewHUDState()
+        local release = assert(databars.BeginHUDReview())
+        assert(not databars.BeginHUDReview(), "only the current capture can mute the HUD")
+        return before, release
+    end
+    local saved, release = AssertRecovery()
+    release(); release()
+    Same(reviewTimer, nil, "idempotent release removes the watchdog")
+    local watched = AssertRecovery()
+    assert(reviewTimer)
+    reviewTimer()
+    Same(reviewTimer, nil)
+    Same(databars.ReviewHUDState().layout, watched.layout)
+    Same(databars.ReviewHUDState().positions, saved.positions)
+    local lab = c.TwichUI.TestLab
+    local reviewPanels = lab.DatabarReview
+    local galleryCapture = lab.Live.Capture
+    local queued, capturedPanels, finished = {}, {}, false
+    local values = {
+        money = { copper = 2483612 }, durability = { lowest = 28, amount = 110, total = 200,
+            slots = { { slot = 1, percent = 82 }, { slot = 5, percent = 28 } } },
+        fps = { amount = 162 }, world_latency = { home = 38, world = 46 },
+        local_clock = { hour = 8, minute = 55 }, server_clock = { hour = 9, minute = 55 },
+        bags = { amount = 64, total = 80, free = 16 }, xp = { level = 24, amount = 68, total = 100, rested = 12 },
+        watched_reputation = { name = "Durotar Supply and Logistics", rank = "Honored", amount = 900, total = 12000 },
+        zone = { zone = "Durotar" }, item_quantity = { name = "Hearthstone", amount = 1 },
+        hearthstone = { name = "Hearthstone", remaining = 0 }, friends = { amount = 0 }, mail = { pending = false },
+    }
+    databars.Subscribe = function(instance, deliver)
+        local value = values[instance.provider]
+        if value then queued[deliver] = { status = "ready", data = value } end
+        return function() queued[deliver] = nil end
+    end
+    databars.Peek = function() end
+    c.ToggleCharacter = function() end
+    c.ToggleAllBags = function() end
+    c.ToggleWorldMap = function() end
+    c.ToggleFriendsFrame = function() end
+    lab.Live.Capture = function(_, i, name, _, visible, _, beforeCapture, _, options)
+        assert(visible(), "the HUD is visible before its first sample")
+        if not name:find("quick-access", 1, true) and not name:find("launcher-popover", 1, true) then
+            local ready, reason = options.ready()
+            Same(ready, false, "the first sample is asynchronous")
+            Same(reason, "waiting for live instrument reading")
+        end
+        for deliver, sample in pairs(queued) do queued[deliver] = nil; deliver(sample) end
+        assert(options.ready(), "the real renderer opens the panel once the live sample arrives: " .. name)
+        assert(options.ready(), "the panel stays open across readiness samples: " .. name)
+        if name:find("reputation-tooltip", 1, true) then assert(beforeCapture()) end
+        capturedPanels[i] = name
+        return true
+    end
+    lab.Live.Finish = function() finished = true end
+    registered = {}
+    Load(c, core .. "StatusBars.lua")
+    Load(c, base .. "StatusBarGallery.lua")
+    Load(c, base .. "DesignStudio.lua")
+    local gameplayCapture = lab.Live.Capture
+    lab.Live.Capture = galleryCapture
+    assert(lab.DesignStudio.Capture("databars", "materials"))
+    assert(finished, "materials capture reaches report finalization")
+    Same(captureFacts["capture.expected"], "4")
+    Same(table.concat(captured, ","), "materials-identical-65,materials-empty,materials-full,materials-reduced-ink")
+    lab.Live.Capture = gameplayCapture
+    finished = false
+    assert(lab.DesignStudio.Capture("databars", "interactions"))
+    assert(finished, "interaction-only capture reaches report finalization")
+    Same(captureFacts["capture.expected"], "7")
+    Same(captureFacts["pose.setup.max.ms"], nil, "interaction-only capture has no gallery setup timing")
+    Same(#capturedPanels, reviewPanels.GameplayCount("interactions"))
+    Same(#capturedPanels, 7)
+    Same(capturedPanels[1], "combat-lens-native-top-gold-tooltip")
+    Same(capturedPanels[7], "combat-lens-native-floating-quick-access")
+    Same(next(queued), nil, "capture teardown releases any pending samples")
+    finished, capturedPanels = false, {}
+    assert(lab.DesignStudio.Capture("databars", "providers"))
+    assert(finished, "provider capture reaches report finalization")
+    Same(captureFacts["capture.expected"], "9")
+    Same(#capturedPanels, reviewPanels.GameplayCount("providers"))
+    Same(capturedPanels[1], "combat-lens-native-bottom-bags-popover")
+    Same(capturedPanels[9], "combat-lens-native-floating-launcher-popover")
+    Same(captureFacts["db.reputation-tooltip.panel.clips"], "0", "report identifies the panel checked for clipping")
+    Same(next(queued), nil, "provider capture teardown releases pending samples")
+
+    finished, capturedPanels = false, {}
+    lab.Live.Capture = function(_, i, name, _, visible, _, check)
+        assert(visible(), "the scratch arrangement is visible")
+        assert(check())
+        capturedPanels[i] = name
+        return true
+    end
+    assert(lab.DesignStudio.Capture("databars", "layouts"))
+    assert(finished)
+    Same(captureFacts["capture.expected"], "7")
+    Same(captureFacts["capture.hud.configuration-preserved"], "true")
+    Same(captureFacts["capture.hud.visibility-restored"], "true")
+    Same(capturedPanels[1], "rail-edge-to-edge")
+    Same(capturedPanels[5], "floating-and-vertical")
+    Same(capturedPanels[6], "flush-top-dock")
+    Same(capturedPanels[7], "flush-bottom-dock")
+
+    local cleanup
+    lab.Live.Capture = function() error("interrupted capture") end
+    local ok = pcall(reviewPanels.Gameplay, {}, 1, function(fn) cleanup = fn end, "layouts")
+    assert(not ok and cleanup and reviewTimer)
+    cleanup()
+    Same(reviewTimer, nil, "capture error cleanup releases the HUD")
+
+    local ownerLayout = databars.CombatLens()
+    local ownerBar = ownerLayout.bars[1]
+    ownerBar.dock, ownerBar.dockOffset = "top", 0
+    local alpha, ownerView = 1, {}
+    databars.GetLayout = function() return ownerLayout end
+    databars.HUDView = function(id) if id == ownerBar.id and alpha > 0 then return ownerView end end
+    databars.ReviewHUDState = function() return { layout = ownerLayout, profile = "Test profile", alpha = alpha } end
+    databars.BeginHUDReview = function()
+        alpha = 0
+        return function() alpha = 1 end
+    end
+    lab.Live.Capture = function(_, i, name, _, visible, _, check)
+        assert(visible(), "edge pose is visible")
+        if check then assert(check()) end
+        capturedPanels[i] = name
+        -- Native Live.Capture returns nil after an acknowledged screenshot.
+    end
+    finished, capturedPanels = false, {}
+    assert(lab.DesignStudio.Capture("databars", "edge"))
+    assert(finished)
+    Same(captureFacts["capture.expected"], "4")
+    Same(table.concat(capturedPanels, ","), "owner-edge-top,edge-background,designer-dock-top,designer-dock-bottom")
+    Same(alpha, 1, "the edge sweep restores the owner's HUD")
+
+    local anchor = { key = "instrument-2", percent = 0, offset = 0, requested = 0, resolved = 0, actual = 0 }
+    ownerView.AnchorMeasurements = function() return { anchor } end
+    ownerBar.placement = "anchored"
+    local settingsOpen
+    c.TwichUI.SettingsCenter = {
+        IsShown = function() return settingsOpen end, Close = function() settingsOpen = nil end,
+        ReviewState = function() return true end, Selected = function() return "databarDesigner" end,
+        Workspace = function() return { DatabarPlacementMeasurements = ownerView.AnchorMeasurements } end,
+    }
+    c.TwichUI.OpenSettings = function() settingsOpen = true; return true end
+    finished, capturedPanels = false, {}
+    assert(lab.DesignStudio.Capture("databars", "parity"))
+    assert(finished and not settingsOpen)
+    Same(table.concat(capturedPanels, ","), "owner-live-applied-data-bar,owner-designer-with-live-data-bar")
+
+    ownerBar.instances[1].provider = "adaptive_centerpiece"
+    local observed = { sample = { status = "ready", data = { context = "world", text = "Durotar" } } }
+    ownerView.Find = function() return observed end
+    finished, capturedPanels = false, {}
+    assert(lab.DesignStudio.Capture("databars", "adaptive"))
+    assert(finished and not settingsOpen)
+    Same(#capturedPanels, 8)
+    Same(capturedPanels[1], "adaptive-observed-live-hud")
+    Same(capturedPanels[8], "adaptive-simulated-fallback")
+end
+
+do
+    local message
+    local hud = { enabled = true, profile = "profile", layout = "layout", positions = "positions" }
+    local checksums = { profile = 1, layout = 2521368613, positions = 4293984240 }
+    local libs = {
+        LibSerialize = { SerializeEx = function(_, opts, value) assert(opts.stable); return value end },
+        LibDeflate = { Adler32 = function(_, bytes) return checksums[bytes] end },
+    }
+    local client = setmetatable({
+        LibStub = function(name) return libs[name] end,
+        TwichUI = {
+            TestLab = {}, Print = function(text) message = text end,
+            Databars = { ReviewHUDState = function() return hud end, VisibleHUD = function() return true end },
+        },
+    }, { __index = _G })
+    Load(client, base .. "DatabarReview.lua")
+    local format = string.format
+    string.format = function(pattern, ...)
+        if pattern == "%d:%d" then assert(select(2, ...) <= 2147483647, "Forever signed integer overflow") end
+        return format(pattern, ...)
+    end
+    local review = client.TwichUI.TestLab.DatabarReview
+    local marked, err = pcall(review.Persistence, "mark")
+    string.format = format
+    assert(marked, err)
+    Same(client.TwichUITestLabDatabarPersistence.layout, "6:2521368613")
+    Same(client.TwichUITestLabDatabarPersistence.positions, "9:4293984240")
+    review.Persistence("check")
+    assert(message:find("Reload the UI", 1, true))
+    Load(client, base .. "DatabarReview.lua")
+    client.TwichUI.TestLab.DatabarReview.Persistence("check")
+    assert(message:find("persistence passed", 1, true))
+end
 print("PASSED: Design Studio theme, assets, layouts, control states, expansion pages and reuse")
 
 -- The core slash forwarder must exist before the load-on-demand Lab is opened.

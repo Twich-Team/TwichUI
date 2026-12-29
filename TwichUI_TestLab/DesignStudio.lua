@@ -3,11 +3,19 @@ local R = TwichUI
 local TL = R.TestLab
 local D, C = R.DesignTheme, R.DesignComponents
 local Spellcraft = TL.SpellcraftReview
+local Highlights = TL.LivingHighlightsGallery
+local Databars = TL.DatabarReview
+local Materials = TL.StatusBarGallery
+local Awakening = TL.AwakeningGallery
 local function NewStudio(NAME)
 local Studio = {}
 local review = {}
 local pages = { "Foundations", "Containers", "Controls", "Data Display", "Gameplay Samples", "Motion", "Living Forge", "Living Interface", "Aura Comparison", "Timeflow", "Living Pilot", "Interaction", "Media & Color", "Editor Patterns", "Layout Lab", "Diagnostics" }
 if Spellcraft then table.insert(pages, 6, "Spellcraft") end
+if Databars and Databars.Available() then table.insert(pages, 6, "Instruments") end
+if Materials then table.insert(pages, 7, "Status Bar Materials") end
+if Awakening then table.insert(pages, 7, "Forged Awakening") end
+if Highlights and Highlights.Available() then table.insert(pages, 7, "Living Highlights") end
 local builders, built, nav, resetPaths = {}, {}, {}, {}
 local ctx, root, scroll, content, compare, navScroll, navBody, feedback, exportPanel, exportText
 local footer, lower, title, subtitle
@@ -568,6 +576,10 @@ builders["Gameplay Samples"] = function(p)
     return 1570
 end
 
+if Highlights and Highlights.Available() then
+    builders["Living Highlights"] = function(p) return Highlights.Build(ctx, p) end
+end
+
 if Spellcraft then
     function builders.Spellcraft(p)
         if not Spellcraft.Available() then
@@ -576,6 +588,14 @@ if Spellcraft then
         end
         review.spellcraft = Spellcraft.Build(ctx, p)
         return p:GetHeight()
+    end
+end
+
+if Databars and Databars.Available() then
+    function builders.Instruments(p)
+        local height
+        review.databars, height = Databars.Build(ctx, p)
+        return height
     end
 end
 
@@ -753,6 +773,22 @@ for _,page in ipairs({"Interaction","Media & Color","Editor Patterns"}) do
     builders[page]=function(p) return TL.DesignExpansion.Build(page,ctx,p,review) end
 end
 
+if Materials then
+    builders["Status Bar Materials"] = function(p)
+        local height
+        review.materials, height = Materials.Build(ctx, p)
+        return height
+    end
+end
+
+if Awakening then
+    builders["Forged Awakening"] = function(p)
+        local height
+        review.awakening, height = Awakening.Build(ctx, p)
+        return height
+    end
+end
+
 builders["Living Forge"] = function(p) return TL.LivingForge.Build(ctx, p) end
 local function LivingPage(p,build)
     if not (R.Experience and R.AuraweaveAppearance and R.TimeflowView) then
@@ -924,6 +960,13 @@ function Studio.Show()
     if not root then Build() end
     root:Show()
 end
+function Studio.PreviewTransition(target, transition, bar)
+    if not Awakening then return end
+    Studio.Show()
+    Studio.Page("Forged Awakening")
+    review.awakening({ from = target == "world" and "city" or "world", to = target,
+        bar = bar, material = "bronze", contentOnly = true, instant = transition == "instant" })
+end
 function Studio.Close() if root then root:Hide() end end
 function Studio.Frame() return root end
 function Studio.Stats()
@@ -955,6 +998,18 @@ function Studio.ReviewPose(pose)
     Studio.Page(pose.page)
     local grid = review.grid
     local details, animated
+    if pose.awakeningPose then
+        local fixture = review.awakening(pose.awakeningPose)
+        return root, built[pose.page], fixture, scroll
+    end
+    if pose.materialPose then
+        local fixture, bars = review.materials(pose.materialPose)
+        return root, built[pose.page], fixture, scroll, bars
+    end
+    if pose.databar then
+        local fixture = review.databars(pose.databar, pose.overlay)
+        return root, built[pose.page], fixture, scroll
+    end
     if pose.spellcraft then
         local fixture = review.spellcraft(pose.spellcraft, pose.ground, pose)
         return root, built[pose.page], fixture, scroll
@@ -1224,6 +1279,13 @@ local focusedPoses = {
     FocusedPose("range-upper-hover"), FocusedPose("color-picker-open"), FocusedPose("color-picker-expanded"), FocusedPose("color-picker-repositioned"),
 }
 local function CapturePlan(mode, selection)
+    if mode == "databars" and Databars and Databars.Available() then
+        if selection == "materials" and Materials then return Materials.poses, mode end
+        if selection == "awakening" and Awakening then return Awakening.poses, mode end
+        if selection == "temperedrims" and Awakening then return Awakening.rimPoses, mode end
+        return (selection == "interactions" or selection == "providers" or selection == "instruments" or selection == "instrumentstates" or selection == "layouts"
+            or selection == "style" or selection == "parity" or selection == "edge" or selection == "adaptive" or selection == "emberhud" or selection == "temperedhud" or selection == "bronzehud") and {} or Databars.poses, mode
+    end
     if mode == "spellcraft" and Spellcraft then
         if selection == "elemental" then return Spellcraft.elementalPoses, mode end
         if selection == "acceptance" then return Spellcraft.acceptancePoses, mode end
@@ -1233,6 +1295,10 @@ local function CapturePlan(mode, selection)
     return poses, "full"
 end
 local function GameplayCount(mode, selection)
+    if mode == "databars" then
+        if selection == "materials" or selection == "awakening" or selection == "temperedrims" then return 0 end
+        return Databars.GameplayCount(selection)
+    end
     local probe = TL.SpellcraftProbe
     if mode ~= "spellcraft" or not probe then return 0 end
     if selection == "acceptance" then return probe.CurrentButton() and 1 or 0 end
@@ -1249,6 +1315,7 @@ local function CaptureWorkshop(mode, load)
         and (not R.SettingsUI or not R.SettingsUI.IsShown())
 end
 function Studio.CapturePoseCount(mode, selection)
+    if mode == "databars" and (not Databars or not Databars.Available()) then return 0 end
     if mode == "spellcraft" and (not Spellcraft or not Spellcraft.Available()) then return 0 end
     local plan, selected = CapturePlan(mode, selection)
     local gameplay = GameplayCount(selected, selection)
@@ -1395,7 +1462,7 @@ local function PoseProbe(pose,frame,host,component,viewport,samples)
     local function Ready(overlay)
         if not Visible() or CaptureStudio.Stats().active~=0 then return false end
         if pose.page=="Data Display" then return TableReady(component,pose) end
-        if pose.spellcraft then return C.InScrollViewport(component, true) == true end
+        if pose.spellcraft or pose.databar then return C.InScrollViewport(component, true) == true end
         if not overlay then return true end
         local d=Details(component)
         if pose.tooltip then return d.tooltipShown==true and d.tooltipAnchorVisible==true and d.tooltipEntry==d.chosen end
@@ -1452,10 +1519,18 @@ local function RunPoses(t, first, last)
         t:Fact("evidence.kind","native-client-screenshot")
         local metadata=C_AddOns and C_AddOns.GetAddOnMetadata
         t:Fact("source.base", (metadata and metadata("TwichUI_TestLab","X-TwichUI-Source-Base")) or "unavailable")
-        t:Fact("source.revision", (metadata and metadata("TwichUI_TestLab","X-TwichUI-Revision")) or "unavailable")
+        t:Fact("source.revision", (metadata and (metadata("TwichUI_TestLab","X-TwichUI-Revision")
+            or metadata(R.ADDON,"X-Build"))) or "unavailable")
         t:Fact("logical.width",UIParent:GetWidth()); t:Fact("logical.height",UIParent:GetHeight()); t:Fact("effective.scale",UIParent:GetEffectiveScale())
         if GetPhysicalScreenSize then local w,h=GetPhysicalScreenSize(); t:Fact("physical.width",w); t:Fact("physical.height",h) end
         t:Fact("capture.mode",session.mode); t:Fact("capture.expected",session.expected); Memory(t,"before")
+        if session.mode == "databars" then
+            local version, build = GetBuildInfo()
+            t:Fact("client.version", version); t:Fact("client.build", build)
+            t:Fact("capture.selection", session.selection or "full")
+            if #session.poses > 0 then t:Fact("capture.fixture", "Combat Lens with isolated sample data") end
+            t:Fact("capture.gameplay", "live provider subscriptions on the current gameplay scene")
+        end
         if session.mode == "spellcraft" then
             local version, build = GetBuildInfo()
             t:Fact("client.version", version); t:Fact("client.build", build)
@@ -1521,7 +1596,9 @@ local function RunPoses(t, first, last)
         end
         if not visible() then TL.Runner.Stop("review window closed"); return end
         t:Check(prepared,pose.id.." layout settled before overlays")
-        if pose.tooltip and component and component.CompleteReviewTooltip then
+        if pose.databar and pose.overlay then
+            t:Check(component:ShowOverlay(), "instrument overlay opened")
+        elseif pose.tooltip and component and component.CompleteReviewTooltip then
             t:Check(component:CompleteReviewTooltip(), "visible artwork tooltip anchor")
         elseif pose.mode=="tooltip" or pose.expansion=="tooltip" then
             t:Check(component:Open(), "visible tooltip anchor")
@@ -1643,6 +1720,83 @@ local function RunPoses(t, first, last)
             if pose.id=="editor-rule-undo" or pose.id=="editor-rule-match" then selectedFields=ruleUndoField end
             if pose.id:match("^editor%-progress%-") then selectedFields=progressField end
             if pose.spellcraft then component:CheckFixture(t, factPrefix) end
+            if pose.databar then component:CheckFixture(t, factPrefix) end
+            if pose.awakeningPose then
+                local poseData = pose.awakeningPose
+                local flip = poseData.dock ~= "bottom"
+                local function CheckRims(surface, top, bottom, reference)
+                    local wings, ornaments = 0, 0
+                    for i, piece in ipairs(surface and surface.pieces or {}) do
+                        if piece.name == "connected_wing" then wings = wings + 1 end
+                        if piece.worldRim ~= nil then
+                            t:Check(piece.worldRim == (flip and bottom or not flip and top), "world-facing rim follows its physical edge")
+                        end
+                        if piece.screenRim ~= nil then
+                            t:Check(piece.screenRim == (flip and top or not flip and bottom), "screen-facing rim follows its physical edge")
+                        end
+                        if piece.ornament then
+                            ornaments = ornaments + 1
+                            local base = reference and reference.pieces[i]
+                            if base then
+                                t:Check(piece.ornamentPath == base.ornamentPath
+                                    and table.concat(piece.ornamentUV, ",") == table.concat(base.ornamentUV, ","),
+                                    "straight rims preserve the complete ornament texture and UVs")
+                                local discrepancy = 0
+                                for axis, value in ipairs(piece.ornamentBounds) do
+                                    discrepancy = math.max(discrepancy, math.abs(value - base.ornamentBounds[axis]))
+                                end
+                                local pixels = discrepancy * surface.ppu
+                                -- Side-by-side view origins can rasterize on
+                                -- different pixel phases. The same-position HUD
+                                -- sweep independently requires exact bounds.
+                                t:Fact(factPrefix .. ".ornament.bounds.px." .. tostring(i)
+                                    .. "." .. tostring(top) .. "." .. tostring(bottom), ("%.4f"):format(pixels))
+                                t:Check(pixels <= 1.01, "side-by-side ornament bounds agree within one physical pixel")
+                            end
+                        end
+                    end
+                    t:Check(surface and surface.flipped == flip and wings == 2 and ornaments == 3,
+                        "both shoulders and center retain their ornament")
+                end
+                if poseData.matrix then
+                    local views = component.awakeningReview()
+                    CheckRims(views[1], true, true)
+                    CheckRims(views[2], false, true, views[1])
+                    CheckRims(views[3], true, false, views[1])
+                    CheckRims(views[4], false, false, views[1])
+                else
+                    t:Fact(factPrefix .. ".motion.nominal.ms", poseData.ms)
+                    local time, context, search, active, surface = component.awakeningReview()
+                    local tempered = not poseData.material or poseData.material == "tempered"
+                    local ember = poseData.material == "living-ember"
+                    local obsidian = poseData.material == "obsidian"
+                    t:Check(surface and (surface.material == "Tempered") == tempered
+                        and (surface.material == "Living Ember") == ember
+                        and (surface.material == "Obsidian Forge") == obsidian, "selected rail material is visible")
+                    if ember and surface then
+                        t:Fact(factPrefix .. ".motion.light", surface.emberLight)
+                        local lit = active and poseData.ms > 0 and poseData.ms < 1200
+                        t:Check((surface.emberLight > 0) == lit, "Living Ember layers match the held phase")
+                        if poseData.noRims then CheckRims(surface, false, false) end
+                    end
+                    if tempered and surface then
+                        t:Fact(factPrefix .. ".motion.heat", surface.temperedHeat)
+                        local lit = active and poseData.ms > 0 and poseData.ms < 1100
+                        t:Check((surface.temperedHeat > 0) == lit, "Tempered heat matches the held phase")
+                        if poseData.noRims then CheckRims(surface, false, false) end
+                    end
+                    t:Fact(factPrefix .. ".motion.context", context)
+                    if poseData.search then t:Check(search, "shared search field is visible") end
+                    local policy = R.Experience.Compose("databars", poseData.preset or "refined", poseData.reduced or R.Experience.Reduced())
+                    if policy.reduced or not policy.decorative or policy.illumination <= 0 or poseData.interrupt then
+                        t:Check(not active and context == (poseData.interrupt and "raid" or (poseData.to or "dungeon")),
+                            "the latest reading settles without an active effect")
+                    else
+                        t:Check(active and math.abs(time * 1000 - poseData.ms) < 1,
+                            "the production recipe reached the requested held phase")
+                    end
+                end
+            end
             SpecimenDetails(t,i,samples,viewport,selectedFields)
             return true, stableBefore
         end
@@ -1652,9 +1806,13 @@ local function RunPoses(t, first, last)
     if last == #session.poses then
         if session.gameplay > 0 then
             CaptureStudio.Close()
-            local probe = TL.SpellcraftProbe
-            local capture = session.gameplay == 2 and probe.CaptureGameplay or probe.CaptureCurrent
-            if capture(t, last + 1) == false then return end
+            if session.mode == "databars" then
+                if Databars.Gameplay(t, last + 1, function(close) session.closeDatabars = close end, session.selection) == false then return end
+            else
+                local probe = TL.SpellcraftProbe
+                local capture = session.gameplay == 2 and probe.CaptureGameplay or probe.CaptureCurrent
+                if capture(t, last + 1) == false then return end
+            end
         end
         if session.captureWorkshop then
             CaptureStudio.Close()
@@ -1665,20 +1823,26 @@ local function RunPoses(t, first, last)
             end
         end
         local ctx=CaptureStudio.Context()
-        t:Fact("pose.setup.max.ms",string.format("%.2f",session.maxSetupMs)); t:Fact("pose.setup.max.pose",session.maxSetupPose)
-        t:Fact("layout.scan.max.wall.ms",string.format("%.2f",session.maxLayoutMs)); t:Fact("layout.scan.max.pose",session.maxLayoutPose)
+        if session.maxSetupMs then
+            t:Fact("pose.setup.max.ms",string.format("%.2f",session.maxSetupMs)); t:Fact("pose.setup.max.pose",session.maxSetupPose)
+        end
+        if session.maxLayoutMs then
+            t:Fact("layout.scan.max.wall.ms",string.format("%.2f",session.maxLayoutMs)); t:Fact("layout.scan.max.pose",session.maxLayoutPose)
+        end
         for _,group in ipairs({"palette","derivedPaletteProposed","semantic","geometry","spacing","opacity","motionMs","layout"}) do
             for key,value in pairs(D.Tokens[group]) do if type(value)=="number" or type(value)=="string" and #value<=60 then t:Fact("token."..group.."."..key,ctx:Get(group.."."..key)) end end
         end
         for role,spec in pairs(D.Tokens.typography) do if type(spec)=="table" then t:Fact("token.font."..role,spec.font); t:Fact("token.size."..role,ctx:Get("typography."..role..".size")) end end
         t:Fact("texture.status.legend","assigned=texture path set; visual check pending")
-        local assignedInputs, assignedGlyphs=0,{}
+        local assignedInputs, assignedGlyphs, assignedInstruments=0,{},0
         local assignedSockets = { previous = 0, refined = 0, r3 = 0 }
         for key,value in pairs(ctx.assets) do
             local glyph,nominal=key:match("^Editor/(.-)_(%d+)$")
             local socket = key:match("^Light/Spellcraft/(.+)$")
             if key:match("^Controls/text_field") and value=="assigned; visual check pending" then
                 assignedInputs=assignedInputs+1
+            elseif key:match("^Gameplay/Databars/") and value=="assigned; visual check pending" then
+                assignedInstruments = assignedInstruments + 1
             elseif glyph and value=="assigned; visual check pending" then
                 assignedGlyphs[glyph]=assignedGlyphs[glyph] or {}
                 assignedGlyphs[glyph][#assignedGlyphs[glyph]+1]=tonumber(nominal)
@@ -1689,6 +1853,7 @@ local function RunPoses(t, first, last)
                 t:Fact("texture."..key,value=="assigned; visual check pending" and "assigned" or ShortAsset(value))
             end
         end
+        if assignedInstruments > 0 then t:Fact("texture.databars.assigned.count", assignedInstruments) end
         t:Fact("texture.input.assigned.count",assignedInputs)
         for glyph,sizes in pairs(assignedGlyphs) do
             table.sort(sizes)
@@ -1742,8 +1907,15 @@ if D and C and TL.Category and TL.Live then
         TL.Case{ id="design-studio.spellcraft",cat="design-studio",class="owned",budget=65,
             run=function(t) RunPoses(t,1,session and #session.poses or #Spellcraft.poses) end }
     end
+    if Databars and Databars.Available() then
+        TL.Case{ id="design-studio.databars", cat="design-studio", class="owned", budget=65,
+            run=function(t) RunPoses(t,1,session and #session.poses or #Databars.poses) end }
+    end
 end
 function Studio.Capture(mode, selection)
+    if mode == "databars" and (not Databars or not Databars.Available()) then
+        R.Print("The Forged Instruments renderer is unavailable in this build."); return false
+    end
     if mode == "spellcraft" and (not Spellcraft or not Spellcraft.Available()) then
         R.Print(Spellcraft and Spellcraft.Unavailable or "Spellcraft review is unavailable in this build.")
         return false
@@ -1755,6 +1927,22 @@ function Studio.Capture(mode, selection)
     plan, mode = CapturePlan(mode, selection)
     if TL.SpellcraftProbe and TL.SpellcraftProbe.Active() then
         R.Print("Finish the live probe with /tuilab spellcraft stop before starting capture.")
+        return false
+    end
+    if mode == "databars" and selection == "parity" then
+        local ready, reason = Databars.CanCaptureParity()
+        if not ready then R.Print("%s", reason); return false end
+    end
+    if mode == "databars" and (selection == "emberhud" or selection == "temperedhud" or selection == "bronzehud") then
+        local ready, reason = Databars.CanCaptureCenterpiece()
+        if not ready then R.Print("%s", reason); return false end
+    end
+    if mode == "databars" and selection == "edge" then
+        local ready, reason = Databars.CanCaptureEdge()
+        if not ready then R.Print("%s", reason); return false end
+    end
+    if mode == "databars" and selection == "adaptive" and R.SettingsCenter and R.SettingsCenter.IsShown() then
+        R.Print("Close Settings before starting the Adaptive Centerpiece capture.")
         return false
     end
     local gameplay = GameplayCount(mode, selection)
@@ -1783,8 +1971,9 @@ function Studio.Capture(mode, selection)
                 if R.Fault then R.Fault("Design Studio capture cleanup", err) end
             end
         end
-        if session.gameplay == 2 then Restore(TL.SpellcraftProbe.RestoreGameplay) end
+        if session.mode == "spellcraft" and session.gameplay == 2 then Restore(TL.SpellcraftProbe.RestoreGameplay) end
         if session.closeWorkshop then Restore(session.closeWorkshop) end
+        if session.closeDatabars then Restore(session.closeDatabars) end
         Restore(CaptureStudio.ResetReview)
         Restore(CaptureStudio.Close)
         local saved=session; session=nil
@@ -1797,6 +1986,7 @@ function Studio.Capture(mode, selection)
     for _,case in ipairs(TL.Select({["design-studio"]=true})) do
         local caseMode = "full"
         if case.id == "design-studio.spellcraft" then caseMode = "spellcraft"
+        elseif case.id == "design-studio.databars" then caseMode = "databars"
         elseif case.id:find("design-studio.focused-", 1, true) == 1 then caseMode = "focused" end
         if caseMode == mode then cases[#cases + 1] = case end
     end
@@ -1804,4 +1994,4 @@ function Studio.Capture(mode, selection)
     if not ok then Done() end
     return ok
 end
-function Studio.StopCapture() if session then TL.Runner.Stop("user") end end
+function Studio.StopCapture(mode) if session and (not mode or session.mode == mode) then TL.Runner.Stop("user") end end

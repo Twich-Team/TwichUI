@@ -59,14 +59,16 @@ local listening = false
 local pending = false
 local gen = 0
 
--- The look Draw.lua draws, from a reminder's glow (RM.ReadGlow). Size, opacity, speed and thickness are the defaults.
+-- The look Draw.lua draws, from a reminder's resolved glow.
 function GW.Style(g)
-    return { look = g.look, color = g.color, opacity = 100, size = 100, speed = 100, motion = g.motion, thickness = 2 }
+    local G = R.GlowStyles
+    return { look = g.look, color = g.color, tint = G and G.MetalTint(g.look, g.color),
+        opacity = g.opacity, size = 100, speed = g.speed, motion = g.motion, halo = g.halo, trail = g.trail, thickness = 2 }
 end
 
 local function StyleFor(v)
     local g = v.glow
-    local key = g.look .. "|" .. g.color .. "|" .. g.motion
+    local key = table.concat({ g.look, g.color, g.motion, g.opacity, g.speed, g.halo, g.trail }, "|")
     local c = styles[v.id]
     if c and c.key == key then return c.style end
     c = { key = key, style = GW.Style(g) }
@@ -131,7 +133,7 @@ local function Wanted(out)
 end
 
 local wanted = {}
-Render = function()
+Render = function(immediate)
     local bt, D = BT(), Draw()
     if not (bt and D) then return end
     local pt = Perf.on and Perf.Start("reminders.glow")
@@ -152,7 +154,7 @@ Render = function()
             end
         end
     end
-    D.Sync(GW.OWNER, desired)
+    D.Sync(GW.OWNER, desired, immediate)
     if pt then Perf.Stop(pt) end
 end
 
@@ -166,7 +168,7 @@ end
 
 function GW.Clear()
     Wipe(live)
-    Render()
+    Render(true)
 end
 
 function GW.Prune(present)
@@ -205,7 +207,10 @@ end
 function GW.Sample(f, g)
     local D = Draw()
     if not (D and f) then return end
-    if g then D.Request(GW.SAMPLE_OWNER, f, GW.Style(g)) else D.Release(GW.SAMPLE_OWNER, f) end
+    if g then
+        if D.Sample then D.Sample(f) end
+        D.Request(GW.SAMPLE_OWNER, f, GW.Style(g))
+    else D.Release(GW.SAMPLE_OWNER, f) end
 end
 
 if R.QuietScreen then

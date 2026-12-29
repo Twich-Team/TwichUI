@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -121,6 +122,20 @@ class Deploy(unittest.TestCase):
         self.assertTrue((self.addons / "OtherAddon/OtherAddon.toc").is_file())
         self.assertEqual((self.wow / "_retail_/WTF/keep.lua").read_text(), "x=1\n")
         self.assertFalse([p for p in self.addons.iterdir() if p.name.startswith(".")])
+
+    def test_mac_forever_install_can_deploy_before_first_launch(self):
+        forever = self.wow / "_forever_"
+        exe = forever / "World of Warcraft.app/Contents/MacOS/World of Warcraft"
+        exe.parent.mkdir(parents=True)
+        exe.touch()
+        (self.wow / ".build.info").write_text(
+            "Version!STRING:0|Product!STRING:0\n1.60.1.71619|wowf\n")
+        with patch.object(deploy_dev.sys, "platform", "darwin"), patch.object(deploy_dev, "MAC_WOW_ROOT", self.wow):
+            before = files(forever)
+            self.deploy("forever", wow_root=None, dry_run=True)
+            self.assertEqual(files(forever), before)
+            self.deploy("forever", wow_root=None)
+        self.assertTrue((forever / "Interface/AddOns" / CORE / deploy_dev.MARKER).is_file())
 
     def test_foreign_folder_of_the_same_name_stops_everything(self):
         (self.addons / "TwichUI_Settings").mkdir()

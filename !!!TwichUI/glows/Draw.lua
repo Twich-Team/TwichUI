@@ -17,6 +17,7 @@
 --   D.Fade(button, alpha)  a faded bar's button; D.Unfade(button) puts its alpha back; D.UnfadeAll()
 
 local R = TwichUI
+local H, S = R.LivingHighlights, R.GlowStyles
 local D = { made = 0, shown = 0 }
 R.BarGlowDraw = D
 
@@ -32,6 +33,9 @@ local BREATH_LOW = 0.35
 local BREATH_SECONDS = 0.7
 
 local overlays = {}      -- [button] = overlay
+local samples = setmetatable({}, { __mode = "k" })
+function D.Sample(button) samples[button] = true end
+
 local glowing = {}       -- [button] = true while its glow is shown
 
 local function Rgb(hex)
@@ -42,7 +46,7 @@ end
 D.Rgb = Rgb
 
 local function Number(v, fallback)
-    if type(v) ~= "number" or v ~= v or (issecretvalue and issecretvalue(v)) then return fallback end
+    if (issecretvalue and issecretvalue(v)) or type(v) ~= "number" or v ~= v then return fallback end
     return v
 end
 
@@ -66,6 +70,7 @@ local function Layout(o)
     if w < 8 or h < 8 then w, h = 36, 36 end
     local grow = o.grow or 1
     o.inner:SetSize(w * grow, h * grow)
+    if H then H.Resize(o) end
 end
 
 local function BuildOverlay(parent, button, followSize)
@@ -88,10 +93,18 @@ local function BuildOverlay(parent, button, followSize)
     return o
 end
 
+local Quit
 local function Overlay(button)
     local o = overlays[button]
     if o then return o end
     o = BuildOverlay(button, button, true)
+    if H then
+        o:SetScript("OnShow", H.Resume)
+        o:SetScript("OnHide", function(frame)
+            if R.HighlightTest then R.HighlightTest.Hidden(button) end
+            if frame.highlightLeaving then Quit(frame) else H.Hidden(frame) end
+        end)
+    end
     overlays[button] = o
     D.made = D.made + 1
     return o
@@ -147,6 +160,7 @@ local function Picture(tex, atlas)
 end
 
 local function HideParts(o)
+    if H then H.Clear(o) end
     if o.flip then o.flip.group:Stop(); o.flip.tex:Hide() end
     if o.soft then o.soft:Hide() end
     if o.lines then for _, l in ipairs(o.lines) do l:Hide() end end
@@ -154,7 +168,8 @@ local function HideParts(o)
 end
 
 local function StyleKey(s)
-    return table.concat({ s.look, s.color, s.opacity, s.size, s.speed, s.motion, s.thickness }, "|")
+    return table.concat({ s.look or "", s.color or "", s.opacity or "", s.size or "", s.speed or "", s.motion or "", s.thickness or "",
+        s.halo or "", s.tint or "", s.trail or "" }, "|") .. (s.reduced and "|reduced" or "") .. (s.sustain and "|sustain" or "")
 end
 
 local function Play(group, auraButton)
@@ -162,8 +177,27 @@ local function Play(group, auraButton)
 end
 
 local function Apply(o, button, s, auraButton)
+    if o.arrive then o.arrive:Stop() end
+    local recipe = S and S.ByID[s.look]
+    local look, motion = s.look or "proc", s.motion or "moving"
+    if recipe then
+        local library = R.ActionBarLibrary
+        local owned = library and library.ProcOwned(button)
+        if H and not auraButton and (owned or samples[button]) then
+            local keep = o.highlightActive and o.livingLook == s.look
+            if not keep then HideParts(o) end
+            o:SetAlpha(1)
+            if H.Set(o, button, s, recipe, samples[button], Pixel(o), keep) then
+                o.livingLook = s.look
+                o:SetFrameLevel(Number(button:GetFrameLevel(), 1) + 1)
+                return
+            end
+        end
+        -- Unsupported surfaces retain the existing spell-alert presentation.
+        look = "proc"
+        if not auraButton and (s.reduced or R.Experience and R.Experience.Reduced()) then motion = "still" end
+    end
     HideParts(o)
-    local look = s.look or "proc"
     local layout = o.layoutMount or o
     layout.grow = (Number(s.size, 100) / 100) * (ART_SCALE[look] or 1)
     Layout(layout)
@@ -171,7 +205,6 @@ local function Apply(o, button, s, auraButton)
     o:SetAlpha(Number(s.opacity, 100) / 100)
     local r, g, b = Rgb(s.color)
     local speed = Number(s.speed, 100) / 100
-    local motion = s.motion or "moving"
     if look == "proc" or look == "ants" then
         local f = Flip(o)
         local atlas = look == "proc" and PROC_ATLAS or ANTS_ATLAS
@@ -266,7 +299,8 @@ end
 --   D.Set(button, style) = D.Request("barGlows", ...), D.Clear(button), D.ClearAll(), D.IsGlowing(button), D.Glowing()
 ---------------------------------------------------------------------------
 D.OWNER = "barGlows"
-local RANK = { reminders = 1, barGlows = 2, procs = 3 }
+local RANK = { reminders = 1, barGlows = 2, procs = 3,
+    highlightPreviewReminder = 1, highlightPreviewRule = 2, highlightPreviewProc = 3, highlightPreviewLive = 110 }
 local requests = {}      -- [button] = { [owner] = style }
 local owned = {}         -- [owner] = { [button] = style }
 local requestListeners = {}
@@ -295,7 +329,9 @@ end
 
 -- Coming and going: a short fade with a slight settling in size. Only for a style that asks, and never with motion off.
 local ARRIVE, LEAVE, ARRIVE_SCALE = 0.18, 0.22, 1.18
-local function Quit(o)
+Quit = function(o)
+    if o.arrive then o.arrive:Stop() end
+    if o.leave then o.leave:Stop() end
     HideParts(o)
     o:Hide()
     o.key, o.owner = nil, nil
@@ -332,18 +368,32 @@ local function Leave(o)
 end
 
 -- Shows the winning look on the button's one overlay, or hides it when nobody wants it.
-local function Paint(button)
+local function Paint(button, immediate, refresh)
     local owner, style = Winner(button)
+    local recipe = style and S and S.ByID[style.look]
+    local library = R.ActionBarLibrary
+    local procOwned = recipe and library and library.ProcOwned(button)
+    local procs = owned.procs
+    if procs and procs[button] and procOwned == false then
+        -- A different LAB revision owns this proc. Let its alert take over.
+        owner = nil
+        immediate = true
+    end
     if owner then
         local o = Overlay(button)
         local key = StyleKey(style)
+        if recipe then
+            key = key .. "|" .. (button.twichSocketKind or "") .. "|" .. (button.twichSocketWeight or "")
+                .. "|" .. (button.twichSocketVariant or "") .. (button.twichSignalCorner and "|corner" or "")
+                .. (procOwned and "|owned" or "")
+        end
         if o.leave then o.leave:Stop() end
-        if o.key ~= key or not o:IsShown() then
+        if refresh or o.highlightLeaving or o.key ~= key or not o:IsShown() then
             local fresh = not o:IsShown()
             o.key = key
             Apply(o, button, style)
             o:Show()
-            if fresh and style.arrive and Moves() then Arrive(o) end
+            if not o.highlightActive and fresh and style.arrive and Moves() then Arrive(o) end
         end
         o.leaves = style.arrive
         o.owner = owner
@@ -354,14 +404,21 @@ local function Paint(button)
         return
     end
     local o = overlays[button]
-    if not o or not glowing[button] then return end
+    if not o then return end
+    if not glowing[button] then
+        if immediate then Quit(o) end
+        return
+    end
     glowing[button] = nil
     D.shown = D.shown - 1
-    -- nothing fades on a button that is out of sight: its animation would wait there
-    if o.leaves and Moves() and o:IsVisible() then Leave(o) else Quit(o) end
+    if o.highlightActive then H.End(o, Quit, immediate)
+    -- Nothing fades on a button that is out of sight.
+    elseif o.leaves and Moves() and o:IsVisible() then Leave(o)
+    else Quit(o) end
 end
 
 local function Notify(owner)
+    if owner:match("^highlightPreview") then return end
     for _, fn in ipairs(requestListeners) do
         local ok, err = pcall(fn, owner)
         if not ok and R.Fault then R.Fault("glow owners", err) end
@@ -381,7 +438,7 @@ local function Put(owner, button, style)
     return added
 end
 
-local function Drop(owner, button)
+local function Drop(owner, button, immediate)
     local mine = owned[owner]
     if not (mine and button and mine[button]) then return false end
     mine[button] = nil
@@ -390,7 +447,7 @@ local function Drop(owner, button)
         list[owner] = nil
         if next(list) == nil then requests[button] = nil end
     end
-    Paint(button)
+    Paint(button, immediate)
     return true
 end
 
@@ -398,20 +455,20 @@ function D.Request(owner, button, style)
     if Put(owner, button, style) then Notify(owner) end
 end
 
-function D.Release(owner, button)
-    if Drop(owner, button) then Notify(owner) end
+function D.Release(owner, button, immediate)
+    if Drop(owner, button, immediate) then Notify(owner) end
 end
 
-function D.ReleaseOwner(owner)
+function D.ReleaseOwner(owner, immediate)
     local mine = owned[owner]
     if not (mine and next(mine)) then return end
     local list = {}
     for button in pairs(mine) do list[#list + 1] = button end
-    for _, button in ipairs(list) do Drop(owner, button) end
+    for _, button in ipairs(list) do Drop(owner, button, immediate) end
     Notify(owner)
 end
 
-function D.Sync(owner, desired)
+function D.Sync(owner, desired, immediate)
     local changed = false
     local mine = owned[owner]
     if mine then
@@ -419,7 +476,7 @@ function D.Sync(owner, desired)
         for button in pairs(mine) do
             if not desired[button] then gone[#gone + 1] = button end
         end
-        for _, button in ipairs(gone) do changed = Drop(owner, button) or changed end
+        for _, button in ipairs(gone) do changed = Drop(owner, button, immediate) or changed end
     end
     for button, style in pairs(desired) do changed = Put(owner, button, style) or changed end
     if changed then Notify(owner) end
@@ -430,7 +487,7 @@ function D.Owned(owner) return owned[owner] or NONE end
 function D.HasOther(owner, button)
     local list = requests[button]
     if not list then return false end
-    for other in pairs(list) do if other ~= owner then return true end end
+    for other in pairs(list) do if other ~= owner and other ~= "highlightPreviewLive" then return true end end
     return false
 end
 function D.WinnerOf(button) return (Winner(button)) end
@@ -444,7 +501,7 @@ end
 -- Action bar glows' own calls (and its settings sample): the "barGlows" owner.
 function D.Set(button, style) D.Request(D.OWNER, button, style) end
 function D.Clear(button) D.Release(D.OWNER, button) end
-function D.ClearAll() D.ReleaseOwner(D.OWNER) end
+function D.ClearAll() D.ReleaseOwner(D.OWNER, true) end
 function D.IsGlowing(button, owner)
     local list = requests[button]
     return list ~= nil and list[owner or D.OWNER] ~= nil
@@ -454,13 +511,23 @@ function D.Glowing(owner) return D.Owned(owner or D.OWNER) end
 ---------------------------------------------------------------------------
 -- Faded bars: a button's alpha while it does not glow. The alpha it had is kept and put back.
 ---------------------------------------------------------------------------
+function D.FadeChanged(button)
+    local o = overlays[button]
+    if o and R.HighlightTest and H and not H.Visible(o) then R.HighlightTest.Hidden(button) end
+    if o and o.highlightActive then H.FadeChanged(o) end
+    if o and o.highlightLeaving and not H.Visible(o) then Quit(o) end
+end
+
 local faded = {}   -- [button] = the alpha it had
 
 function D.Fade(button, alpha)
     if not button then return end
     if faded[button] == nil then faded[button] = Number(button:GetAlpha(), 1) end
     local target = faded[button] * alpha
-    if math.abs(Number(button:GetAlpha(), 1) - target) > 0.001 then button:SetAlpha(target) end
+    if math.abs(Number(button:GetAlpha(), 1) - target) > 0.001 then
+        button:SetAlpha(target)
+        D.FadeChanged(button)
+    end
 end
 
 function D.Unfade(button)
@@ -468,6 +535,7 @@ function D.Unfade(button)
     if was == nil then return end
     faded[button] = nil
     button:SetAlpha(was)
+    D.FadeChanged(button)
 end
 
 function D.UnfadeAll()
@@ -477,3 +545,33 @@ end
 function D.Faded() return faded end
 
 function D.Snapshot() return { made = D.made, shown = D.shown } end
+
+-- Only a living presentation needs repainting when the socket or motion policy changes.
+function D.Refresh(button, policyChanged)
+    local _, style = Winner(button)
+    if style and S and S.ByID[style.look] then Paint(button, true, policyChanged) end
+end
+
+if H then
+    R.Experience.OnChange(function()
+        for button, o in pairs(overlays) do
+            if o.highlightLeaving then Quit(o) else D.Refresh(button, true) end
+        end
+    end)
+    R.ActionButtons.OnChange(function(what, record)
+        if what ~= "content" or not record then return end
+        local button = record.button
+        local list = requests[button]
+        local o = overlays[button]
+        local living
+        for owner, style in pairs(list or {}) do
+            if owner ~= "highlightPreviewLive" and S.ByID[style.look] then living = true; break end
+        end
+        if not living and not (o and o.highlightLeaving) then return end
+        -- Slot contents changed. The trigger owners will re-evaluate the new
+        -- action using their existing event paths.
+        requests[button] = nil
+        Paint(button, true)
+        for owner in pairs(list or {}) do owned[owner][button] = nil end
+    end)
+end

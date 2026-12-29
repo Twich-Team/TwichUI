@@ -387,6 +387,13 @@ function D:Commit()
     end
     Store("unlockAnchors", self.anchors, self.original.anchors)
     Store("unlockGroups", self.groups, self.original.groups)
+    for id in pairs(self.values) do
+        local spec = U.Get(id)
+        if spec and spec.anchorChanged and not Same(self.anchors[id], self.original.anchors[id]) then
+            local ok, err = pcall(spec.anchorChanged)
+            if not ok then failed = err; R.Fault("unlock mode anchor", err) end
+        end
+    end
     if failed then return false, "failed" end
     self.original = self:State()
     self.undo, self.redo, self.lastKey = {}, {}, nil

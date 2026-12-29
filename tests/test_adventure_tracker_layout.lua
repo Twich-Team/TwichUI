@@ -97,6 +97,46 @@ local fractured = L.Normalize({ version = 1, spacing = 999, items = {
 assert(fractured.spacing == 8 and #fractured.items == 1)
 assert(fractured.items[1].row == 1 and fractured.items[1].size == 100 and fractured.items[1].count == 5)
 
+-- Combat Lens may be the only tracker consumer. No LDB object or extra
+-- scheduler is needed, and a completed/abandoned run releases the ticker.
+do
+    local client, adventure, setRun = Client({ ui = {} }, {})
+    local broker = adventure.Broker
+    local tick, started, last, updates = nil, 0, nil, 0
+    client.C_Timer = { NewTicker = function(seconds, callback)
+        assert(seconds == 1 and not tick)
+        tick, started = callback, started + 1
+        return { Cancel = function() tick = nil end }
+    end }
+    local stop = broker.ObserveTracker(function(data) last = data and data.time; updates = updates + 1 end)
+    assert(not last and not tick and not broker.TrackerExists())
+    local dungeon = { name = "Instance", state = "active", kind = "dungeon", time = "0:01", elapsed = 2 }
+    setRun(dungeon, true)
+    broker.UpdateTracker()
+    assert(last == "0:01" and tick)
+    local other = broker.ObserveTracker(function() end)
+    tick()
+    assert(last == "2" and started == 1)
+    other()
+    assert(tick, "first observer still owns elapsed time")
+    setRun(dungeon, false)
+    broker.UpdateTracker()
+    assert(not last and not tick)
+    setRun(dungeon, true)
+    broker.UpdateTracker()
+    assert(tick)
+    stop(); stop()
+    local count = updates
+    broker.UpdateTracker()
+    assert(not tick and updates == count, "no callback or ticker after last release")
+    client.TwichUI.Adventure.Store.Get = function(key) if key == "trackerBrokerShown" then return false end end
+    assert(broker.TrackerState() == "hidden")
+    local independent = broker.ObserveTracker(function(data) last = data and data.time end, true)
+    assert(last == "0:01" and tick and broker.TrackerState() == "hidden", "the independent feed leaves the broker hidden")
+    independent()
+    assert(not tick)
+end
+
 local objects, onAttribute = {}, nil
 B.RefreshTracker({ NewDataObject = function(_, name, data)
     -- LibDataBroker publishes only actual attribute changes, not every assignment.

@@ -724,7 +724,7 @@ end
 function T.Snapshot(run)
     local inst = Runs.Content(run)
     local killed, required = Runs.Progress(run)
-    local data = { name = UI.Plain(run.name), instance = inst, killed = killed, required = required, bosses = {} }
+    local data = { name = UI.Plain(run.name), kind = run.kind, instance = inst, killed = killed, required = required, bosses = {} }
     for _, boss in ipairs(inst and inst.bosses or {}) do
         local kill = Runs.BossKill(run, boss)
         data.bosses[#data.bosses + 1] = { boss = boss, kill = kill }

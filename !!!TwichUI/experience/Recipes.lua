@@ -304,9 +304,177 @@ end
 
 local playable, art = {}, {}
 
+F.Define("databars.awakening", { name = "Forged Awakening", status = "experimental",
+    description = "Paired shoulder light and an inward seam reveal on a wide instrument surface", surface = true, layers = {
+        { art = "databars.awakening.kindle_point", path = "surface", life = .30, size = { 1, 1 }, count = 2 },
+        { art = "databars.awakening.rim_sweep_gradient", path = "surface", delay = .12, life = .44, size = { 1, 1 }, count = 2 },
+        { art = "databars.awakening.reveal_veil", path = "surface", delay = .12, life = .38, size = { 1, 1 } },
+        { art = "databars.awakening.filament_long", path = "surface", delay = .225, life = .625, size = { 1, 1 }, count = 2 },
+        { art = "databars.awakening.micro_glint", path = "surface", delay = .33, life = .36, size = { 1, 1 } },
+    },
+})
+local function Segment(time, first, last)
+    return M.EASE.inout(max(0, min(1, (time - first) / (last - first))))
+end
+function F.AwakeningState(time)
+    local swap = time >= .225
+    return {
+        time = time, incoming = swap,
+        reading = swap and (.32 + .68 * Segment(time, .225, .48)) or (1 - .68 * Segment(time, .095, .225)),
+        kindle = Segment(time, 0, .12) * (1 - Segment(time, .12, .30)),
+        sweep = Segment(time, .12, .19) * (1 - Segment(time, .33, .56)),
+        travel = Segment(time, .12, .33),
+        veil = Segment(time, .12, .23) * (1 - Segment(time, .25, .50)),
+        filament = Segment(time, .225, .36) * (1 - Segment(time, .42, .85)),
+        resolve = Segment(time, .33, .50) * (1 - Segment(time, .50, .69)),
+    }
+end
+-- Each of the three registered segments reuses two texture slots.
+local obsidian = "databars.obsidian.awakening2"
+local layers = {}
+for _, part in ipairs({ "shoulder_left", "center", "shoulder_right" }) do
+    local maps = {}
+    for _, frame in ipairs(S.ObsidianFrames) do
+        if frame[part] then maps[#maps + 1] = frame[part] end
+    end
+    layers[#layers + 1] = { art = maps[1], maps = maps, path = "surface", count = 2, life = .85, size = { 1, 1 } }
+end
+F.Define(obsidian, { name = "Forged Awakening II", status = "experimental", surface = true,
+    description = "Paired pulses travel through the recessed Obsidian Forge channels", layers = layers })
+
+function F.ObsidianState(time)
+    local frames = S.ObsidianFrames
+    local i = 2
+    while i < #frames and time > frames[i].time do i = i + 1 end
+    local previous, following = frames[i - 1], frames[i]
+    local incoming = time >= .25
+    return {
+        time = time, incoming = incoming,
+        reading = incoming and (.32 + .68 * Segment(time, .25, .42)) or (1 - .68 * Segment(time, .095, .25)),
+        previous = previous, following = following, mix = Segment(time, previous.time, following.time),
+    }
+end
+
+local ember = "databars.living-ember.v1"
+local emberLayers = {}
+for _, channel in ipairs({ "heat", "magic" }) do
+    for _, part in ipairs(S.LivingEmberParts) do
+        local maps = {}
+        for _, frame in ipairs(S.LivingEmberFrames) do
+            if frame[channel][part] then maps[#maps + 1] = frame[channel][part] end
+        end
+        emberLayers[#emberLayers + 1] = {
+            art = maps[1], maps = maps, path = "surface", count = 2, life = 1.2, size = { 1, 1 },
+        }
+    end
+end
+local emberArt = "databars.living-ember."
+local motes = {}
+for i = 1, 4 do motes[i] = emberArt .. "ember_mote_0" .. i end
+for _, sprite in ipairs({
+    { "forge_shoulder_glint", 2 }, { "forge_core_glint", 1 },
+    { "forge_wisp_left", 1 }, { "forge_wisp_right", 1 },
+}) do
+    emberLayers[#emberLayers + 1] = { art = emberArt .. sprite[1], path = "surface",
+        count = sprite[2], life = 1.2, size = { 1, 1 } }
+end
+emberLayers[#emberLayers + 1] = { art = motes[1], maps = motes, path = "surface",
+    count = 9, life = .51, delay = .26, stagger = .013, size = { .11, .14 }, particle = true }
+F.Define(ember, { name = "Forged Awakening III", status = "experimental", surface = true,
+    description = "Living Ember heats the metal, ignites and converges before cooling", layers = emberLayers })
+
+function F.LivingEmberState(time)
+    local frames = S.LivingEmberFrames
+    local i = 2
+    while i < #frames and time > frames[i].time do i = i + 1 end
+    local previous, following = frames[i - 1], frames[i]
+    local t = max(0, min(1, (time - previous.time) / (following.time - previous.time)))
+    local mix = t * t * (3 - 2 * t)
+    local incoming = time >= .32
+    local function Opacity(key) return previous[key] * (1 - mix) + following[key] * mix end
+    return {
+        time = time, incoming = incoming, previous = previous, following = following, mix = mix,
+        reading = incoming and (.28 + .72 * Segment(time, .32, .47)) or (1 - .72 * Segment(time, .17, .30)),
+        shoulder = Opacity("shoulder"), core = Opacity("core"), wisp = Opacity("wisp"),
+        drift = Segment(time, .30, .65), motes = motes,
+    }
+end
+
+local tempered = "databars.tempered-awakening.v1"
+local temperedLayers = {}
+for _, part in ipairs(S.LivingEmberParts) do
+    local maps = {}
+    for _, frame in ipairs(S.TemperedFrames) do
+        if frame[part] then maps[#maps + 1] = frame[part] end
+    end
+    temperedLayers[#temperedLayers + 1] = {
+        art = maps[1], maps = maps, path = "surface", count = 2, life = 1.1, size = { 1, 1 },
+    }
+end
+F.Define(tempered, { name = "Tempered Awakening", status = "experimental", surface = true,
+    description = "A complete bronze bevel heats to cherry and copper before returning to rest", layers = temperedLayers })
+
+function F.TemperedState(time)
+    local frames = S.TemperedFrames
+    local i = 2
+    while i < #frames and time > frames[i].time do i = i + 1 end
+    local previous, following = frames[i - 1], frames[i]
+    local t = max(0, min(1, (time - previous.time) / (following.time - previous.time)))
+    local incoming = time >= .325
+    local reading = incoming and (.55 + .45 * Segment(time, .325, .44)) or (1 - .45 * Segment(time, .23, .325))
+    return { time = time, incoming = incoming, reading = reading,
+        previous = previous, following = following, mix = t * t * (3 - 2 * t) }
+end
+
+local function PlayOnSurface(id, opts)
+    local view = opts.preview and opts.policy or X.Resolve(opts.module)
+    if not opts.surface or not opts.owner or view.reduced or not view.decorative or view.illumination <= 0 then return nil, "off" end
+    if F.Running() >= view.effects then return nil, "budget" end
+    F.CancelOwner(opts.owner)
+    local handle = { kind = "light", recipe = id, owner = opts.owner, textures = {} }
+    local intensity = min(1, view.illumination) * (opts.intensity or 1)
+    local sample = id == obsidian and F.ObsidianState or id == ember and F.LivingEmberState
+        or id == tempered and F.TemperedState or F.AwakeningState
+    local duration = id == ember and 1.2 or id == tempered and 1.1 or .85
+    if id == ember then
+        handle.slots = {}
+        handle.particles = min(9, max(0, view.particles - F.Particles()))
+        if F.Stats().inUse + 17 + handle.particles > X.HARD_LIMIT then return nil, "budget" end
+    end
+    if id == tempered then
+        if F.Stats().inUse + 6 > X.HARD_LIMIT then return nil, "budget" end
+        handle.slots = {}
+    end
+    handle.IsVisible = opts.visible
+    local function Apply(time)
+        local state = sample(time)
+        if opts.without then
+            for layer in pairs(opts.without) do
+                if layer ~= "incoming" and layer ~= "reading" and layer ~= "time" then state[layer] = 0 end
+            end
+        end
+        opts.surface(state, intensity, handle)
+    end
+    F.Keep(handle)
+    if opts.preview and type(opts.previewTime) == "number" then
+        Apply(max(0, min(duration, opts.previewTime)))
+        handle.still = true
+        handle.onDone = opts.onDone
+        return handle
+    end
+    M.Play(handle, "recipe", { duration = duration * view.time / X.Resolve().time, ease = "linear", rank = M.RANK.environment,
+        apply = function(_, value) Apply(X.Reduced() and duration or value * duration) end,
+        done = function()
+            F.Drop(handle)
+            if opts.onDone then opts.onDone() end
+        end })
+    return handle
+end
+
 function F.Play(id, opts)
     local recipe = F.RECIPES[id]
     if not recipe then return nil, "unknown" end
+    if recipe.surface then return PlayOnSurface(id, opts) end
     local view = opts.preview and opts.previewReduced and X.Compose(opts.module, nil, true) or X.Resolve(opts.module)
     local still = opts.preview and type(opts.previewTime) == "number" and not recipe.travel and not opts.chain
     -- with decoration off only a travelling recipe still goes on, to say it arrived

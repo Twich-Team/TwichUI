@@ -6,6 +6,7 @@
 ## RequiredDeps: !!!TwichUI
 ## LoadOnDemand: 1
 ## SavedVariables: TwichUITestLabEvidenceDB
+## SavedVariablesPerCharacter: TwichUITestLabDatabarPersistence
 ## X-License: MIT (code); see !!!TwichUI\LICENSE
 ## Category: Development
 
@@ -62,9 +63,14 @@ AuraComparison.lua
 TimeflowReview.lua
 SpellcraftBefore.lua
 SpellcraftEffectsReview.lua
+LivingHighlightsReview.lua
+LivingHighlightsGallery.lua
 SpellcraftLayouts.lua
 SpellcraftReview.lua
 SpellcraftProbe.lua
+DatabarReview.lua
+StatusBarGallery.lua
+AwakeningGallery.lua
 DesignStudio.lua
 BindingSettingsReview.lua
 Modernization.lua

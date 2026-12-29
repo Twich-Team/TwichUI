@@ -357,12 +357,28 @@ function A.Build(parent, width, height, env, skip)
     end
     Drop("glowLook","Glow look",Choices(RM.GLOW_CHOICES.look),Glow("look"),SetGlow("look"))
     Drop("glowMotion","Glow motion",Choices(RM.GLOW_CHOICES.motion),Glow("motion"),SetGlow("motion"))
-    Color("glowColor","Glow color",Glow("color"),SetGlow("color"))
+    Color("glowColor","Custom glow color",Glow("color"),SetGlow("color"))
+    for _, field in ipairs({ {"opacity","Glow strength (%)"}, {"halo","Halo strength (%)"},
+        {"speed","Animation speed (%)"}, {"trail","Trail intensity (%)"} }) do
+        local key, label = field[1], field[2]
+        local range = RM.GLOW_LIMITS[key]
+        local control = C.NumericSlider(ctx,frame,controlW,range[1],range[2],1,RM.GLOW_DEFAULTS[key],SetGlow(key))
+        Row("glow_"..key,label,Glow(key),control)
+    end
     -- an action button of its own, in the shared brass socket, playing the chosen glow
     local glowSample=U.RuleStudio.FramedIcon(ctx,frame,48)
     U.Place(glowSample,frame,width-56,y+6,48,48)
     local glowNote=U.Text(frame,"Action button sample","muted",0,y+22,width-70)
     y=y+66
+    local test
+    if C.HighlightTestButton and R.ReminderGlow then
+        test=C.HighlightTestButton(ctx,frame,154,function()
+            local v=env.view()
+            return v and R.ReminderGlow.Style(v.glow), {spell=v and v.glow.spell}
+        end)
+        U.Place(test,frame,0,y)
+        y=y+40
+    end
     local function ShowGlow()
         local v=env.view()
         if R.ReminderGlow then R.ReminderGlow.Sample(glowSample,v and glowSample:IsVisible() and v.glow or nil) end
@@ -437,6 +453,7 @@ function A.Build(parent, width, height, env, skip)
             glowSample:Paint(function(texture,size) R.Icons.Apply(texture,"reminders",size);texture:SetSize(size,size) end)
         end
         glowNote:SetText(v.glow.enabled and "Action button sample" or "Action button sample (glow is off)")
+        if test then test:SetEnabled(v.glow.spell~=nil and not S.reviewPrivacy and not InCombatLockdown()) end
         ShowGlow()
         self:SetHeight(pos+20)
         scroll:RefreshLayout()

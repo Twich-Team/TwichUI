@@ -141,10 +141,12 @@ K.Page({
         end
         Under(K.Dropdown(Style("look", STRING, "Artwork"), function() return bg.LOOKS end, "The glow's art."), main, On)
         Under(K.Dropdown(Style("motion", STRING, "Motion"), function() return bg.MOTIONS end, "How the glow moves."), main, On)
-        Under(K.Swatch(Style("color", STRING, "Color"), "The glow's color."), main, On)
+        Under(K.Swatch(Style("color", STRING, "Color"), "Color for classic glows, Custom Illumination, and alert messages."), main, On)
         Under(K.Slider(Style("opacity", NUMBER, "Strength (%)"), 10, 100, "How strong the glow is."), main, On)
         Under(K.Slider(Style("size", NUMBER, "Size (%)"), 70, 170, "How far the glow reaches around the button."), main, On)
         Under(K.Slider(Style("speed", NUMBER, "Speed (%)"), 25, 300, "How fast moving and breathing glows go."), main, On)
+        Under(K.Slider(Style("halo", NUMBER, "Halo strength (%)"), 0, 150, "Light outside the socket for Living Highlights."), main, On)
+        Under(K.Slider(Style("trail", NUMBER, "Trail intensity (%)"), 0, 150, "The wake behind Illuminated Metal's moving ribbon."), main, On)
         Under(K.Slider(Style("thickness", NUMBER, "Pixel thickness"), 1, 6, "Thickness of the pixel border."), main, On)
 
         -- 2. Messages

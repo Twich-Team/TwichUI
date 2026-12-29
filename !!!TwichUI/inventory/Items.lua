@@ -42,7 +42,7 @@ function MI.ItemFacts(id)
     if not (C_Item and C_Item.GetItemInfoInstant) then return nil, false end
     local itemID, _, _, equipLoc, icon, classID, subclassID = C_Item.GetItemInfoInstant(id)
     if Num(itemID) == nil then return nil, false end
-    local name, link, quality, _, _, _, _, maxStack, _, texture, _, classID2, subclassID2, bindType = C_Item.GetItemInfo(id)
+    local name, link, quality, _, _, _, _, maxStack, _, texture, sellPrice, classID2, subclassID2, bindType = C_Item.GetItemInfo(id)
     quality, bindType = Num(quality), Num(bindType)
     if Str(name) == nil or quality == nil or bindType == nil then
         if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
@@ -51,7 +51,7 @@ function MI.ItemFacts(id)
     classID, subclassID = Num(classID2) or Num(classID), Num(subclassID2) or Num(subclassID)
     equipLoc = Str(equipLoc) or ""
     local facts = {
-        id = id, name = Str(name), link = Str(link), icon = Num(texture) or Num(icon) or Str(texture), quality = quality,
+        id = id, name = Str(name), link = Str(link), icon = Num(texture) or Num(icon) or Str(texture), quality = quality, sellPrice = Num(sellPrice),
         classID = classID, subclassID = subclassID, equipLoc = equipLoc, bindType = bindType,
         maxStack = Num(maxStack) or (C_Item.GetItemMaxStackSizeByID and Num(C_Item.GetItemMaxStackSizeByID(id))) or 1,
         conjured = KnownConjured(id),
@@ -226,9 +226,12 @@ function MI.ReadSlot(bag, slot)
     s.facts, s.pending = facts, pending and true or nil
     if C_Container.GetContainerItemQuestInfo then
         local q = C_Container.GetContainerItemQuestInfo(bag, slot)
-        if type(q) == "table" then
-            s.quest = (q.isQuestItem == true or Plain(q.questID) ~= nil)
-            s.questStarter = Plain(q.questID) ~= nil or nil   -- starts a quest: never a plain "quest class" item
+        if type(q) == "table" and not (issecretvalue and issecretvalue(q)) then
+            local quest, questID = q.isQuestItem, q.questID
+            if not issecretvalue or not (issecretvalue(quest) or issecretvalue(questID)) then
+                if type(quest) == "boolean" then s.quest = quest or questID ~= nil end
+                s.questStarter = questID ~= nil or nil
+            end
         end
     end
     if facts and (facts.classID == 12 or facts.bindType == 4) then s.quest = true end

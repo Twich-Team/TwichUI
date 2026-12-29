@@ -11,6 +11,10 @@
 local R = TwichUI
 local A = {}
 R.ActionBars = A
+local G = R.GlowStyles
+
+local procLooks = { "proc", "ants", "soft", "pixel", "none" }
+if R.GlowStyles then R.GlowStyles.Append(procLooks, true) end
 
 local PER_BAR = 12
 A.PER_BAR = PER_BAR
@@ -95,13 +99,15 @@ local S = {
     quality = Flag(true, true),                       -- a thin line in an item's quality color
     range = One("button", { "button", "key" }, true), -- what turns red when the target is too far away
     -- effects (Effects.lua)
-    proc = One("proc", { "proc", "ants", "soft", "pixel", "none" }, true),       -- how a proc of the game's shows
+    proc = One(G and G.METAL or "proc", procLooks, true),  -- an absent choice follows the shipped look
     procTint = One("gold", { "gold", "class", "color" }, true),
     procColor = Color("ff9b8ceb"),
     procMotion = One("moving", { "moving", "breathing", "still" }, true),
-    procSpeed = Range(100, 40, 200, true),
+    procSpeed = Range(100, 25, 300, true),
     procSize = Range(100, 80, 130, true),
     procOpacity = Range(100, 20, 100, true),
+    procHalo = Range(100, 0, 150, true),
+    procTrail = Range(100, 0, 150, true),
     procThickness = Range(2, 1, 6, true),             -- the plain outline's, in pixels
     procSound = { default = "none", text = true, shared = true },
     ready = One("shimmer", { "none", "shimmer", "pulse" }, true),                 -- when a cooldown ends

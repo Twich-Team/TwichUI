@@ -28,7 +28,7 @@ IsMounted = function() return world.mounted end
 IsResting = function() return world.resting end
 IsInInstance = function() return world.instance ~= nil, world.instance or "none" end
 UnitExists = function() return world.target end
-IsInGroup = function() return false end
+IsInGroup = function() return world.group == true end
 
 local function Region()
   local r = { shown = true, scripts = {}, x = 100, y = 100, w = 40, h = 40, alpha = 1 }
@@ -160,6 +160,16 @@ world.instance = nil
 Fire("ZONE_CHANGED_NEW_AREA")
 Wait(K.SETTLE)
 Check(seen[#seen] == "adventure", "the open world")
+before = #seen
+world.group = true
+Fire("GROUP_ROSTER_UPDATE")
+Wait(K.SETTLE)
+Check(#seen == before + 1 and K.State().group == true, "group rules refresh without changing the environment")
+before = #seen
+world.mounted = true
+Fire("PLAYER_MOUNT_DISPLAY_CHANGED")
+Wait(K.SETTLE)
+Check(#seen == before + 1 and K.State().mounted == true, "mounted rules refresh without changing the environment")
 K.Forget("test")
 for event, list in pairs(events) do Check(next(list) == nil, "forgetting the last listener leaves " .. event) end
 
@@ -691,6 +701,80 @@ do
   page.refresh()
   Check(true, "the Layers tab refreshes")
   F.CancelAll()
+end
+
+do
+  local owner, other = {}, {}
+  local latest, finished = nil, 0
+  local function Draw(phase) latest = phase end
+  local function Done() finished = finished + 1 end
+  local forge = "databars.obsidian.awakening2"
+  Check(F.Cost(forge) == 6, "two crossfade slots per shaped piece")
+  local phase = F.ObsidianState(.135)
+  Check(math.abs(phase.mix - .5) < .001 and not phase.previous.center and phase.following.center,
+    "the center fades from transparent between the first two maps")
+  Check(not F.ObsidianState(.23).incoming and F.ObsidianState(.25).incoming, "Obsidian reading exchange")
+  Check(F.ObsidianState(.42).reading == 1 and not F.ObsidianState(.42).following.shoulder_left, "resolve on center only")
+  assert(F.Play(forge, { owner = owner, preview = true, previewTime = .345, surface = Draw, onDone = Done }))
+  Check(latest.time == .345 and latest.mix == 1 and M.Count() == 0, "held pulse has no motion driver")
+  F.CancelOwner(owner)
+  Check(finished == 1 and F.Running() == 0, "held pulse releases its surface on interruption")
+  finished = 0
+  local ember = "databars.living-ember.v1"
+  local sprites, motes, duration = F.Cost(ember)
+  Check(sprites == 26 and motes == 9 and duration == 1.2, "Living Ember has an explicit sprite and particle budget")
+  local hot = F.LivingEmberState(.46)
+  Check(math.abs(hot.mix - .5) < .00001 and hot.previous.heat.center and hot.following.magic.center,
+    "heat and magic interpolate independently at the convergence")
+  Check(not F.LivingEmberState(.319).incoming and F.LivingEmberState(.320).incoming
+    and F.LivingEmberState(.470).reading == 1, "Living Ember exchanges the reading during ignition")
+  local fixture = CreateFrame("Frame")
+  assert(F.Play(ember, { owner = owner, preview = true, previewTime = .5, onDone = Done,
+      surface = function(state, _, handle)
+          local art = F.SurfaceTexture(handle, fixture, 1, state.following.heat.center, 3)
+          Check(art and F.Stats().inUse == 1 and handle.particles == 9, "Living Ember uses the shared texture pool")
+      end }))
+  F.CancelOwner(owner)
+  Check(F.Stats().inUse == 0 and finished == 1 and M.Count() == 0, "cancelling a held pose returns its shared textures")
+  finished = 0
+  local tempered = "databars.tempered-awakening.v1"
+  local layers, particles, duration = F.Cost(tempered)
+  Check(layers == 6 and particles == 0 and duration == 1.1, "Tempered has six heat slots and no particle budget")
+  local heat = F.TemperedState(.49)
+  Check(math.abs(heat.mix - .5) < .00001, "Tempered uses complementary weights at the midpoint")
+  local spec = X.Assets.Get(heat.following.center)
+  Check(spec and spec.blend == "BLEND" and spec.tint == false, "Tempered uses source-alpha color")
+  Check(not F.TemperedState(.324).incoming and F.TemperedState(.325).incoming
+    and F.TemperedState(.44).reading == 1, "Tempered reading timings")
+  Check(not F.TemperedState(0).previous.center and not F.TemperedState(1.1).following.center,
+    "Tempered begins and ends at rest")
+  local pose = assert(F.Play(tempered, { owner = owner, preview = true, previewTime = .56, onDone = Done,
+      surface = function(_, _, handle)
+          for i = 1, 6 do assert(F.SurfaceTexture(handle, fixture, i, heat.following.center, 3)) end
+      end }))
+  Check(F.Stats().inUse == 6 and M.Count() == 0, "held Tempered preview uses the shared pool without a driver")
+  F.Cancel(pose)
+  Check(F.Stats().inUse == 0 and finished == 1 and F.Running() == 0, "cancelled Tempered preview releases all six textures")
+  finished = 0
+  local id = "databars.awakening"
+  Check(F.AwakeningState(.12).kindle == 1 and not F.AwakeningState(.224).incoming, "kindle leads the exchange")
+  Check(F.AwakeningState(.225).incoming and F.AwakeningState(.48).reading == 1, "readout swaps once and resolves")
+  local endState = F.AwakeningState(.85)
+  Check(endState.reading == 1 and endState.filament == 0 and endState.resolve == 0, "the final pose leaves no residual light")
+  local a = assert(F.Play(id, { owner = owner, surface = Draw, onDone = Done }))
+  local b = assert(F.Play(id, { owner = other, surface = function() end }))
+  Check(F.Running() == 2 and M.Count() == 2, "separate bars share one driver and keep separate effects")
+  M.Advance(.30)
+  Check(latest.incoming and latest.sweep > 0, "native clock reaches the incoming reading")
+  F.Cancel(a)
+  Check(finished == 1 and F.Running() == 1 and M.Count() == 1, "interrupting one bar settles it without affecting its sibling")
+  F.Cancel(b)
+  local h = assert(F.Play(id, { owner = owner, surface = Draw, preview = true, previewTime = .33 }))
+  Check(latest.time == .33 and M.Count() == 0, "held review frames do not start the motion driver")
+  F.Cancel(h)
+  X.Set("reducedMotion", true)
+  Check(F.Play(id, { owner = owner, surface = Draw }) == nil and F.Running() == 0, "reduced motion suppresses the surface recipe")
+  X.Set("reducedMotion", false)
 end
 
 -- the effect catalog and the art list are the code's own

@@ -586,6 +586,8 @@ local barSubscribers = {}
 
 -- The file for an id and what became of it: "ok", or "missing" (and no file: the caller's own is drawn).
 function StatusBars.Resolve(id)
+    local material = R.StatusBarMaterials and R.StatusBarMaterials.Path(id)
+    if material then return material, "ok" end
     if id == "solid" then return WHITE, "ok" end
     local euiKey = R.Borders.EllesmereKey(id)
     if euiKey then
@@ -608,6 +610,11 @@ function StatusBars.Choices(current, first)
     for _, entry in ipairs(first or {}) do list[#list + 1] = entry; named[entry[2]] = true end
     list[#list + 1] = { "solid", "Flat color" }
     named["Flat color"] = true
+    local materials = R.StatusBarMaterials
+    for _, item in ipairs(materials and materials.materials or {}) do
+        list[#list + 1] = { "twui.status." .. item[1], item[2] }
+        named[item[2]], files[materials.Path(item[1])] = true, true
+    end
     local eb = EllesmereBackgrounds()
     for _, choice in ipairs(eb and eb.list or {}) do
         list[#list + 1] = { choice[1], choice[2] .. SOURCE_EUI }

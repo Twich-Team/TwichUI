@@ -89,6 +89,13 @@ S.Register("barGlows",function(w)
         },
     })
 end)
+function S.HighlightGlowTarget(data)
+    if data and data.item then return { item = data.item } end
+    if data and data.spell then return { spell = data.spell } end
+    local entry = data and data.entry
+    return { spells = entry and entry.spells }
+end
+
 local function EntryIcon(data)
     if not data.key then return R.Icons.Path("barGlows",64) end
     local e=data.entry
@@ -177,6 +184,7 @@ S.Register("barGlowsSpells",function(w)
     local viewport=U.Panel(canvas,12,104,canvasW-24,226,"worked_iron")
     U.Text(viewport,"Appearance sample","caption",12,9,canvasW-48)
     local sample=CreateFrame("Frame",nil,viewport); sample:SetSize(76,76); sample:SetPoint("CENTER",0,4)
+    if D.Sample then D.Sample(sample) end
     local actual=false
     local fitButton,actualButton
     local icon=sample:CreateTexture(nil,"ARTWORK"); icon:SetAllPoints(); icon:SetTexture(134400)
@@ -201,11 +209,17 @@ S.Register("barGlowsSpells",function(w)
     local removeHint=U.Text(canvas,"Removes this added spell or item together with its own settings.","caption",14,542,canvasW-28)
     local add=U.Button(canvas,"Add a spell or item",14,height-46,canvasW-28,function() mode="add"; Paint() end,"primary")
     local function Style()
-        if key then return BG.Style(kind,key) end
-        local out={}; for _,field in ipairs(BG.STYLE_ORDER) do out[field]=BG.TypeField(kind,field) end
-        return out
+        return BG.Style(kind,key)
+    end
+    local test
+    if C.HighlightTestButton then
+        test = C.HighlightTestButton(ctx, canvas, canvasW-28, function()
+            return Style(), S.HighlightGlowTarget(selectedData)
+        end)
+        U.Place(test, canvas, 14, 464)
     end
     local function PaintCanvas()
+        if test then test:SetEnabled(not S.reviewPrivacy and not InCombatLockdown()) end
         canvasTitle:SetText(selectedData.label)
         caption:SetText(key and (BG.SpellHasOwnLook(kind,key) and "Custom settings for this reminder" or "Follows the category defaults") or Cat.TYPE_INFO[kind].label)
         icon:SetTexture(EntryIcon(selectedData))
@@ -269,9 +283,10 @@ S.Register("barGlowsSpells",function(w)
         R:OpenSettings("barGlows","barGlowsStyle_look")
     end
     local edit=U.Button(look,"Edit this look on the canvas",0,74,bodyW,Design,"primary")
-    local LOOK_NAMES={look="Artwork",motion="Motion",color="Color",opacity="Strength",size="Size",speed="Speed",thickness="Pixel thickness"}
+    local LOOK_NAMES={look="Artwork",motion="Motion",color="Custom / alert color",opacity="Strength",size="Size",speed="Speed",
+        halo="Halo strength",trail="Trail intensity",thickness="Pixel thickness"}
     local own={}
-    for i,field in ipairs({"look","motion","color","opacity","size","speed","thickness"}) do
+    for i,field in ipairs({"look","motion","color","opacity","size","speed","halo","trail","thickness"}) do
         local row=CreateFrame("Frame",nil,look); row:SetSize(bodyW,28)
         local label=U.Text(row,LOOK_NAMES[field].." · customized","body",0,5,bodyW-100)
         local restore=U.Button(row,"Restore",bodyW-92,1,92,function()

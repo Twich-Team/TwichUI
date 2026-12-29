@@ -252,7 +252,13 @@ do
       assert(inSide[page.key], page.key .. " is in the sidebar")
     end
   end
-  assert(children == 25, "twenty-five secondary pages: " .. children)
+  assert(children == 27, "twenty-seven secondary pages including Databar Designer and Presets: " .. children)
+  assert(K.Tabs("databars")[2].key == "databarDesigner", "Databars opens a Design workspace")
+  assert(K.Tabs("databars")[3].key == "databarPresets", "Databars opens a Presets workspace")
+  assert(R.SettingsCenter.CardArt("databars") == R.DesignTheme.Root .. "Cards\\databars", "Data Bars uses its feature art")
+  local art = assert(io.open(ROOT .. "media/design-v1/Cards/databars.blp", "rb"))
+  assert(art:read(4) == "BLP2", "Data Bars card art ships as a WoW texture")
+  art:close()
   assert(#K.Tabs("adventureTracker") >= 2 and K.Tabs("adventureTracker")[2].key == "adventureTrackerLook",
     "the Tracker designer has its own sidebar entry, with its appearance as a tab of it")
   assert(#K.Tabs("overview") == 0 and #K.Tabs("goldLedger") == 0, "a feature without pages under it has no tabs")
@@ -1421,6 +1427,8 @@ do
     elseif e.source == "settingsCenterV25" then
       center = center + 1
       if not e.aspect then assert(TgaSide(e.small) == 32, id .. " has its small icon") end
+    elseif e.source == "mapPins" then
+      assert(id == "mapPinsBroker" and e.file:match("map%-pins%-broker$"), "Map Pins reuses the broker texture")
     else
       assert(OWN[id] or e.source == "lootRolls" or e.source == "settingsHome" or e.source == "echoesOfFaith", id .. " is an icon of a known source")   -- Loot Rolls: tools/make_loot_roll_art.py
       own = own + 1

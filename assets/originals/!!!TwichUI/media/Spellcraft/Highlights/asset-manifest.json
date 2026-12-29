@@ -1,0 +1,32 @@
+[
+  {
+    "file": "!!!TwichUI/media/Spellcraft/Highlights/rim_halo.tga",
+    "width": 128,
+    "height": 128,
+    "blend": "ADD",
+    "tintable": true,
+    "reference_scale": 1.28,
+    "format": "32-bit uncompressed BGRA; top-left; straight alpha",
+    "sha256": "eabd60c60f6584a474619a7480cf206ba80a0b961a6042150513523e394fa0a3"
+  },
+  {
+    "file": "!!!TwichUI/media/Spellcraft/Highlights/reminder_diamond.tga",
+    "width": 32,
+    "height": 32,
+    "blend": "BLEND",
+    "tintable": true,
+    "reference_scale": 1.0,
+    "format": "32-bit uncompressed BGRA; top-left; straight alpha",
+    "sha256": "708a3d36e7e4820577e26dcc20f596bd0eea0838346c396447988a3be4f96349"
+  },
+  {
+    "file": "!!!TwichUI/media/Spellcraft/Highlights/metal_reflection.tga",
+    "width": 64,
+    "height": 64,
+    "blend": "ADD",
+    "tintable": false,
+    "reference_scale": 0.74,
+    "format": "32-bit uncompressed BGRA; top-left; straight alpha",
+    "sha256": "001e310593deea643e9c58084e3ef171d9b67f68a3ec80c925616136dc0393a1"
+  }
+]

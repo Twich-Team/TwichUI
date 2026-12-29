@@ -1,4 +1,4 @@
--- TwichUI action bars: the one file that knows LibActionButton-1.0 (libs/LibActionButton-1.0, unmodified). It makes a
+-- TwichUI action bars: the one file that knows LibActionButton-1.0 (libs/LibActionButton-1.0). It makes a
 -- secure button that shows an action slot for each page of its bar; everything else in TwichUI sees the registry.
 --
 --   L.Available()                         true, or false and why it can't be used on this client
@@ -14,7 +14,31 @@ local L = {}
 R.ActionBarLibrary = L
 
 local LIB = "LibActionButton-1.0"
-local function Lib() return LibStub and LibStub(LIB, true) end
+local function Lib()
+    if LibStub then return LibStub(LIB, true) end
+end
+local bundled, procRevision = Lib()
+local procOwner = bundled and bundled.SetTwichUIProcOwner
+local made, delegated = {}, {}
+
+function L.SetProcOwner(button, on)
+    local lib, revision = Lib()
+    if made[button] and procOwner and revision == procRevision and lib.SetTwichUIProcOwner == procOwner
+        and procOwner(lib, button, on) then
+        local before = delegated[button]
+        delegated[button] = on and true or nil
+        return before ~= delegated[button]
+    end
+    return false
+end
+
+-- nil for buttons not made by this adapter, false when another library revision
+-- took over. Older or external libraries keep their own proc presentation.
+function L.ProcOwned(button)
+    if not made[button] then return nil end
+    local _, revision = Lib()
+    return revision == procRevision and delegated[button] == true
+end
 
 -- The library reads actions through global functions that this client only defines while its "deprecated functions"
 -- setting is on. Where one is missing the button gets the same question from C_ActionBar, so that setting doesn't
@@ -89,6 +113,7 @@ function L.Create(name, index, header, command)
     -- the game's own buttons answer the self-cast and focus-cast keys and mouseover casting; the library's leave it to us
     for _, cast in ipairs({ "checkselfcast", "checkfocuscast", "checkmouseovercast" }) do button:SetAttribute(cast, true) end
     button.GetHotkey = Hotkey
+    made[button] = true
     button.MasqueSkinned = true   -- the library's word for "someone else draws the art": Look.lua does
     return button
 end

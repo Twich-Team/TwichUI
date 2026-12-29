@@ -98,6 +98,11 @@ end
 -- inside one route. A feature with one task has no entry here and shows no selector.
 ---------------------------------------------------------------------------
 S.Workspaces = {
+    databars = {
+        { route = "databarDesigner", label = "Design", icon = "diagOperations" },
+        { route = "databars", label = "Behavior", icon = "appearance" },
+        { route = "databarPresets", label = "Presets", icon = "settingsLayout" },
+    },
     chatClean = {
         { route = "chatClean", label = "Channels", icon = "chatCleaning" },
         { route = "chatCleanRules", label = "Your Filters", icon = "reviewChanges" },

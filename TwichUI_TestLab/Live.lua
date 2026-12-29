@@ -175,6 +175,9 @@ function Live.Capture(t, number, label, truncated, visible, measure, beforeCaptu
     local caption = ("TWICHUI %s %02d · %s"):format(active.prefix, number, label)
     if truncated ~= nil then caption = caption .. (" · clip candidates %d"):format(truncated) end
     badge.text:SetText(caption)
+    local point = options.badgeAtBottom and "BOTTOM" or "TOP"
+    badge:ClearAllPoints()
+    badge:SetPoint(point, UIParent, point, 0, options.badgeAtBottom and 40 or -6)
     badge:Show()
     -- Forever names screenshots by whole seconds. Keep a unique request epoch
     -- while sampling settled state, rather than sleeping before diagnostics.
@@ -533,33 +536,46 @@ end
 -- Pair each acknowledged request with its pose and epoch in this run's
 -- results. A partial report is still useful for diagnosis, but cannot reload.
 local function Complete(run, summary, report)
-    if summary.ended ~= "complete" or #summary.results == 0 or run.capture or run.blocked > 0
-        or run.attempts == 0 or run.acknowledged ~= run.attempts or run.diagnosed ~= run.attempts
-        or run.interrupted or run.obstructed or run.cleanupFailed or type(report) ~= "string"
-        or not report:match("^TWICHUI%-TESTLAB REPORT schema %d+\n")
+    if summary.ended ~= "complete" or #summary.results == 0 then return false, "The capture suite did not finish." end
+    if run.cleanupFailed then return false, "Capture cleanup failed." end
+    if run.blocked > 0 then return false, "The client blocked a TwichUI action during capture." end
+    if run.obstructed then return false, "Capture interrupted by " .. run.obstructed .. "." end
+    for _, result in ipairs(summary.results) do
+        if result.status ~= "pass" then
+            local detail = result.fails and result.fails[1] or result.detail
+            local reason = ("Capture check %s (%s)."):format(TL.Report.Clean(result.id, 80), TL.Report.Clean(result.status, 20))
+            if detail and detail ~= "" then reason = reason .. " " .. TL.Report.Clean(detail, 160) end
+            return false, reason
+        end
+    end
+    if run.attempts == 0 then return false, "The capture suite ended before requesting a screenshot." end
+    if run.capture or run.acknowledged ~= run.attempts or run.diagnosed ~= run.attempts then
+        return false, ("%d of %d screenshot requests acknowledged, %d diagnosed."):format(run.acknowledged, run.attempts, run.diagnosed or 0)
+    end
+    if type(report) ~= "string" or not report:match("^TWICHUI%-TESTLAB REPORT schema %d+\n")
         or not report:find(" | ended: complete\n", 1, true)
-        or report:find("\n%.%.%. %(cut at %d+ bytes%)") then return false end
+        or report:find("\n%.%.%. %(cut at %d+ bytes%)") then return false, "The capture report is incomplete." end
     local facts = report:match("\nfacts: ([^\n]+)")
-    if not facts or not facts:find("blocked.twichui=0", 1, true) then return false end
+    if not facts or not facts:find("blocked.twichui=0", 1, true) then return false, "The capture report is missing safety diagnostics." end
+    local pairError = "Screenshot receipts do not match the capture report."
     for number = 1, run.attempts do
-        if not run.pairs[("capture.pose.%02d"):format(number)] or not run.pairs[("capture.epoch.%02d"):format(number)] then return false end
+        if not run.pairs[("capture.pose.%02d"):format(number)] or not run.pairs[("capture.epoch.%02d"):format(number)] then return false, pairError end
     end
     local matched, expected = 0, nil
     for _, result in ipairs(summary.results) do
-        if result.status ~= "pass" then return false end
         for _, fact in ipairs(result.facts or {}) do
             local key, value = fact[1], fact[2]
             if key == "capture.expected" then
-                if expected or not tonumber(value) then return false end
+                if expected or not tonumber(value) then return false, pairError end
                 expected = tonumber(value)
             elseif key:match("^capture%.pose%.%d+$") or key:match("^capture%.epoch%.%d+$") then
-                if run.pairs[key] ~= value or not facts:find(key .. "=" .. value, 1, true) then return false end
+                if run.pairs[key] ~= value or not facts:find(key .. "=" .. value, 1, true) then return false, pairError end
                 run.pairs[key] = nil
                 matched = matched + 1
             end
         end
     end
-    return matched == run.attempts * 2 and (not expected or expected == run.attempts)
+    return matched == run.attempts * 2 and (not expected or expected == run.attempts), pairError
 end
 
 function Live.Finish(summary, run)
@@ -579,8 +595,17 @@ function Live.Finish(summary, run)
         Manual("Combat or a world transition interrupted capture.")
         return
     end
-    if not written or not saved or not row or not notified or not Complete(run, summary, report) then
-        Manual("Capture, cleanup or report incomplete (" .. tostring(summary.ended) .. ").")
+    if not written or not saved or not row then
+        Manual("The capture report could not be prepared.")
+        return
+    end
+    if not notified then
+        Manual("The Test Lab results could not be updated.")
+        return
+    end
+    local complete, reason = Complete(run, summary, report)
+    if not complete then
+        Manual(reason)
         return
     end
     local finalized = report:gsub("capture%-finalized: pending$", "capture-finalized: complete")
@@ -625,8 +650,29 @@ Live.captures = {
     { id = "spellcraft-settings", label = "Spellcraft and Key Bindings settings", command = "design capture spellcraft settings",
         about = "Photographs Action Bars and Key Bindings using read-only settings and action fixtures.",
         start = function() Call("BindingSettingsReview", "Start") end },
+    { id = "living-highlights", label = "Living Highlights", command = "design capture highlights",
+        about = "Photographs actual-size highlight activation, overlap and expiry.",
+        start = function() Call("LivingHighlightsReview", "Start") end },
     { id = "design-spellcraft", label = "Spellcraft socket comparison", command = "design capture spellcraft",
         about = "Socket relief and Awakening comparisons, with live gameplay bars when available.", start = function() Call("DesignStudio", "Capture", "spellcraft") end },
+    { id = "design-databars", label = "Data Bars", command = "design capture databars",
+        about = "Photographs the production renderer in Design Studio and on the current gameplay scene.",
+        start = function() Call("DesignStudio", "Capture", "databars") end },
+    { id = "design-databars-interactions", label = "Data Bars interactions", command = "design capture databars interactions",
+        about = "Photographs the live Gold, equipment, performance and quick-access panels.",
+        start = function() Call("DesignStudio", "Capture", "databars", "interactions") end },
+    { id = "design-databars-providers", label = "Databars provider readouts", command = "design capture databars providers",
+        about = "Photographs the additional instrument panels and bottom-dock coexistence in live gameplay.",
+        start = function() Call("DesignStudio", "Capture", "databars", "providers") end },
+    { id = "design-databars-layouts", label = "Databars layout freedom", command = "design capture databars layouts",
+        about = "Captures responsive scratch arrangements and the owner's HUD before and after.",
+        start = function() Call("DesignStudio", "Capture", "databars", "layouts") end },
+    { id = "design-databars-parity", label = "Data Bars placement parity", command = "design capture databars parity",
+        about = "Compares the same applied Data Bar on the HUD and in Settings, with physical anchor measurements.",
+        start = function() Call("DesignStudio", "Capture", "databars", "parity") end },
+    { id = "design-databars-style", label = "Databars floating style", command = "design capture databars style",
+        about = "Captures the Gold tooltip and Quick Access menu.",
+        start = function() Call("DesignStudio", "Capture", "databars", "style") end },
     { id = "hover", label = "Pointer observation", command = "modern hover",
         about = "Waits for you: move the pointer as the prompt asks.", start = function() Call("NativeHover", "Start") end },
     { id = "auction-inputs", label = "Auction House input states", command = "modern inputs",
@@ -668,9 +714,55 @@ SlashCmdList["TWICHUILAB"] = function(arg)
     elseif arg=="modern hover" and TL.NativeHover then TL.NativeHover.Start()
     elseif arg=="modern hover stop" and TL.NativeHover then TL.NativeHover.Stop()
     elseif arg == "modern stop" then TL.Runner.Stop("user")
+    elseif arg == "design capture highlights" and TL.LivingHighlightsReview then Live.Request(TL.LivingHighlightsReview.Start)
+    elseif arg == "design capture highlights stop" then TL.Runner.Stop("user")
     elseif arg == "design capture spellcraft settings stop" then TL.Runner.Stop("user")
     elseif arg == "design stop" and TL.DesignStudio then TL.DesignStudio.StopCapture()
     elseif arg == "design capture spellcraft settings" and TL.BindingSettingsReview then Live.Request(TL.BindingSettingsReview.Start)
+    elseif arg == "design capture databars" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "databars")
+    elseif arg == "design capture databars interactions" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "interactions")
+    elseif arg == "design capture databars providers" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "providers")
+    elseif arg == "design capture databars instruments" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "instruments")
+    elseif arg == "design capture databars materials" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "materials")
+    elseif arg == "design replay databars ember" and TL.DatabarReview then
+        TL.DatabarReview.ReplayCenterpiece()
+    elseif arg == "design replay databars tempered" and TL.DatabarReview then
+        TL.DatabarReview.ReplayCenterpiece("tempered")
+    elseif arg == "design replay databars city" and TL.DatabarReview then
+        TL.DatabarReview.ReplayCenterpiece("bronze", "city")
+    elseif arg == "design replay databars dungeon" and TL.DatabarReview then
+        TL.DatabarReview.ReplayCenterpiece("bronze", "dungeon")
+    elseif arg == "design capture databars bronzehud" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "bronzehud")
+    elseif arg == "design capture databars temperedhud" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "temperedhud")
+    elseif arg == "design capture databars emberhud" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "emberhud")
+    elseif arg == "design capture databars temperedrims" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "temperedrims")
+    elseif arg == "design capture databars awakening" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "awakening")
+    elseif arg == "design capture databars instrumentstates" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "instrumentstates")
+    elseif arg == "design capture databars layouts" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "layouts")
+    elseif arg == "design capture databars parity" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "parity")
+    elseif arg == "design capture databars edge" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "edge")
+    elseif arg == "design capture databars adaptive" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "adaptive")
+    elseif arg == "design capture databars style" and TL.DesignStudio then
+        Live.Request(TL.DesignStudio.Capture, "databars", "style")
+    elseif arg == "databars mark" and TL.DatabarReview then TL.DatabarReview.Persistence("mark")
+    elseif arg == "databars check" and TL.DatabarReview then TL.DatabarReview.Persistence("check")
+    elseif arg == "design databars" and TL.DesignStudio then
+        TL.DesignStudio.Show()
+        TL.DesignStudio.Page("Instruments")
     elseif arg == "design capture spellcraft" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "spellcraft")
     elseif arg == "design capture spellcraft acceptance" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "spellcraft", "acceptance")
     elseif arg == "design capture spellcraft elemental" and TL.DesignStudio then Live.Request(TL.DesignStudio.Capture, "spellcraft", "elemental")

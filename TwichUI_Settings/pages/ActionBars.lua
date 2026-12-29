@@ -28,7 +28,7 @@ local CHOICES = {
     numbers = { { "game", "As in the game's options" }, { "on", "Shown" }, { "off", "Hidden" } },
     global = { { "soft", "Lighter" }, { "same", "Like any other" }, { "none", "Hidden" } },
     range = { { "button", "The whole icon turns red" }, { "key", "Only the key turns red" } },
-    proc = { { "proc", "Flowing light" }, { "ants", "Running edge" }, { "soft", "Soft halo" }, { "pixel", "Clean outline" }, { "none", "Nothing" } },
+    proc = { { "proc", "Native spell alert" }, { "ants", "Running edge" }, { "soft", "Soft halo" }, { "pixel", "Clean outline" }, { "none", "Nothing" } },
     procTint = { { "gold", "Holy gold" }, { "class", "Class color" }, { "color", "Your own color" } },
     procMotion = { { "moving", "Moving" }, { "breathing", "Breathing" }, { "still", "Still" } },
     ready = { { "shimmer", "A band of light" }, { "pulse", "A soft flash" }, { "none", "Nothing" } },
@@ -36,6 +36,8 @@ local CHOICES = {
     hover = { { "soft", "Soft light" }, { "bright", "Bright light" }, { "none", "Nothing" } },
     outline = { { "OUTLINE", "Outline" }, { "THICKOUTLINE", "Thick outline" }, { "SHADOW", "Shadow" }, { "OUTLINESHADOW", "Outline and shadow" }, { "NONE", "None" } },
 }
+
+if R.GlowStyles then R.GlowStyles.Append(CHOICES.proc) end
 
 local function Id(key) return "actionBars" .. key:sub(1, 1):upper() .. key:sub(2) end
 Page.Id = Id
@@ -163,13 +165,18 @@ local function Build()
 
     K.Header("Procs")
     local function Proc() return Get("proc") ~= "none" end
+    local function ProcColor() return Proc() and (not R.GlowStyles or R.GlowStyles.UsesColor(Get("proc"))) end
+    local function ProcHalo() return R.GlowStyles and R.GlowStyles.ByID[Get("proc")] ~= nil end
+    local function ProcTrail() return R.GlowStyles and Get("proc") == R.GlowStyles.METAL and Get("procMotion") == "moving" end
     Row("proc", "proc", "A proc shows as", "When the game lights up a spell. A Reminder or an Action Bar Glow of yours on the same button shows in its place, so you never see two.", "Procs")
-    Row("proc", "procTint", "Color", nil, "Procs", Proc)
-    Row("proc", "procColor", "Your color", nil, "Procs", function() return Proc() and Get("procTint") == "color" end)
+    Row("proc", "procTint", "Color", nil, "Procs", ProcColor)
+    Row("proc", "procColor", "Your color", nil, "Procs", function() return ProcColor() and Get("procTint") == "color" end)
     Row("proc", "procMotion", "Motion", "TwichUI's reduced motion setting always wins.", "Procs", Proc)
     Row("proc", "procSpeed", "Speed (%)", nil, "Procs", function() return Proc() and Get("procMotion") ~= "still" end)
-    Row("proc", "procSize", "Size (%)", nil, "Procs", Proc)
+    Row("proc", "procSize", "Size (%)", "For Living Highlights, this adjusts the halo only. The metal follows Button trim.", "Procs", Proc)
     Row("proc", "procOpacity", "Strength (%)", nil, "Procs", Proc)
+    Row("proc", "procHalo", "Halo strength (%)", "Light outside the socket.", "Procs", ProcHalo)
+    Row("proc", "procTrail", "Trail intensity (%)", "The wake behind Illuminated Metal's moving ribbon.", "Procs", ProcTrail)
     Row("proc", "procThickness", "Thickness", nil, "Procs", function() return Get("proc") == "pixel" end)
     Row("proc", "procSound", "Sound", "Once for each proc, and never more than once in a second and a half.", "Procs")
 

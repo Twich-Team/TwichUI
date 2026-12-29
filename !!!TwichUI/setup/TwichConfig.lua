@@ -76,6 +76,7 @@ TC.LOCAL = {
     ["modules.foodDrinkUnlock"] = "place", ["ui.foodDrinkPosition"] = "place", ["ui.trainingPosition"] = "place",
     ["ui.welcomeBackPlace"] = "place", ["ui.friendLoginPlace"] = "place", ["ui.settingsWindow"] = "place", ["ui.euiMove"] = "other",
     ["ui.markerBarPosition"] = "place", ["ui.actionBarPositions"] = "place", ["ui.radial"] = "acts", ["modules.actionBars"] = "other", ["actionBars"] = "other", ["ui.campingBarPosition"] = "place", ["ui.campingRestPosition"] = "place", ["ui.campingBar.unlockMode"] = "place", ["ui.campingBar.eatItem"] = "other", ["ui.refreshments.position"] = "place", ["ui.partyPins.position"] = "place", ["ui.classBarsPosition"] = "place", ["ui.cozyBag"] = "place", ["ui.cozyBagButton.x"] = "place", ["ui.cozyBagButton.y"] = "place",
+    ["ui.databarPositions"] = "place", ["modules.databars"] = "other", ["ui.databars"] = "other",
     ["ui.navigation.position"] = "place", ["ui.navigation.arrowPosition"] = "place", ["ui.navigation.unlockMode"] = "place",
     ["ui.healerWatch.point"] = "place", ["ui.healerWatch.x"] = "place", ["ui.healerWatch.y"] = "place",
     
@@ -492,7 +493,7 @@ local function Saved(kind, noun, holds)
         local add, rows = G.plan(clean), {}
         for _, entry in ipairs(add) do
             rows[#rows + 1] = { label = noun:gsub("^%l", string.upper) .. ": " .. entry.name, key = kind .. ":" .. entry.name,
-                old = "not saved here", new = "added to Layout Studio" }
+                old = "not saved here", new = kind == "databar" and "added to Instrument Designer" or "added to Layout Studio" }
         end
         return rows, #clean[field] - #add
     end
@@ -523,6 +524,8 @@ local function Saved(kind, noun, holds)
 end
 local SharedLayouts = Saved("layout", "layout", { "elements", "anchors", "groups" })
 local SharedPresets = Saved("preset", "preset", { "switches" })
+local SharedDatabars = Saved("databar", "arrangement", { "bar" })
+SharedDatabars.depth = 10
 
 ---------------------------------------------------------------------------
 -- The schema. Built when first needed (the features are all loaded by then, and nothing is built at login).
@@ -2421,6 +2424,10 @@ local function Define()
         note = "The feature presets you saved in Layout Studio. They are added to the receiver's list; nothing turns on or off until they apply one." })
     g.custom = SharedPresets
 
+    g = Group("databarArrangements", "Saved instrument arrangements", { page = "databarDesigner", scope = "account",
+        note = "Saved bar arrangements are added to the receiver’s Instrument Designer. Readings and screen positions stay local." })
+    g.custom = SharedDatabars
+
     g = Group("cozyBag", "Cozy Sleeping Bag guide", { page = "cozyBag",
         note = "Whether the unlock card and the guide button are on, and how the button looks. Where the button sits, and whether this character has hidden it or been told, stay on this computer." })
     Switches(g, { "cozyBagNotice", "cozyBagButton" })
@@ -2773,12 +2780,12 @@ end
 --   status "damaged"  not a usable entry
 ---------------------------------------------------------------------------
 -- Values under t, to a bounded depth (a deeper or looping table is counted as past the limit).
-local function CountValues(t, depth)
+local function CountValues(t, limit, depth)
     depth = depth or 1
-    if depth > 6 then return L.values + 1 end
+    if depth > limit then return L.values + 1 end
     local n = 0
     for _, v in pairs(t) do
-        if type(v) == "table" then n = n + CountValues(v, depth + 1) else n = n + 1 end
+        if type(v) == "table" then n = n + CountValues(v, limit, depth + 1) else n = n + 1 end
         if n > L.values then return n end
     end
     return n
@@ -2810,7 +2817,7 @@ function TC.CleanEntry(raw)
         elseif type(data) ~= "table" then
             entry.rejected[g.id] = 1
         elseif g.custom then
-            total = total + CountValues(data)
+            total = total + CountValues(data, g.custom.depth or 6)
             if total > L.values then return { schema = schemaNo, status = "damaged", why = "too-large" } end
             local clean = g.custom.clean(data)
             if clean then entry.groups[g.id] = clean else entry.rejected[g.id] = 1 end
@@ -2999,13 +3006,13 @@ function TC.NewProfileName(who)
     return P.FreeProfileName(base, TakenProfile) or P.FreeProfileName("Shared settings", TakenProfile)
 end
 
--- All imported values, including account-wide ones and custom lists, are in these three groups.
+-- These containers hold the imported settings and custom libraries.
 -- Remember each original table and its entries so an aborted write can restore absent containers,
 -- explicit false values and existing table references, even if a custom writer failed before
 -- returning its Undo records. This copy only lives for the duration of the import.
 local function RememberImportConfig()
     local db = TwichUIDB
-    local groups = { "modules", "ui", "gear" }
+    local groups = { "modules", "ui", "gear", "unlockLibrary" }
     local roots, saved = {}, {}
     local function Remember(t)
         if type(t) ~= "table" or saved[t] then return end

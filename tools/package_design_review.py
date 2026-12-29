@@ -21,10 +21,15 @@ from zipfile import BadZipFile, ZipFile
 
 import diagnostics_export as observatory
 import live_review as review
+from deploy_dev import MAC_WOW_ROOT, has_client_executable
 
-DEFAULT_WOW = Path("/mnt/c/Program Files (x86)/World of Warcraft/_forever_")
+DEFAULT_WOW = (MAC_WOW_ROOT if sys.platform == "darwin"
+               else Path("/mnt/c/Program Files (x86)/World of Warcraft")) / "_forever_"
 DEFAULT_OUTPUT = review.ROOT / "test-output/design-system"
-SUITES = ("design-studio", "visual-modernization", "migration-review")
+BUILD_REVISION = r"[a-fA-F0-9]{7,64}(?:-dirty)?(?:-highlights-[a-fA-F0-9]{12})?"
+SUITES = review.DESIGN_SUITES
+LIVING_HIGHLIGHTS = review.LIVING_HIGHLIGHTS
+FEATURE_SERIES = {"spellcraft", "databars", "databardesigner", LIVING_HIGHLIGHTS}
 DEFAULT_SCALE = 85
 JPEG_QUALITY = 85
 SPELLCRAFT_REVIEW_SECONDS = 600
@@ -99,8 +104,22 @@ def latest_report(wow, selected_suites=SUITES, *, missing_ok=False):
     return finished, latest[0]
 
 
+def selected_suites(mode):
+    return (LIVING_HIGHLIGHTS,) if mode == LIVING_HIGHLIGHTS else SUITES
+
+
+def report_mode(report, facts):
+    if review.design_suite(report) == LIVING_HIGHLIGHTS:
+        return [LIVING_HIGHLIGHTS]
+    return facts.get("capture.mode", [])
+
+
 def report_id(report):
     return hashlib.sha256(report.encode("utf-8")).hexdigest()[:12]
+
+
+def review_series(mode, suite):
+    return mode if mode in FEATURE_SERIES else suite
 
 
 def run_status(report, finished, expected, first):
@@ -173,22 +192,22 @@ def verify_bundle(path, report, captures, scale=100):
 
 def review_paths(wow, output):
     wow, output = wow.resolve(), output.resolve()
-    if not (wow / "Wow.exe").is_file() or output.is_relative_to(wow):
-        raise ValueError("--wow must contain Wow.exe and --out must be outside the game installation")
+    if not has_client_executable(wow) or output.is_relative_to(wow):
+        raise ValueError("--wow must contain the game executable and --out must be outside the game installation")
     return wow, output
 
 
 def capture_run(wow, mode=None, revision=None):
-    finished, report = latest_report(wow)
+    finished, report = latest_report(wow, selected_suites(mode))
     epochs = [int(epoch) for _, epoch in review.DESIGN_EPOCH.findall(report)]
     facts = review.report_facts(report)
-    if mode and facts.get("capture.mode") != [mode]:
+    if mode and report_mode(report, facts) != [mode]:
         raise ValueError(f"The latest saved report is not a {mode} capture. Finish that capture and /reload in Forever.")
     if revision:
-        if not re.fullmatch(r"[a-fA-F0-9]{7,64}", revision):
-            raise ValueError("--revision must be a Git revision with at least seven hexadecimal digits.")
+        if not re.fullmatch(BUILD_REVISION, revision):
+            raise ValueError("--revision must match a valid deployed build stamp.")
         recorded = facts.get("source.revision", [])
-        if len(recorded) != 1 or not recorded[0].lower().startswith(revision.lower()):
+        if len(recorded) != 1 or not matches_revision(recorded[0], revision):
             raise ValueError(f"The latest saved report does not match revision {revision}. Capture the deployed build and /reload in Forever.")
     expected_value = facts.get("capture.expected", [])
     if expected_value and (len(expected_value) != 1 or not expected_value[0].isdecimal()):
@@ -223,7 +242,7 @@ def capture_run(wow, mode=None, revision=None):
     marker = {"at_ns": first * 1_000_000_000, "expected": expected,
               "before": {name: signature for name, signature in signatures.items() if name not in selected_names},
               "recovered_after_run": True, "recovery_method": "Matched acknowledged native capture epochs."}
-    suite = next(suite for suite in SUITES if f"run: {suite}" in report)
+    suite = review.design_suite(report)
     return CaptureRun(suite, first, finished, report, facts, captures, marker)
 
 
@@ -242,7 +261,8 @@ def package(wow, output, scale=100, *, mode=None, revision=None):
     wow, output = review_paths(wow, output)
     evidence = capture_run(wow, mode, revision)
     report, facts, captures = evidence.report, evidence.facts, evidence.captures
-    focused = facts.get("capture.mode") == ["focused"]
+    highlights = evidence.suite == LIVING_HIGHLIGHTS
+    focused = highlights or facts.get("capture.mode") in (["focused"], ["databardesigner"])
     spellcraft = facts.get("capture.mode") == ["spellcraft"]
     if scale is None:
         scale = 100 if focused or spellcraft else DEFAULT_SCALE
@@ -256,6 +276,10 @@ def package(wow, output, scale=100, *, mode=None, revision=None):
     prefix = f"TwichUI-v2.4-{surface}-{phase}" if surface in ("auction", "reminders", "migration") and phase in ("baseline", "candidate", "live", "pointer-guided") else "Design-Studio"
     if spellcraft:
         prefix = "TwichUI-v2.9-Spellcraft"
+    if highlights:
+        prefix = "TwichUI-v2.10-Living-Highlights"
+    if facts.get("capture.selection") == ["databardesigner"]:
+        prefix = "TwichUI-v2.10-Instrument-Designer"
     if facts.get("capture.selection") in (["settingscenter"], ["settingsall"], ["settingsreview"], ["settingspolish"], ["settingsexperience"], ["settingsclean"], ["settingseditors"], ["foresight"], ["combatsettings"], ["economysettings"], ["adventuresettings"], ["acceptance"], ["finishing"]):
         prefix = f"TwichUI-v2.5-{facts['capture.selection'][0]}"
     name = f"{prefix}-native-review-{datetime.fromtimestamp(evidence.first):%Y%m%d-%H%M%S}-{digest}{suffix}.zip"
@@ -265,9 +289,11 @@ def package(wow, output, scale=100, *, mode=None, revision=None):
         verify_bundle(destination, report, captures, scale)
         return destination
 
-    # Keep the output directory clean when collection, packaging or verification fails.
-    with TemporaryDirectory(prefix=".design-review-", dir=output) as work:
-        run = Path(work) / "run"
+    # Copy the captures in local scratch to preserve their exact mtimes on
+    # Windows exports. Stage the finished archive on the publication volume.
+    with (TemporaryDirectory(prefix=".design-review-", dir=output) as work,
+          TemporaryDirectory(prefix="twich-review-collector-") as scratch):
+        run = Path(scratch) / "run"
         collect_run(wow, evidence, run)
         staged = Path(work) / name
         transform = None
@@ -315,6 +341,22 @@ def windows_root(override=None):
         if not drive_mount.is_mount() or not root.is_relative_to(drive_mount):
             raise ValueError(f"The Windows review drive is not mounted: {windows[:2]}")
     return root, windows
+
+
+def review_root(override=None):
+    if sys.platform == "darwin":
+        return Path(override or os.environ.get("TUI_REVIEW_DIR") or "~/TwichUI Evidence").expanduser().resolve(), None
+    return windows_root(override)
+
+
+def matches_revision(recorded, deployed):
+    if not re.fullmatch(BUILD_REVISION, recorded) or not re.fullmatch(BUILD_REVISION, deployed):
+        return False
+    if "-highlights-" in recorded.lower() or "-highlights-" in deployed.lower():
+        return recorded.lower() == deployed.lower()
+    recorded_hash, _, recorded_state = recorded.lower().partition("-")
+    deployed_hash, _, deployed_state = deployed.lower().partition("-")
+    return recorded_state == deployed_state and recorded_hash.startswith(deployed_hash)
 
 
 def file_stats(path):
@@ -454,7 +496,7 @@ def capture_manifest(wow, evidence, staged, revision, run_id):
     client = re.search(r"^client (\S+) build (\S+) interface (\S+)", evidence.report, re.MULTILINE)
     version = fact("client.version") or (client[1] if client else None)
     build = fact("client.build") or (client[2] if client else None)
-    mode = fact("capture.mode")
+    mode = LIVING_HIGHLIGHTS if evidence.suite == LIVING_HIGHLIGHTS else fact("capture.mode")
     diagnostics_omissions = []
     coverage_omissions = []
     probe_ended = None
@@ -501,6 +543,8 @@ def capture_manifest(wow, evidence, staged, revision, run_id):
                       "spellcraft_probe_completed_at": probe_ended, "omissions": diagnostics_omissions}
     if settings:
         report_details["scope"] = "read-only native Settings Center fixtures"
+    if mode == LIVING_HIGHLIGHTS:
+        report_details["scope"] = "native action-button renderer with fixture conditions"
     if receipt:
         report_details["reload_receipt"] = receipt[1]
     if mode == "spellcraft":
@@ -561,16 +605,17 @@ def export_directory(wow, output, *, mode=None, revision=None):
     if "capture-finalized: pending" in evidence.report.splitlines():
         raise ValueError("The native capture did not finish finalization. The previous review remains current.")
     recorded = evidence.facts.get("source.revision", [])
-    if len(recorded) != 1 or not re.fullmatch(r"[a-fA-F0-9]{7,64}", recorded[0]):
+    if len(recorded) != 1 or not re.fullmatch(BUILD_REVISION, recorded[0]):
         raise ValueError("The matching native report does not identify a deployed source revision.")
     recorded_revision = recorded[0].lower()
     run_id = report_id(evidence.report)
     timestamp = datetime.fromtimestamp(evidence.first, timezone.utc).strftime("%Y%m%d-%H%M%S")
-    series = output / ("spellcraft" if evidence.facts.get("capture.mode") == ["spellcraft"] else evidence.suite)
+    capture_mode = report_mode(evidence.report, evidence.facts)
+    series = output / review_series(capture_mode[0] if len(capture_mode) == 1 else None, evidence.suite)
     if series.is_symlink():
         raise ValueError(f"Review series directory is a link: {series}")
     series.mkdir(parents=True, exist_ok=True)
-    destination = series / f"{timestamp}-{recorded_revision[:12]}-{run_id}"
+    destination = series / f"{timestamp}-{recorded_revision.split('-')[0][:12]}-{run_id}"
     # The collector checks source mtimes to pair native epochs. DrvFS can round
     # the mtime when copying between Windows paths, so collect in local scratch
     # and stage the verified original bytes on the publication volume.
@@ -588,9 +633,7 @@ def export_directory(wow, output, *, mode=None, revision=None):
 
 def package_migration(wow, output):
     """Collect the current candidate's two native suites in one original-byte ZIP."""
-    wow, output = wow.resolve(), output.resolve()
-    if not (wow / "Wow.exe").is_file() or output.is_relative_to(wow):
-        raise ValueError("--wow must contain Wow.exe and --out must be outside the game installation")
+    wow, output = review_paths(wow, output)
     native = sorted((review.identity(path)[0], path.name, path) for path in review.image_files(wow / "Screenshots"))
     runs = []
     for suite, surface in (("visual-modernization", "auction"), ("migration-review", "migration")):
@@ -672,7 +715,7 @@ def package_migration(wow, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wow", type=Path, default=DEFAULT_WOW, help="local Forever installation")
-    parser.add_argument("--output-dir", "--out", help="review root on a Windows drive (or TUI_REVIEW_DIR / twichui/review.json)")
+    parser.add_argument("--output-dir", "--out", help="local review root (defaults to ~/TwichUI Evidence on macOS)")
     parser.add_argument("--format", choices=("directory", "zip"), default="directory", help="review directory or explicit legacy ZIP")
     parser.add_argument("--mode", help="require the latest saved capture to have this mode, for example spellcraft")
     parser.add_argument("--revision", help="require the latest saved capture to match this deployed Git revision")
@@ -695,10 +738,12 @@ def main():
         else:
             if args.scale not in (None, 100):
                 raise ValueError("Directory reviews retain original screenshots. A different scale requires --format zip.")
-            output, windows = windows_root(args.output_dir)
+            output, windows = review_root(args.output_dir)
             path = export_directory(args.wow, output, mode=args.mode, revision=args.revision)
-            relative = path.relative_to(output).as_posix().replace("/", "\\")
-            print(f"Verified native review directory\n{path}\n{windows.rstrip(chr(92) + '/')}\\{relative}")
+            print(f"Verified native review directory\n{path}")
+            if windows:
+                relative = path.relative_to(output).as_posix().replace("/", "\\")
+                print(f"{windows.rstrip(chr(92) + '/')}\\{relative}")
     except (ValueError, OSError, ImportError) as error:
         print(f"Design Studio review: {error}", file=sys.stderr)
         return 1

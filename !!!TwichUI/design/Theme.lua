@@ -220,10 +220,10 @@ local function ReadFont(text)
     if ok and type(file) == "string" then return file, size end
 end
 
-function Context:Font(text, role, color, sizeOverride)
+function Context:Font(text, role, color, sizeOverride, familyOverride)
     local spec = assert(T.typography[role], role)
     local fontRole = spec.font:find("heading", 1, true) == 1 and "heading" or "body"
-    local custom = D.Appearance and D.Appearance.FontPath(self:Get("font." .. fontRole))
+    local custom = D.Appearance and (D.Appearance.FontPath(familyOverride) or D.Appearance.FontPath(self:Get("font." .. fontRole)))
     local path, size = custom or D.Font(spec.font), sizeOverride or self:Get("typography." .. role .. ".size")
     local locale = GetLocale and GetLocale()
     local localeFallback = locale == "koKR" or locale == "zhCN" or locale == "zhTW"

@@ -5,6 +5,7 @@
 --   M.Play(owner, channel, { from, to, duration, apply = fn(owner, value), done = fn(owner, finished), ease,
 --                            delay, rank, moves = true (something travels: skipped with reduced motion),
 --                            loop = true (there and back until cancelled; a budgeted, decorative thing) })
+--                            budgeted = true uses the same quota for a decorative one-shot
 --   M.Cancel(owner [, channel])     stops where it is;  M.Finish(owner, channel) jumps to the end
 --   M.Sequence(owner, channel, { spec, spec, ... })
 --   M.Number(owner, channel, from, to, duration, show(wholeNumber))
@@ -49,7 +50,7 @@ local active, count = {}, 0
 local owners = setmetatable({}, { __mode = "k" })
 local free = {}
 local driver, Step
-local loops, paused = 0, 0
+local loops, budgeted, paused = 0, 0, 0
 M.stats = { started = 0, finished = 0, cancelled = 0, replaced = 0, refused = 0, skipped = 0 }
 
 local function UpdateDriver()
@@ -65,6 +66,7 @@ local function Release(t)
     local channels = owners[t.owner]
     if channels and channels[t.channel] == t then channels[t.channel] = nil end
     if t.loop then loops = loops - 1 end
+    if t.budgeted then budgeted = budgeted - 1 end
     if t.paused then paused=paused-1 end
     for i = 1, count do
         if active[i] == t then
@@ -138,9 +140,13 @@ function M.Play(owner, channel, spec)
     local rank = spec.rank or M.RANK.interaction
     if old and rank < old.rank then M.stats.refused = M.stats.refused + 1 return false, "rank" end
     local view = X.Resolve()
-    if spec.loop then
+    local reserve = spec.loop or spec.budgeted
+    if reserve then
         if Reduced() then M.stats.skipped = M.stats.skipped + 1 return false, "reduced" end
-        if loops - (old and old.loop and 1 or 0) >= view.loops then M.stats.refused = M.stats.refused + 1 return false, "budget" end
+        if budgeted - (old and old.budgeted and 1 or 0) >= view.loops then
+            M.stats.refused = M.stats.refused + 1
+            return false, "budget"
+        end
     end
     if old then M.stats.replaced = M.stats.replaced + 1 End(old, false) end
     local duration = (spec.duration or 0.15) * view.time
@@ -162,7 +168,9 @@ function M.Play(owner, channel, spec)
     t.from, t.to, t.duration, t.time, t.delay = from, to, duration, 0, spec.delay or 0
     t.ease = M.EASE[spec.ease or "out"] or M.EASE.out
     t.apply, t.done, t.loop = spec.apply, spec.done, spec.loop and true or false
+    t.budgeted = reserve
     if t.loop then loops = loops + 1 end
+    if reserve then budgeted = budgeted + 1 end
     channels = owners[owner]
     if not channels then channels = {} owners[owner] = channels end
     channels[channel] = t

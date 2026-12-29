@@ -127,6 +127,7 @@ Define("markersBar", { apply = Refresh("MarkerBar") })
 
 -- TwichUI's own action bars (chosen in Interface ownership; the handover is in actionbars/Main.lua)
 Define("actionBars", { apply = Refresh("ActionBars") })
+Define("databars", { apply = Refresh("Databars") })
 
 -- Food and drink
 Define("foodDrink", { apply = Refresh("FoodDrink") })

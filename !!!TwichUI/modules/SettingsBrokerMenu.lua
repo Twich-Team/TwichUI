@@ -238,6 +238,16 @@ local function Why(s)
     return s.why
 end
 
+function M.ReadoutAction(key)
+    for _, spec in ipairs(SPEC) do
+        if spec.key == key then
+            if spec.shown and not spec.shown() then return end
+            local state = spec.state and spec.state()
+            return spec.act, not spec.enabled or spec.enabled(), spec.words and spec.words[state], Why(spec)
+        end
+    end
+end
+
 local function Fill(row)
     local K = Palette()
     local s = row.spec

@@ -87,7 +87,8 @@ function S.SharingSend(ctx, view, width, api)
 
     local function Reset(preset)
         scope, features, reminder, recipient, audience, failure = nil, {}, nil, "", "player", nil
-        one = preset and (preset.layout and { "layout", preset.layout } or preset.saved and { "preset", preset.saved })
+        one = preset and (preset.layout and { "layout", preset.layout } or preset.saved and { "preset", preset.saved }
+            or preset.databar and { "databar", preset.databar })
         include = { twichui = true, eui = false, editMode = false, addons = false }
         owners, search, featureSearch, listAt, featureAt, peopleAt = {}, "", "", 0, 0, 0
         flow.skipped = {}

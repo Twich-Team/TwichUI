@@ -15,7 +15,7 @@ local LIST_TOP = -104
 local LIST_H = ROW_H * VISIBLE + 8
 local LIST_W = W - 12 - 26
 local EDIT_TOP = -44
-local EDIT_H = 262
+local EDIT_H = 296
 local ADD_TOP = -44
 local HOST_H = -ADD_TOP + 150
 
@@ -109,12 +109,7 @@ end
 
 -- The style a target is drawn with: a kind's defaults, or an entry's resolved look.
 local function TargetStyle(t)
-    local bg = BG()
-    if not t then return nil end
-    if t.key then return bg.Style(t.kind, t.key) end
-    local s = {}
-    for _, field in ipairs(bg.STYLE_ORDER) do s[field] = bg.TypeField(t.kind, field) end
-    return s
+    if t then return BG().Style(t.kind, t.key) end
 end
 
 ---------------------------------------------------------------------------
@@ -179,6 +174,11 @@ local function PaintEditor()
     f.opacity:SetValue(s.opacity)
     f.size:SetValue(s.size)
     f.speed:SetValue(s.speed)
+    f.halo:SetValue(s.halo)
+    f.trail:SetValue(s.trail)
+    local styles = R.GlowStyles
+    f.halo:SetActive(styles and styles.ByID[s.look] ~= nil)
+    f.trail:SetActive(styles and s.look == styles.METAL and s.motion == "moving")
     f.thickness:SetValue(s.thickness)
     f.thickness:SetActive(s.look == "pixel")
     f.speed:SetActive(s.motion ~= "still")
@@ -504,6 +504,7 @@ local function Build()
 
     -- the sample: an icon in the shape of an action button, glowing as the look is set
     f.sample = Part(CreateFrame("Frame", nil, f.editorHost))
+    if R.BarGlowDraw.Sample then R.BarGlowDraw.Sample(f.sample) end
     f.sample:SetSize(40, 40)
     f.sample:SetPoint("TOPRIGHT", f, "TOPLEFT", W - 30, y - 16)
     f.sampleIcon = f.sample:CreateTexture(nil, "ARTWORK")
@@ -534,13 +535,13 @@ local function Build()
     f.lookChoices = Choices(bg.LOOKS)
     f.motionChoices = Choices(bg.MOTIONS)
     Label("Art", 12, 54)
-    f.look = Drop(70, 50, 150, function() return f.lookChoices end, "look", "The glow's art: the game's spell alert, marching ants, a soft frame or a crisp pixel border.")
+    f.look = Drop(70, 50, 150, function() return f.lookChoices end, "look", "Choose Living Highlights or a classic glow. Living Highlights use the metal rim on TwichUI action bars.")
     Label("Motion", 236, 54)
     f.motion = Drop(290, 50, 130, function() return f.motionChoices end, "motion", "Moving: it runs around the button. Breathing: it stands still and fades out and in. Still: no movement at all.")
     Label("Color", 436, 54)
     f.color = Part(G.Swatch(f.editorHost, function(hex) SetField("color", hex) end))
     f.color:SetPoint("TOPLEFT", 480, y - 52)
-    I.Tip(f.color, "Color", "The glow's color, and its message's. Click to choose another.")
+    I.Tip(f.color, "Color", "Color for classic glows, Custom Illumination, and alert messages.")
 
     Label("Strength %", 12, 88)
     f.opacity = Slide(90, 84, 10, 100, 5, "opacity", "How strong the glow is, 10 to 100%.")
@@ -551,27 +552,32 @@ local function Build()
     Label("Thickness", 330, 122)
     f.thickness = Slide(390, 118, 1, 6, 1, "thickness", "The pixel border's thickness in screen pixels. Only for the pixel border.")
 
-    Label("When", 12, 156)
-    f.when = Drop(70, 152, 150, function()
+    Label("Halo %", 12, 156)
+    f.halo = Slide(90, 152, 0, 150, 1, "halo", "Light outside the socket for Living Highlights.")
+    Label("Trail %", 330, 156)
+    f.trail = Slide(390, 152, 0, 150, 1, "trail", "The wake behind Illuminated Metal's moving ribbon.")
+
+    Label("When", 12, 190)
+    f.when = Drop(70, 186, 150, function()
         local out = {}
         for _, c in ipairs(Choices(bg.WHENS)) do
             if target and bg.WhenFits(target.kind, c.value) then out[#out + 1] = c end
         end
         return out
     end, "when", "When it may show: always, only in combat, only out of combat, or only while a living enemy is your target. Low reagents and low stock also have Alert in town: the button glows anywhere, and the message and sound come only in a town or an inn.")
-    Label("Glow time", 236, 156)
-    f.glowTime = Drop(300, 152, 110, function() return SecondsChoices(bg.GLOW_TIMES, "Until done") end, "glowTime",
+    Label("Glow time", 236, 190)
+    f.glowTime = Drop(300, 186, 110, function() return SecondsChoices(bg.GLOW_TIMES, "Until done") end, "glowTime",
         "How long the glow shows once it is due, and again with each repeat. Until done: the whole time, until you cast the buff, use the cooldown ...")
-    Label("Repeat", 426, 156)
-    f["repeat"] = Drop(476, 152, 100, function() return SecondsChoices(bg.REPEATS, "Off") end, "repeat",
+    Label("Repeat", 426, 190)
+    f["repeat"] = Drop(476, 186, 100, function() return SecondsChoices(bg.REPEATS, "Off") end, "repeat",
         "Every so many seconds while it is still due, the glow, message and sound come again. Off: once, as it starts.")
 
     f.message = Part(G.Checkbox(f.editorHost, function(on) SetField("message", on) end))
-    f.message:SetPoint("TOPLEFT", 12, y - 188)
+    f.message:SetPoint("TOPLEFT", 12, y - 222)
     I.Tip(f.message, "Message", "A small card in the zone arrival card's look as it starts (and with each repeat), with the spell's name and what is wanted. How long it stays and whether it shows the icon are on the General tab. Never in chat.")
-    local msgLabel = Label("Show a message", 54, 190)
+    local msgLabel = Label("Show a message", 54, 224)
     msgLabel:SetWidth(140)
-    Label("Sound", 236, 190)
+    Label("Sound", 236, 224)
     f.sound = Part(G.Dropdown(f.editorHost, 220, function(v) SetField("sound", v) end))
     f.sound:SetChoices(function()
         local out = { { value = bg.NO_SOUND, label = "None" } }
@@ -579,7 +585,7 @@ local function Build()
         for _, c in ipairs(R:SoundChoices(s and s.sound ~= bg.NO_SOUND and s.sound or nil)) do out[#out + 1] = { value = c[1], label = c[2] } end
         return out
     end)
-    f.sound:SetPoint("TOPLEFT", 290, y - 186)
+    f.sound:SetPoint("TOPLEFT", 290, y - 220)
     I.Tip(f.sound, "Sound", "A sound as it starts (and with each repeat). TwichUI's sounds and any LibSharedMedia sound.")
     f.testSound = Part(G.Button(f.editorHost, "Play", 60, "secondary", function()
         local s = target and TargetStyle(target)
@@ -587,23 +593,23 @@ local function Build()
         local path = R:ResolveSound(s.sound)
         if path and PlaySoundFile then PlaySoundFile(path, "SFX") else P.Say("That sound isn't available.", "warn") end
     end))
-    f.testSound:SetPoint("TOPLEFT", 520, y - 186)
+    f.testSound:SetPoint("TOPLEFT", 520, y - 220)
 
-    f.belowLabel = Part(Label("Low below", 12, 224))
+    f.belowLabel = Part(Label("Low below", 12, 258))
     f.below = Part(G.Slider(f.editorHost, 220, function(v)
         if target and target.key then BG().SetBelow(target.kind, target.key, math.floor(v + 0.5)) end
     end))
     f.below:SetRange(0, 200, 1)
-    f.below:SetPoint("TOPLEFT", 90, y - 220)
+    f.below:SetPoint("TOPLEFT", 90, y - 254)
     I.Tip(f.below, "Low below", "It counts as low when you carry fewer than this. Reset puts back the shipped limit.")
     f.reset = Part(G.Button(f.editorHost, "Use the defaults", 150, "secondary", function()
         if not target then return end
         if target.key then BG().ResetSpell(target.kind, target.key) else BG().ResetType(target.kind) end
         P.Say("Back to the defaults.", "ok")
     end))
-    f.reset:SetPoint("TOPRIGHT", f, "TOPLEFT", W - 112, y - 222)
+    f.reset:SetPoint("TOPRIGHT", f, "TOPLEFT", W - 112, y - 256)
     f.close = Part(G.Button(f.editorHost, "Close", 90, "secondary", function() P.CloseEditor() end))
-    f.close:SetPoint("TOPRIGHT", f, "TOPLEFT", W - 12, y - 222)
+    f.close:SetPoint("TOPRIGHT", f, "TOPLEFT", W - 12, y - 256)
 
     -- adding
     local ay = ADD_TOP

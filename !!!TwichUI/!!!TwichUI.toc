@@ -164,6 +164,20 @@ adventure\TrackerLayoutView.lua
 adventure\Tracker.lua
 adventure\Broker.lua
 adventure\Main.lua
+
+# Databars: the shared read-only provider catalog, demand-driven snapshots and portable layout model.
+databars\Registry.lua
+databars\Snapshots.lua
+databars\Native.lua
+databars\Progress.lua
+databars\Extras.lua
+databars\Artwork.lua
+databars\Adaptive.lua
+databars\Interactions.lua
+databars\Config.lua
+databars\Layout.lua
+databars\Presets.lua
+
 # Feature icons beside names in TwichUI's own windows (media\icons, cut from assets\settings-icons-source.png)
 Icons.lua
 chronicle\Appearance.lua
@@ -236,6 +250,7 @@ design\Tokens.lua
 design\Theme.lua
 design\Appearance.lua
 design\Components.lua
+design\StatusBars.lua
 design\Keycap.lua
 design\Pieces.lua
 design\Chart.lua
@@ -248,6 +263,8 @@ design\Sound.lua
 design\Production.lua
 design\Gameplay.lua
 design\Illumination.lua
+glows\Styles.lua
+design\Instruments.lua
 design\LegacyMigration.lua
 modules\SpellMenu.lua
 modules\MageTravel.lua
@@ -588,7 +605,12 @@ glows\Config.lua
 glows\Logic.lua
 glows\Buttons.lua
 glows\State.lua
+glows\IlluminatedMetal.lua
+glows\MetalRibbon.lua
+glows\LivingHighlights.lua
 glows\Draw.lua
+glows\TestHighlight.lua
+design\HighlightPreview.lua
 glows\Notice.lua
 glows\Controller.lua
 # On the action bars: procs, cooldowns that end, presses (after glows\Draw.lua, whose overlay the procs share)
@@ -693,6 +715,8 @@ unlock\Presets.lua
 unlock\Shipped.lua
 unlock\Release.lua
 unlock\Ownership.lua
+databars\Renderer.lua
+databars\HUD.lua
 actionbars\Unlock.lua
 unlock\Editor.lua
 unlock\EllesmereMove.lua
