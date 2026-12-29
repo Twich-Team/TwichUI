@@ -1255,7 +1255,8 @@ LEDGER, MAIL, ACTIONS = "!!!TwichUI/auction/Ledger.lua", "!!!TwichUI/auction/Mai
 LQUERY = "TwichUI_Workshop/LedgerQuery.lua"
 m("ledger.delta.sign", LEDGER, "local delta = now - base", "local delta = base - now",
   "a gain is recorded as a loss (and the reverse)", [JOURNAL], smoke=True)
-m("ledger.baseline.other-character", LEDGER, "if baseKey ~= key then base, baseKey = nil, key end", "baseKey = key",
+m("ledger.baseline.other-character", LEDGER, "if baseKey ~= key then base, baseKey, earned, spent = nil, key, 0, 0 end",
+  "if baseKey ~= key then baseKey, earned, spent = key, 0, 0 end",
   "another character's balance is compared with the previous character's: a phantom gain or loss", [JOURNAL])
 m("ledger.duplicate.zero-entry", LEDGER, "stats.duplicate = stats.duplicate + 1 return end", "stats.duplicate = stats.duplicate + 1 end",
   "a repeated notification with an unchanged balance records an entry of nothing", [JOURNAL])
