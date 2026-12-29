@@ -113,6 +113,12 @@ local livingRole = K.rowsById[R.ActionBarSettings.Id("livingRole")]
 assert(livingRole and not livingRole:Shown(), "living role is hidden for mouse fade")
 assert(R.ActionBars.Set("bar1", "fade", "living") and livingRole:Shown(), "living role is visible for living fade")
 assert(R.ActionBars.Set("bar1", "fade", "mouse"))
+local function ProcRow(key) return K.rowsById[R.ActionBarSettings.Id(key)] end
+assert(not ProcRow("procHalo"):Shown() and not ProcRow("procTrail"):Shown(), "metal controls are hidden for a pixel border")
+assert(R.ActionBars.Set("bar1", "proc", R.GlowStyles.METAL))
+assert(ProcRow("procHalo"):Shown() and ProcRow("procTrail"):Shown(), "metal controls are visible for the moving rim")
+assert(R.ActionBars.Set("bar1", "procMotion", "still") and not ProcRow("procTrail"):Shown(), "static metal has no moving trail")
+assert(R.ActionBars.Set("bar1", "procMotion", "moving"))
 -- Auraweave folds away what the chosen look and switches do not use.
 R.AuraweaveConfig.Set("palette", "custom"); R.AuraweaveConfig.Set("playerEnabled", true); R.AuraweaveConfig.Set("playerHarmful", true)
 local aura = R.AuraweaveSettings
@@ -130,12 +136,15 @@ for _, i in ipairs(initializers) do
   -- (a status line of the troubleshooting page is shown or folded away by whether its addon is there: test_status.lua)
   if i.id == "databarOrientationBar" then
     assert(not i:Shown(), "bar selection is hidden while there is only one eligible bar")
+  elseif i == ProcRow("procThickness") then
+    assert(not i:Shown(), "pixel thickness is hidden for Illuminated Metal")
   elseif RECOVERY_ONLY[name] then
     assert(not i:Shown(), name .. " is hidden when there is nothing to recover or bring over")
   elseif name and i.kind ~= "header" and i.kind ~= "status" then
     assert(IMAGE_ONLY[name] or i:Shown(), name .. " is drawn")
   end
 end
+assert(R.ActionBars.Set("bar1", "proc", "pixel"))
 R.TargetArt.Set("style", "modern")
 for _, name in ipairs({"Upgrade hints in item tooltips", "Mark upgrades in my bags", "Weigh gear for", "Stat weights",
   "Configuration sharing", "Let friends send me addon configurations", "Hide addon welcome messages",

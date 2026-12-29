@@ -189,6 +189,59 @@ function Light:Kindle(alpha)
     layer:Show()
 end
 
+-- Sustained functional light uses the same layered material and trim geometry
+-- as hover and cooldown illumination. Its intensity belongs to the caller.
+function Light:Highlight(tone, r, g, b, alpha, tint, hotR, hotG, hotB, hotAlpha)
+    if not tone then
+        if self.highlight then self.highlight:Hide() end
+        if self.specular then self.specular:Hide() end
+        return
+    end
+    local layer = self.highlight or Layer(self, 4)
+    self.highlight = layer
+    Texture(layer, self, tone)
+    layer:SetDesaturated(tint)
+    layer:SetVertexColor(r, g, b)
+    layer:SetAlpha(alpha)
+    layer:Show()
+    local specular = self.specular
+    if not specular then
+        specular = Layer(self, 5)
+        specular:SetBlendMode("ADD")
+        specular:SetDesaturated(true)
+        self.specular = specular
+    end
+    Texture(specular, self, tone)
+    specular:SetVertexColor(hotR, hotG, hotB)
+    specular:SetAlpha(hotAlpha)
+    specular:Show()
+end
+
+-- The mask is moved over a second reading of the authored bevel. Its alpha
+-- gates the reflection without filling any part of the spell face.
+function Light:Reflection(tone, file, r, g, b)
+    local spot, mask = self.reflection, self.reflectionMask
+    if spot == false then return end
+    if not spot then
+        if not self.frame.CreateMaskTexture then self.reflection = false; return end
+        spot = Layer(self, 6)
+        if not spot.AddMaskTexture then self.reflection = false; return end
+        mask = self.frame:CreateMaskTexture()
+        if not mask then self.reflection = false; return end
+        if mask:SetTexture(file, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") == false then
+            self.reflection = false
+            return
+        end
+        spot:SetBlendMode("ADD")
+        spot:SetDesaturated(true)
+        spot:AddMaskTexture(mask)
+        self.reflection, self.reflectionMask = spot, mask
+    end
+    Texture(spot, self, tone)
+    spot:SetVertexColor(r, g, b)
+    return spot, mask
+end
+
 function C.Illumination(frame, face, options)
     local light = setmetatable({ frame = frame, face = face or frame, module = options and options.module,
         preview = options and options.preview, trim = options and options.trim or frame.twichSocket or frame,

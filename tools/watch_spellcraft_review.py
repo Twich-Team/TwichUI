@@ -16,8 +16,9 @@ CORE_TOC = Path("Interface/AddOns/!!!TwichUI/!!!TwichUI.toc")
 BUILD_STAMPS = {
     "spellcraft": (LAB_TOC, "X-TwichUI-Revision"),
     "databars": (CORE_TOC, "X-Build"),
+    pack.LIVING_HIGHLIGHTS: (CORE_TOC, "X-Build"),
 }
-LABELS = {"spellcraft": "Spellcraft", "databars": "Forged Instruments"}
+LABELS = {"spellcraft": "Spellcraft", "databars": "Forged Instruments", pack.LIVING_HIGHLIGHTS: "Living Highlights"}
 
 
 def exported(output, revision, run_id, mode="spellcraft"):
@@ -38,7 +39,7 @@ def exported(output, revision, run_id, mode="spellcraft"):
 
 
 def export_available(wow, output, mode="spellcraft"):
-    latest = pack.latest_report(wow, missing_ok=True)
+    latest = pack.latest_report(wow, pack.selected_suites(mode), missing_ok=True)
     if latest is None:
         return None
     _, report = latest
@@ -46,7 +47,7 @@ def export_available(wow, output, mode="spellcraft"):
     capture_mode = mode
     if mode == "databars" and facts.get("capture.selection") == ["databardesigner"]:
         capture_mode = "databardesigner"
-    if facts.get("capture.mode") != [capture_mode]:
+    if pack.report_mode(report, facts) != [capture_mode]:
         return None
 
     toc, field = BUILD_STAMPS[mode]

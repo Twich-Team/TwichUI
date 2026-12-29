@@ -219,7 +219,7 @@ function S.CombatBuilders.actionBars(pane, height)
             SetValue = function(_, value) A.Set(bar.id, "enabled", value) end }
     end
     local function Shared() return Page.bar == A.SHARED end
-    local RefreshFooter
+    local RefreshFooter, test, testIndex
     pane.setScene = function(key) scene = key end   -- for captures
     local quick = {}
     for i, key in ipairs(QUICK) do quick[i] = { Page.Id(key), key == "size" and "Size" or "Space" } end
@@ -250,7 +250,10 @@ function S.CombatBuilders.actionBars(pane, height)
         partNote = "These settings apply to every button of the bar.",
         parts = { { "icon", "Buttons" }, { "cooldown", "Cooldowns" }, { "proc", "Procs" }, { "key", "Key" }, { "count", "Count" }, { "name", "Macro name" } },
         quick = { whole = quick },
-        onSelect = function(_, element)
+        onSelect = function(part, element)
+            local index = part and tonumber(part:match(":(%d+)$"))
+            if test and (index ~= testIndex or element and element ~= Page.bar) then test:CloseHighlightTest() end
+            testIndex = index
             if element ~= nil then Page.bar = element end
             if RefreshFooter then RefreshFooter() end
         end,
@@ -318,7 +321,15 @@ function S.CombatBuilders.actionBars(pane, height)
             or ("Put the look and shape of %s back to how they shipped? Its place, your spells and keys stay."):format(A.byId[id].name)
         R.Interact.Confirm("TWICHUI_ACTION_BAR_RESET", text, function() Write(function() A.Reset(id) end) end, { accept = "Reset" })
     end, "secondary", 28)
+    if C.HighlightTestButton then
+        test = C.HighlightTestButton(pane.ctx, pane, 154, function()
+            return R.ActionBarEffects.Style(A.Values(Page.bar)),
+                { bar = not Shared() and Page.bar or nil, index = not Shared() and testIndex or nil }
+        end)
+        U.Place(test, pane, 638, height + 32)
+    end
     RefreshFooter = function()
+        if test then test:SetEnabled(not S.reviewPrivacy and not InCombatLockdown()) end
         back:SetShown(not Shared() and A.Overrides(Page.bar) > 0)
         reset:SetLabel(Shared() and "Reset the shared look" or "Reset this bar")
     end

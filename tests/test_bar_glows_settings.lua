@@ -132,7 +132,7 @@ for _, row in ipairs(K.pages.barGlows.rows) do if row.reset then reset = row end
 Check(reset, "a reset")
 S.ClickReset(reset)
 Check(BG.Get("quietInTowns") == true and BG.Get("partyGroupFrom") == 2 and BG.BarOn("bar3") and not BG.BarFaded("bar2"), "the settings are back")
-Check(BG.Style("readyCooldown", "evocation").color == BG.TYPE_DEFAULTS.readyCooldown.color, "and the looks")
+Check(BG.Style("readyCooldown", "evocation").color == R.GlowStyles.METAL_COLOR, "reset restores the default Illuminated Metal color")
 Check(BG.FindAdded("lowStock", "i8079") ~= nil and R:Enabled("barGlows"), "what you added and the switch are kept")
 
 ---------------------------------------------------------------------------

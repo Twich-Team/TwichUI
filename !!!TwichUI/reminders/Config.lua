@@ -37,6 +37,7 @@
 -- once (RM.Subscribe).
 
 local R = TwichUI
+local Glow = R.GlowStyles
 local RM = {}
 R.Reminders = RM
 
@@ -182,14 +183,18 @@ end
 
 ---------------------------------------------------------------------------
 -- An action button glow: optional, off until turned on. The looks are those Action bar glows draws (glows/Draw.lua,
--- the same keys as its BG.LOOKS); the size, opacity and speed are always the drawing's defaults. Reading never writes:
+-- the same keys as its BG.LOOKS). Reading never writes:
 -- an unusable stored value reads as its default. A glow turned on without a spell glows nothing and is said so in the
 -- editor; it is never one of the reminder's problems, so the reminder's own display and sound are never held back by it.
 ---------------------------------------------------------------------------
-RM.GLOW_DEFAULTS = { enabled = false, look = "proc", color = "fff2c14e", motion = "moving" }
+local LEGACY_GLOW_COLOR = "fff2c14e"
+RM.GLOW_DEFAULTS = { enabled = false, look = Glow and Glow.METAL or "proc",
+    color = Glow and Glow.METAL_COLOR or LEGACY_GLOW_COLOR, motion = "moving",
+    opacity = 100, speed = 100, halo = 100, trail = 100 }
+RM.GLOW_LIMITS = { opacity = { 10, 100 }, speed = { 25, 300 }, halo = { 0, 150 }, trail = { 0, 150 } }
 RM.GLOW_CHOICES = {
     look = {
-        { "proc", "Spell alert", "The game's own spell alert: a bright loop around the button." },
+        { "proc", "Native spell alert", "Blizzard's spell alert artwork." },
         { "ants", "Marching ants", "A thin line that runs around the button." },
         { "soft", "Soft frame", "A soft, glowing square frame. Calm, and easy on the eyes." },
         { "pixel", "Pixel border", "A crisp line on the button's edge." },
@@ -200,6 +205,7 @@ RM.GLOW_CHOICES = {
         { "still", "Still", "It stands still and does not move at all." },
     },
 }
+if R.GlowStyles then R.GlowStyles.Append(RM.GLOW_CHOICES.look) end
 local GLOW_ENUM = {}
 for key, list in pairs(RM.GLOW_CHOICES) do
     local set = {}
@@ -214,6 +220,8 @@ function RM.ValidGlow(key, value)
     if key == "spell" then return value == nil or RM.ValidSpell(value) end
     if key == "enabled" then return type(value) == "boolean" end
     if key == "color" then return Hex(value) end
+    local range = RM.GLOW_LIMITS[key]
+    if range then return Whole(value) and value >= range[1] and value <= range[2] end
     return GLOW_ENUM[key] ~= nil and type(value) == "string" and GLOW_ENUM[key][value] == true
 end
 
@@ -225,6 +233,7 @@ function RM.ReadGlow(raw)
         local v = raw[key]
         if v ~= nil and RM.ValidGlow(key, v) then g[key] = v else g[key] = default end
     end
+    if Glow and g.look ~= Glow.METAL and not Hex(raw.color) then g.color = LEGACY_GLOW_COLOR end
     g.spell = RM.ValidSpell(raw.spell) and raw.spell or nil
     g.on = g.enabled and g.spell ~= nil
     return g
@@ -1594,7 +1603,8 @@ function RM.Export(id)
     -- the glow, when one was ever set up (an older TwichUI ignores it, so the reminder arrives there without a glow)
     local glow
     if type(v.raw.glow) == "table" then
-        glow = { enabled = v.glow.enabled, spell = v.glow.spell, look = v.glow.look, color = v.glow.color, motion = v.glow.motion }
+        glow = { spell = v.glow.spell }
+        for key in pairs(RM.GLOW_DEFAULTS) do glow[key] = v.glow[key] end
     end
     return {
         v = RM.SHARE_VERSION, name = v.name, match = v.match,

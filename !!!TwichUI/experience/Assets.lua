@@ -167,3 +167,16 @@ for _, ms in ipairs({ 0, 120, 260, 420, 560, 780, 980, 1100 }) do
         end
     end
 end
+
+local HIGHLIGHTS = [[media\Spellcraft\Highlights\]]
+S.Define("spellcraft.highlights.rim", { file = HIGHLIGHTS .. "rim_halo.tga", width = 128, height = 128,
+    tint = true, blend = "ADD", status = "candidate", size = "128 x 128", want = "restrained outer light for a square Spellcraft rim" })
+S.Define("spellcraft.highlights.signal", { file = HIGHLIGHTS .. "reminder_diamond.tga", width = 32, height = 32,
+    tint = true, blend = "BLEND", status = "candidate", size = "32 x 32", want = "clear-corner marker for Forged Signal" })
+S.Define("spellcraft.highlights.metal_reflection", { file = HIGHLIGHTS .. "metal_reflection.tga", width = 64, height = 64,
+    tint = false, blend = "ADD", status = "candidate", size = "64 x 64", want = "asymmetric traveling specular mask clipped to the authored metal bevel" })
+local metalSheet = { columns = 8, rows = 8, frames = 64 }
+S.Define("spellcraft.highlights.metal_ribbon", { file = HIGHLIGHTS .. "metal_ribbon.blp", width = 512, height = 512,
+    sheet = metalSheet, tint = true, blend = "ADD", status = "approved", want = "traveling light along the metal bevel" })
+S.Define("spellcraft.highlights.metal_wake", { file = HIGHLIGHTS .. "metal_wake.blp", width = 512, height = 512,
+    sheet = metalSheet, tint = true, blend = "ADD", status = "approved", want = "soft trail following the metal ribbon" })

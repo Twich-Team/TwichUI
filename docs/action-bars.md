@@ -70,6 +70,65 @@ the first bar's twelve buttons inside the button library (about 4.7 ms there); w
 switched off it costs the same, so there is nothing of TwichUI's to save. A bar out of sight adds nothing measurable to a
 cooldown event. `states` draws every state of every look on dark and bright ground.
 
+## Living Highlights
+
+Open `/tui dev design` and select **Living Highlights** for every recipe alongside a resting button and
+Blizzard's spell alert. **Start** plays the arrival, **Sustain** jumps to the sustained effect, and **Stop**
+shows expiry. Choose 28, 36 or 44 physical pixels and turn on **Show cooldowns** to judge the
+highlight with a key label and timer. Use **Test Highlight** to try the same scratch style on a visible
+TwichUI action button. Color, intensity, halo strength and motion changes apply immediately.
+
+**Illuminated Metal** is the default look for procs, Action Bar Glows and enabled Reminder button glows.
+Profiles with an absent style field inherit the new default automatically. Explicit styles, individual
+appearance settings, disabled effects and trigger timing carry forward. **Native spell alert** and
+**Quiet / Competitive** remain available.
+
+The gallery opens with Illuminated Metal beside Quiet. The ribbon follows the bevel while the underlying rim
+stays lit. **Animation speed**, **Trail intensity**, and **Halo strength** adjust the sweep, the traveling wake,
+and the surrounding light independently. The temporary claim opened by **Test Highlight** uses the same
+renderer and settings as actual procs and rules. The two 64-frame atlases are in Spellcraft's media directory,
+with matching PNG masters under `assets/originals/!!!TwichUI/media/Spellcraft/Highlights`.
+
+**Quiet / Competitive** retains its champagne reflection clipped to the existing trim texture.
+**Gentle breath** and **Static** offer quieter motion choices. The halo control dims light outside the socket.
+
+In **Action Bars → Spellcraft**, choose a shared proc style and use **Start**, **Cycle overlapping glows**,
+and **End** to see the renderer at your configured button size. **Test Highlight** is available in Spellcraft,
+Bar Designer, Action Bar Glows and Reminder appearance. It opens a scratch tuner and shows a twelve-second
+test on a visible TwichUI action button. Genuine highlights take priority. The test ends when the tuner closes,
+the slot changes or combat starts. Scratch tuning stays out of the profile. The per-bar Proc settings retain strength,
+speed and color controls. **Custom Illumination** uses the selected color. Other Living Highlights use
+champagne metal, Forged Blue or Spellcraft's elemental palettes. The size setting adjusts the halo,
+while the button's trim and border weight determine the shape of the illuminated metal.
+
+Action Bar Glows and Reminder button settings offer the same styles. Reminders take priority over Action
+Bar Glows, followed by game procs. The winning rim stays on throughout its claim. The existing motion
+choices include Static, and global reduced motion or Competitive also gives a steady functional cue.
+TwichUI uses the classic spell alert on surfaces without a supported socket or when illumination is off.
+The button adapter delegates game procs only for owned buttons with the bundled library's capability.
+Existing profile choices and trigger durations carry forward.
+
+On a Forever development build, open Test Lab through `/tui dev design`, close the gallery and run
+`/tuilab design capture highlights` outside combat. It captures nine native-client screenshots using
+isolated conditions at 25, 32 and 40 physical pixels. Accept **Reload UI** afterward to save the capture
+report. From WSL, run `python3 tools/watch_spellcraft_review.py --mode living-highlights --once`
+to export the originals and matching report to the configured review folder under `living-highlights`.
+Omit `--once` to export automatically after each capture and reload. For separate display resolutions,
+let the watcher finish each export before starting the next sweep.
+
+The fixture demonstrates native rendering and ownership transitions. Confirm actual game procs,
+combat restrictions, paging and proc expiry on live action slots separately. Use a proc-capable spell on a
+TwichUI action bar and trigger it in combat. Confirm the ribbon travels until the proc clears. Add an Action
+Bar Glow and a Reminder for the same action, and check that clearing each condition reveals the next owner
+without a second effect. Try **Native spell alert** on the same bar, then restore **Illuminated Metal** and
+toggle reduced motion to check the steady rim. In the Support Center, measure `experience.motion` during
+several concurrent highlights and again after they expire. The shared decorative budget caps the moving
+ribbons, with a persistent rim on every active button.
+
+Two candidate masks are registered in the Living Forge asset catalog. The PNG masters and checksums sit
+outside the addon under `assets/originals/!!!TwichUI/media/Spellcraft/Highlights/`. Reproduce them with
+`python3 tools/make_spellcraft_highlights.py`.
+
 ## Rules it keeps
 
 - Slots and key bindings stay the game's. Keys are redirected with override bindings, which are never saved.

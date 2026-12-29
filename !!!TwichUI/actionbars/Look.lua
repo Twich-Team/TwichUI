@@ -205,6 +205,10 @@ function K.FitSocket(frame, v, variant)
     local plain = v.frame == "none"
     variant = C.TRIM_VARIANTS[variant] and C.TRIM_KINDS[v.frame] and variant or nil
     frame.twichSocketVariant = variant
+    frame.twichSocketKind, frame.twichSocketWeight = v.frame, v.trimWeight
+    -- Reserve this corner only with the usual lettering placements and no custom offsets.
+    frame.twichSignalCorner = v.keyCorner == "TOPLEFT" and v.countCorner == "BOTTOMRIGHT"
+        and not v.nameShow and v.keyX == 0 and v.keyY == 0 and v.countX == 0 and v.countY == 0
     local socket = frame.twichSocket
     socket:SetShown(not plain)
     local pixels, cornerPixels = v.size * ppu, v.size * ppu + 1
@@ -254,6 +258,7 @@ end
 local HOVER = { none = 0, soft = 0.55, bright = 1 }
 function K.Fit(frame, v, variant)
     K.FitSocket(frame, v, variant)
+    if R.BarGlowDraw and R.BarGlowDraw.Refresh then R.BarGlowDraw.Refresh(frame) end
     local icon = frame.icon
     -- the library writes the lettering of a real button, but knows no shadow
     -- only the shadow distance is needed here: no table of lettering for each button
@@ -333,6 +338,7 @@ function K.Cell(parent)
     cell.PushedTexture = cell:CreateTexture(nil, "OVERLAY")
     cell.CheckedTexture = cell:CreateTexture(nil, "OVERLAY")
     K.Attach(cell)
+    if R.BarGlowDraw and R.BarGlowDraw.Sample then R.BarGlowDraw.Sample(cell) end
     cell.PushedTexture:Hide()
     cell.CheckedTexture:Hide()
     return cell
@@ -387,7 +393,8 @@ local function Pose(cell, v, scene, n, isolated)
     local icon = cell.icon
     local some = n % 3 == 1 or scene == "range" or scene == "power" or scene == "unusable"
     local selected = scene == "active" or isolated and (scene == "selected" or scene == "cooldownSelected" or scene == "hoverSelected")
-    local cooling = (scene == "cooldown" or isolated and scene == "cooldownSelected") and some
+    local cooling = isolated and scene == "cooldownAll"
+        or (scene == "cooldown" or isolated and scene == "cooldownSelected") and some
     local charges = scene == "charges" or isolated and scene == "chargesProc"
     icon:SetVertexColor(1, 1, 1)   -- guardrail: allow local-style -- a tint for a player-owned state is reset to plain
     cell.PushedTexture:SetShown(scene == "pressed" and (n == 1 or isolated and some) or false)

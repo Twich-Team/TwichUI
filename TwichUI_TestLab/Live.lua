@@ -650,6 +650,9 @@ Live.captures = {
     { id = "spellcraft-settings", label = "Spellcraft and Key Bindings settings", command = "design capture spellcraft settings",
         about = "Photographs Action Bars and Key Bindings using read-only settings and action fixtures.",
         start = function() Call("BindingSettingsReview", "Start") end },
+    { id = "living-highlights", label = "Living Highlights", command = "design capture highlights",
+        about = "Photographs actual-size highlight activation, overlap and expiry.",
+        start = function() Call("LivingHighlightsReview", "Start") end },
     { id = "design-spellcraft", label = "Spellcraft socket comparison", command = "design capture spellcraft",
         about = "Socket relief and Awakening comparisons, with live gameplay bars when available.", start = function() Call("DesignStudio", "Capture", "spellcraft") end },
     { id = "design-databars", label = "Data Bars", command = "design capture databars",
@@ -711,6 +714,8 @@ SlashCmdList["TWICHUILAB"] = function(arg)
     elseif arg=="modern hover" and TL.NativeHover then TL.NativeHover.Start()
     elseif arg=="modern hover stop" and TL.NativeHover then TL.NativeHover.Stop()
     elseif arg == "modern stop" then TL.Runner.Stop("user")
+    elseif arg == "design capture highlights" and TL.LivingHighlightsReview then Live.Request(TL.LivingHighlightsReview.Start)
+    elseif arg == "design capture highlights stop" then TL.Runner.Stop("user")
     elseif arg == "design capture spellcraft settings stop" then TL.Runner.Stop("user")
     elseif arg == "design stop" and TL.DesignStudio then TL.DesignStudio.StopCapture()
     elseif arg == "design capture spellcraft settings" and TL.BindingSettingsReview then Live.Request(TL.BindingSettingsReview.Start)

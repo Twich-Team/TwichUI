@@ -26,9 +26,10 @@ from deploy_dev import MAC_WOW_ROOT, has_client_executable
 DEFAULT_WOW = (MAC_WOW_ROOT if sys.platform == "darwin"
                else Path("/mnt/c/Program Files (x86)/World of Warcraft")) / "_forever_"
 DEFAULT_OUTPUT = review.ROOT / "test-output/design-system"
-BUILD_REVISION = r"[a-fA-F0-9]{7,64}(?:-dirty)?"
-SUITES = ("design-studio", "visual-modernization", "migration-review")
-FEATURE_SERIES = {"spellcraft", "databars", "databardesigner"}
+BUILD_REVISION = r"[a-fA-F0-9]{7,64}(?:-dirty)?(?:-highlights-[a-fA-F0-9]{12})?"
+SUITES = review.DESIGN_SUITES
+LIVING_HIGHLIGHTS = review.LIVING_HIGHLIGHTS
+FEATURE_SERIES = {"spellcraft", "databars", "databardesigner", LIVING_HIGHLIGHTS}
 DEFAULT_SCALE = 85
 JPEG_QUALITY = 85
 SPELLCRAFT_REVIEW_SECONDS = 600
@@ -101,6 +102,16 @@ def latest_report(wow, selected_suites=SUITES, *, missing_ok=False):
     if len(latest) != 1:
         raise ValueError("Multiple different Design Studio reports have the same finish time; use the marked-run collector to select the intended run.")
     return finished, latest[0]
+
+
+def selected_suites(mode):
+    return (LIVING_HIGHLIGHTS,) if mode == LIVING_HIGHLIGHTS else SUITES
+
+
+def report_mode(report, facts):
+    if review.design_suite(report) == LIVING_HIGHLIGHTS:
+        return [LIVING_HIGHLIGHTS]
+    return facts.get("capture.mode", [])
 
 
 def report_id(report):
@@ -187,14 +198,14 @@ def review_paths(wow, output):
 
 
 def capture_run(wow, mode=None, revision=None):
-    finished, report = latest_report(wow)
+    finished, report = latest_report(wow, selected_suites(mode))
     epochs = [int(epoch) for _, epoch in review.DESIGN_EPOCH.findall(report)]
     facts = review.report_facts(report)
-    if mode and facts.get("capture.mode") != [mode]:
+    if mode and report_mode(report, facts) != [mode]:
         raise ValueError(f"The latest saved report is not a {mode} capture. Finish that capture and /reload in Forever.")
     if revision:
         if not re.fullmatch(BUILD_REVISION, revision):
-            raise ValueError("--revision must be a Git revision with at least seven hexadecimal digits, optionally ending in -dirty.")
+            raise ValueError("--revision must match a valid deployed build stamp.")
         recorded = facts.get("source.revision", [])
         if len(recorded) != 1 or not matches_revision(recorded[0], revision):
             raise ValueError(f"The latest saved report does not match revision {revision}. Capture the deployed build and /reload in Forever.")
@@ -231,7 +242,7 @@ def capture_run(wow, mode=None, revision=None):
     marker = {"at_ns": first * 1_000_000_000, "expected": expected,
               "before": {name: signature for name, signature in signatures.items() if name not in selected_names},
               "recovered_after_run": True, "recovery_method": "Matched acknowledged native capture epochs."}
-    suite = next(suite for suite in SUITES if f"run: {suite}" in report)
+    suite = review.design_suite(report)
     return CaptureRun(suite, first, finished, report, facts, captures, marker)
 
 
@@ -250,7 +261,8 @@ def package(wow, output, scale=100, *, mode=None, revision=None):
     wow, output = review_paths(wow, output)
     evidence = capture_run(wow, mode, revision)
     report, facts, captures = evidence.report, evidence.facts, evidence.captures
-    focused = facts.get("capture.mode") in (["focused"], ["databardesigner"])
+    highlights = evidence.suite == LIVING_HIGHLIGHTS
+    focused = highlights or facts.get("capture.mode") in (["focused"], ["databardesigner"])
     spellcraft = facts.get("capture.mode") == ["spellcraft"]
     if scale is None:
         scale = 100 if focused or spellcraft else DEFAULT_SCALE
@@ -264,6 +276,8 @@ def package(wow, output, scale=100, *, mode=None, revision=None):
     prefix = f"TwichUI-v2.4-{surface}-{phase}" if surface in ("auction", "reminders", "migration") and phase in ("baseline", "candidate", "live", "pointer-guided") else "Design-Studio"
     if spellcraft:
         prefix = "TwichUI-v2.9-Spellcraft"
+    if highlights:
+        prefix = "TwichUI-v2.10-Living-Highlights"
     if facts.get("capture.selection") == ["databardesigner"]:
         prefix = "TwichUI-v2.10-Instrument-Designer"
     if facts.get("capture.selection") in (["settingscenter"], ["settingsall"], ["settingsreview"], ["settingspolish"], ["settingsexperience"], ["settingsclean"], ["settingseditors"], ["foresight"], ["combatsettings"], ["economysettings"], ["adventuresettings"], ["acceptance"], ["finishing"]):
@@ -275,9 +289,11 @@ def package(wow, output, scale=100, *, mode=None, revision=None):
         verify_bundle(destination, report, captures, scale)
         return destination
 
-    # Keep the output directory clean when collection, packaging or verification fails.
-    with TemporaryDirectory(prefix=".design-review-", dir=output) as work:
-        run = Path(work) / "run"
+    # Copy the captures in local scratch to preserve their exact mtimes on
+    # Windows exports. Stage the finished archive on the publication volume.
+    with (TemporaryDirectory(prefix=".design-review-", dir=output) as work,
+          TemporaryDirectory(prefix="twich-review-collector-") as scratch):
+        run = Path(scratch) / "run"
         collect_run(wow, evidence, run)
         staged = Path(work) / name
         transform = None
@@ -336,6 +352,8 @@ def review_root(override=None):
 def matches_revision(recorded, deployed):
     if not re.fullmatch(BUILD_REVISION, recorded) or not re.fullmatch(BUILD_REVISION, deployed):
         return False
+    if "-highlights-" in recorded.lower() or "-highlights-" in deployed.lower():
+        return recorded.lower() == deployed.lower()
     recorded_hash, _, recorded_state = recorded.lower().partition("-")
     deployed_hash, _, deployed_state = deployed.lower().partition("-")
     return recorded_state == deployed_state and recorded_hash.startswith(deployed_hash)
@@ -478,7 +496,7 @@ def capture_manifest(wow, evidence, staged, revision, run_id):
     client = re.search(r"^client (\S+) build (\S+) interface (\S+)", evidence.report, re.MULTILINE)
     version = fact("client.version") or (client[1] if client else None)
     build = fact("client.build") or (client[2] if client else None)
-    mode = fact("capture.mode")
+    mode = LIVING_HIGHLIGHTS if evidence.suite == LIVING_HIGHLIGHTS else fact("capture.mode")
     diagnostics_omissions = []
     coverage_omissions = []
     probe_ended = None
@@ -525,6 +543,8 @@ def capture_manifest(wow, evidence, staged, revision, run_id):
                       "spellcraft_probe_completed_at": probe_ended, "omissions": diagnostics_omissions}
     if settings:
         report_details["scope"] = "read-only native Settings Center fixtures"
+    if mode == LIVING_HIGHLIGHTS:
+        report_details["scope"] = "native action-button renderer with fixture conditions"
     if receipt:
         report_details["reload_receipt"] = receipt[1]
     if mode == "spellcraft":
@@ -590,7 +610,7 @@ def export_directory(wow, output, *, mode=None, revision=None):
     recorded_revision = recorded[0].lower()
     run_id = report_id(evidence.report)
     timestamp = datetime.fromtimestamp(evidence.first, timezone.utc).strftime("%Y%m%d-%H%M%S")
-    capture_mode = evidence.facts.get("capture.mode", [])
+    capture_mode = report_mode(evidence.report, evidence.facts)
     series = output / review_series(capture_mode[0] if len(capture_mode) == 1 else None, evidence.suite)
     if series.is_symlink():
         raise ValueError(f"Review series directory is a link: {series}")

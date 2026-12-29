@@ -2387,7 +2387,24 @@ function UpdateHotkeys(self)
 	end
 end
 
-function ShowOverlayGlow(self)
+-- TwichUI's bundled extension: only a registered button's game proc is delegated.
+-- Custom overlay requests and flyouts still follow the library's own drawing path.
+local delegatedProcButtons = setmetatable({}, { __mode = "k" })
+function lib:SetTwichUIProcOwner(button, on)
+	if not lib.buttonRegistry[button] then return false end
+	if delegatedProcButtons[button] ~= (on or nil) then
+		delegatedProcButtons[button] = on or nil
+		UpdateOverlayGlow(button)
+	end
+	return true
+end
+
+function ShowOverlayGlow(self, spellID)
+	local owner = spellID and delegatedProcButtons[self]
+	if owner and owner(self, spellID) then
+		HideOverlayGlow(self)
+		return
+	end
 	if Feat_UseVanillaOverlayGlow then
 		ActionButtonSpellAlertManager:ShowAlert(self)
 	elseif LBG then
@@ -2412,7 +2429,7 @@ end
 function UpdateOverlayGlow(self)
 	local spellId = self:GetSpellId()
 	if spellId and (CustomOverlayGlowSpells[spellId] or IsSpellOverlayed(spellId)) then
-		ShowOverlayGlow(self)
+		ShowOverlayGlow(self, not CustomOverlayGlowSpells[spellId] and spellId)
 	else
 		HideOverlayGlow(self)
 	end
@@ -2439,7 +2456,7 @@ function UpdateOverlayGlowForSpell(spellID, overlayed)
 
 		if match then
 			if overlayed then
-				ShowOverlayGlow(button)
+				ShowOverlayGlow(button, match and buttonSpellId == spellID and not CustomOverlayGlowSpells[spellID] and spellID)
 			else
 				HideOverlayGlow(button)
 			end

@@ -3,6 +3,7 @@ local R = TwichUI
 local TL = R.TestLab
 local D, C = R.DesignTheme, R.DesignComponents
 local Spellcraft = TL.SpellcraftReview
+local Highlights = TL.LivingHighlightsGallery
 local Databars = TL.DatabarReview
 local Materials = TL.StatusBarGallery
 local Awakening = TL.AwakeningGallery
@@ -14,6 +15,7 @@ if Spellcraft then table.insert(pages, 6, "Spellcraft") end
 if Databars and Databars.Available() then table.insert(pages, 6, "Instruments") end
 if Materials then table.insert(pages, 7, "Status Bar Materials") end
 if Awakening then table.insert(pages, 7, "Forged Awakening") end
+if Highlights and Highlights.Available() then table.insert(pages, 7, "Living Highlights") end
 local builders, built, nav, resetPaths = {}, {}, {}, {}
 local ctx, root, scroll, content, compare, navScroll, navBody, feedback, exportPanel, exportText
 local footer, lower, title, subtitle
@@ -572,6 +574,10 @@ builders["Gameplay Samples"] = function(p)
     Heading(p,"Compact buffs",1478)
     for i=1,4 do At(C.Socket(ctx,p,30,icons[i]),p,(i-1)*36,1518) end
     return 1570
+end
+
+if Highlights and Highlights.Available() then
+    builders["Living Highlights"] = function(p) return Highlights.Build(ctx, p) end
 end
 
 if Spellcraft then

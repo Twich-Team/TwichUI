@@ -263,6 +263,7 @@ design\Sound.lua
 design\Production.lua
 design\Gameplay.lua
 design\Illumination.lua
+glows\Styles.lua
 design\Instruments.lua
 design\LegacyMigration.lua
 modules\SpellMenu.lua
@@ -604,7 +605,12 @@ glows\Config.lua
 glows\Logic.lua
 glows\Buttons.lua
 glows\State.lua
+glows\IlluminatedMetal.lua
+glows\MetalRibbon.lua
+glows\LivingHighlights.lua
 glows\Draw.lua
+glows\TestHighlight.lua
+design\HighlightPreview.lua
 glows\Notice.lua
 glows\Controller.lua
 # On the action bars: procs, cooldowns that end, presses (after glows\Draw.lua, whose overlay the procs share)

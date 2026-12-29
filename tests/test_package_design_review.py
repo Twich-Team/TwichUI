@@ -453,6 +453,36 @@ class PackageDesignReviewTest(unittest.TestCase):
         self.assertTrue(first.is_dir())
         self.assertEqual(json.loads((second.parent / "latest.json").read_text())["path"], second.name)
 
+    def test_living_highlights_watcher_exports_first_build_reports_and_full_pose_names(self):
+        mode = pack.LIVING_HIGHLIGHTS
+        build = "1234567890ab-dirty-highlights-479f99814b5f"
+        core = self.wow / watcher.CORE_TOC
+        core.parent.mkdir(parents=True)
+        core.write_text("## X-Build: 1234567890ab-dirty-highlights-000000000000\n")
+        self.capture(110)
+        self.capture(112)
+        report = self.report(110, build).replace("run: design-studio", f"run: {mode}")
+        report = report.replace("capture.pose.02=second", "capture.pose.02=Proc activation")
+        report = report.replace(" evidence.kind=native-client-screenshot", "")
+        report = report.replace(" capture.mode=full", " capture.fixture=Native client, synthetic claims on production-rendered buttons")
+        newer_unrelated = self.report(120, "1234567890ab")
+        self.scratch.write_text('TwichUITestLabEvidenceDB = {["schema"]=2,["reports"]={'
+                                + '{["suite"]="living-highlights",["finishedAt"]=113,["reportHex"]="' + report.encode().hex() + '",},'
+                                + '{["suite"]="design-studio",["finishedAt"]=123,["reportHex"]="' + newer_unrelated.encode().hex() + '",}}}')
+        self.assertIsNone(watcher.export_available(self.wow, self.output, mode))
+        core.write_text(f"## X-Build: {build}\n")
+        run = watcher.export_available(self.wow, self.output, mode)
+        self.assertEqual(run.parent, self.output / mode)
+        self.assertEqual((run / "Native screenshots/02-Proc activation.jpg").read_bytes(), b"original-112")
+        self.assertEqual((run / "diagnostics" / pack.review.NATIVE_REPORT).read_text(), report)
+        manifest = json.loads((run / "manifest.json").read_text())
+        self.assertEqual((manifest["mode"], manifest["suite"], manifest["revision"]), (mode, mode, build))
+        self.assertEqual(manifest["screenshots"][1]["pose"], "Proc activation")
+        self.assertIsNone(watcher.export_available(self.wow, self.output, mode))
+        archive = pack.package(self.wow, self.output, mode=mode, revision=build)
+        with ZipFile(archive) as bundle:
+            self.assertEqual(bundle.read("Native screenshots/02-Proc activation.jpg"), b"original-112")
+
     def test_databar_watcher_uses_the_core_build_and_its_own_series(self):
         core = self.wow / watcher.CORE_TOC
         core.parent.mkdir(parents=True)

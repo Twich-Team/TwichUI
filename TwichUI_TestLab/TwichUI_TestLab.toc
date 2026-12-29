@@ -63,6 +63,8 @@ AuraComparison.lua
 TimeflowReview.lua
 SpellcraftBefore.lua
 SpellcraftEffectsReview.lua
+LivingHighlightsReview.lua
+LivingHighlightsGallery.lua
 SpellcraftLayouts.lua
 SpellcraftReview.lua
 SpellcraftProbe.lua
