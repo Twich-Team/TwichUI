@@ -463,3 +463,14 @@ and needs a fifth row, so it scrolls; not checked in game, at 1080p, or with the
 - Cast 42 to 62%: the gold tips follow the fill. At some steps a tip crosses the spell name. A long name is shortened
   at 212 and 256 units and fits at 322.
 - Nothing broken. Sheets: project files `heart-forge-r3/final-75a3d8f0/`.
+
+### Personal Vitals capture on 80d7616c (January 1, 13:38)
+
+3440×1440, UI scale 0.64, 34 of 34 screens, renderer count 48 first and last, edit/undo/redo/reopen/reset values as
+expected. 32 overruns, mostly 9 to 12 ms, two of 32.5 and 16.6 ms in the edit group; each step was a whole pose, so
+no single action is attributed (the capture now records `prepare.ms.<pose>`).
+
+- Capture faults, fixed and unseen natively: the Values screen and the scrolled cast inspector showed Health.
+- Fixed: "Select part" cut off Cast bar.
+- Interface directory scrolls with 13 cards. Proposed, waiting for the owner: four across.
+- Simulator only: the page draws with no Test Lab loaded, and at 1920×1080.

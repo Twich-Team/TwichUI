@@ -72,6 +72,7 @@ end
 --   extra              row ids from other pages shown with the behaviour rows
 --   scenarios          optional sample situations to look at: { list = { { key, label }, ... }, get(), set(key) }
 --   parts              { { object, label }, ... }  objects with settings that are not always drawn; "Select part" lists them
+--   partRows           how many entries that list shows before it scrolls (6 when left out)
 --   samples            optional session-only choices about the sample itself (a class, a role), beside the scenarios:
 --       { { key, list = { { value, label }, ... }, get(), set(value), width }, ... }  never saved, never in history
 --   onSelect(key, element)  after every selection, before anything is redrawn
@@ -533,7 +534,7 @@ function S.VisualEditor(w, spec)
             if surfaces.border then out[#out + 1] = { label = "Border", action = function() Select("border") end } end
             for _, entry in ipairs(spec.parts or {}) do out[#out + 1] = { label = entry[2], action = function() Select(entry[1]) end } end
             return out
-        end, {})
+        end, { maxRows = spec.partRows })
         choose:CloseMenu(); choose:OpenMenu()
     end, { art = "select", text = "Select part", chevron = true, label = "Select part of the design" })
     chooser:SetParent(selectButton); chooser:ClearAllPoints(); chooser:SetPoint("BOTTOMLEFT", selectButton, "BOTTOMLEFT", 0, 0)

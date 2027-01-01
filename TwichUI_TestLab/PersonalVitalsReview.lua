@@ -58,7 +58,8 @@ local function Poses(S)
     for _, part in ipairs({ "health", "power", "values", "class", "ward", "cast" }) do
         Pose("select-" .. part, function()
             Open(); State("vitalsScene", part == "cast" and "casting" or "shield")
-            return State("selectPart", part)
+            -- by object, as "Select part" does: "values" and a hidden part have no drawn part of their own
+            return State("selectObject", part)
         end)
     end
     poses = groups[2]
@@ -70,22 +71,22 @@ local function Poses(S)
         Pose("class-" .. class:lower(), function() Open(); State("vitalsScene", "idle"); return State("vitalsClass", class) end)
     end
     Pose("palette-menu", function() Open(); State("selectWhole"); return State("openField", Id("palette")) end)
-    Pose("material-menu", function() Open(); State("selectPart", "health"); return State("openField", Id("healthMaterial")) end)
+    Pose("material-menu", function() Open(); State("selectObject", "health"); return State("openField", Id("healthMaterial")) end)
     Pose("parts-menu", function() Open(); return State("openParts") end)
-    Pose("inspector-scrolled", function() Open(); State("selectPart", "cast"); return State("scrollInspector", 1) end)
+    Pose("inspector-scrolled", function() Open(); State("vitalsScene", "casting"); State("selectObject", "cast"); return State("scrollInspector", 1) end)
     poses = groups[3]
     Pose("customized", function()
         Open(); State("vitalsScene", "shield"); State("selectWhole")
         State("write", Id("palette"), "theme")
         State("write", Id("width"), 400)
-        State("selectPart", "values")
+        State("selectObject", "values")
         return State("write", Id("fontSize"), 16)
     end)
     Pose("undone", function() State("undo"); State("undo"); State("undo"); return true end)
     Pose("redone", function() State("redo"); State("redo"); State("redo"); return true end)
     Pose("reopened", function() S.Close(); return Open() and State("vitalsScene", "shield") end)
     Pose("hidden-cast", function()
-        Open(); State("vitalsScene", "casting"); State("selectPart", "cast")
+        Open(); State("vitalsScene", "casting"); State("selectObject", "cast")
         return State("write", Id("showCast"), false)
     end)
     Pose("hidden-cast-selected", function() Open(); State("canvas"); return State("selectObject", "cast") end)
@@ -113,7 +114,10 @@ local function Run(t, group)
     end
     for _, pose in ipairs(poses) do
         -- one pose that fails costs that screen, not the rest of its group
+        local before = debugprofilestop()
         local ran, done = pcall(pose.prepare)
+        -- the whole pose in one call (open, select, write): what the slow frames in the report are made of
+        t:Fact("prepare.ms." .. pose.name, ("%.1f"):format(debugprofilestop() - before))
         if not ran then t:Fact("error." .. pose.name, tostring(done)) end
         t:Check(ran and done ~= false, "pose prepared: " .. pose.name)
         t:Wait(.25)
