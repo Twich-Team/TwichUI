@@ -71,8 +71,18 @@ C.PLACE = { x = true, y = true, castX = true, castY = true }
 local listeners = {}
 local KEY = "personalVitals"
 -- Review only: reads and writes a throwaway table beside the player's own (db.ui[name]), so a check can be saved
--- across a real reload without touching their design. Held in memory: a reload goes back to the player's.
-function C.Use(name) KEY = name or "personalVitals" end
+-- across a real reload without touching their design. Held in memory: a reload goes back to the player's. Returns
+-- the name in use before, so a nested use can put it back.
+function C.Use(name)
+    local before = KEY
+    KEY = name or "personalVitals"
+    return before ~= "personalVitals" and before or nil
+end
+-- Review only: the raw saved table of one name, and removing a throwaway one (never the player's own).
+function C.Peek(name) return TwichUIDB and TwichUIDB.ui and TwichUIDB.ui[name or "personalVitals"] end
+function C.Discard(name)
+    if name and name ~= "personalVitals" and TwichUIDB and TwichUIDB.ui then TwichUIDB.ui[name] = nil end
+end
 local function Store(create)
     local db = TwichUIDB
     if type(db) ~= "table" then return nil end

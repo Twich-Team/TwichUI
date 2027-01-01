@@ -38,7 +38,7 @@ S.Register("personalVitals", function(w)
     local function Draw()
         local style, values = V.Style(w.ctx), VALUES[scene]
         style.class = Class()
-        vitals:Apply(style)
+        vitals:SetStyle(style)
         local role = D.PowerRole(style.class)
         local powerMax = role == "mana" and MANA or 100
         local power = math.floor(values.power * powerMax + .5)
@@ -49,7 +49,7 @@ S.Register("personalVitals", function(w)
             powerText = V.Format(power, powerMax, style.powerText, style.text.power.abbreviate),
             absorbText = absorb > 0 and style.showWard and style.showAbsorbTotal
                 and (V.Format(absorb, HEALTH, "current", style.abbreviate) .. " absorb") or "" })
-        cast:Apply(style)
+        cast:SetStyle(style)
         if values.cast then cast:Update(values.cast) end
         cast:SetShown(values.cast ~= nil and style.showCast)
         return style, values
@@ -77,7 +77,7 @@ S.Register("personalVitals", function(w)
         end,
         parts = { { "health", "Health" }, { "power", "Power" }, { "values", "Values" }, { "class", "Class emblem" },
             { "ward", "Wardglass" }, { "cast", "Cast bar" } },
-        partRows = 8, tabbed = true, stableParts = true, actualSize = true, previewOnly = true,
+        partRows = 8, tabbed = true, stableParts = true, lazyFields = true, actualSize = true, previewOnly = true,
         -- a part the sample doesn't show offers the sample that does; nothing saved changes
         offer = function(object)
             local values = VALUES[scene]
@@ -167,7 +167,7 @@ S.Register("personalVitals", function(w)
                             local own = style.text.absorb
                             local tw, th = Size(vitals.absorb)
                             Add("text:absorb", "text:absorb", C.TEXT_NAMES.absorb, left + width - 2 - tw + own.x,
-                                TOP - 3 - th - own.y, tw, th, 19)
+                                TOP + 3 - th - own.y, tw, th, 19)   -- its foot is 3 below the frame's top
                             parts[#parts].group = "values"
                         end
                     end

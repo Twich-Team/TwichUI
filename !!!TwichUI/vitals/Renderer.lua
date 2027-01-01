@@ -1,5 +1,5 @@
 -- The Personal Vitals instrument and its cast bar (the approved Heart Forge R3.1 design). Regions are built once and
--- updated in place. Apply(style) lays out and paints; Update(state) moves the values. Native status bars own every fill.
+-- updated in place. SetStyle(style) lays out and paints; Update(state) moves the values. Native status bars own every fill.
 -- No live data, events, motion or secure frames are here; Settings and the Test Lab both draw through this.
 local R = TwichUI
 local V = R.PersonalVitals
@@ -204,12 +204,12 @@ function D.Vitals(parent, theme)
     view.powerText = Text(view, "gameplayValue")
     view.absorb = Text(view, "supporting")
     KeepDressed(view, { health = view.healthText, power = view.powerText, absorb = view.absorb })
-    view.Apply, view.Update = Vitals.Apply, Vitals.Update
+    view.SetStyle, view.Update = Vitals.SetStyle, Vitals.Update
     return view
 end
 
 -- style: V.Style(theme), plus for review fixtures class, edgeStyle ("adaptive", "fine" or "strong") and sigil (a file).
-function Vitals:Apply(style)
+function Vitals:SetStyle(style)
     local spec, view = geometry.vitals, self
     D.applied = D.applied + 1
     local width = style.width or spec.width
@@ -346,8 +346,10 @@ end
 ---------------------------------------------------------------------------
 local Cast = {}
 -- { top of the piece below the rail's top, its height, screen pixels wide, alpha }: a short accent on the rail's upper
--- and lower lip. The middle stays clear, so nothing crosses the name or the timer.
-local TIPS = { { -1, 2.5, 2, 1 }, { 10.5, 2.5, 2, 1 } }
+-- and lower bevel, outside the rail's middle (half a unit at most inside it), so nothing crosses the name, the timer
+-- or the interrupted word.
+local TIPS = { { -1, 1.5, 1, .85 }, { 11.5, 1.5, 1, .85 } }
+D.TIPS = TIPS
 
 function D.Cast(parent, theme)
     local spec = geometry.cast
@@ -368,11 +370,11 @@ function D.Cast(parent, theme)
     view.icon = Texture(view.readout, "ARTWORK")
     view.iconRim = Texture(view.readout, "OVERLAY", Theme.Asset("Gameplay/icon_socket_antique_brass"))
     KeepDressed(view, { spell = view.caption, timer = view.seconds })
-    view.Apply, view.Update = Cast.Apply, Cast.Update
+    view.SetStyle, view.Update = Cast.SetStyle, Cast.Update
     return view
 end
 
-function Cast:Apply(style)
+function Cast:SetStyle(style)
     local spec, view = geometry.cast, self
     local width = style.castWidth or spec.width
     local delta = width - spec.width

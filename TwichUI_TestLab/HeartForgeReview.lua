@@ -616,8 +616,8 @@ local function Audit(t)
             local vitals, cast = D.Vitals(host, theme), D.Cast(host, theme)
             local style = R31.Style(theme, set == "proof" and 3 or 2,
                 { class = token == "RAGE" and "WARRIOR" or token == "ENERGY" and "ROGUE" or "PRIEST" })
-            vitals:Apply(style)
-            cast:Apply(style)
+            vitals:SetStyle(style)
+            cast:SetStyle(style)
             cast:Update({ progress = 54 })
             local rows = { power = vitals.power }
             if token == "MANA" then

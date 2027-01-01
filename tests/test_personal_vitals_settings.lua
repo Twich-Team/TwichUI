@@ -85,3 +85,25 @@ assert(C.Get("width") == 360 and c.TwichUIDB.ui.personalVitalsReloadCheck.width 
 c.TwichUIDB.ui.personalVitalsReloadCheck = nil
 C.Reset()
 print("PERSONAL VITALS TARGETING TESTS PASSED")
+
+-- nested redirects go back where they were, and only a throwaway design can be discarded
+do
+    local C = R.PersonalVitals.Config
+    C.Set("width", 390)
+    assert(C.Use("run") == nil and C.Use("check") == "run")
+    assert(C.Use("run") == "check"); C.Set("width", 320); C.Use()
+    assert(C.Get("width") == 390 and C.Peek("run").width == 320)
+    C.Discard("run"); C.Discard("personalVitals"); C.Discard()
+    assert(C.Peek("run") == nil and C.Peek().width == 390)
+    C.Reset()
+end
+
+-- Subtle's accent stays on the rail's bevels: nothing of it reaches further than half a unit into the rail
+do
+    local D = R.PersonalVitals.Renderer
+    local rail = D.geometry.cast.rail[4]
+    for _, piece in ipairs(D.TIPS) do
+        local top, bottom = piece[1], piece[1] + piece[2]
+        assert(bottom <= .5 or top >= rail - .5, "a cast tip piece crosses the middle of the rail")
+    end
+end

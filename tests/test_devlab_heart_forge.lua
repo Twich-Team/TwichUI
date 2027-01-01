@@ -303,8 +303,8 @@ do
     local theme = R.DesignTheme.New()
     local view, cast = D.Vitals(env.UIParent, theme), D.Cast(env.UIParent, theme)
     local function Style(extra) return R.TestLab.HeartForgeR31.Style(theme, 3, extra) end
-    view:Apply(Style({ width = 300 }))
-    cast:Apply(Style({ castWidth = 212 }))
+    view:SetStyle(Style({ width = 300 }))
+    cast:SetStyle(Style({ castWidth = 212 }))
     local state = { health = 50, healthMax = 5000, power = 35, powerMax = 3500, absorb = 1900, incoming = 750,
         healthText = "50 / 5000" }
     view:Update(state)
@@ -321,9 +321,9 @@ do
     assert(cast.edge[1].point[2] == cast.bar:GetStatusBarTexture())
     local built = D.created
     for _, class in ipairs(D.CLASSES) do
-        view:Apply(Style({ class = class }))
+        view:SetStyle(Style({ class = class }))
         view:Update(state)
-        cast:Apply(Style())
+        cast:SetStyle(Style())
         cast:Update({ progress = 10, name = "Mind Flay", interrupted = true })
     end
     assert(D.created == built, "changing class, style or values builds no new region")

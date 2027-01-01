@@ -515,3 +515,17 @@ its colors are paler than the client's.
   player's design is never written.
 - Cast tip sheets compare the current tip, no tip and a bevel-only tip at 212, 256 and 322. The default is unchanged.
 - Timing facts split cold load into addon load and page open, and measure each piece of a change.
+- Native run of ed6c1d77 (X-Build da4b33c3ce9b, 3440x1440): 316 of 316 targets and the reload check passed. The renderer
+  count check failed because the timing probe built a second renderer (fixed). The screens showed a stale zoom readout
+  after Actual size and a shield total target set too high; both fixed, checked in the simulator only.
+
+### Overseer assignment 02 (settings qualification)
+
+- The capture runs on a throwaway design (`Config.Use`), held in memory, so a reload in the middle of a run returns to
+  the player's own. The left-over table is removed the next time the Test Lab loads.
+- Renderer reuse: the same frames are checked after every screen, edit, undo, reset and reopening, and the creation
+  count is read before the timing probe. The probe is built once a session.
+- The inspector builds each field the first time it is shown (`spec.lazyFields`, Personal Vitals only).
+- Subtle draws the bevel-only accent. Off is unchanged.
+- The renderer's method is `SetStyle`, which keeps the Test Lab inside its safety scan.
+- Known: each step of a slider drag is its own undo step, in every page built on the shared editor.

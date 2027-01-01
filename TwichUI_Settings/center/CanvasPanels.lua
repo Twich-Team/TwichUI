@@ -13,6 +13,7 @@ local ZOOMS = { 50, 75, 100, 125, 150, 200, 300, 400, 600 }
 function V.Toolbar(w, parent, right, y, stage, spec)
     local ctx = w.ctx
     local on, wide, bar = false, false, {}
+    local fitted = false
     local left, rest = {}, {}
     local function Group(list, buttons)
         local group = { tray = V.Tray(ctx, parent), buttons = buttons }
@@ -99,12 +100,15 @@ function V.Toolbar(w, parent, right, y, stage, spec)
         spec.maximize(wide)
         return true
     end
+    -- what the zoom controls say now: the percentage on the button, and whether Fit is marked
+    function bar:Zoom() return percent.text:GetText(), fitted end
     function bar:Paint()
         local back, forward = spec.depth()
         undo:SetEnabled(not on and back > 0); redo:SetEnabled(not on and forward > 0)
         preview:SetSelected(on)
         percent:SetLabel(stage:Percent() .. "%")
-        fit:SetSelected(stage.factor == nil)
+        fitted = stage.factor == nil
+        fit:SetSelected(fitted)
         if maximize then maximize:SetSelected(wide); maximize:SetEnabled(not on) end
         Place()
     end
@@ -333,12 +337,18 @@ function V.Stack(w, parent, x, y, width, height)
         U.Place(f.control, f, 0, 20, width)
         return f
     end
+    -- A control built the first time it is shown, in the place it was added: build() returns the frame and its height.
+    function stack:Lazy(shown, build) items[#items + 1] = { shown = shown, build = build } end
     function stack:Layout()
         local at = 0
         for _, item in ipairs(items) do
             local visible = not item.shown or item.shown() == true
-            item.frame:SetShown(visible)
-            if visible then
+            if visible and item.build then
+                item.frame, item.height = item.build()
+                item.build = nil
+            end
+            if item.frame then item.frame:SetShown(visible) end
+            if visible and item.frame then
                 local h
                 if item.text then
                     U.Place(item.frame, body, 0, at, width - 4)
