@@ -299,7 +299,7 @@ do
     -- Each fill leans along the diamond, both ends by the same amount, so its width on every row is the value's.
     assert(health.lean[1] == -18 and health.lean[3] == -18 and not health.lean[2])
     assert(power.lean[2] == -16 and power.lean[4] == -16 and not power.lean[1])
-    assert(view.health.width == 242 and view.health.point[4] == 58.8)
+    assert(math.abs(view.health.width - 238.4) < .001 and view.health.point[4] == 59.5)
     viewFactory.R3Set(view, "health", 1)
     assert(view.health.value == 1 and view.grain.health.value == 1)
 end

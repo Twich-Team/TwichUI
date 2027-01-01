@@ -39,19 +39,25 @@ for py in range(right.height):
         samples = []
         for sy in STEPS:
             y = (py + sy) * 56 / right.height
-            # The cap's outer edge runs from (329, 4) to (343.75, 28); the opening stays 5 units inside it.
-            boundary = min(324 + 0.615 * (24 - abs(y - 28)), 332)
+            # The cut runs at the same slant as a full fill's leading edge, so every row fills together and 99% leaves an
+            # even sliver open. It stays inside the cap's outer edge, from (329, 4) to (343.75, 28).
+            boundary = min(313.8 + 28 - abs(y - 28), 332)
             for sx in STEPS:
                 x = 320 + (px + sx) * 24 / right.width
                 # Only the two wells and their inner shadows change, and never the gem bezel.
-                if not 8.5 < y < 47.5 or abs(x - 332) + abs(y - 28) <= 9.6 or x >= boundary + 1:
+                if not 8.5 < y < 47.5 or abs(x - 332) + abs(y - 28) <= 9.6:
                     samples.append(original)
                 elif x < boundary:
                     samples.append(center.getpixel((center.width - 1, py)))
                 else:
-                    # A shaded inner lip, so the cut through the bronze reads as an edge.
-                    r, g, b = original[:3] if original[3] >= 200 else (24, 17, 12)
-                    samples.append((r // 2, g // 2, b // 2, 255))
+                    # The cut is edged with the well's own top rail, turned along the slant, so it reads as one frame.
+                    depth = (x - boundary) * 0.707
+                    inside = x < 328.5 + 0.615 * (24 - abs(y - 28))
+                    if depth < 4 and inside:
+                        row = int((9 - depth) * center.height / 56)
+                        samples.append(center.getpixel((center.width - 1, row)))
+                    else:
+                        samples.append(original)
         alpha = sum(c[3] for c in samples)
         if alpha:
             color = tuple(round(sum(c[i] * c[3] for c in samples) / alpha) for i in range(3))
