@@ -93,6 +93,9 @@ Load("!!!TwichUI/design/Theme.lua", env)
 Load("!!!TwichUI/experience/Assets.lua", env)
 Load("!!!TwichUI/experience/Motion.lua", env)
 Load("TwichUI_DeveloperLab/HeartForge.lua", env)
+R.Unlock = { Register = noop }
+Load("!!!TwichUI/vitals/Config.lua", env)
+Load("!!!TwichUI/vitals/Renderer.lua", env)
 Load("TwichUI_TestLab/HeartForgeView.lua", env)
 Load("TwichUI_TestLab/HeartForgeR3.lua", env)
 Load("TwichUI_TestLab/HeartForgeR31.lua", env)
@@ -287,33 +290,50 @@ for _, result in pairs(viewFactory.CheckR3Assets()) do
     assert(result == "assigned")
     r3Assets = r3Assets + 1
 end
-assert(r3Assets == 29, "ten housing, nine effect and ten emblem textures")
+assert(r3Assets == 29, "23 shipped textures and 6 kept by the control")
 for _, page in ipairs({ "r3", "r3-endpoints", "r3-widths", "r3-sigils", "r3-casting", "r3-states", "r3-gameplay", "v2", "hide" }) do
     command("review " .. page)
 end
 assert(binds == 2 and R.Experience.Motion.Count() == 0, "the R3 review creates no binding or animation")
+-- The core renderer: fills lean along the diamond and keep their values, and an update builds nothing new.
+local vitals = R.PersonalVitals
+local D = vitals.Renderer
 do
     methods.SetVertexOffset = function(self, vertex, x) self.lean = self.lean or {}; self.lean[vertex] = x end
-    local view = viewFactory.R3Vitals(env.UIParent, R.DesignTheme.New(), 300, true)
+    local theme = R.DesignTheme.New()
+    local view, cast = D.Vitals(env.UIParent, theme), D.Cast(env.UIParent, theme)
+    local function Style(extra) return R.TestLab.HeartForgeR31.Style(theme, 3, extra) end
+    view:Apply(Style({ width = 300 }))
+    cast:Apply(Style({ castWidth = 212 }))
+    local state = { health = 50, healthMax = 5000, power = 35, powerMax = 3500, absorb = 1900, incoming = 750,
+        healthText = "50 / 5000" }
+    view:Update(state)
+    cast:Update({ progress = 54, name = "Greater Heal", seconds = "1.1 s" })
     local health, power = view.health:GetStatusBarTexture(), view.power:GetStatusBarTexture()
     -- Each fill leans along the diamond, both ends by the same amount, so its width on every row is the value's.
     assert(health.lean[1] == -18 and health.lean[3] == -18 and not health.lean[2])
     assert(power.lean[2] == -16 and power.lean[4] == -16 and not power.lean[1])
     assert(math.abs(view.health.width - 238.4) < .001 and view.health.point[4] == 59.5)
-    viewFactory.R3Set(view, "health", 1)
-    assert(view.health.value == 1 and view.grain.health.value == 1)
-end
--- R3.1: the clear read anchors to the client's own health fill, and the preview goes above the player's bars.
-do
-    local view = viewFactory.R3Vitals(env.UIParent, R.DesignTheme.New(), nil, true)
-    viewFactory.R3ClearWard(view, 38)
-    local fill = view.health:GetStatusBarTexture()
-    assert(view.edge.point[2] == fill and view.edgeStrong.point[2] == fill and view.wardOver.value == 38
-        and view.wardUnder.value == 38)
-    assert(view.wardOver.width == view.health.width and view.wardUnder.width == view.health.width)
-    local cast = viewFactory.R3Cast(env.UIParent, R.DesignTheme.New(), 212)
-    viewFactory.R3CastEdge(cast)
+    assert(view.health.value == 50 and view.grain.health.value == 50 and view.heal.value == 750)
+    assert(view.edge.point[2] == health and view.edgeStrong.point[2] == health)
+    assert(view.wardOver.value == 1900 and view.wardUnder.value == 1900 and view.wardOver.width == view.health.width)
+    assert(view.gem.visible and cast.bar.value == 54 and cast.bar.width == 190)
     assert(cast.edge[1].point[2] == cast.bar:GetStatusBarTexture())
+    local built = D.created
+    for _, class in ipairs(D.CLASSES) do
+        view:Apply(Style({ class = class }))
+        view:Update(state)
+        cast:Apply(Style())
+        cast:Update({ progress = 10, name = "Mind Flay", interrupted = true })
+    end
+    assert(D.created == built, "changing class, style or values builds no new region")
+    assert(view.sigil and view.width == 344 and view.health.width == 282.4)
+    assert(#D.assets == 23, "the shipped kit")
+    for _, asset in ipairs(D.assets) do
+        local file = io.open(REPO .. "!!!TwichUI/media/vitals/" .. asset[1] .. ".tga", "rb")
+        assert(file, "shipped texture " .. asset[1])
+        file:close()
+    end
 end
 for _, page in ipairs(R.TestLab.HeartForgeR31.order) do command("review " .. page) end
 command("review hide")

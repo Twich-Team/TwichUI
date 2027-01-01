@@ -36,6 +36,13 @@ local function Valid(path, v)
 end
 D.Valid = Valid
 
+-- One color of a named semantic palette (Tokens.semanticPalettes), as r, g, b.
+function D.PaletteColor(palette, role)
+    local hex = T.semanticPalettes[palette] and T.semanticPalettes[palette][role]
+    if not hex then return nil end
+    return tonumber(hex:sub(2, 3), 16) / 255, tonumber(hex:sub(4, 5), 16) / 255, tonumber(hex:sub(6, 7), 16) / 255
+end
+
 function D.Asset(key)
     local path = T.assets[key]
     return path and (D.Root .. path:gsub("/", "\\"))

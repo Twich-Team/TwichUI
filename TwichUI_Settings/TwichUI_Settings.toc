@@ -82,6 +82,7 @@ pages\TargetArt.lua
 pages\Auraweave.lua
 pages\Timeflow.lua
 pages\ActionBars.lua
+pages\PersonalVitals.lua
 pages\Databars.lua
 pages\LivingForge.lua
 pages\ClassPortrait.lua
@@ -145,6 +146,7 @@ center\DatabarWorkspaces.lua
 center\VisualEditor.lua
 center\TooltipDesigner.lua
 center\TrackerEditor.lua
+center\PersonalVitals.lua
 center\Adventure.lua
 center\Appearance.lua
 center\Backups.lua

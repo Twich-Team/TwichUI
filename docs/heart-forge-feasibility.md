@@ -438,3 +438,17 @@ One run, 3440×1440, UI scale 0.64, 14 of 14 screens, one dim scene. Held in gam
 
 Not covered: 1920×1080, a bright scene, Timeflow (not visible in the run), live values, combat, secure interaction,
 restoration, taint, performance and animation. Shield totals and all values are samples.
+
+## Personal Vitals: settings design (2.11)
+
+Approved January 1. The frame on screen is not built: nothing here replaces the game's player frame or cast bar.
+
+- Renderer: `!!!TwichUI/vitals/Renderer.lua`, art in `!!!TwichUI/media/vitals/`. Settings and Test Lab both draw with it.
+- Saved design: `TwichUIDB.ui.personalVitals` (`vitals/Config.lua`). Not shared between players until the frame is live.
+- Page: Interface, after Action Bars. Card art `media/design-v1/Cards/personalVitals.blp`, original in
+  `assets/originals/cards/`.
+- Layout Studio elements are registered but stay hidden until the frame is live.
+- Capture: `/tui dev heartforge review capture vitals`. It puts your saved design back afterwards.
+
+Open: the page has no navigation icon of its own (it borrows `reminderShow`); the Interface directory now has 13 cards
+and needs a fifth row, so it scrolls; not checked in game, at 1080p, or with the Test Lab removed.

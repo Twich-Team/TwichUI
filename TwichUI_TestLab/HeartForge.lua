@@ -630,6 +630,7 @@ function HF.Command(arg)
     elseif cmd == "preview" and not InCombatLockdown() then V.Preview(V.profiles[a] or V.profiles[selectedProfile])
     elseif cmd == "review" and not InCombatLockdown() then
         if a ~= "capture" then return Review.Show(a) end
+        if b == "vitals" then return R.TestLab.PersonalVitalsReview.Capture() end
         if run then return R.Print("Stop the live Heart Forge probe before capturing the material fixtures.") end
         Review.Capture(b)
     elseif cmd == "playback" then
@@ -665,7 +666,7 @@ function HF.Command(arg)
         table.sort(keys)
         for _, key in ipairs(keys) do R.Print("%s %d", key, report.counts[key]) end
     else
-        R.Print("/tui dev heartforge review [r31|r3|v2|assembly|endpoints|overlays|type|sigils|casting|gameplay|capture [r31|r3|v2]] | start [compact|signature|expanded] | stop | profile | compare | preview | assets | status")
+        R.Print("/tui dev heartforge review [vitals|r31|r3|v2|assembly|endpoints|overlays|type|sigils|casting|gameplay|capture [vitals|r31|r3|v2]] | start [compact|signature|expanded] | stop | profile | compare | preview | assets | status")
         R.Print("castpos <x> <y> | flow simple/edge | prediction compact/diagnostic/edge | fallback | roundtrip player/cast | holdcast | motion reduced/normal | mark <case> pass/fail/skip")
     end
 end

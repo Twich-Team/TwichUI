@@ -2,14 +2,16 @@
 """Derive the R3 fitted end slices: the health and power wells run into the socket diamond and the gem bezel.
 
 Each well keeps the center slice's own rows up to a clean boundary. Left: the socket, drawn above, clips the fills.
-Right: a straight line parallel to the cap's outer chevron, stopped by the gem bezel. The kit files are kept."""
+Right: a straight line parallel to the cap's outer chevron, stopped by the gem bezel. The kit files stay in the Test Lab as the R3 control; the fitted slices ship in the core."""
 from pathlib import Path
 
 from PIL import Image
 
-HOUSING = Path(__file__).resolve().parents[1] / "TwichUI_TestLab/media/HeartForge/r3/housing"
+ROOT = Path(__file__).resolve().parents[1]
+HOUSING = ROOT / "TwichUI_TestLab/media/HeartForge/r3/housing"
+SHIPPED = ROOT / "!!!TwichUI/media/vitals"
 left = Image.open(HOUSING / "vitals-left.tga").convert("RGBA")
-center = Image.open(HOUSING / "vitals-center.tga").convert("RGBA")
+center = Image.open(SHIPPED / "housing/vitals-center.tga").convert("RGBA")
 for py in range(left.height):
     y = (py + 0.5) * 56 / left.height
     for px in range(left.width):
@@ -24,7 +26,7 @@ def save(image, name):
     bottom_up = not source[17] & 0x20
     rows = image.transpose(Image.FLIP_TOP_BOTTOM) if bottom_up else image
     r, g, b, a = rows.split()
-    (HOUSING / (name + "-fit.tga")).write_bytes(source[:18] + Image.merge("RGBA", (b, g, r, a)).tobytes())
+    (SHIPPED / "housing" / (name + "-fit.tga")).write_bytes(source[:18] + Image.merge("RGBA", (b, g, r, a)).tobytes())
 
 
 save(left, "vitals-left")
@@ -79,4 +81,4 @@ for py in range(rogue.height):
 source = (SIGILS / "rogue.tga").read_bytes()
 rows = rogue if source[17] & 0x20 else rogue.transpose(Image.FLIP_TOP_BOTTOM)
 r, g, b, a = rows.split()
-(SIGILS / "rogue-lift.tga").write_bytes(source[:18] + Image.merge("RGBA", (b, g, r, a)).tobytes())
+(SHIPPED / "sigils/rogue-lift.tga").write_bytes(source[:18] + Image.merge("RGBA", (b, g, r, a)).tobytes())
