@@ -83,6 +83,8 @@ local function Ink(object, key, label, shared)
         if clear.around then clear.around(Put) else Put() end
     end)
     if not clear then return end
+    Page.clear = Page.clear or {}
+    Page.clear[key] = clear.id
     clear.why = "Already inherited."
     clear:AddModifyPredicate(function() return Editable() and C().Get(key) ~= "" end)
     Page.objects[clear.id] = object

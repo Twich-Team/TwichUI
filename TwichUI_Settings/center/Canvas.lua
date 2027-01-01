@@ -822,6 +822,20 @@ function V.Stage(w, parent, x, y, width, height, spec)
     function stage:Select(key) selected = key end
     function stage:Selected() return selected end
     function stage:Hit(key) return hits[key] end
+    -- Review: the node a click at this screen point would reach (the highest shown hit area containing it), or nil.
+    function stage:TargetAt(x, y)
+        local best, level
+        for key, hit in pairs(hits) do
+            if hit:IsVisible() and hit:GetLeft() then
+                local scale = hit:GetEffectiveScale()
+                if x >= hit:GetLeft() * scale and x <= hit:GetRight() * scale and y >= hit:GetBottom() * scale
+                    and y <= hit:GetTop() * scale and (not level or hit:GetFrameLevel() > level) then
+                    best, level = key, hit:GetFrameLevel()
+                end
+            end
+        end
+        return best
+    end
     -- where the selected thing is, in screen pixels (left, right, top, bottom), or nil
     function stage:SelectionRect()
         local node = selected and self.byKey[selected]

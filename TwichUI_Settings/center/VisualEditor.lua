@@ -88,6 +88,12 @@ end
 function S.VisualEditor(w, spec)
     w.hasWorkspace, w.contextualSettings = true, true
     local ctx, width, E = w.ctx, w.width, spec.elements
+    -- how long each part of building the editor takes, for the performance review
+    local mark, built = debugprofilestop and debugprofilestop() or 0, {}
+    local function Lap(name)
+        local now = debugprofilestop and debugprofilestop() or 0
+        built[name], mark = now - mark, now
+    end
     local left = E and 200 or 0
     local gap, right, height = V.GUTTER, 300, (spec.height or 560) + 44
     local wholeName = spec.whole or "Whole design"
@@ -334,7 +340,9 @@ function S.VisualEditor(w, spec)
             return "Click any part of the preview to edit it."
         end,
     })
+    Lap("canvas")
     view = spec.render(stage.box)
+    Lap("renderer")
     w.keepClear = function() return stage:SelectionRect() end
 
     -----------------------------------------------------------------------
@@ -669,6 +677,7 @@ function S.VisualEditor(w, spec)
             if entry then slot:SetLabel(entry.title or ObjectName(entry.key)) end
         end
     end
+    Lap("toolbar")
     local lastHeading, collapsed, headings = nil, {}, {}
     for _, row in ipairs(rows) do
         -- a long list for the whole design is split under the design's own headings
@@ -720,6 +729,7 @@ function S.VisualEditor(w, spec)
         U.Place(tabs, w, 0, 2, 220)
     end
 
+    Lap("inspector")
     -- Sample situations: chosen from a list or played in turn. Nothing here is saved.
     local scenes, play = spec.scenarios, nil
     local player, scenePicker, playButton
@@ -891,6 +901,13 @@ function S.VisualEditor(w, spec)
         return true
     end
     w.review = w.review or {}
+    w.review.built = function() return built end
+    w.review.click = function(id)
+        local control = fields[id] and fields[id].control
+        if not (control and control.Click and control:IsVisible() and control:IsEnabled()) then return false end
+        control:Click()
+        return true
+    end
     local function Design(key) mode = "design"; return Select(key) end
     w.review.selectBackground = function() return surfaces.background and Design("background") or false end
     w.review.selectBorder = function() return surfaces.border and Design("border") or false end
@@ -956,6 +973,21 @@ function S.VisualEditor(w, spec)
         return true
     end
     -- what "Select part" does: it reaches a part that is not drawn, which selectPart cannot
+    w.review.targetAt = function(x, y) return stage:TargetAt(x, y) end
+    -- what is actually on screen, so a capture can check it rather than trust the call that asked for it
+    w.review.view = function()
+        local shown = 0
+        for _, row in ipairs(rows) do
+            if objects[row.id] == "behaviour" and fields[row.id] and fields[row.id]:IsVisible() then shown = shown + 1 end
+        end
+        local samples = 0
+        for _, entry in pairs(samplePickers) do if entry.picker:IsVisible() then samples = samples + 1 end end
+        return {
+            mode = mode, tabs = tabs ~= nil and tabs:IsVisible() or false, design = stage.frame:IsVisible() and true or false,
+            rows = shown, scenario = scenePicker ~= nil and scenePicker:IsVisible() or false, samples = samples,
+            actual = actualButton ~= nil and actualButton:IsVisible() or false, zoom = stage.scale / stage.actual,
+        }
+    end
     w.review.openSubject = function()
         if not (w.subjectPicker and w.subjectPicker:IsVisible()) then return false end
         w.subjectPicker:OpenMenu()

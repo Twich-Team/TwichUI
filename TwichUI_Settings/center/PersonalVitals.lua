@@ -108,7 +108,7 @@ S.Register("personalVitals", function(w)
         end,
         scenarios = { noPlay = true, list = SCENES, get = function() return scene end, set = function(key) scene = key end },
         samples = { { key = "class", list = classes, get = Class, set = function(value) class = value end, width = 140 } },
-        onHide = function() scene, class = "idle", nil end,
+        onHide = function() scene, class = "idle", nil; VALUES.casting.cast.name = "Greater Heal" end,
         render = function(box)
             vitals, cast = D.Vitals(box, w.ctx), D.Cast(box, w.ctx)
             w.vitalsSample = { vitals = vitals, cast = cast }
@@ -144,15 +144,15 @@ S.Register("personalVitals", function(w)
                     Add("class", "class", "Class emblem", left + s[1], TOP + s[2], s[3], s[4], 14)
                     -- each readout is its own target, where it is drawn; the bar around it stays the bar's
                     local function Words(region) return (region:GetText() or "") ~= "" end
-                    local function Size(region, most)
-                        return math.max(24, math.min(most, region:GetStringWidth() or 60)),
+                    local function Size(region)
+                        return math.max(1, region:GetStringWidth() or 60),
                             math.max(10, math.min(20, region:GetStringHeight() or 14))
                     end
                     for _, key in ipairs({ "health", "power" }) do
                         local text = key == "health" and vitals.healthText or vitals.powerText
                         if Words(text) then
                             local rail, own = spec[key], style.text[key]
-                            local tw, th = Size(text, 180)
+                            local tw, th = Size(text)
                             local x = own.align == "LEFT" and spec.textLeft or own.align == "RIGHT"
                                 and width - spec.textRight - tw or spec.label + delta / 2 - tw / 2
                             Add("text:" .. key, "text:" .. key, C.TEXT_NAMES[key], left + x + own.x,
@@ -165,7 +165,7 @@ S.Register("personalVitals", function(w)
                         Add("ward", "ward", "Wardglass", left + g[1] + delta - 2, TOP + g[2] - 2, g[3] + 4, g[4] + 4, 18)
                         if style.showAbsorbTotal and Words(vitals.absorb) then
                             local own = style.text.absorb
-                            local tw, th = Size(vitals.absorb, 160)
+                            local tw, th = Size(vitals.absorb)
                             Add("text:absorb", "text:absorb", C.TEXT_NAMES.absorb, left + width - 2 - tw + own.x,
                                 TOP - 3 - th - own.y, tw, th, 19)
                             parts[#parts].group = "values"
@@ -173,19 +173,23 @@ S.Register("personalVitals", function(w)
                     end
                     if cast:IsShown() then
                         Add("cast", "cast", "Cast bar", castLeft, castTop, castWidth * ratio, castSpec.height * ratio)
+                        -- The words are measured where the renderer puts them: the name sits at the left of its own
+                        -- box (the box is centred), the timer is as wide as it reads.
                         local middle = castSpec.height / 2
-                        for _, entry in ipairs({ { "spell", cast.caption, castWidth / 2, 140 },
-                            { "timer", cast.seconds, castSpec.seconds + castWidth - castSpec.width, 50 } }) do
-                            local key, region = entry[1], entry[2]
-                            if region:IsShown() and Words(region) then
-                                local own = style.text[key]
-                                local tw, th = Size(region, entry[4])
-                                Add("text:" .. key, "text:" .. key, C.TEXT_NAMES[key],
-                                    castLeft + (entry[3] + own.x - tw / 2) * ratio, castTop + (middle - own.y - th / 2) * ratio,
-                                    tw * ratio, th * ratio, 16)
-                                parts[#parts].group = "values"
-                            end
+                        local function Readout(key, region, boxLeft, boxWidth)
+                            if not (region:IsShown() and Words(region)) then return end
+                            local own = style.text[key]
+                            local from, tw = D.TextSpan(boxWidth or region:GetStringWidth(), region:GetStringWidth(),
+                                region:GetJustifyH())
+                            local _, th = Size(region)
+                            Add("text:" .. key, "text:" .. key, C.TEXT_NAMES[key], castLeft + (boxLeft + from) * ratio,
+                                castTop + (middle - own.y - th / 2) * ratio, tw * ratio, th * ratio, 16)
+                            parts[#parts].group = "values"
                         end
+                        local box = cast.caption:GetWidth()
+                        Readout("spell", cast.caption, castWidth / 2 + style.text.spell.x - box / 2, box)
+                        local time = cast.seconds:GetStringWidth()
+                        Readout("timer", cast.seconds, castSpec.seconds + castWidth - castSpec.width + style.text.timer.x - time / 2)
                     end
                     return wide, tall, parts
                 end,
@@ -193,6 +197,12 @@ S.Register("personalVitals", function(w)
             }
         end,
     })
+    -- review fixtures: another spell on the casting sample, until the next scenario
+    w.review.vitalsCast = function(name)
+        VALUES.casting.cast.name = name or "Greater Heal"; S.Refresh(); return true
+    end
+    w.review.vitalsSample = function() return vitals, cast end
+    w.review.vitalsState = function() return scene, Class() end
     -- review fixtures: other amounts on the sample, until the next scenario
     w.review.vitalsIs = function(key) return scene == key end
     w.review.vitalsScene = function(key) if VALUES[key] then scene = key; S.Refresh(); return true end return false end
