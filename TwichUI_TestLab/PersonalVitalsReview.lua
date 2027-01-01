@@ -18,8 +18,10 @@ local function Copy(value)
     return out
 end
 
--- The Personal Vitals card among a frame's descendants: the one with art and that title.
+-- The Personal Vitals card among the Settings window's descendants: the one with art and that title. Never start
+-- higher: UIParent's children include forbidden frames, which an addon may not even ask for their children.
 local function FindCard(frame)
+    if not frame or (frame.IsForbidden and frame:IsForbidden()) then return end
     if frame.art and frame:IsVisible() then
         for _, region in ipairs({ frame:GetRegions() }) do
             if region.GetText and region:GetText() == "Personal Vitals" then return frame end
@@ -46,7 +48,7 @@ local function Poses(S)
     Pose("interface-cards-end", function() S.Open("category:interface"); S.ScrollToBottom(); return true end)
     Pose("card-hover", function()
         S.Open("category:interface"); S.ScrollToTop()
-        local card = FindCard(UIParent)
+        local card = FindCard(S.Frame())
         local enter = card and card:GetScript("OnEnter")
         if enter then enter(card) end
         return enter ~= nil
@@ -110,8 +112,10 @@ local function Run(t, group)
         t:Fact("capture.expected", #groups[1] + #groups[2] + #groups[3])
     end
     for _, pose in ipairs(poses) do
-        local done = pose.prepare()
-        t:Check(done ~= false, "pose prepared: " .. pose.name)
+        -- one pose that fails costs that screen, not the rest of its group
+        local ran, done = pcall(pose.prepare)
+        if not ran then t:Fact("error." .. pose.name, tostring(done)) end
+        t:Check(ran and done ~= false, "pose prepared: " .. pose.name)
         t:Wait(.25)
         first = first or (V.Renderer.created > 0 and V.Renderer.created) or nil
         number = number + 1
