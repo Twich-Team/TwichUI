@@ -317,7 +317,7 @@ local function Readout(view, bar, role, alignment)
     return text
 end
 
--- Fixed Signature contract from the V2.1 kit's geometry.json. This prototype has
+-- Fixed Signature contract from the V2.2 kit's geometry.json (unchanged from V2.1). This prototype has
 -- no live entry point and does not attach masks, move endpoints or sample fills.
 local vitalsV2 = { width = 344, height = 56, x = 21, y = 1, cap = 27, shellHeight = 54,
     health = { 44, 10, 293, 20 }, power = { 42, 33, 287, 13 }, socket = { 0, 3.5, 49, 49 } }

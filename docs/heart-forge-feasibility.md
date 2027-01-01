@@ -334,3 +334,7 @@ Seven-pose sweep on the owner's client at 3440×1440, 27 assignments accepted, n
 - The bronze edge is faint, so the frame reads mostly grey iron, and the unchanged socket looks warmer than the new metal.
 - The laminate is the only treatment that shows protection at full health. Its facets are faint at 10% and 38% and clear above maximum.
 
+## V2.2 Artisan Iron material
+
+The owner rejected the V2.1 look. The V2.2 kit changes the RGB of 13 housing and socket textures (all 27 match its manifest). Geometry, rails, sigils, masks, effects, status materials and the renderer are unchanged. The `41c0d669` captures and that commit are the V2.1 baseline. Offline checks only; native approval is pending.
+

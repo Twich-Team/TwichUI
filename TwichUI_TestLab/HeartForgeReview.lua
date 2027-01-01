@@ -230,7 +230,7 @@ local function LightGround(page, x, y, width, height)
 end
 
 local function LayeredAssembly(page)
-    Headers(page, "Reconstructed V1", "Second Forging V1", "V2.1 · trim only")
+    Headers(page, "Reconstructed V1", "Second Forging V1", "V2.2 · trim only")
     for i, fixture in ipairs({
         { "Full health and power", 100, 100 }, { "Partial health and power", 68, 75 }, { "Critical health", 17, 35 },
     }) do
@@ -244,7 +244,7 @@ local function LayeredAssembly(page)
 end
 
 local function LayeredEndpoints(page)
-    Headers(page, "V1 · bounded fill", "V2.1 · trim only", "V2.1 · light surface")
+    Headers(page, "V1 · bounded fill", "V2.2 · trim only", "V2.2 · light surface")
     for i, value in ipairs({ 0, 1, 50, 99, 100 }) do
         local y = 22 + 67 * (i - 1)
         Label(page, value .. "% health and mana", margin, y)
@@ -256,7 +256,7 @@ local function LayeredEndpoints(page)
 end
 
 local function LayeredCasting(page)
-    Headers(page, "V1 · bounded fill", "V2.1 · trim only", "V2.1 · light surface")
+    Headers(page, "V1 · bounded fill", "V2.2 · trim only", "V2.2 · light surface")
     for i, value in ipairs({ 0, 1, 50, 38, 99, 100 }) do
         local y = 23 + 55 * (i - 1)
         local caption = i == 4 and "Mind Flay" or "Greater Heal"
@@ -391,7 +391,7 @@ local function Gameplay(key)
     tile:SetPoint("BOTTOM", host, "BOTTOM", 0, V.bottom - V.castBottom)
     if not layered then ForecastProbe(tile, 19) end
     Cast(host, 13, 90, profile, "Greater Heal", 54, 1.1)
-    local label = C.Text(theme, host, "supporting", layered and "V2.1 Layered · Static fixture" or "Heart Forge · Static fixture", "bodyText")
+    local label = C.Text(theme, host, "supporting", layered and "V2.2 Artisan Iron · Static fixture" or "Heart Forge · Static fixture", "bodyText")
     label:SetPoint("BOTTOM", tile, "TOP", 0, 1)
     C.TextShadow(label, 2)
     host:Show()
@@ -450,7 +450,7 @@ local function Capture(t, target, poses)
             if result == "assigned" then assigned = assigned + 1 end
         end
         t:Fact("v2.texture.assignments", assigned)
-        t:Fact("v2.construction", "V2.1 art, trim-only, with static Wardglass comparisons")
+        t:Fact("v2.construction", "V2.2 Artisan Iron art, trim-only, with static Wardglass comparisons")
         t:Check(assigned == 27, "all V2 texture assignments accepted")
     end
     for i, key in ipairs(poses) do
