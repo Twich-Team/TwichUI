@@ -71,6 +71,7 @@ local function Poses(S)
     end, On("personalVitals"))
     Pose("open", "repeat-open", function() S.Close(); S.Open("personalVitals") end,
         function() return State("vitalsIs", "idle") end)
+    Pose("draw", "fit-view", function() Open(); State("vitalsScene", "idle"); return State("fit") end)
     Pose("draw", "actual-size", function() Open(); State("vitalsScene", "idle"); State("actualSize") end)
     Pose("select", "select-whole", function() S.Close(); S.Open("personalVitals"); State("selectWhole") end, Heading("Whole design"))
     local parts = { { "health", "Health" }, { "power", "Power" }, { "values", "Values" }, { "class", "Class emblem" },
@@ -142,7 +143,7 @@ local function Poses(S)
     Pose("write", "reset", function() Config().Reset(); S.Refresh(); State("selectWhole") end, function()
         return Config().Get("width") == 344 and Config().Get("showCast") == true and Config().Get("healthText") == "value"
     end)
-    Pose("draw", "behaviour", function() Open(); State("vitalsScene", "channel"); State("behaviour") end)
+    Pose("draw", "behaviour", function() Open(); State("vitalsScene", "channel"); return State("behaviour") end)
     Pose("draw", "design-again", function() State("canvas") end, function() return State("vitalsIs", "channel") end)
     -- Text colors and inheritance, each readout's own panel, and the feedback choices.
     group = groups[4]
@@ -260,7 +261,7 @@ local function Wardglass()
         local rows = { { 0 }, { 10 }, { 130 }, { 0, 750 }, { 10, 750 }, { 130, 750 } }
         for i, row in ipairs(rows) do
             local y = 10 + (i - 1) * 84
-            local words = row[1] .. "% absorb" .. (row[2] and " with incoming healing" or "")
+            local words = row[1] .. "% absorb" .. (row[2] and " + heal" or "")
             Label("70% health, " .. words, 20, y)
             Label("100% health, " .. words, 390, y)
             Instrument(panel, 20, y + 22, { health = 70, absorb = row[1], incoming = row[2] })
@@ -345,6 +346,8 @@ end
 
 local function Prepare(t, pose, pass)
     peak = 0
+    -- the canvas keeps its zoom while Settings is loaded, so a pose at actual size would pass it to all the later ones
+    if R.SettingsCenter then R.SettingsCenter.ReviewState("fit") end
     local before = debugprofilestop()
     local ran, done = pcall(pose.prepare)
     local took = debugprofilestop() - before
