@@ -94,6 +94,7 @@ Load("!!!TwichUI/experience/Assets.lua", env)
 Load("!!!TwichUI/experience/Motion.lua", env)
 Load("TwichUI_DeveloperLab/HeartForge.lua", env)
 Load("TwichUI_TestLab/HeartForgeView.lua", env)
+Load("TwichUI_TestLab/HeartForgeR3.lua", env)
 Load("TwichUI_TestLab/HeartForgeEffects.lua", env)
 Load("TwichUI_TestLab/HeartForgePlayback.lua", env)
 Load("TwichUI_TestLab/HeartForgeReview.lua", env)
@@ -258,6 +259,40 @@ assert(projections == 17, "nine healing segments and eight crystal extensions st
 assert(binds == 2 and R.Experience.Motion.Count() == 0, "the comparisons create no binding or animation")
 methods.CreateMaskTexture, methods.SetReverseFill, methods.GetStatusBarTexture = nil, nil, nil
 command("review hide")
+-- R3: the kit's rails at each tested width, a grain that tracks its fill, and no masks.
+methods.CreateMaskTexture = function() error("R3 static fixtures use no mask") end
+methods.SetReverseFill = function(self, reverse) self.reverse = reverse end
+methods.GetStatusBarTexture = function(self)
+    if not rawget(self, "fill") then rawset(self, "fill", Frame("texture")) end
+    return rawget(self, "fill")
+end
+methods.GetWidth = function(self) return self.width end
+for width, delta in pairs({ [300] = -44, [344] = 0, [410] = 66 }) do
+    local view = viewFactory.R3Vitals(env.UIParent, R.DesignTheme.New(), width)
+    assert(view.width == width and view.health.width == 272 + delta and view.power.width == 272 + delta)
+    assert(view.health.height == 18 and view.power.height == 16 and view.health.point[4] == 59 and view.health.point[5] == -9
+        and view.power.point[5] == -30)
+    viewFactory.R3Set(view, "health", 1)
+    assert(view.health.value == 1 and view.grain.health.value == 1 and view.grain.health.width == view.health.width)
+    local ward = viewFactory.R3Ward(view, 38)
+    assert(ward.reverse and ward.width == view.health.width and ward.height == 18 and view.gem.visible)
+end
+for width, delta in pairs({ [212] = -44, [256] = 0, [322] = 66 }) do
+    local cast = viewFactory.R3Cast(env.UIParent, R.DesignTheme.New(), width)
+    assert(cast.width == width and cast.bar.width == 234 + delta and cast.bar.height == 12)
+end
+local r3Assets = 0
+for _, result in pairs(viewFactory.CheckR3Assets()) do
+    assert(result == "assigned")
+    r3Assets = r3Assets + 1
+end
+assert(r3Assets == 26, "eight housing, nine effect and nine emblem textures")
+for _, page in ipairs({ "r3", "r3-endpoints", "r3-widths", "r3-sigils", "r3-casting", "r3-states", "r3-gameplay", "v2", "hide" }) do
+    command("review " .. page)
+end
+assert(binds == 2 and R.Experience.Motion.Count() == 0, "the R3 review creates no binding or animation")
+methods.CreateMaskTexture, methods.SetReverseFill, methods.GetStatusBarTexture, methods.GetWidth = nil, nil, nil, nil
+
 local playback = R.TestLab.HeartForgePlayback
 for _, fixture in ipairs({ "rest", "damage", "incoming", "shield", "critical", "casting", "complete", "channel", "interrupt", "hide" }) do
     playback.Show(fixture)
