@@ -428,3 +428,13 @@ page names were cut off.
 Changed, checked offline only: the right cap's cut now runs at the fills' slant; the plain edge line is partly clear; the
 candidate's cast edge is two short tips without the kit's streak; the pages are "No text" and "At full"; the fills of one
 rail share a clipping window. Whether the shared window removes the extra overruns needs a native run.
+
+### Final native capture for the R3.1 decision (4a7afdec, deployed as 4bce7bbc)
+
+One run, 3440×1440, UI scale 0.64, 14 of 14 screens, one dim scene. Held in game: the 1% sliver shows, 99% differs from
+100%, the right cut is parallel to the fills, page names fit, and the cast edge has bright tips with a dimmer middle. At
+54% the fill still ends in the gap of "Greater Heal", so it can read faintly as a cursor. Three slice overruns, worst
+6.2 ms (the run before had five, worst 6.9 ms).
+
+Not covered: 1920×1080, a bright scene, Timeflow (not visible in the run), live values, combat, secure interaction,
+restoration, taint, performance and animation. Shield totals and all values are samples.
