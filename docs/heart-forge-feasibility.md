@@ -486,6 +486,7 @@ Starting build: source 7d041053, installed as 7c7e5ac8f83a.
 
 - The owner's icon replaces the drawn one. It is a standalone pair in `media/icons/`, outside the generated sheets; the
   master is `assets/originals/icons/personalVitals-master.png`.
+- The Behavior view stays with its two rows (a review of the e983c329 capture found it had gone).
 - Five readouts (health, power, shield total, spell name, cast timer) resolve color, size, font and outline on their
   own, then from Values, then from the theme or role. Health and power also resolve alignment and shortening. Saved
   `""`/`0` means inherit; a chosen value stays. Offsets are bounded so the spell name and timer keep their own room.

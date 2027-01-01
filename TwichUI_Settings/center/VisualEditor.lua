@@ -79,6 +79,7 @@ end
 --   choose             several objects edited as one subject: { label, list = { { object, label }, ... } }; any of
 --                       them selected shows a list to move between them. None needs to be drawn.
 --   links              { [object] = { { object, label }, ... } } buttons that go from an object to a related one
+--   tabbed             true: keeps a Behavior view even for fewer than three behaviour rows
 --   partRows           how many entries that list shows before it scrolls (6 when left out)
 --   samples            optional session-only choices about the sample itself (a class, a role), beside the scenarios:
 --       { { key, list = { { value, label }, ... }, get(), set(value), width }, ... }  never saved, never in history
@@ -119,7 +120,7 @@ function S.VisualEditor(w, spec)
     for _, row in ipairs(rows) do if objects[row.id] == "behaviour" then behaviourCount = behaviourCount + 1 end end
     -- A feature with a switch or two needs no second view, and one whose behaviour has its own workspace
     -- (spec.single) must not offer a second one. Those rows then belong to the whole design.
-    local tabbed = behaviourCount >= 3 and not spec.single
+    local tabbed = (spec.tabbed or behaviourCount >= 3) and behaviourCount > 0 and not spec.single
     if not tabbed then
         for _, row in ipairs(rows) do if objects[row.id] == "behaviour" then objects[row.id] = "whole" end end
     end
@@ -929,7 +930,7 @@ function S.VisualEditor(w, spec)
     end
     -- the composition alone, as Preview shows it
     w.review.clean = function() Design(nil); bar:SetPreview(true); return true end
-    w.review.behaviour = function() if behaviour then mode = "behaviour"; refresh() end return true end
+    w.review.behaviour = function() if not behaviour then return false end mode = "behaviour"; refresh(); return true end
     w.review.actions = function(key) return Actions(key) end
     w.review.destination = function(id) return drag and drag.Find(id) end
     w.review.undo = function() history.Undo("page"); S.Refresh() end
@@ -969,6 +970,7 @@ function S.VisualEditor(w, spec)
     w.review.selectObject = function(key) return Design(key) end
     -- what the inspector says it is showing, so a capture can refuse a screen that shows something else
     w.review.heading = function(text) return title:GetText() == text and inspector:IsVisible() end
+    w.review.fit = function() stage:Fit(); return true end
     w.review.actualSize = function() stage:SetZoom(1); return true end
     w.review.offer = function()
         if not (w.offerButton and w.offerButton:IsVisible()) then return false end
