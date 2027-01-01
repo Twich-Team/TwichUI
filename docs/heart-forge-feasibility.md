@@ -503,3 +503,15 @@ screenshots, then 48 screens. By hand: the same run at 1920×1080, and one scree
 
 The simulator cannot show the cast accents or health edge (its status bar texture does not shrink with the value), and
 its colors are paler than the client's.
+
+### Overseer assignment 01 (settings refinement and qualification)
+
+- Spell name selection: the name is drawn at the left of a centred box, but its target was computed as centred text. The
+  targets now come from `Renderer.TextSpan` and the regions' own justification. The capture's `targets` step clicks the
+  first, middle and last letters of every readout at its place on screen, across 13 fixtures at Fit and 100%.
+- The capture checks what is on screen for Behavior, Design, Fit and Actual size.
+- `/tui dev heartforge review capture vitals` is run twice: the first run saves a throwaway design
+  (`TwichUIDB.ui.personalVitalsReloadCheck`) and offers a reload, the second checks and removes it, then captures. The
+  player's design is never written.
+- Cast tip sheets compare the current tip, no tip and a bevel-only tip at 212, 256 and 322. The default is unchanged.
+- Timing facts split cold load into addon load and page open, and measure each piece of a change.

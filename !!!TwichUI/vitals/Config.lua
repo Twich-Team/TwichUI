@@ -69,15 +69,19 @@ local MATERIALS = { healthMaterial = true, powerMaterial = true, castMaterial = 
 C.PLACE = { x = true, y = true, castX = true, castY = true }
 
 local listeners = {}
+local KEY = "personalVitals"
+-- Review only: reads and writes a throwaway table beside the player's own (db.ui[name]), so a check can be saved
+-- across a real reload without touching their design. Held in memory: a reload goes back to the player's.
+function C.Use(name) KEY = name or "personalVitals" end
 local function Store(create)
     local db = TwichUIDB
     if type(db) ~= "table" then return nil end
     if type(db.ui) ~= "table" then if not create then return nil end; db.ui = {} end
-    local saved = db.ui.personalVitals
+    local saved = db.ui[KEY]
     if type(saved) ~= "table" then
         if not create then return nil end
         saved = { version = V.VERSION }
-        db.ui.personalVitals = saved
+        db.ui[KEY] = saved
     end
     return saved
 end

@@ -4,7 +4,7 @@
 local R = TwichUI
 local V = R.PersonalVitals
 local C, Theme, Materials = R.DesignComponents, R.DesignTheme, R.StatusBarMaterials
-local D = { created = 0 }   -- regions built so far, for the reuse check
+local D = { created = 0, applied = 0 }   -- regions built and layouts applied so far, for the reuse and redraw checks
 V.Renderer = D
 
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
@@ -107,6 +107,15 @@ local function Text(view, role)
     return text
 end
 
+-- Where a readout's words are drawn across its region: left edge (from the region's own) and width. A region given a
+-- width justifies within it and cuts what doesn't fit; one without is exactly as wide as its words.
+function D.TextSpan(regionWidth, stringWidth, justify)
+    local width = math.max(0, math.min(regionWidth, stringWidth))
+    if justify == "LEFT" then return 0, width end
+    if justify == "RIGHT" then return regionWidth - width, width end
+    return (regionWidth - width) / 2, width
+end
+
 -- A readout's resolved look (style.text[key]) over the shared text role. Without one, the shared choices apply.
 local function Dress(view, text, key)
     local style = view.style
@@ -202,6 +211,7 @@ end
 -- style: V.Style(theme), plus for review fixtures class, edgeStyle ("adaptive", "fine" or "strong") and sigil (a file).
 function Vitals:Apply(style)
     local spec, view = geometry.vitals, self
+    D.applied = D.applied + 1
     local width = style.width or spec.width
     local delta = width - spec.width
     view.style = style
@@ -387,7 +397,8 @@ function Cast:Apply(style)
     view.edgeHost:SetPoint("TOPLEFT", view.bar, "TOPLEFT", 4, 1)
     view.edgeHost:SetPoint("BOTTOMRIGHT", view.bar, "BOTTOMRIGHT", -4, -1)
     local fill = assert(view.bar:GetStatusBarTexture())
-    for i, piece in ipairs(TIPS) do
+    -- style.tips: another shape for the review's comparison sheets only
+    for i, piece in ipairs(style.tips or TIPS) do
         local line = view.edge[i]
         line:SetColorTexture(unpack(style.colors.edge))
         line:SetAlpha(piece[4])

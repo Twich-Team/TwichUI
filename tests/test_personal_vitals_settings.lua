@@ -70,3 +70,18 @@ C.Reset()
 assert(C.Get("textColor") == "" and C.Get("healthSize") == 0 and C.Get("timerInk") == "" and C.Get("x") == 25,
     "reset restores the design and leaves places")
 print("PERSONAL VITALS TEXT TESTS PASSED")
+
+-- A readout's clickable span is where its words are drawn: a name given a box sits at its left, not its middle.
+local Span = V.Renderer.TextSpan
+local from, width = Span(142, 80, "LEFT"); assert(from == 0 and width == 80)
+from, width = Span(142, 80, "CENTER"); assert(from == 31 and width == 80)
+from, width = Span(142, 80, "RIGHT"); assert(from == 62 and width == 80)
+from, width = Span(142, 260, "LEFT"); assert(from == 0 and width == 142, "a cut name ends where its box does")
+-- The reload check's throwaway design never touches the player's.
+C.Reset()
+C.Set("width", 360)
+C.Use("personalVitalsReloadCheck"); C.Set("width", 390); assert(C.Get("width") == 390); C.Use()
+assert(C.Get("width") == 360 and c.TwichUIDB.ui.personalVitalsReloadCheck.width == 390, "kept apart")
+c.TwichUIDB.ui.personalVitalsReloadCheck = nil
+C.Reset()
+print("PERSONAL VITALS TARGETING TESTS PASSED")

@@ -44,10 +44,14 @@ local function Poses(S)
     local function Open() if S.Selected() ~= "personalVitals" or not S.IsShown() then S.Open("personalVitals") end end
     local function Heading(name) return function() return State("heading", name) end end
     local function On(page) return function() return S.Selected() == page end end
+    local function View() return S.ReviewValue("view") or {} end
 
     Pose("open", "open-cold", function()
         if not R.SettingsCenter.IsShown() then S.Open("personalVitals") end
-    end, function() return On("personalVitals")() and State("vitalsIs", "idle") end)
+    end, function()
+        local v = View()
+        return On("personalVitals")() and State("vitalsIs", "idle") and v.tabs and v.mode == "design" and v.zoom > 1.2
+    end)
     Pose("open", "interface-cards", function() S.Open("category:interface"); S.ScrollToTop() end)
     Pose("open", "interface-cards-end", function() S.ScrollToBottom() end)
     Pose("menu", "card-hover", function()
@@ -71,8 +75,15 @@ local function Poses(S)
     end, On("personalVitals"))
     Pose("open", "repeat-open", function() S.Close(); S.Open("personalVitals") end,
         function() return State("vitalsIs", "idle") end)
-    Pose("draw", "fit-view", function() Open(); State("vitalsScene", "idle"); return State("fit") end)
-    Pose("draw", "actual-size", function() Open(); State("vitalsScene", "idle"); State("actualSize") end)
+    Pose("draw", "fit-view", function() Open(); State("vitalsScene", "idle"); return State("fit") end,
+        function() return View().zoom > 1.2 end)
+    Pose("draw", "actual-size", function() Open(); State("vitalsScene", "idle"); return State("actualSize") end, function()
+        local v, vitals = View(), S.ReviewValue("vitalsSample")
+        if not vitals then return false end
+        -- as wide on screen as the frame would be in game
+        local drawn, game = vitals:GetWidth() * vitals:GetEffectiveScale(), Config().Get("width") * UIParent:GetEffectiveScale()
+        return math.abs(v.zoom - 1) < .01 and math.abs(drawn - game) < 1
+    end)
     Pose("select", "select-whole", function() S.Close(); S.Open("personalVitals"); State("selectWhole") end, Heading("Whole design"))
     local parts = { { "health", "Health" }, { "power", "Power" }, { "values", "Values" }, { "class", "Class emblem" },
         { "ward", "Wardglass" }, { "cast", "Cast bar" } }
@@ -81,6 +92,9 @@ local function Poses(S)
             Open(); State("vitalsScene", "idle"); State("selectObject", part[1])
         end, Heading(part[2]))
     end
+    Pose("select", "cast-inspector-end", function()
+        Open(); State("vitalsScene", "casting"); State("selectObject", "cast"); return State("scrollInspector", 1)
+    end, Heading("Cast bar"))
     for _, hit in ipairs({ { "health", "health", "Health" }, { "cast", "cast", "Cast bar" } }) do
         Pose("select", "preview-select-" .. hit[2], function()   -- as a click on the preview does
             Open(); State("vitalsScene", "casting"); State("selectPart", hit[1])
@@ -143,8 +157,19 @@ local function Poses(S)
     Pose("write", "reset", function() Config().Reset(); S.Refresh(); State("selectWhole") end, function()
         return Config().Get("width") == 344 and Config().Get("showCast") == true and Config().Get("healthText") == "value"
     end)
-    Pose("draw", "behaviour", function() Open(); State("vitalsScene", "channel"); return State("behaviour") end)
-    Pose("draw", "design-again", function() State("canvas") end, function() return State("vitalsIs", "channel") end)
+    Pose("draw", "behaviour", function()
+        Open(); State("vitalsScene", "channel"); State("vitalsClass", "ROGUE"); return State("behaviour")
+    end, function()
+        local v = View()
+        return v.tabs and v.mode == "behaviour" and not v.design and v.rows == 2 and not v.scenario and v.samples == 0
+            and not v.actual
+    end)
+    Pose("draw", "design-again", function() State("canvas") end, function()
+        local v = View()
+        local scene, class = S.ReviewValue("vitalsState")
+        return v.mode == "design" and v.design and v.scenario and v.samples == 1 and v.actual
+            and State("vitalsIs", "channel") and class == "ROGUE"
+    end)
     -- Text colors and inheritance, each readout's own panel, and the feedback choices.
     group = groups[4]
     local IVORY, BLUE, AMBER, WHITE = "FFF2E8CF", "FFA9D2FF", "FFFFB347", "FFFFFFFF"
@@ -185,8 +210,13 @@ local function Poses(S)
     Pose("draw", "text-color-picker-closed", function() Casting(); State("selectObject", "text:power") end,
         Heading("Power numbers"))
     Pose("write", "text-inherit-again", function()
-        Casting(); State("selectObject", "text:power"); Config().Set("powerInk", ""); S.Refresh()
+        Casting(); State("selectObject", "text:power")
+        return State("click", R.PersonalVitalsSettings.clear.powerInk)
     end, function() return Is("power", WHITE) and Is("timer", AMBER) end)
+    Pose("write", "text-pinned-same-color", function()
+        Casting(); State("selectObject", "text:health"); State("write", Id("healthInk"), WHITE)
+        State("selectObject", "values"); State("write", Id("textColor"), IVORY)
+    end, function() return Is("health", WHITE) and Is("spell", IVORY) and Is("timer", AMBER) end)
     Pose("write", "feedback-custom", function()
         Open(); State("canvas"); State("vitalsScene", "shield"); State("selectObject", "health")
         State("write", Id("healColor"), "FF7FC8FF"); State("write", Id("healOpacity"), 100)
@@ -197,8 +227,8 @@ local function Poses(S)
         Casting(); State("selectObject", "cast"); State("write", Id("castOwnOpacity"), true)
         State("write", Id("castOpacity"), 60); State("write", Id("castTip"), "off")
     end, function() return Config().Get("castOpacity") == 60 and Config().Get("castTip") == "off" end)
-    Pose("write", "text-reload-kept", function() S.Close(); S.Open("personalVitals"); State("vitalsScene", "casting") end,
-        function() return Is("health", WHITE) and Is("timer", AMBER) end)
+    Pose("write", "text-reopen-kept", function() S.Close(); S.Open("personalVitals"); State("vitalsScene", "casting") end,
+        function() return Is("health", WHITE) and Is("spell", IVORY) and Is("timer", AMBER) end)
     Pose("write", "text-global-reset", function() Config().Reset(); S.Refresh(); State("selectWhole") end, function()
         return Config().Get("textColor") == "" and Config().Get("timerInk") == "" and Config().Get("castTip") == "subtle"
     end)
@@ -323,11 +353,162 @@ local function Icon()
     return panel
 end
 
+-- The cast tip as it is, off, and held to the rail's inner bevels: the same casts, widths and progress in each.
+local BEVEL = { { -1, 1.5, 1, .85 }, { 11.5, 1.5, 1, .85 } }
+local SWEEP = { { "Smite", 20 }, { "Greater Heal", 30 }, { "Greater Heal", 50 }, { "Greater Heal", 62 },
+    { "Greater Heal", 78 }, { "Greater Heal", 82 }, { "Greater Heal", 86 }, { "Greater Heal", 90 },
+    { "Greater Heal", 94 }, { "Greater Blessing of Sanctuary", 50 }, { "Mind Flay", 38 }, { "Interrupted", 46, true },
+    { "Greater Heal", 54, false, true } }
+local function Tips(width)
+    return Sheet("tips-" .. width, 3 * (width + 56) + 24, 40 + #SWEEP * 38, function(panel, Label)
+        local V = R.PersonalVitals
+        for column, variant in ipairs({ { "A: current tip" }, { "B: tip off", "off" }, { "C: bevel only", nil, BEVEL } }) do
+            local x = 44 + (column - 1) * (width + 56)
+            Label(variant[1] .. ", " .. width .. " wide", x, 10)
+            for i, fixture in ipairs(SWEEP) do
+                local style = V.Style(theme)
+                style.castWidth, style.showCastIcon = width, fixture[4] == true
+                style.castTip, style.tips = variant[2] or "subtle", variant[3]
+                local view = V.Renderer.Cast(panel, theme)
+                view:SetPoint("TOPLEFT", x, -(8 + i * 38))
+                view:Apply(style)
+                view:Update({ progress = fixture[2], name = fixture[1], seconds = "1.1 s", interrupted = fixture[3],
+                    icon = [[Interface\Icons\Spell_Holy_GreaterHeal]] })
+            end
+        end
+    end)
+end
+
 local SHEETS = { { "icon-registry", Icon }, { "health-endpoints", Endpoints }, { "wardglass", Wardglass },
     { "cast-actual-size", function() return Casts("cast-actual", false) end },
+    { "cast-tips-212", function() return Tips(212) end }, { "cast-tips-256", function() return Tips(256) end },
+    { "cast-tips-322", function() return Tips(322) end },
     { "cast-enlarged", function() return Casts("cast-enlarged", true) end } }
 
 local function HideSheets() for _, panel in pairs(sheets) do panel:Hide() end end
+
+---------------------------------------------------------------------------
+-- Targets: a click on the first, middle and last letters of each readout, at its real place on screen
+---------------------------------------------------------------------------
+local LONG = "Greater Blessing of Sanctuary"
+local TARGETS = {
+    { "short", "casting", "Smite" }, { "heal", "casting" }, { "long", "casting", LONG },
+    { "no-timer", "casting", LONG, { showCastTime = false } }, { "icon", "casting", nil, { showCastIcon = true } },
+    { "big", "casting", nil, { spellSize = 18, timerSize = 18, healthSize = 18, powerSize = 18 } },
+    { "moved", "casting", nil, { spellX = 12, spellY = 4, timerX = -4, timerY = -4, healthX = -24, powerX = 24 } },
+    { "cast-large", "casting", nil, { castScale = 150 } }, { "cast-small", "casting", LONG, { castScale = 60 } },
+    { "left", "casting", nil, { textAlign = "LEFT" } }, { "right", "casting", nil, { textAlign = "RIGHT" } },
+    { "shield", "shield" }, { "shield-big", "shield", nil, { absorbSize = 18, absorbX = -120, absorbY = 8 } },
+}
+
+local function Targets(t)
+    local S, C, D = R.SettingsCenter, R.PersonalVitals.Config, R.PersonalVitals.Renderer
+    local tried, missed = 0, 0
+    local function Expect(name, x, y, key)
+        tried = tried + 1
+        local got = S.ReviewValue("targetAt", x, y)
+        if got ~= key then
+            missed = missed + 1
+            t:Check(false, ("a click %s reaches %s, not %s"):format(name, tostring(got), key))
+        end
+    end
+    S.Open("personalVitals")
+    for _, zoom in ipairs({ "fit", "actualSize" }) do
+        for _, fixture in ipairs(TARGETS) do
+            C.Reset()
+            for key, value in pairs(fixture[4] or {}) do C.Set(key, value) end
+            S.ReviewState("canvas")
+            S.ReviewState("vitalsScene", fixture[2])
+            S.ReviewState("vitalsCast", fixture[3])
+            S.ReviewState(zoom)
+            S.Refresh()
+            t:Wait(.15)
+            local vitals, cast = S.ReviewValue("vitalsSample")
+            if not vitals then t:Check(false, "the editor is open"); return end
+            local where = fixture[1] .. " at " .. zoom
+            for _, readout in ipairs({ { "health", vitals.healthText }, { "power", vitals.powerText },
+                { "absorb", vitals.absorb }, { "spell", cast.caption }, { "timer", cast.seconds } }) do
+                local region = readout[2]
+                if region:IsVisible() and (region:GetText() or "") ~= "" and region:GetLeft() then
+                    local scale = region:GetEffectiveScale()
+                    local from, width = D.TextSpan(region:GetWidth(), region:GetStringWidth(), region:GetJustifyH())
+                    local left = (region:GetLeft() + from) * scale
+                    local middle = (region:GetTop() + region:GetBottom()) / 2 * scale
+                    for i, x in ipairs({ left + 2, left + width * scale / 2, left + width * scale - 2 }) do
+                        Expect(("%s %s letter %d"):format(where, readout[1], i), x, middle, "text:" .. readout[1])
+                    end
+                end
+            end
+            if cast:IsVisible() and cast:GetLeft() then
+                local scale = cast:GetEffectiveScale()
+                Expect(where .. " empty rail", (cast:GetLeft() + 20) * scale, (cast:GetTop() + cast:GetBottom()) / 2 * scale, "cast")
+            end
+        end
+    end
+    C.Reset()
+    S.ReviewState("vitalsCast")
+    t:Fact("targets.clicks", tried)
+    t:Fact("targets.missed", missed)
+    t:Check(missed == 0 and tried > 100, "every readout is hit on its own letters, and the empty rail is the cast bar")
+    S.Close()
+end
+
+---------------------------------------------------------------------------
+-- A real reload, on a throwaway design beside the player's own: the first run of the command saves one and asks for
+-- the reload, the second reads it back and removes it before capturing.
+---------------------------------------------------------------------------
+local SCRATCH, armed = "personalVitalsReloadCheck", false
+local KEPT = { textColor = "FFF2E8CF", healthInk = "FFF2E8CF", powerInk = "FFA9D2FF", timerSize = 16, spellX = 6,
+    width = 380, castTip = "off", showAbsorbTotal = false }
+
+local function Print(value)
+    if type(value) ~= "table" then return tostring(value) end
+    local keys, out = {}, {}
+    for key in pairs(value) do keys[#keys + 1] = key end
+    table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+    for _, key in ipairs(keys) do out[#out + 1] = tostring(key) .. "=" .. Print(value[key]) end
+    return "{" .. table.concat(out, ",") .. "}"
+end
+
+local function Arm()
+    local C = R.PersonalVitals.Config
+    if not C.CanEdit() then return false end
+    local owner = Print(TwichUIDB.ui and TwichUIDB.ui.personalVitals)
+    C.Use(SCRATCH)
+    local ok = true
+    for key, value in pairs(KEPT) do ok = C.Set(key, value) and ok end
+    C.Use()
+    local scratch = TwichUIDB.ui[SCRATCH]
+    if not (ok and scratch) then TwichUIDB.ui[SCRATCH] = nil return false end
+    scratch.review = { owner = owner }
+    armed = true
+    return true
+end
+
+local function VerifyReload(t)
+    local scratch = TwichUIDB.ui and TwichUIDB.ui[SCRATCH]
+    if not scratch then t:Fact("reload.check", "not run"); return end
+    local V, C = R.PersonalVitals, R.PersonalVitals.Config
+    local owner = scratch.review and scratch.review.owner
+    local inks = R.DesignTheme.New()
+    C.Use(SCRATCH)
+    local kept = true
+    for key, value in pairs(KEPT) do
+        if C.Get(key) ~= value then kept = false; t:Check(false, "kept across the reload: " .. key) end
+    end
+    C.Set("textColor", "FFFFFFFF")
+    local text = V.Style(inks).text
+    local pinned = text.health.color[3] < .9 and text.spell.color[3] == 1
+    C.Use()
+    local untouched = Print(TwichUIDB.ui.personalVitals) == owner
+    TwichUIDB.ui[SCRATCH] = nil
+    C.Notify()
+    t:Fact("reload.values.kept", kept and "yes" or "no")
+    t:Fact("reload.pinned.same.color", pinned and "stayed" or "followed")
+    t:Fact("reload.owner.design", untouched and "unchanged" or "changed")
+    t:Check(kept and pinned and untouched and TwichUIDB.ui[SCRATCH] == nil,
+        "a design survives a real reload, its own color stays, and the player's is untouched")
+end
 
 ---------------------------------------------------------------------------
 -- The run: the same poses once without screenshots, for timing, then again with them
@@ -378,6 +559,41 @@ local function Memory()
     return GetAddOnMemoryUsage("!!!TwichUI") + GetAddOnMemoryUsage("TwichUI_Settings")
 end
 
+-- The pieces of one change, each on its own: ten of each, reported as the mean.
+local function Parts(t)
+    local S, V = R.SettingsCenter, R.PersonalVitals
+    local D, theme = V.Renderer, R.DesignTheme.New()
+    local function Mean(name, step)
+        local before = debugprofilestop()
+        for i = 1, 10 do step(i) end
+        t:Fact("part." .. name .. ".ms", ("%.2f"):format((debugprofilestop() - before) / 10))
+    end
+    V.Config.Reset()
+    S.Open("personalVitals")
+    local style = V.Style(theme)
+    local host = CreateFrame("Frame", nil, UIParent)
+    host:Hide()
+    local view
+    local before = debugprofilestop()
+    view = D.Vitals(host, theme)
+    D.Cast(host, theme)
+    t:Fact("part.renderer-create.ms", ("%.2f"):format(debugprofilestop() - before))
+    Mean("theme-context", function() R.DesignTheme.New() end)
+    Mean("resolve-style", function() V.Style(theme) end)
+    Mean("renderer-apply", function() view:Apply(style) end)
+    Mean("page-redraw", function() S.Refresh() end)
+    local applied = D.applied
+    Mean("one-setting", function(i) V.Config.Set("width", 344 + i); S.Refresh() end)
+    t:Fact("part.one-setting.layouts", (D.applied - applied) / 10)
+    applied = D.applied
+    before = debugprofilestop()
+    S.ReviewState("selectWhole")
+    S.ReviewState("write", Id("width"), 400)
+    t:Fact("part.edit-through-editor.ms", ("%.2f"):format(debugprofilestop() - before))
+    t:Fact("part.edit-through-editor.layouts", D.applied - applied)
+    Mean("reset-all", function() V.Config.Set("width", 400); V.Config.Reset(); S.Refresh() end)
+end
+
 local function Timing(t)
     local S, V = R.SettingsCenter, R.PersonalVitals
     V.Config.Reset()
@@ -393,14 +609,18 @@ local function Timing(t)
         end
     end
     meter:Hide()
+    local build = S.ReviewValue("built")
+    for name, ms in pairs(build or {}) do t:Fact("build." .. name .. ".ms", ("%.1f"):format(ms)) end
+    Parts(t)
     t:Fact("renderer.created.first", first or 0)
     t:Fact("renderer.created.after-timing", V.Renderer.created)
     t:Check(first == V.Renderer.created, "the same renderer served every pose")
     -- nothing should go on working once the window is closed
     S.Close()
-    local before = Memory()
+    local before, applied = Memory(), V.Renderer.applied
     t:Wait(3)
     local after = Memory()
+    t:Fact("closed.layouts.in.3s", V.Renderer.applied - applied)
     if before and after then t:Fact("closed.memory.kb.in.3s", ("%.1f"):format(after - before)) end
     if C_AddOnProfiler and Enum and Enum.AddOnProfilerMetric then
         local ok, average = pcall(C_AddOnProfiler.GetAddOnMetric, "TwichUI_Settings", Enum.AddOnProfilerMetric.RecentAverageTime)
@@ -447,19 +667,27 @@ end
 
 local function Run(t, step)
     if capturing ~= SUITE then t:Skip("Start with /tui dev heartforge review capture vitals.") end
+    if step == 6 then return Targets(t) end
     if step == 1 then
         local width, height = GetPhysicalScreenSize()
         t:Fact("physical.width", width)
         t:Fact("physical.height", height)
         t:Fact("ui.scale", UIParent:GetEffectiveScale())
+        t:Fact("runtime", table.concat({ GetBuildInfo() }, "/", 1, 2))
+        local meta = C_AddOns and C_AddOns.GetAddOnMetadata
+        t:Fact("x-build", meta and meta("!!!TwichUI", "X-Build") or "unknown")
+        VerifyReload(t)
         t:Fact("cold.open", cold and "yes" or "no: Settings had been opened since the last reload")
         if cold then
+            local loading = debugprofilestop()
+            R.SettingsLauncher.Load()
+            t:Fact("cold.settings-addon-load.ms", ("%.1f"):format(debugprofilestop() - loading))
             local before = debugprofilestop()
             R:OpenSettings("personalVitals")
-            Note("cold.load-and-open.lua", debugprofilestop() - before)
+            Note("cold.page-open.lua", debugprofilestop() - before)
         end
         Timing(t)
-    elseif step == 6 then ReviewSheets(t)
+    elseif step == 7 then ReviewSheets(t)
     else Screens(t, step - 1) end
 end
 
@@ -487,12 +715,25 @@ local function Start()
 end
 
 function Review.Capture()
+    if TL.Runner.Active() or InCombatLockdown() then
+        R.Print("Personal Vitals capture needs an idle Test Lab outside combat.")
+        return
+    end
+    if armed then R.Print("Personal Vitals: type /reload, then run the same command again.") return end
+    if not (TwichUIDB.ui and TwichUIDB.ui[SCRATCH]) then
+        if not Arm() then R.Print("Personal Vitals: the reload check could not be set up.") return end
+        R.Print("Personal Vitals: reload now, then run the same command again to capture.")
+        R.Interact.Confirm("TWICHUI_VITALS_RELOAD_CHECK", "Reload the UI, then run the same command again. Your own design is not touched.",
+            function() ReloadUI() end, { accept = "Reload UI" })
+        return
+    end
     if not Live.Request(Start) then R.Print("Personal Vitals capture needs an idle Test Lab outside combat.") end
 end
 
 TL.Category { id = SUITE, label = "Personal Vitals settings", optin = true }
-for step, name in ipairs({ "timing", "selection", "examples", "edits", "text", "sheets" }) do
+for step, name in ipairs({ "timing", "selection", "examples", "edits", "text", "targets", "sheets" }) do
     TL.Case { id = SUITE .. "." .. step .. "." .. name, cat = SUITE, class = "owned", budget = 60,
         run = function(t) Run(t, step) end }
 end
-Review.Poses, Review.Sheets = Poses, SHEETS   -- for the simulator, which draws them without capturing
+Review.Poses, Review.Sheets = Poses, SHEETS
+Review.Targets, Review.Arm, Review.VerifyReload = Targets, Arm, VerifyReload   -- for the simulator, which draws them without capturing

@@ -603,6 +603,10 @@ end
 function S.Refresh()
     if S.IsShown() and current then current:Refresh(); NavPaint() end
 end
+-- the current page's review answer as it is (a table, a key), where ReviewState only says yes or no
+function S.ReviewValue(state, ...)
+    if current and current.review and current.review[state] then return current.review[state](...) end
+end
 function S.ReviewState(state, ...)
     if current and current.review and current.review[state] then return current.review[state](...) ~= false end
     return false
