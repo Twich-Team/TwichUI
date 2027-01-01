@@ -452,3 +452,25 @@ Approved January 1. The frame on screen is not built: nothing here replaces the 
 
 Open: the page has no navigation icon of its own (it borrows `reminderShow`); the Interface directory now has 13 cards
 and needs a fifth row, so it scrolls; not checked in game, at 1080p, or with the Test Lab removed.
+
+### R3.1 native run on 75a3d8f0 (January 1, 13:08)
+
+3440×1440, UI scale 0.64, 14 of 14 screens, 1 overrun (5.2 ms). Static fixtures, one scene; 1080p not covered.
+
+- 0% draws no health; 1% shows a sliver; 1 to 8% each step further. Mana does the same downward at 300, 344 and 410.
+- 98, 98.5, 99, 99.5 and 100% advance in order. 99.5 and 100% are nearly indistinguishable. The light health edge is
+  still drawn at 100%.
+- Cast 42 to 62%: the gold tips follow the fill. At some steps a tip crosses the spell name. A long name is shortened
+  at 212 and 256 units and fits at 322.
+- Nothing broken. Sheets: project files `heart-forge-r3/final-75a3d8f0/`.
+
+### Personal Vitals capture on 80d7616c (January 1, 13:38)
+
+3440×1440, UI scale 0.64, 34 of 34 screens, renderer count 48 first and last, edit/undo/redo/reopen/reset values as
+expected. 32 overruns, mostly 9 to 12 ms, two of 32.5 and 16.6 ms in the edit group; each step was a whole pose, so
+no single action is attributed (the capture now records `prepare.ms.<pose>`).
+
+- Capture faults, fixed and unseen natively: the Values screen and the scrolled cast inspector showed Health.
+- Fixed: "Select part" cut off Cast bar.
+- Interface directory scrolls with 13 cards. Proposed, waiting for the owner: four across.
+- Simulator only: the page draws with no Test Lab loaded, and at 1920×1080.

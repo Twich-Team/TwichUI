@@ -68,6 +68,7 @@ S.Register("personalVitals", function(w)
         end,
         parts = { { "health", "Health" }, { "power", "Power" }, { "values", "Values" }, { "class", "Class emblem" },
             { "ward", "Wardglass" }, { "cast", "Cast bar" } },
+        partRows = 8,
         scenarios = { noPlay = true, list = SCENES, get = function() return scene end, set = function(key) scene = key end },
         samples = { { key = "class", list = classes, get = Class, set = function(value) class = value end, width = 140 } },
         onHide = function() scene, class = "idle", nil end,
