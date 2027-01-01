@@ -9,7 +9,7 @@ R.TestLab.HeartForgeR31 = R31
 R31.order = { "r31-materials", "r31-sigils", "r31-health70", "r31-hidden", "r31-health100", "r31-ends1",
     "r31-ends2", "r31-bare1", "r31-bare2", "r31-casting", "r31-gameplay-idle", "r31-gameplay-cast",
     "r31-gameplay-pressed", "r31-gameplay-below" }
-R31.titles = { "Colors", "Classes", "At 70%", "No text", "At full", "Ends 1", "Ends 2", "Bare 1", "Bare 2",
+R31.titles = { "Colors", "Classes", "At 70%", "No text", "At full", "Ends 1", "Ends 2", "Bare 1", "Near full",
     "Casting", "Idle", "Cast", "Pressed", "Below" }
 
 local margin, stride = 16, 370
@@ -33,8 +33,8 @@ local function Vitals(parent, x, y, variant, fixture)
     local health, power = fixture.health, fixture.power or 65
     V.R3Set(view, "health", health)
     V.R3Set(view, "power", power)
-    view.healthText:SetFormattedText("%d / %d", health * 50, 5000)
-    if token == "MANA" then view.powerText:SetFormattedText("%d / %d", power * 35, 3500)
+    view.healthText:SetFormattedText("%d / %d", math.floor(health * 50), 5000)
+    if token == "MANA" then view.powerText:SetFormattedText("%d / %d", math.floor(power * 35), 3500)
     else view.powerText:SetFormattedText("%d / %d", power, 100) end
     local rim = fixture.rim
     if rim == nil then rim = health <= 20 end
@@ -140,7 +140,7 @@ local function Sigils(page)
 end
 
 -- Health and power take different values from one list, so each is seen on its own.
-local values = { 0, 1, 3, 5, 6, 7, 8, 50, 99, 100 }
+local values = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 50, 98, 98.5, 99, 99.5, 100 }
 
 local function Ends(first, bare)
     return function(page)
@@ -158,7 +158,7 @@ local function Ends(first, bare)
             local index = first + row - 1
             local health, power = values[index], values[#values + 1 - index]
             local y = 20 + 72 * (row - 1)
-            Label(page, ("%d%% health, %d%% mana"):format(health, power), margin, y)
+            Label(page, ("%s%% health, %s%% mana"):format(health, power), margin, y)
             for column = 1, 3 do
                 local fixture = { health = health, power = power, rim = false, width = spec[column] }
                 if bare then
@@ -174,13 +174,14 @@ local function Casting(page)
     local widths = V.r3.geometry.cast.widths
     for column, width in ipairs(widths) do Label(page, width .. " units wide", margin + stride * (column - 1), 0, "body") end
     for i, row in ipairs({
-        { "R3 current · 54%", 1, { name = "Greater Heal", progress = 54, seconds = 1.1 } },
+        -- Steps of one cast, so the edge is seen against each part of the name.
+        { "42%", 3, { name = "Greater Heal", progress = 42, seconds = 1.4 } },
+        { "46%", 3, { name = "Greater Heal", progress = 46, seconds = 1.3 } },
+        { "50%", 3, { name = "Greater Heal", progress = 50, seconds = 1.2 } },
         { "54%", 3, { name = "Greater Heal", progress = 54, seconds = 1.1 } },
+        { "58%", 3, { name = "Greater Heal", progress = 58, seconds = 1 } },
+        { "62%", 3, { name = "Greater Heal", progress = 62, seconds = .9 } },
         { "50%, long name", 3, { name = "Greater Blessing of Sanctuary", progress = 50, seconds = 1.2 } },
-        { "1%", 3, { name = "Greater Heal", progress = 1, seconds = 2.4 } },
-        { "99%", 3, { name = "Greater Heal", progress = 99, seconds = .1 } },
-        { "Channel draining, 38% left", 3, { name = "Mind Flay", progress = 38, seconds = 1.1 } },
-        { "Interrupted", 3, { name = "Interrupted", progress = 46, interrupted = true } },
     }) do
         local y = 19 + 52 * (i - 1)
         for column, width in ipairs(widths) do
@@ -194,7 +195,7 @@ end
 R31.layouts = {
     ["r31-materials"] = Materials, ["r31-sigils"] = Sigils, ["r31-health70"] = Markers(pressed),
     ["r31-hidden"] = Markers(pressed, true), ["r31-health100"] = Markers(full), ["r31-ends1"] = Ends(1),
-    ["r31-ends2"] = Ends(6), ["r31-bare1"] = Ends(1, true), ["r31-bare2"] = Ends(6, true), ["r31-casting"] = Casting,
+    ["r31-ends2"] = Ends(6), ["r31-bare1"] = Ends(1, true), ["r31-bare2"] = Ends(11), ["r31-casting"] = Casting,
 }
 
 function R31.Use(owner, label)
