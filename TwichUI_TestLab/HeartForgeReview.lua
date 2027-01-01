@@ -12,7 +12,7 @@ local layeredOrder = { "v2-assembly", "v2-endpoints", "v2-sigils", "v2-casting",
     "v2-gameplay" }
 local titles = { assembly = "Assembly", endpoints = "Endpoints", overlays = "Wardglass", type = "Numbers",
     sigils = "Class sigils", casting = "Casting", gameplay = "Gameplay" }
-local layeredTitles = { "Assembly", "Endpoints", "Class sigils", "Casting", "Wardglass", "Ward amounts",
+local layeredTitles = { "Assembly", "Endpoints", "Class sigils", "Casting", "Wardglass", "Amounts",
     "Gameplay" }
 local pages, buttons, gameplay = {}, {}, {}
 local panel, heading, stageToggle, theme, capturing

@@ -326,3 +326,11 @@ Offline checks only; not yet seen in Forever.
 - The mask pages are gone: V2 showed no visible difference from trim only.
 - **Wardglass** and **Ward amounts** compare the crystal extension, a full-height laminate (a native reverse-filled bar at .55 over the health rail) and the separate inset. The static `Ward` figure is a fixture. Above maximum health the laminate only fills the rail; that the figure stays truthful live, and what it shows with no shield, are unqualified.
 
+### V2.1 native result, build 41c0d669
+
+Seven-pose sweep on the owner's client at 3440×1440, 27 assignments accepted, no settle timeouts. Approval is pending.
+
+- The iron bevel now reads as a solid housing and power text sits inside its 13-unit channel. No bleed or seams at the reviewed endpoints.
+- The bronze edge is faint, so the frame reads mostly grey iron, and the unchanged socket looks warmer than the new metal.
+- The laminate is the only treatment that shows protection at full health. Its facets are faint at 10% and 38% and clear above maximum.
+
