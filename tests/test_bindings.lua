@@ -107,6 +107,16 @@ both, clash = Shared(dispel, raise)
 Check(not next(clash) and both[1].macrotext == "/cast [@mouseover,help,nodead] Dispel Magic; [@mouseover,help,dead] Resurrection; "
     .. "[@target,help,nodead] Dispel Magic; [@target,help,dead] Resurrection; [@player] Dispel Magic", "alive and dead on each target")
 
+-- a wand keeps shooting only at your target, so a pointed-at enemy is targeted first
+local wand = { kind = "spell", value = 5019, name = "Shoot", key = "V", targets = { "mouseover", "target" }, react = "harm" }
+Check(Shared(wand)[1].macrotext == "/target [@mouseover,harm,nodead]\n/cast [@mouseover,harm] !Shoot; [@target,harm] !Shoot",
+    "mouseover shooting targets the enemy and stays on")
+wand.targets = { "target", "mouseover" }
+Check(Shared(wand)[1].macrotext == "/target [@target,harm,nodead][@mouseover,harm,nodead]\n/cast [@target,harm] !Shoot; "
+    .. "[@mouseover,harm] !Shoot", "target-first keeps a target you already have")
+wand.targets = { "target" }
+Check(Shared(wand)[1].macrotext == "/cast [@target,harm] !Shoot", "on your target it only stays on")
+
 -- the game allows 255 characters: a long name with every target still fits
 local long = { kind = "spell", value = 1, name = "Greater Blessing of Sanctuary", rank = "Rank 2", key = "Q",
     targets = { "mouseover", "focus", "targettarget", "target", "player" } }

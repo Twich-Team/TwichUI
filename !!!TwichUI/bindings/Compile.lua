@@ -127,13 +127,19 @@ local function Problem(problems, id, text)
     table.insert(problems[id], text)
 end
 
+-- The game keeps these firing only at your current target: Auto Shot and a wand's Shoot (the ids Blizzard's own code uses).
+local REPEATS = { [75] = true, [5019] = true }
+local function Repeats(one) return one.kind == "spell" and REPEATS[one.value] == true end
+C.Repeats = Repeats
+
 local function Unit(clause) return clause:match("@(%a+)") or "target" end   -- no unit named: the target
 local function Last(unit) return unit == "player" or unit == "cursor" end
 
 -- One command for the bindings sharing a key. They are read target by target (every binding's mouseover, then every
 -- binding's current target, and so on; yourself and the ground last), so one binding's Self step doesn't hide the next
 -- binding. On the same target the narrower condition goes first, then list order. Clauses that always hold go at the
--- very end. casts: { { one, name, clauses }, ... } in list order. Returns the command, who is in it, and who closed it.
+-- very end. A repeating shot aimed anywhere but your target first makes that enemy your target, or it stops after one
+-- shot; "!" keeps another press from switching it off. casts: { { one, name, clauses }, ... } in list order. Returns the command, who is in it, and who closed it.
 local function Merge(casts)
     local units, steps, always = {}, {}, {}
     for _, cast in ipairs(casts) do
@@ -193,9 +199,39 @@ local function Merge(casts)
         end
         return verb .. table.concat(out, "; ")
     end
-    local text = Write(false)
-    if #text > LIMIT then text = Write(true) end
+    -- enemies only, so no press for a heal or a friend ever changes the target
+    local aim = {}
+    for _, cast in ipairs(casts) do
+        if used[cast] and cast.aims then
+            for _, clause in ipairs(cast.aims) do aim[#aim + 1] = "[" .. clause .. "]" end
+        end
+    end
+    local first = aim[1] and "/target " .. table.concat(aim) .. "\n" or ""
+    local text = first .. Write(false)
+    if #text > LIMIT then text = first .. Write(true) end
     return text, used, closed
+end
+
+-- The clauses that pick a repeating shot's target: its own, in its order, up to the last that names somewhere other
+-- than your target. nil when it only ever goes on your target.
+local function Aims(one, clauses)
+    if one.react == "help" then return nil end
+    local last = 0
+    for i, clause in ipairs(clauses) do
+        local unit = Unit(clause)
+        if unit ~= "target" and not Last(unit) then last = i end
+    end
+    local out = {}
+    for i = 1, last do
+        local clause = clauses[i]
+        if not Last(Unit(clause)) then
+            local asks = Asks(clause)
+            if not asks.harm then clause = clause .. ",harm" end
+            if not (asks.nodead or asks.dead) then clause = clause .. ",nodead" end
+            out[#out + 1] = clause
+        end
+    end
+    return out[1] and out or nil
 end
 
 function C.Keys(list, me, names)
@@ -240,6 +276,7 @@ function C.Keys(list, me, names)
                     local targets = Targets(one)
                     local own = Last(targets[C.Reached(targets)]) and 1 or 0
                     local cast = { one = one, name = Name(one, names), clauses = C.Clauses(one, i < final or ending > own) }
+                    if Repeats(one) then cast.aims, cast.name = Aims(one, cast.clauses), "!" .. cast.name end
                     casts[#casts + 1] = cast
                     if #Merge(casts) > LIMIT then
                         casts[#casts] = nil
@@ -309,5 +346,13 @@ function C.Describe(one, names)
     if one.stealth then when[#when + 1] = "stealthed" end
     if one.combat then when[#when + 1] = one.combat == "in" and "in combat" or "out of combat" end
     if when[1] then what = what .. ", only while " .. table.concat(when, " and ") end
+    if Repeats(one) then
+        for i = 1, C.Reached(targets) do
+            local unit = targets[i]
+            if unit ~= "target" and not Last(unit) and one.react ~= "help" then
+                return what .. ". An enemy there becomes your target, so it keeps shooting."
+            end
+        end
+    end
     return what .. "."
 end

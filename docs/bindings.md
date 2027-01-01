@@ -25,6 +25,8 @@ bindings of their own). Food and drink and the Camping bar offer the action bars
   last). On one target the narrower condition goes first, then list order; unconditional clauses go at the very end.
   "Who is: Dead" skips Self. "Only on" and "Who is" apply with or
   without a target list. A binding with no step left that could happen is reported.
+- Auto Shot and a wand's Shoot (75, 5019) keep firing only at your target, so a binding that aims them elsewhere first
+  targets that enemy (`/target`, enemies only) and casts with `!`, which another press doesn't switch off.
 - A named group can be switched off; its bindings stay and give their keys back.
 - A closed vocabulary: units, friendly or hostile, alive or dead, combat, form, stealth. The game decides at the press.
 - Spell and item keys are override bindings (never saved) that win over the game's and TwichUI's bar keys. The page says
