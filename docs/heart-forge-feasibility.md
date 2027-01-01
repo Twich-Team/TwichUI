@@ -317,3 +317,12 @@ The owner's eight-pose sweep ran in Forever 1.60.1.71619 at 3440×1440, UI scale
 - Current/max power text is taller than the 10-unit channel. The shared type roles have no size below 13.
 - Only the full-height crystal extension reads as crystal, and it disappears at full health. The 7-unit sheath and the inset read as a flat strip. Their vertical crop was changed after this sweep and is unverified.
 
+## V2.1 bevel revision
+
+Offline checks only; not yet seen in Forever.
+
+- The owner's V2.1 kit replaces the 27 V2 textures under the same names (all match its manifest). V2 stays in git history at `e220f41c`, and the `0166fbf7` captures are the V2 comparison.
+- Health moves to `[44,10,293,20]` and power to `[42,33,287,13]`. Shell, caps, socket, view and the cast rail are unchanged.
+- The mask pages are gone: V2 showed no visible difference from trim only.
+- **Wardglass** and **Ward amounts** compare the crystal extension, a full-height laminate (a native reverse-filled bar at .55 over the health rail) and the separate inset. The static `Ward` figure is a fixture. Above maximum health the laminate only fills the rail; that the figure stays truthful live, and what it shows with no shield, are unqualified.
+

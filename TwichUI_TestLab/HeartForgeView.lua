@@ -317,10 +317,10 @@ local function Readout(view, bar, role, alignment)
     return text
 end
 
--- Fixed Signature contract from the V2 kit's geometry.json. This prototype has
+-- Fixed Signature contract from the V2.1 kit's geometry.json. This prototype has
 -- no live entry point and does not attach masks, move endpoints or sample fills.
 local vitalsV2 = { width = 344, height = 56, x = 21, y = 1, cap = 27, shellHeight = 54,
-    health = { 44, 12, 293, 20 }, power = { 42, 36, 287, 10 }, socket = { 0, 3.5, 49, 49 } }
+    health = { 44, 10, 293, 20 }, power = { 42, 33, 287, 13 }, socket = { 0, 3.5, 49, 49 } }
 local castV2 = { width = 256, height = 26, x = 0, y = 0, cap = 26, shellHeight = 26, rail = { 11, 7, 234, 12 } }
 V.layered = { name = "V2 Layered", width = vitalsV2.width, castWidth = castV2.width, layered = true }
 
@@ -601,16 +601,6 @@ local function AttachMask(bar, path)
     return true
 end
 
--- V2 Phase B: the supplied full-window mask at the unchanged rail. Static review only.
-local layeredWindows = {
-    health = { "health", "vitals-v2-health-window" }, power = { "power", "vitals-v2-power-window" },
-    cast = { "bar", "cast-v2-window" },
-}
-function V.LayeredMask(view, kind)
-    local spec = layeredWindows[kind]
-    return AttachMask(view[spec[1]], LayeredPath("masks/" .. spec[2]))
-end
-
 -- V2 Phase C material candidates. Static fixtures only: they sit above the fills and below the trim, and the
 -- client resolves every fill anchor. Anchoring to a live restricted value is not qualified.
 local function LayeredEffect(view, parent, name, width, height)
@@ -645,12 +635,13 @@ function V.LayeredProjection(view, name, after)
     return bar
 end
 
-function V.LayeredSheath(view)
-    local bar = LayeredEffect(view, view, "wardglass-v2", vitalsV2.health[3], 7)
+-- The crystal over the health rail itself, filled from the right by its own native bar. The amount is the
+-- absorb against maximum health; anything above maximum fills the rail and no more.
+function V.LayeredLaminate(view)
+    local bar = LayeredEffect(view, view, "wardglass-v2", vitalsV2.health[3], vitalsV2.health[4])
+    bar:SetAlpha(.55)
+    bar:SetReverseFill(true)
     bar:SetPoint("TOPLEFT", view.health, "TOPLEFT")
-    -- A short rail crops the art instead of flattening all 64 rows into it.
-    local fill = bar:GetStatusBarTexture()
-    if fill then fill:SetTexCoord(0, 1, .29, .71) end
     return bar
 end
 
@@ -662,22 +653,6 @@ function V.LayeredInset(view)
     local fill = bar:GetStatusBarTexture()
     if fill then fill:SetTexCoord(0, 1, .29, .71) end
     return bar
-end
-
--- The neutral source beside the tint the renderer gives it.
-function V.LayeredSwatch(parent, theme, name, tinted)
-    local view = C.Frame(theme, "Frame", parent)
-    view.theme = theme
-    view:SetSize(160, 40)
-    local bar = LayeredEffect(view, view, name, 160, 40)
-    if not tinted then
-        bar:SetStatusBarColor(1, 1, 1)
-        bar:SetAlpha(1)
-    end
-    bar:SetPoint("TOPLEFT")
-    bar:SetMinMaxValues(0, 100)
-    bar:SetValue(100)
-    return view
 end
 
 -- Asset windows are fixed to the full bar and never read its moving fill.

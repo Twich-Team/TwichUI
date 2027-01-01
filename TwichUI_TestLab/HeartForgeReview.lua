@@ -8,11 +8,11 @@ TL.HeartForgeReview = Review
 
 local signature, previous = V.profiles.signature, V.reconstructedSignature
 local order = { "assembly", "endpoints", "overlays", "type", "sigils", "casting", "gameplay" }
-local layeredOrder = { "v2-assembly", "v2-endpoints", "v2-sigils", "v2-casting", "v2-mask", "v2-maskcast", "v2-ward",
+local layeredOrder = { "v2-assembly", "v2-endpoints", "v2-sigils", "v2-casting", "v2-ward", "v2-wardamount",
     "v2-gameplay" }
 local titles = { assembly = "Assembly", endpoints = "Endpoints", overlays = "Wardglass", type = "Numbers",
     sigils = "Class sigils", casting = "Casting", gameplay = "Gameplay" }
-local layeredTitles = { "Assembly", "Endpoints", "Class sigils", "Casting", "Vitals mask", "Cast mask", "Wardglass",
+local layeredTitles = { "Assembly", "Endpoints", "Class sigils", "Casting", "Wardglass", "Ward amounts",
     "Gameplay" }
 local pages, buttons, gameplay = {}, {}, {}
 local panel, heading, stageToggle, theme, capturing
@@ -230,7 +230,7 @@ local function LightGround(page, x, y, width, height)
 end
 
 local function LayeredAssembly(page)
-    Headers(page, "Reconstructed V1", "Second Forging V1", "V2 Layered · trim only")
+    Headers(page, "Reconstructed V1", "Second Forging V1", "V2.1 · trim only")
     for i, fixture in ipairs({
         { "Full health and power", 100, 100 }, { "Partial health and power", 68, 75 }, { "Critical health", 17, 35 },
     }) do
@@ -244,7 +244,7 @@ local function LayeredAssembly(page)
 end
 
 local function LayeredEndpoints(page)
-    Headers(page, "V1 · bounded fill", "V2 · trim only", "V2 · light surface")
+    Headers(page, "V1 · bounded fill", "V2.1 · trim only", "V2.1 · light surface")
     for i, value in ipairs({ 0, 1, 50, 99, 100 }) do
         local y = 22 + 67 * (i - 1)
         Label(page, value .. "% health and mana", margin, y)
@@ -256,7 +256,7 @@ local function LayeredEndpoints(page)
 end
 
 local function LayeredCasting(page)
-    Headers(page, "V1 · bounded fill", "V2 · trim only", "V2 · light surface")
+    Headers(page, "V1 · bounded fill", "V2.1 · trim only", "V2.1 · light surface")
     for i, value in ipairs({ 0, 1, 50, 38, 99, 100 }) do
         local y = 23 + 55 * (i - 1)
         local caption = i == 4 and "Mind Flay" or "Greater Heal"
@@ -270,54 +270,11 @@ local function LayeredCasting(page)
     end
 end
 
-local function Masked(view, kind)
-    local ok, applied = pcall(V.LayeredMask, view, kind)
-    local key, outcome = "v2-" .. kind, ok and applied == true and "attached" or "unavailable"
-    if fits[key] ~= "unavailable" then fits[key] = outcome end
-    return outcome == "attached"
-end
-
-local function LayeredMaskVitals(page)
-    Headers(page, "V2 · trim only", "V2 · trim + mask", "V2 · mask, light surface")
-    for i, value in ipairs({ 0, 1, 50, 99, 100 }) do
-        local y = 22 + 67 * (i - 1)
-        Label(page, value .. "% health and mana", margin, y)
-        LightGround(page, margin + 2 * stride - 3, y + 12, 350, 56)
-        Vitals(page, margin, y + 13, V.layered, "PRIEST", value, value)
-        for column = 2, 3 do
-            local view = Vitals(page, margin + stride * (column - 1), y + 13, V.layered, "PRIEST", value, value)
-            local health, power = Masked(view, "health"), Masked(view, "power")
-            if not (health and power) then Label(page, "Mask unavailable", margin + stride * (column - 1), y) end
-        end
-    end
-end
-
-local function LayeredMaskCast(page)
-    Headers(page, "V2 · trim only", "V2 · trim + mask", "V2 · mask, light surface")
-    for i, value in ipairs({ 0, 1, 50, 38, 99, 100 }) do
-        local y = 23 + 55 * (i - 1)
-        local caption = i == 4 and "Mind Flay" or "Greater Heal"
-        local label = i == 4 and "Channel · 38% remaining" or ("Cast · %d%% elapsed"):format(value)
-        for column = 1, 3 do
-            local x = margin + stride * (column - 1)
-            Label(page, label, x, y)
-            if column == 3 then LightGround(page, x + 36, y + 14, 272, 31) end
-            local view = Cast(page, x, y + 17, V.layered, caption, value)
-            if column > 1 and not Masked(view, "cast") then Label(page, "Mask unavailable", x + 200, y) end
-        end
-    end
-end
-
--- Synthetic quantities only. Incoming healing starts at the health edge; shields are shown three ways.
-local function LayeredWard(page)
-    Headers(page, "A · Upper crystal sheath", "B · Crystal extension + total inset", "C · Total inset only")
-    local rows = {
-        { "35% health · 23% incoming · 40% absorb", 35, 23, 40 },
-        { "70% health · 30% incoming · 20% absorb", 70, 30, 20 },
-        { "100% health · 38% absorb", 100, 0, 38 },
-    }
+-- Synthetic quantities only. Incoming healing starts at the health edge; protection is shown three ways.
+local function WardComparison(page, rows)
+    Headers(page, "A · Crystal extension", "B · Crystal laminate", "C · Separate total inset")
     for i, fixture in ipairs(rows) do
-        local y = 22 + 88 * (i - 1)
+        local y = 22 + 86 * (i - 1)
         local health, incoming, shield = fixture[2], fixture[3], fixture[4]
         for column = 1, 3 do
             local x = margin + stride * (column - 1)
@@ -326,35 +283,53 @@ local function LayeredWard(page)
             local heal
             if incoming > 0 then
                 local ok, bar = pcall(V.LayeredProjection, view, "healing-prediction-v2")
-                if ok then heal = bar; FixtureBar(heal, incoming) else Label(page, "Fill anchor unavailable", x, y + 72) end
+                if ok then heal = bar; FixtureBar(heal, incoming) else Label(page, "Fill anchor unavailable", x, y + 70) end
             end
             if column == 1 then
-                FixtureBar(V.LayeredSheath(view), shield)
+                local ok, bar = pcall(V.LayeredProjection, view, "wardglass-v2", heal)
+                if ok then FixtureBar(bar, shield) end
+            elseif column == 2 then
+                local ok, bar = pcall(V.LayeredLaminate, view)
+                if not ok then
+                    Label(page, "Reverse fill unavailable", x, y + 70)
+                else
+                    FixtureBar(bar, shield)
+                    if shield > 0 then
+                        local amount = C.Text(theme, view.readout, "gameplayValue", "", "bodyText")
+                        amount:SetPoint("RIGHT", view.health, "RIGHT", -12, 0)
+                        amount:SetFormattedText("Ward %d", shield * 50)
+                        C.TextShadow(amount, 2)
+                    end
+                end
             else
                 FixtureBar(V.LayeredInset(view), shield)
             end
-            if column == 2 then
-                local ok, bar = pcall(V.LayeredProjection, view, "wardglass-v2", heal)
-                if ok then FixtureBar(bar, shield) end
-            end
         end
     end
-    local y = 290
-    for i, swatch in ipairs({
-        { "Wardglass · source", "wardglass-v2" }, { "Wardglass · tinted", "wardglass-v2", true },
-        { "Healing · source", "healing-prediction-v2" }, { "Healing · tinted", "healing-prediction-v2", true },
-    }) do
-        local x = margin + 250 * (i - 1)
-        Label(page, swatch[1], x, y)
-        local view = V.LayeredSwatch(page, theme, swatch[2], swatch[3])
-        view:SetPoint("TOPLEFT", x, -(y + 17))
-    end
+end
+
+local function LayeredWard(page)
+    WardComparison(page, {
+        { "0% health · 38% absorb", 0, 0, 38 },
+        { "35% health · 23% incoming · 38% absorb", 35, 23, 38 },
+        { "70% health · 20% incoming · 38% absorb", 70, 20, 38 },
+        { "100% health · 38% absorb", 100, 0, 38 },
+    })
+end
+
+local function LayeredWardAmounts(page)
+    WardComparison(page, {
+        { "100% health · no absorb", 100, 0, 0 },
+        { "100% health · 10% absorb", 100, 0, 10 },
+        { "70% health · 30% incoming · 10% absorb", 70, 30, 10 },
+        { "100% health · 130% absorb", 100, 0, 130 },
+    })
 end
 
 local layouts = { assembly = Assembly, endpoints = Endpoints, overlays = Overlays, type = Numbers, sigils = Sigils, casting = Casting,
     ["v2-assembly"] = LayeredAssembly, ["v2-endpoints"] = LayeredEndpoints,
     ["v2-sigils"] = function(page) Sigils(page, V.layered) end, ["v2-casting"] = LayeredCasting,
-    ["v2-mask"] = LayeredMaskVitals, ["v2-maskcast"] = LayeredMaskCast, ["v2-ward"] = LayeredWard }
+    ["v2-ward"] = LayeredWard, ["v2-wardamount"] = LayeredWardAmounts }
 
 local function ShowPage(key)
     local layered = IsLayered(key)
@@ -416,7 +391,7 @@ local function Gameplay(key)
     tile:SetPoint("BOTTOM", host, "BOTTOM", 0, V.bottom - V.castBottom)
     if not layered then ForecastProbe(tile, 19) end
     Cast(host, 13, 90, profile, "Greater Heal", 54, 1.1)
-    local label = C.Text(theme, host, "supporting", layered and "V2 Layered · Static fixture" or "Heart Forge · Static fixture", "bodyText")
+    local label = C.Text(theme, host, "supporting", layered and "V2.1 Layered · Static fixture" or "Heart Forge · Static fixture", "bodyText")
     label:SetPoint("BOTTOM", tile, "TOP", 0, 1)
     C.TextShadow(label, 2)
     host:Show()
@@ -475,7 +450,7 @@ local function Capture(t, target, poses)
             if result == "assigned" then assigned = assigned + 1 end
         end
         t:Fact("v2.texture.assignments", assigned)
-        t:Fact("v2.construction", "trim-only, with static mask and effect comparisons")
+        t:Fact("v2.construction", "V2.1 art, trim-only, with static Wardglass comparisons")
         t:Check(assigned == 27, "all V2 texture assignments accepted")
     end
     for i, key in ipairs(poses) do
@@ -493,9 +468,8 @@ local function Capture(t, target, poses)
         end
         if Live.Capture(t, i, key, nil, Visible, true, Bounds, ("pose.%02d"):format(i), { requireUnobstructed = true }) == false then return end
     end
-    local prefix = target == layeredSuite and "v2-" or ""
-    for _, kind in ipairs({ "health", "power", "cast" }) do
-        t:Fact("mask." .. prefix .. kind, fits[prefix .. kind] or "unattempted")
+    if target == suite then
+        for _, kind in ipairs({ "health", "power", "cast" }) do t:Fact("mask." .. kind, fits[kind] or "unattempted") end
     end
     Live.Diagnostics(t)
 end

@@ -215,8 +215,8 @@ end
 methods.CreateMaskTexture = function() error("V2 Phase A must never construct a mask") end
 local layered = viewFactory.LayeredVitals(env.UIParent, R.DesignTheme.New())
 local layeredCast = viewFactory.LayeredCast(env.UIParent, R.DesignTheme.New())
-CheckRail(layered.health, 44, 12, 293, 20)
-CheckRail(layered.power, 42, 36, 287, 10)
+CheckRail(layered.health, 44, 10, 293, 20)
+CheckRail(layered.power, 42, 33, 287, 13)
 CheckRail(layeredCast.bar, 11, 7, 234, 12)
 assert(not layered.shield and not layered.incoming and not layered.rim and not layeredCast.flow,
     "V2 Phase A renders no prediction, absorptions, or motion effects")
@@ -231,41 +231,32 @@ for _, page in ipairs({ "v2", "v2-endpoints", "v2-sigils", "v2-casting", "v2-gam
 end
 assert(binds == 2 and R.Experience.Motion.Count() == 0, "the V2 review creates no binding or animation")
 
--- The comparison pages: one supplied mask per fill at the unchanged rail, effects anchored by the client.
-local masks, anchors = {}, {}
-methods.CreateMaskTexture = function(self)
-    local region = Frame("mask")
-    region.SetAllPoints = function(m, relative) m.relative = relative end
-    region.SetTexture = function(m, path) m.path = path end
-    masks[#masks + 1] = region
-    return region
-end
+-- The Wardglass pages: effects anchored by the client, the laminate on its own reverse-filled bar, no masks.
+local anchors, laminates = {}, {}
+methods.SetReverseFill = function(self, reverse) laminates[#laminates + 1] = reverse and self or nil end
 methods.GetStatusBarTexture = function(self)
     local fill = rawget(self, "fill")
     if not fill then
         fill = Frame("texture")
-        fill.AddMaskTexture = function(f, region) assert(not f.mask, "one mask per fill"); f.mask = region end
-        fill.GetNumMaskTextures = function(f) return f.mask and 1 or 0 end
         rawset(self, "fill", fill)
         anchors[fill] = self
     end
     return fill
 end
-for _, page in ipairs({ "v2-mask", "v2-maskcast", "v2-ward" }) do command("review " .. page) end
-assert(#masks == 32, "ten masked instruments with two rails each, and twelve masked casts")
-local widths = { ["vitals-v2-health-window"] = 293, ["vitals-v2-power-window"] = 287, ["cast-v2-window"] = 234 }
-for _, region in ipairs(masks) do
-    local name = region.path:match("([%w%-]+)%.tga$")
-    assert(region.relative.width == widths[name], "a mask never widens or moves its rail: " .. tostring(name))
+for _, page in ipairs({ "v2-ward", "v2-wardamount" }) do command("review " .. page) end
+assert(#laminates == 8, "one laminate per fixture row")
+for _, bar in ipairs(laminates) do
+    assert(bar.width == 293 and bar.height == 20 and anchors[bar.point[2]] == nil and bar.point[2].height == 20
+        and bar.point[1] == "TOPLEFT" and bar.point[3] == "TOPLEFT", "the laminate keeps the health rail")
 end
 local projections = 0
 for _, frame in ipairs(frames) do
     local point = rawget(frame, "point")
     if frame.kind == "StatusBar" and point and anchors[point[2]] and point[3] == "TOPRIGHT" then projections = projections + 1 end
 end
-assert(projections == 9, "six healing segments and three crystal extensions start at a client fill edge")
+assert(projections == 17, "nine healing segments and eight crystal extensions start at a client fill edge")
 assert(binds == 2 and R.Experience.Motion.Count() == 0, "the comparisons create no binding or animation")
-methods.CreateMaskTexture, methods.GetStatusBarTexture = nil, nil
+methods.CreateMaskTexture, methods.SetReverseFill, methods.GetStatusBarTexture = nil, nil, nil
 command("review hide")
 local playback = R.TestLab.HeartForgePlayback
 for _, fixture in ipairs({ "rest", "damage", "incoming", "shield", "critical", "casting", "complete", "channel", "interrupt", "hide" }) do
