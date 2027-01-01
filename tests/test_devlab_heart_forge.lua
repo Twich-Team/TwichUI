@@ -300,8 +300,8 @@ do
     assert(view.health.tinted and view.roots.health.fill.tinted, "the run into the socket takes the health color")
     assert(view.health.point[4] == 59 and view.health.width == 229 and view.power.point[4] == 59)
     viewFactory.R3Set(view, "health", 1)
-    assert(view.roots.health.fill.value == 1 and view.roots.health.grain.value == 1
-        and view.roots.health.fill.width == view.health.width)
+    assert(view.roots.health.fill.value == 1 and view.roots.health.fill.width == view.health.width
+        and view.roots.health.grain.width == 19)
 end
 -- R3.1: the clear read anchors to the client's own health fill, and the preview goes above the player's bars.
 do
