@@ -379,3 +379,15 @@ Build 5b18f60f, 3440×1440, UI scale 0.64: 1 case pass, 11 poses, 0 settle timeo
 - The owner asked for a better left-end fit. The bars were already behind the art; the left slice's curved opening and corner blocks were the problem. `tools/make_heart_forge_fit.py` derives `vitals-left-fit.tga` (the kit file is kept): both wells run to the socket diamond, and B starts its rails at x=40 instead of 59 so the socket clips them. R3 (A) is unchanged.
 - Cost of the fit: the diamond covers part of the first 7% of a fill (up to 19 units at mid height, less toward the rail's outer edge). At 1% only a very small corner shows.
 - The cast edge now sits under the trim and stops short of the pointed ends.
+
+### R3.1 fit capture and the corrections that followed
+
+Build b7e90f73, 3440×1440, UI scale 0.64: 1 case pass, 11 poses, 27 assignments, 0 settle timeouts, one scene. Timeflow not visible.
+
+The socket fit held at 300, 344 and 410 units with no gaps on the left. Three faults were visible and are corrected, **not yet seen in game**:
+
+- 1% looked the same as empty. The fitted bars started under the socket. The value rails are back at the kit's 59 to 331, and a second pair of native bars fills the run from the socket (40 to 59) from the same value at the same rate: full from about 7%, empty at 0, nothing read or compared. Below 7% a short gap shows between the socket and the rail sliver. The decorative run makes a half bar look about 53% long.
+- Incoming healing was dark and merged with the crystal. It is now more opaque and drawn above it.
+- The cast edge was hidden by the spell name once it sat under the trim. It is above the trim again, clear of the pointed ends.
+
+Still open against the review: a second (bright or dark) scene, 1920×1080, Timeflow in the placement, and the rogue hood, which is weak in the approved art.
