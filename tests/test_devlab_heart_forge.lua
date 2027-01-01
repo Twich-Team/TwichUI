@@ -230,7 +230,43 @@ for _, page in ipairs({ "v2", "v2-endpoints", "v2-sigils", "v2-casting", "v2-gam
     command("review " .. page)
 end
 assert(binds == 2 and R.Experience.Motion.Count() == 0, "the V2 review creates no binding or animation")
-methods.CreateMaskTexture = nil
+
+-- The comparison pages: one supplied mask per fill at the unchanged rail, effects anchored by the client.
+local masks, anchors = {}, {}
+methods.CreateMaskTexture = function(self)
+    local region = Frame("mask")
+    region.SetAllPoints = function(m, relative) m.relative = relative end
+    region.SetTexture = function(m, path) m.path = path end
+    masks[#masks + 1] = region
+    return region
+end
+methods.GetStatusBarTexture = function(self)
+    local fill = rawget(self, "fill")
+    if not fill then
+        fill = Frame("texture")
+        fill.AddMaskTexture = function(f, region) assert(not f.mask, "one mask per fill"); f.mask = region end
+        fill.GetNumMaskTextures = function(f) return f.mask and 1 or 0 end
+        rawset(self, "fill", fill)
+        anchors[fill] = self
+    end
+    return fill
+end
+for _, page in ipairs({ "v2-mask", "v2-maskcast", "v2-ward" }) do command("review " .. page) end
+assert(#masks == 32, "ten masked instruments with two rails each, and twelve masked casts")
+local widths = { ["vitals-v2-health-window"] = 293, ["vitals-v2-power-window"] = 287, ["cast-v2-window"] = 234 }
+for _, region in ipairs(masks) do
+    local name = region.path:match("([%w%-]+)%.tga$")
+    assert(region.relative.width == widths[name], "a mask never widens or moves its rail: " .. tostring(name))
+end
+local projections = 0
+for _, frame in ipairs(frames) do
+    local point = rawget(frame, "point")
+    if frame.kind == "StatusBar" and point and anchors[point[2]] and point[3] == "TOPRIGHT" then projections = projections + 1 end
+end
+assert(projections == 9, "six healing segments and three crystal extensions start at a client fill edge")
+assert(binds == 2 and R.Experience.Motion.Count() == 0, "the comparisons create no binding or animation")
+methods.CreateMaskTexture, methods.GetStatusBarTexture = nil, nil
+command("review hide")
 local playback = R.TestLab.HeartForgePlayback
 for _, fixture in ipairs({ "rest", "damage", "incoming", "shield", "critical", "casting", "complete", "channel", "interrupt", "hide" }) do
     playback.Show(fixture)

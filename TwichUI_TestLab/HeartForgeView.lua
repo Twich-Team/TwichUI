@@ -587,25 +587,105 @@ local windows = {
     health = { "health", 290 }, power = { "power", 286 }, cast = { "bar", 234, "cast-window-v2" },
 }
 
+-- One mask on the fill, fixed to the whole bar. The moving fill is never read.
+local function AttachMask(bar, path)
+    local fill = bar:GetStatusBarTexture()
+    if not (fill and fill.AddMaskTexture and bar.CreateMaskTexture) then return false end
+    local clamp = "CLAMPTOBLACKADDITIVE"
+    local mask = bar:CreateMaskTexture()
+    if not mask or mask:SetTexture(path, clamp, clamp) == false then return false end
+    mask:SetAllPoints(bar)
+    fill:AddMaskTexture(mask)
+    if fill.GetNumMaskTextures and fill:GetNumMaskTextures() < 1 then return false end
+    Snap(fill)
+    return true
+end
+
+-- V2 Phase B: the supplied full-window mask at the unchanged rail. Static review only.
+local layeredWindows = {
+    health = { "health", "vitals-v2-health-window" }, power = { "power", "vitals-v2-power-window" },
+    cast = { "bar", "cast-v2-window" },
+}
+function V.LayeredMask(view, kind)
+    local spec = layeredWindows[kind]
+    return AttachMask(view[spec[1]], LayeredPath("masks/" .. spec[2]))
+end
+
+-- V2 Phase C material candidates. Static fixtures only: they sit above the fills and below the trim, and the
+-- client resolves every fill anchor. Anchoring to a live restricted value is not qualified.
+local function LayeredEffect(view, parent, name, width, height)
+    local bar = Bar(parent, width, height, LayeredPath("effects/" .. name), "supportText")
+    bar:SetFrameLevel(view:GetFrameLevel() + 2)
+    local theme = view.theme
+    if name == "wardglass-v2" then
+        bar:SetStatusBarColor(WardTint(theme))
+        bar:SetAlpha(.75)
+    else
+        local r, g, b = theme:Color("success")
+        bar:SetStatusBarColor(Mix(theme, r, g, b, "bodyText", .44))
+        bar:SetAlpha(.52)
+    end
+    return bar
+end
+
+local function Clip(view)
+    local clip = CreateFrame("Frame", nil, view)
+    clip.theme = view.theme
+    clip:SetAllPoints(view.health)
+    clip:SetClipsChildren(true)
+    clip:SetFrameLevel(view:GetFrameLevel() + 2)
+    return clip
+end
+
+-- A segment starting at another bar's fill edge, clipped to the health rail.
+function V.LayeredProjection(view, name, after)
+    local width, height = vitalsV2.health[3], vitalsV2.health[4]
+    local bar = LayeredEffect(view, Clip(view), name, width, height)
+    bar:SetPoint("TOPLEFT", assert((after or view.health):GetStatusBarTexture()), "TOPRIGHT")
+    return bar
+end
+
+function V.LayeredSheath(view)
+    local bar = LayeredEffect(view, view, "wardglass-v2", vitalsV2.health[3], 7)
+    bar:SetPoint("TOPLEFT", view.health, "TOPLEFT")
+    return bar
+end
+
+-- The native-safe fallback: total coverage on its own track, outside the instrument.
+function V.LayeredInset(view)
+    local bar = LayeredEffect(view, view, "wardglass-v2", vitalsV2.health[3], 9)
+    bar:SetPoint("TOPLEFT", view, "TOPLEFT", vitalsV2.health[1], -(vitalsV2.height + 2))
+    Track(bar)
+    return bar
+end
+
+-- The neutral source beside the tint the renderer gives it.
+function V.LayeredSwatch(parent, theme, name, tinted)
+    local view = C.Frame(theme, "Frame", parent)
+    view.theme = theme
+    view:SetSize(160, 40)
+    local bar = LayeredEffect(view, view, name, 160, 40)
+    if not tinted then
+        bar:SetStatusBarColor(1, 1, 1)
+        bar:SetAlpha(1)
+    end
+    bar:SetPoint("TOPLEFT")
+    bar:SetMinMaxValues(0, 100)
+    bar:SetValue(100)
+    return view
+end
+
 -- Asset windows are fixed to the full bar and never read its moving fill.
 -- The widened rail is used only in static evidence poses.
 function V.FitProbe(view, kind)
     local spec = windows[kind]
     local bar = view[spec[1]]
-    local fill = bar:GetStatusBarTexture()
-    if not (fill and fill.AddMaskTexture and bar.CreateMaskTexture) then return false end
     local key = "heartforge.review." .. kind
     if not Assets.Get(key) then
         local filename = spec[3] or kind .. "-window"
         Assets.Define(key, { file = root .. "review\\" .. filename .. ".tga", width = 512, height = 32, status = "candidate" })
     end
-    local clamp = "CLAMPTOBLACKADDITIVE"
-    local mask = bar:CreateMaskTexture()
-    if not mask or mask:SetTexture(Assets.Path(Assets.Get(key)), clamp, clamp) == false then return false end
-    mask:SetAllPoints(bar)
-    fill:AddMaskTexture(mask)
-    if fill.GetNumMaskTextures and fill:GetNumMaskTextures() < 1 then return false end
-    Snap(fill)
+    if not AttachMask(bar, Assets.Path(Assets.Get(key))) then return false end
     if kind == "cast" then
         bar:ClearAllPoints()
         bar:SetPoint("TOPLEFT", view, "TOPLEFT", 11, -11 / 32 * 26)

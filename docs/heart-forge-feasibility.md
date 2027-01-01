@@ -298,3 +298,13 @@ The owner completed the five-pose sweep in Forever 1.60.1.71619 at 3440×1440. T
 | Endpoints | Native health, power and cast show empty 0% poses, visible 1% starts, halfway fills and bounded 99% and 100% fills. The cast's 1% taper is a narrow tick. The visible difference between 99% and 100% is small because the same apertures cover their tapered ends. | The Lua renderer passes native values through the original ranges without adjusting fraction or drawing a fake endpoint. The channel and casting states shown are authored fixtures. |
 | Text and gameplay placement | Centered health and power current/max values remain readable over empty and full wells. The cast caption sits above the trim and the independent bar remains aligned under the vitals at the gameplay anchor. The green and bronze tints differ from the artwork proof's illustrative gradients because both use the shipped Quiet Forged materials. | Static critical health uses the explicit text cue. The V1 rim and streak are excluded here. Live duration text, secure interactions, native ownership, taint under combat and Observatory performance were outside the static sweep. |
 | Follow-on | The trim-only implementation is sufficient for the fixed Phase A proof. DevLab, native-review tooling and release-isolation verification passed offline. | Owner and overseer review the Phase A evidence before integrating V2 healing or Wardglass. Additional mask work is optional. Motion, production activation and merging remain paused. |
+
+## V2 mask and effect comparisons
+
+Added for the static evidence set; offline checks only, not yet seen in Forever or the simulator. `/tui dev heartforge review v2` gains three tabs, and `review capture v2` now records eight poses.
+
+- **Masked vitals** and **Masked cast** put trim only beside trim plus one supplied full-window mask on each native fill. The rails keep their `geometry.json` rectangles. A rejected attachment leaves the trim-only construction and is reported as `unavailable`.
+- **Wardglass** compares the upper sheath, the crystal extension with an independent total inset, and the inset alone, with the V2 healing segment starting at the health edge. It includes combined and full-health cases and shows both textures raw and tinted. Effects draw above the fills and below the trim.
+- The projected segments are anchored by the client to a static fill. Anchoring to restricted live values, a zero-width fill, and the extension's duplicate reading of the total are all still open.
+- The live probe, motion, ownership and production paths are unchanged.
+

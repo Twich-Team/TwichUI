@@ -8,10 +8,12 @@ TL.HeartForgeReview = Review
 
 local signature, previous = V.profiles.signature, V.reconstructedSignature
 local order = { "assembly", "endpoints", "overlays", "type", "sigils", "casting", "gameplay" }
-local layeredOrder = { "v2-assembly", "v2-endpoints", "v2-sigils", "v2-casting", "v2-gameplay" }
+local layeredOrder = { "v2-assembly", "v2-endpoints", "v2-sigils", "v2-casting", "v2-mask", "v2-maskcast", "v2-ward",
+    "v2-gameplay" }
 local titles = { assembly = "Assembly", endpoints = "Endpoints", overlays = "Wardglass", type = "Numbers",
     sigils = "Class sigils", casting = "Casting", gameplay = "Gameplay" }
-local layeredTitles = { "Assembly", "Endpoints", "Class sigils", "Casting", "Gameplay" }
+local layeredTitles = { "Assembly", "Endpoints", "Class sigils", "Casting", "Masked vitals", "Masked cast", "Wardglass",
+    "Gameplay" }
 local pages, buttons, gameplay = {}, {}, {}
 local panel, heading, stageToggle, theme, capturing
 local suite = "heart-forge-second-forging"
@@ -82,6 +84,7 @@ local function Cast(parent, x, y, profile, text, progress, remaining, fitted)
             Label(parent, "Fill anchor unavailable", x, y + 31)
         end
     end
+    return view
 end
 
 local function Headers(page, ...)
@@ -267,9 +270,91 @@ local function LayeredCasting(page)
     end
 end
 
+local function Masked(view, kind)
+    local ok, applied = pcall(V.LayeredMask, view, kind)
+    local key, outcome = "v2-" .. kind, ok and applied == true and "attached" or "unavailable"
+    if fits[key] ~= "unavailable" then fits[key] = outcome end
+    return outcome == "attached"
+end
+
+local function LayeredMaskVitals(page)
+    Headers(page, "V2 · trim only", "V2 · trim + mask", "V2 · mask, light surface")
+    for i, value in ipairs({ 0, 1, 50, 99, 100 }) do
+        local y = 22 + 67 * (i - 1)
+        Label(page, value .. "% health and mana", margin, y)
+        LightGround(page, margin + 2 * stride - 3, y + 12, 350, 56)
+        Vitals(page, margin, y + 13, V.layered, "PRIEST", value, value)
+        for column = 2, 3 do
+            local view = Vitals(page, margin + stride * (column - 1), y + 13, V.layered, "PRIEST", value, value)
+            local health, power = Masked(view, "health"), Masked(view, "power")
+            if not (health and power) then Label(page, "Mask unavailable", margin + stride * (column - 1), y) end
+        end
+    end
+end
+
+local function LayeredMaskCast(page)
+    Headers(page, "V2 · trim only", "V2 · trim + mask", "V2 · mask, light surface")
+    for i, value in ipairs({ 0, 1, 50, 38, 99, 100 }) do
+        local y = 23 + 55 * (i - 1)
+        local caption = i == 4 and "Mind Flay" or "Greater Heal"
+        local label = i == 4 and "Channel · 38% remaining" or ("Cast · %d%% elapsed"):format(value)
+        for column = 1, 3 do
+            local x = margin + stride * (column - 1)
+            Label(page, label, x, y)
+            if column == 3 then LightGround(page, x + 36, y + 14, 272, 31) end
+            local view = Cast(page, x, y + 17, V.layered, caption, value)
+            if column > 1 and not Masked(view, "cast") then Label(page, "Mask unavailable", x + 200, y) end
+        end
+    end
+end
+
+-- Synthetic quantities only. Incoming healing starts at the health edge; shields are shown three ways.
+local function LayeredWard(page)
+    Headers(page, "A · Upper crystal sheath", "B · Crystal extension + total inset", "C · Total inset only")
+    local rows = {
+        { "35% health · 23% incoming · 40% absorb", 35, 23, 40 },
+        { "70% health · 30% incoming · 20% absorb", 70, 30, 20 },
+        { "100% health · 38% absorb", 100, 0, 38 },
+    }
+    for i, fixture in ipairs(rows) do
+        local y = 22 + 88 * (i - 1)
+        local health, incoming, shield = fixture[2], fixture[3], fixture[4]
+        for column = 1, 3 do
+            local x = margin + stride * (column - 1)
+            Label(page, fixture[1], x, y)
+            local view = Vitals(page, x, y + 15, V.layered, "PRIEST", health, 65)
+            local heal
+            if incoming > 0 then
+                local ok, bar = pcall(V.LayeredProjection, view, "healing-prediction-v2")
+                if ok then heal = bar; FixtureBar(heal, incoming) else Label(page, "Fill anchor unavailable", x, y + 72) end
+            end
+            if column == 1 then
+                FixtureBar(V.LayeredSheath(view), shield)
+            else
+                FixtureBar(V.LayeredInset(view), shield)
+            end
+            if column == 2 then
+                local ok, bar = pcall(V.LayeredProjection, view, "wardglass-v2", heal)
+                if ok then FixtureBar(bar, shield) end
+            end
+        end
+    end
+    local y = 290
+    for i, swatch in ipairs({
+        { "Wardglass · source", "wardglass-v2" }, { "Wardglass · tinted", "wardglass-v2", true },
+        { "Healing · source", "healing-prediction-v2" }, { "Healing · tinted", "healing-prediction-v2", true },
+    }) do
+        local x = margin + 250 * (i - 1)
+        Label(page, swatch[1], x, y)
+        local view = V.LayeredSwatch(page, theme, swatch[2], swatch[3])
+        view:SetPoint("TOPLEFT", x, -(y + 17))
+    end
+end
+
 local layouts = { assembly = Assembly, endpoints = Endpoints, overlays = Overlays, type = Numbers, sigils = Sigils, casting = Casting,
     ["v2-assembly"] = LayeredAssembly, ["v2-endpoints"] = LayeredEndpoints,
-    ["v2-sigils"] = function(page) Sigils(page, V.layered) end, ["v2-casting"] = LayeredCasting }
+    ["v2-sigils"] = function(page) Sigils(page, V.layered) end, ["v2-casting"] = LayeredCasting,
+    ["v2-mask"] = LayeredMaskVitals, ["v2-maskcast"] = LayeredMaskCast, ["v2-ward"] = LayeredWard }
 
 local function ShowPage(key)
     local layered = IsLayered(key)
@@ -390,7 +475,7 @@ local function Capture(t, target, poses)
             if result == "assigned" then assigned = assigned + 1 end
         end
         t:Fact("v2.texture.assignments", assigned)
-        t:Fact("v2.construction", "trim-only")
+        t:Fact("v2.construction", "trim-only, with static mask and effect comparisons")
         t:Check(assigned == 27, "all V2 texture assignments accepted")
     end
     for i, key in ipairs(poses) do
@@ -408,8 +493,9 @@ local function Capture(t, target, poses)
         end
         if Live.Capture(t, i, key, nil, Visible, true, Bounds, ("pose.%02d"):format(i), { requireUnobstructed = true }) == false then return end
     end
-    if target == suite then
-        for _, kind in ipairs({ "health", "power", "cast" }) do t:Fact("mask." .. kind, fits[kind] or "unattempted") end
+    local prefix = target == layeredSuite and "v2-" or ""
+    for _, kind in ipairs({ "health", "power", "cast" }) do
+        t:Fact("mask." .. prefix .. kind, fits[prefix .. kind] or "unattempted")
     end
     Live.Diagnostics(t)
 end
@@ -417,6 +503,6 @@ end
 TL.Category { id = suite, label = "Heart Forge material review", optin = true }
 TL.Case { id = suite .. ".capture", cat = suite, class = "owned", budget = 35,
     run = function(t) Capture(t, suite, order) end }
-TL.Category { id = layeredSuite, label = "Heart Forge V2 trim-only review", optin = true }
-TL.Case { id = layeredSuite .. ".capture", cat = layeredSuite, class = "owned", budget = 35,
+TL.Category { id = layeredSuite, label = "Heart Forge V2 static review", optin = true }
+TL.Case { id = layeredSuite .. ".capture", cat = layeredSuite, class = "owned", budget = 55,
     run = function(t) Capture(t, layeredSuite, layeredOrder) end }
