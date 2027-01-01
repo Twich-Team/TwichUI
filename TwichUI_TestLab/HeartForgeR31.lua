@@ -8,22 +8,22 @@ R.TestLab.HeartForgeR31 = R31
 
 R31.order = { "r31-materials", "r31-sigils", "r31-health70", "r31-health100", "r31-incoming", "r31-hidden",
     "r31-endpoints", "r31-casting", "r31-gameplay-idle", "r31-gameplay-cast", "r31-gameplay-below" }
-R31.titles = { "Colors", "Class sigils", "70% health", "100% health", "Incoming", "No numbers", "Endpoints",
-    "Casting", "Idle", "With cast", "Below bars" }
+R31.titles = { "Colors", "Class sigils", "At 70%", "At 100%", "Incoming", "No text", "Endpoints",
+    "Casting", "Idle", "With cast", "Below" }
 
 local margin, stride = 16, 370
-local columns = { "R3 · current", "B · clear edge", "B · proof colors" }
+local columns = { "R3 · current", "B · fitted, clear edge", "B · proof colors" }
 local theme, Label
 
 local function Token(class)
     return class == "WARRIOR" and "RAGE" or class == "ROGUE" and "ENERGY" or "MANA"
 end
 
--- variant: 1 the R3 control, 2 the new read in current colors, 3 the new read in the proof colors.
+-- variant: 1 the R3 control, 2 the new read and left-end fit in current colors, 3 the same in the proof colors.
 local function Vitals(parent, x, y, variant, fixture)
     local class = fixture.class or "PRIEST"
     local token = Token(class)
-    local view = V.R3Vitals(parent, theme, fixture.width)
+    local view = V.R3Vitals(parent, theme, fixture.width, variant > 1)
     view:SetPoint("TOPLEFT", x, -y)
     V.R3Class(view, class)
     view.power:SetStatusBarColor(R.ClassBarResources.Color(token))

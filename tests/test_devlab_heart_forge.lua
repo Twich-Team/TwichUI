@@ -287,11 +287,15 @@ for _, result in pairs(viewFactory.CheckR3Assets()) do
     assert(result == "assigned")
     r3Assets = r3Assets + 1
 end
-assert(r3Assets == 26, "eight housing, nine effect and nine emblem textures")
+assert(r3Assets == 27, "nine housing, nine effect and nine emblem textures")
 for _, page in ipairs({ "r3", "r3-endpoints", "r3-widths", "r3-sigils", "r3-casting", "r3-states", "r3-gameplay", "v2", "hide" }) do
     command("review " .. page)
 end
 assert(binds == 2 and R.Experience.Motion.Count() == 0, "the R3 review creates no binding or animation")
+do
+    local view = viewFactory.R3Vitals(env.UIParent, R.DesignTheme.New(), 300, true)
+    assert(view.health.point[4] == 40 and view.health.width == 247 and view.power.point[4] == 40)
+end
 -- R3.1: the clear read anchors to the client's own health fill, and the preview goes above the player's bars.
 do
     local view = viewFactory.R3Vitals(env.UIParent, R.DesignTheme.New())
