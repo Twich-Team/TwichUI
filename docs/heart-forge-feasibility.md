@@ -349,3 +349,11 @@ The owner approved the R3 compact visual direction and nine emblems; the exporte
 - Static only: incoming healing, Wardglass with end gem, Last Stand rim and cast flow. Not built: the live probe, portrait mode, Vital Echo, motion and reduced motion, Layout Studio anchors, saved selection and Canvas preview.
 - Pending: native captures, 1920×1080, secure behavior, restricted values and performance.
 
+
+### R3 native capture, build 5fd33a66
+
+Forever 1.60.1 (71619, interface 16001), 3440×1440, UI scale 0.64 (about 413×67 pixels for 344×56). Report: 1 case pass, 0 fail, 26 of 26 texture assignments, 0 settle timeouts, 0 TwichUI blocks, seven poses. The 26 staged files match the kit manifest's TGA hashes. Screenshots are the client's JPGs, not PNG.
+
+- Matches the assembly proof: silhouette, cap joins and socket at 300/344/410 and 212/256/322, nine emblems, critical rim, no fill bleed.
+- Differs: health, power and cast fills are paler than the proof (theme colors); incoming healing is faint; the 1% sliver is almost hidden under the trim point and 99% is close to 100%; over-maximum absorb looks the same as 100%; the rogue hood is weak on the dark socket.
+- Pending: bright scene, 1920×1080, combat placement, and everything listed as not built above.
