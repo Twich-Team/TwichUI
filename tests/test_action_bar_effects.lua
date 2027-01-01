@@ -277,6 +277,34 @@ Check(not H.Pose(fixture, 1, 2, 40, nil, nil, { keyCorner = "BOTTOMLEFT" }),
     "custom lower keybinds have priority over decorative pips")
 H.Clear(fixture)
 
+-- A wand shot marks a spell as cooling down and calls it its own: only a spell you cast is announced.
+Still()
+local function Cast(spell, unit) events.UNIT_SPELLCAST_SUCCEEDED(unit or "player", "guid", spell) end
+local function Run() cooldowns[2] = Active(false) Tick() cooldowns[2] = nil Tick() end
+Cast(5019)
+Run()
+Check(Beams() == 0, "a wand shot ends in silence on a spell you did not cast")
+Cast(20, "party1")
+Run()
+Check(Beams() == 0, "nor does another unit's cast count")
+Cast(20)
+Run()
+Check(Beams() == 1, "your own cast announces its cooldown's end")
+Still()
+Run()
+Check(Beams() == 0, "once: the next wand shot is silent again")
+Cast(20)
+cooldowns[2] = Active(false) Tick()
+cooldowns[2] = Active(true) Tick()
+Check(Beams() == 0, "covered by the global cooldown, it waits")
+cooldowns[2] = nil Tick()
+Check(Beams() == 1, "and shows when that ends")
+Still()
+Cast("SECRET")
+Run()
+Check(Beams() == 1, "with casts hidden a completion still shows")
+Still()
+
 -- presses
 wipe(signals)
 one.scripts.PostClick(one, "LeftButton", true)
