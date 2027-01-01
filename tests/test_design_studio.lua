@@ -913,6 +913,17 @@ do
     assert(adaptive:ReviewAwakening(world, city, { policy = { reduced = true } }))
     assert(not adaptive:ReviewDetails().readingFade and adaptive.sample == city)
     c.TwichUI.Experience.Motion = previousMotion
+    -- A boss fight renders with its health text, from a preview number and from the live (hidden) value.
+    local fight = databars.Adaptive.Preview(node, "encounter")
+    Same(fight.data.healthSample, 64)
+    view:SetReviewBar(savedStudy, { [node.id] = fight })
+    local saved = { c.UnitExists, c.UnitHealthPercent, c.CurveConstants }
+    c.UnitExists, c.UnitHealthPercent = function(unit) return unit == "boss1" end, function() return 41 end
+    c.CurveConstants = { ScaleTo100 = {} }
+    fight.data.healthSample = nil
+    view:SetReviewBar(savedStudy, { [node.id] = fight })
+    c.UnitExists, c.UnitHealthPercent, c.CurveConstants = saved[1], saved[2], saved[3]
+    view:SetReviewBar(savedStudy, { [node.id] = world })
     local instrument = databars.Config.Normalize({bars={{arrangement="floating",height=36,presentation="instrument",
         instances={{provider="durability",id="instrument-12",width=154}}}}}).bars[1]
     view:SetBar(instrument)

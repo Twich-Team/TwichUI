@@ -103,6 +103,45 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
     local extraStops, extraSamples = {}, {}
     local secure, UpdateSecure, RefreshInteractions, OpenReadout, Invoke
     local citySearch, popoverConfig, AnimateSearch
+    -- Boss health sits in its own text. The game hides the number from addons, so it goes straight from the API
+    -- to the font string: never compared, joined or measured.
+    local health, formatHealth, healthTicker, healthReserve
+
+    local function ReadHealth()
+        if not (UnitExists and UnitHealthPercent and CurveConstants and CurveConstants.ScaleTo100) then return end
+        for i = 1, 5 do
+            local unit = "boss" .. i
+            local exists = UnitExists(unit)
+            if not (issecretvalue and issecretvalue(exists)) and exists then
+                health:SetFormattedText("%.0f%%", UnitHealthPercent(unit, true, CurveConstants.ScaleTo100))
+                return true
+            end
+        end
+    end
+    local function StopHealth()
+        if healthTicker then healthTicker:Cancel(); healthTicker = nil end
+        if health then health:Hide() end
+    end
+    local function HealthTick()
+        if not healthReserve or not frame:IsVisible() then return StopHealth() end
+        health:SetShown(ReadHealth() == true)
+    end
+    local function ShowHealth(data, style, color)
+        local wanted = data and data.bossHealth and cell.instance.provider == "adaptive_centerpiece"
+        if not wanted then healthReserve = nil; StopHealth(); return end
+        if not health then health, formatHealth = C.InstrumentText(ctx, frame) end
+        formatHealth(style, color)
+        health:SetJustifyH("RIGHT")
+        healthReserve = math.ceil((style.fontSize or 13) * 3)
+        health:SetWidth(healthReserve)
+        if data.healthSample then
+            if healthTicker then healthTicker:Cancel(); healthTicker = nil end
+            health:SetFormattedText("%.0f%%", data.healthSample); health:Show()
+        else
+            health:SetShown(ReadHealth() == true)
+            if not healthTicker and C_Timer and C_Timer.NewTicker then healthTicker = C_Timer.NewTicker(.2, HealthTick) end
+        end
+    end
 
     local function SearchInsets()
         local rect = cell.rect
@@ -114,7 +153,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
     end
     local function Inset()
         local kind, style = cell.rect.kind, cell.rect.style
-        local extra = cell.citySearch and not cell.inlineSearch and 20 or 0
+        local extra = (cell.citySearch and not cell.inlineSearch and 20 or 0) + (healthReserve or 0)
         if cell.rect.insetLeft then
             return cell.rect.insetLeft + style.padding, cell.rect.insetRight + style.padding + extra
         end
@@ -302,6 +341,12 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
             formatText(style, color)
             self.textStyle, self.textColor = style, color
         end
+        ShowHealth(data, style, color)
+        if health and healthReserve then
+            health:ClearAllPoints()
+            local _, right = Inset()
+            health:SetPoint("RIGHT", frame, "RIGHT", healthReserve - right, 0)
+        end
         -- Fit whole strings using the assigned native font, including user-selected
         -- fonts and locale fallback. Use the current resolved cell as the hard limit.
         local left, right = Inset()
@@ -393,7 +438,9 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
                 value:SetParent(valueOverlay)
             end
         end
-        local changed = self.geometry ~= rect or self.iconShown ~= iconShown or self.alertShown ~= alertShown
+        local reserved = self.healthReserve ~= healthReserve
+        self.healthReserve = healthReserve
+        local changed = reserved or self.geometry ~= rect or self.iconShown ~= iconShown or self.alertShown ~= alertShown
             or self.wasIconAlone ~= self.iconAlone
             or self.hasProgress ~= hasProgress
         if self.progressHasLabel ~= showText then self.progressHasLabel, changed = showText, true end
