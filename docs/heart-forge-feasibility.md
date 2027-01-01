@@ -403,3 +403,16 @@ The owner asked for the same fit work on the right. `tools/make_heart_forge_fit.
 Build e7270835, 3440×1440: 1 case pass, 11 poses, 28 assignments, 0 settle timeouts. Both ends hold at 300, 344 and 410 units with the kit's chamfer gone and no see-through. Two small faults, corrected after this capture and **not yet seen in game**: a faint line at x=59 (the grain is uneven along its length and restarted at the join, now mirrored there), and a fleck of the health edge beside the cap at 100% (the edge now stops just short of the tip).
 
 Still open: 1920×1080, Timeflow in the placement, the rogue hood.
+
+## R3.1 final visual checks
+
+Baseline: build b3f58c9a (includes 548a46d1), 3440×1440, UI scale 0.64, 11 poses, 1 pass. The join by the socket and the fleck at full health are gone. The Test Lab's single 5 ms slice overrun repeated in all five r31 runs (5.6 to 6.2 ms, in the capture case); it is not a combat measurement.
+
+Changes after it, Test Lab only, **not yet seen in game**:
+
+- Low values: the socket run and its second bars are gone. Each fitted fill is one native bar slanted along the diamond with `SetVertexOffset` (health leans at the top, power at the bottom). Width on every row is exactly the value's share of 286 units, empty is empty, and nothing reads, compares or floors a value. Cost: the leading edge is slanted like the socket, and at full the bottom of each rail reaches the cap a little before the top. Whether Forever keeps vertex offsets on a status bar fill is the thing to verify.
+- Health edge: a one-pixel warm line, plus the two-pixel ivory line only inside the crystal's own rectangle (a native clip, no state read). The endpoint behaviour of that clip with no shield needs the capture. The earlier solid line is shown beside both.
+- Protection is drawn as a crystal under the fill and a lighter one over it, so draw order does what the two clips did.
+- Cast edge: honey gold, bright at the top and bottom, faint behind the name, under the lettering. Static.
+- Rogue: `sigils/rogue-lift.tga` brightens the hood edge and dagger; the kit file is kept.
+- `review capture r31` is now fourteen poses, including a pressured pose with a labelled sample absorb total.

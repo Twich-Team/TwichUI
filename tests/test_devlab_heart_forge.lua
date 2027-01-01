@@ -287,37 +287,37 @@ for _, result in pairs(viewFactory.CheckR3Assets()) do
     assert(result == "assigned")
     r3Assets = r3Assets + 1
 end
-assert(r3Assets == 28, "ten housing, nine effect and nine emblem textures")
+assert(r3Assets == 29, "ten housing, nine effect and ten emblem textures")
 for _, page in ipairs({ "r3", "r3-endpoints", "r3-widths", "r3-sigils", "r3-casting", "r3-states", "r3-gameplay", "v2", "hide" }) do
     command("review " .. page)
 end
 assert(binds == 2 and R.Experience.Motion.Count() == 0, "the R3 review creates no binding or animation")
 do
-    local plain = methods.SetStatusBarColor
-    methods.SetStatusBarColor = function(self) self.tinted = true end
+    methods.SetVertexOffset = function(self, vertex, x) self.lean = self.lean or {}; self.lean[vertex] = x end
     local view = viewFactory.R3Vitals(env.UIParent, R.DesignTheme.New(), 300, true)
-    methods.SetStatusBarColor = plain
-    assert(view.health.tinted and view.roots.health.fill.tinted, "the run into the socket takes the health color")
-    assert(view.health.point[4] == 59 and view.health.width == 229 and view.power.point[4] == 59)
+    local health, power = view.health:GetStatusBarTexture(), view.power:GetStatusBarTexture()
+    -- Each fill leans along the diamond, both ends by the same amount, so its width on every row is the value's.
+    assert(health.lean[1] == -18 and health.lean[3] == -18 and not health.lean[2])
+    assert(power.lean[2] == -16 and power.lean[4] == -16 and not power.lean[1])
+    assert(view.health.width == 242 and view.health.point[4] == 58.8)
     viewFactory.R3Set(view, "health", 1)
-    assert(view.roots.health.fill.value == 1 and view.roots.health.fill.width == view.health.width
-        and view.roots.health.grain.width == 19)
+    assert(view.health.value == 1 and view.grain.health.value == 1)
 end
 -- R3.1: the clear read anchors to the client's own health fill, and the preview goes above the player's bars.
 do
-    local view = viewFactory.R3Vitals(env.UIParent, R.DesignTheme.New())
+    local view = viewFactory.R3Vitals(env.UIParent, R.DesignTheme.New(), nil, true)
     viewFactory.R3ClearWard(view, 38)
     local fill = view.health:GetStatusBarTexture()
-    assert(view.edge.point[2] == fill and view.wardOver.value == 38 and view.wardEmpty.value == 38)
-    assert(view.wardOver.width == view.health.width and view.wardEmpty.width == view.health.width)
+    assert(view.edge.point[2] == fill and view.edgeStrong.point[2] == fill and view.wardOver.value == 38
+        and view.wardUnder.value == 38)
+    assert(view.wardOver.width == view.health.width and view.wardUnder.width == view.health.width)
     local cast = viewFactory.R3Cast(env.UIParent, R.DesignTheme.New(), 212)
     viewFactory.R3CastEdge(cast)
-    assert(cast.edge.point[2] == cast.bar:GetStatusBarTexture())
+    assert(cast.edge[1].point[2] == cast.bar:GetStatusBarTexture())
 end
-for _, page in ipairs({ "r31", "r31-sigils", "r31-health70", "r31-health100", "r31-incoming", "r31-hidden",
-    "r31-endpoints", "r31-casting", "r31-gameplay-idle", "r31-gameplay-cast", "r31-gameplay-below", "hide" }) do
-    command("review " .. page)
-end
+for _, page in ipairs(R.TestLab.HeartForgeR31.order) do command("review " .. page) end
+command("review hide")
+methods.SetVertexOffset = nil
 env.UIParent.GetSize = function() return 2867, 1200 end
 env._G = { TwichUIActionBar1 = { IsVisible = function() return true end, GetEffectiveScale = function() return 1 end,
     GetRect = function() return 1250, 340, 360, 40 end } }
