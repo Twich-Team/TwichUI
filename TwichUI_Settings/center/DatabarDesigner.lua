@@ -1033,6 +1033,7 @@ local function Build(w)
         end, "inherit", write, { searchable = true })
     end, profession, false, "inherit")
     stack:Text("Open your profession to discover learned cooldowns. Unknown means no confirmed reading.", "supporting", Here(profession))
+    Toggle("Cooldown ready indicator", "recipeReady", profession)
     local function TrackingRecipe() return profession() and Selected().recipeID ~= nil end
     Toggle("Inline cooldown", "professionCooldown", TrackingRecipe)
     local function ShowCooldown() return TrackingRecipe() and Selected().professionCooldown ~= "off" end
@@ -1040,7 +1041,6 @@ local function Build(w)
     Toggle("Cooldown countdown", "recipeStatus", ShowCooldown)
     Toggle("Local availability date and time", "recipeAvailability", ShowCooldown, "off")
     Toggle("Cooldown progress", "progressBar", ShowCooldown, "off")
-    Toggle("Ready indicator", "recipeReady", ShowCooldown, "off")
     Input("Cooldown bar width", "progressWidth", function() return ShowCooldown() and Selected().progressBar == "on" end, true)
     local artworkMode = { { "inherit", "Forged artwork" }, { "native", "Native icon" } }
     Choice("Profession artwork", "professionIconMode", artworkMode, profession, false, "inherit")

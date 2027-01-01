@@ -60,7 +60,7 @@ local function RestoreCooldowns(saved, epoch, now)
                 local remaining = D.PlainTable(entry) and Number(entry.availableAt)
                 remaining = remaining and remaining - epoch
                 local span = remaining and Number(entry.span)
-                if not Whole(id, 1, 2147483647) or not remaining or remaining <= 0 or not span
+                if not Whole(id, 1, 2147483647) or not remaining or not span or span <= 0
                     or remaining > span + 1 or not Text(entry.name) then
                     recipes[id] = nil
                 elseif not list[id] or not list[id].ends then
@@ -167,8 +167,9 @@ local function ProfessionSample(_, state)
             local learned
             if D.PlainTable(info) and D.Readable(info.learned) then learned = info.learned end
             local status, remaining = "Unknown"
-            -- A nil duration is meaningful only in a confirmed own list.
-            -- Outside it, never turn an elapsed observation into Ready.
+            -- A nil duration is meaningful only in a confirmed own list. Outside
+            -- it, only a countdown the client reported earlier and that has
+            -- since run out counts as Ready.
             if learned == false and confirmed then
                 observed[skill.id][id] = nil
                 ForgetCooldown(saved, skill.id, id)
@@ -191,7 +192,8 @@ local function ProfessionSample(_, state)
                     ForgetCooldown(saved, skill.id, id)
                 else
                     local estimate = epoch and recipe.availableAt and recipe.availableAt - epoch or recipe.ends and recipe.ends - now
-                    if estimate and estimate > 0 then status, remaining = "Cooling", math.ceil(estimate) end
+                    if estimate and estimate > 0 then status, remaining = "Cooling", math.ceil(estimate)
+                    elseif estimate then status = "Ready" end
                 end
                 local value = status
                 if remaining then
@@ -229,6 +231,14 @@ function D.SelectedCooldown(instance, skill)
     if not instance.recipeID then return end
     for _, row in ipairs(skill.cooldowns or {}) do if row.id == instance.recipeID then return row end end
     return { name = "Cooldown", value = skill.missing or "Unknown", status = skill.missing or "Unknown" }
+end
+
+-- The chosen recipe, or any tracked cooldown when none is chosen.
+function D.ProfessionReady(instance, skill)
+    if not skill or instance.recipeReady == "off" then return false end
+    if instance.recipeID then return D.SelectedCooldown(instance, skill).status == "Ready" end
+    for _, row in ipairs(skill.cooldowns or {}) do if row.status == "Ready" then return true end end
+    return false
 end
 
 function D.CooldownAvailability(cd)
