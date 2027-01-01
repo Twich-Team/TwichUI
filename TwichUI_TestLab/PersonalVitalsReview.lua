@@ -76,13 +76,16 @@ local function Poses(S)
     Pose("open", "repeat-open", function() S.Close(); S.Open("personalVitals") end,
         function() return State("vitalsIs", "idle") end)
     Pose("draw", "fit-view", function() Open(); State("vitalsScene", "idle"); return State("fit") end,
-        function() return View().zoom > 1.2 end)
+        function()
+            local v = View()
+            return v.zoom > 1.2 and v.fitted and v.percent == math.floor(v.zoom * 100 + .5) .. "%"
+        end)
     Pose("draw", "actual-size", function() Open(); State("vitalsScene", "idle"); return State("actualSize") end, function()
         local v, vitals = View(), S.ReviewValue("vitalsSample")
         if not vitals then return false end
         -- as wide on screen as the frame would be in game
         local drawn, game = vitals:GetWidth() * vitals:GetEffectiveScale(), Config().Get("width") * UIParent:GetEffectiveScale()
-        return math.abs(v.zoom - 1) < .01 and math.abs(drawn - game) < 1
+        return math.abs(v.zoom - 1) < .01 and math.abs(drawn - game) < 1 and v.percent == "100%" and not v.fitted
     end)
     Pose("select", "select-whole", function() S.Close(); S.Open("personalVitals"); State("selectWhole") end, Heading("Whole design"))
     local parts = { { "health", "Health" }, { "power", "Power" }, { "values", "Values" }, { "class", "Class emblem" },
@@ -434,8 +437,14 @@ local function Targets(t)
                     local from, width = D.TextSpan(region:GetWidth(), region:GetStringWidth(), region:GetJustifyH())
                     local left = (region:GetLeft() + from) * scale
                     local middle = (region:GetTop() + region:GetBottom()) / 2 * scale
+                    local reach = (region:GetTop() - region:GetBottom()) * .3 * scale
                     for i, x in ipairs({ left + 2, left + width * scale / 2, left + width * scale - 2 }) do
                         Expect(("%s %s letter %d"):format(where, readout[1], i), x, middle, "text:" .. readout[1])
+                    end
+                    -- the upper and lower parts of the letters too: a box set too high or low passes the middle alone
+                    for _, y in ipairs({ middle + reach, middle - reach }) do
+                        Expect(("%s %s %s"):format(where, readout[1], y > middle and "top" or "bottom"),
+                            left + width * scale / 2, y, "text:" .. readout[1])
                     end
                 end
             end

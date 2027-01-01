@@ -284,6 +284,7 @@ function S.VisualEditor(w, spec)
     local middle = width - right - gap - x0
     stage = V.Stage(w, w, x0, TOP, middle, height, {
         margins = spec.margins, maxFit = spec.maxFit,
+        zoomed = function() if bar then bar:Paint() end end,   -- the percentage and Fit follow every zoom
         measure = function()
             local fw, fh, list = view.update(ObjectOf(selected))
             parts, partByKey = list or {}, {}
@@ -982,8 +983,9 @@ function S.VisualEditor(w, spec)
         end
         local samples = 0
         for _, entry in pairs(samplePickers) do if entry.picker:IsVisible() then samples = samples + 1 end end
+        local percent, fitted = bar:Zoom()
         return {
-            mode = mode, tabs = tabs ~= nil and tabs:IsVisible() or false, design = stage.frame:IsVisible() and true or false,
+            percent = percent, fitted = fitted, mode = mode, tabs = tabs ~= nil and tabs:IsVisible() or false, design = stage.frame:IsVisible() and true or false,
             rows = shown, scenario = scenePicker ~= nil and scenePicker:IsVisible() or false, samples = samples,
             actual = actualButton ~= nil and actualButton:IsVisible() or false, zoom = stage.scale / stage.actual,
         }

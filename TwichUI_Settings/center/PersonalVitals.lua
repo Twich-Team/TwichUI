@@ -167,7 +167,7 @@ S.Register("personalVitals", function(w)
                             local own = style.text.absorb
                             local tw, th = Size(vitals.absorb)
                             Add("text:absorb", "text:absorb", C.TEXT_NAMES.absorb, left + width - 2 - tw + own.x,
-                                TOP - 3 - th - own.y, tw, th, 19)
+                                TOP + 3 - th - own.y, tw, th, 19)   -- its foot is 3 below the frame's top
                             parts[#parts].group = "values"
                         end
                     end
