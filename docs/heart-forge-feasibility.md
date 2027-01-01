@@ -452,3 +452,14 @@ Approved January 1. The frame on screen is not built: nothing here replaces the 
 
 Open: the page has no navigation icon of its own (it borrows `reminderShow`); the Interface directory now has 13 cards
 and needs a fifth row, so it scrolls; not checked in game, at 1080p, or with the Test Lab removed.
+
+### R3.1 native run on 75a3d8f0 (January 1, 13:08)
+
+3440×1440, UI scale 0.64, 14 of 14 screens, 1 overrun (5.2 ms). Static fixtures, one scene; 1080p not covered.
+
+- 0% draws no health; 1% shows a sliver; 1 to 8% each step further. Mana does the same downward at 300, 344 and 410.
+- 98, 98.5, 99, 99.5 and 100% advance in order. 99.5 and 100% are nearly indistinguishable. The light health edge is
+  still drawn at 100%.
+- Cast 42 to 62%: the gold tips follow the fill. At some steps a tip crosses the spell name. A long name is shortened
+  at 212 and 256 units and fits at 322.
+- Nothing broken. Sheets: project files `heart-forge-r3/final-75a3d8f0/`.
