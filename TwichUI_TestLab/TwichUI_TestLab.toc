@@ -80,6 +80,7 @@ NativeHover.lua
 
 HeartForgeView.lua
 HeartForgeR3.lua
+HeartForgeR31.lua
 HeartForgeEffects.lua
 HeartForgePlayback.lua
 HeartForgeReview.lua

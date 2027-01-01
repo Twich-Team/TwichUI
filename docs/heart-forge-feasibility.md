@@ -349,3 +349,23 @@ The owner approved the R3 compact visual direction and nine emblems; the exporte
 - Static only: incoming healing, Wardglass with end gem, Last Stand rim and cast flow. Not built: the live probe, portrait mode, Vital Echo, motion and reduced motion, Layout Studio anchors, saved selection and Canvas preview.
 - Pending: native captures, 1920×1080, secure behavior, restricted values and performance.
 
+
+### R3 native capture, build 5fd33a66
+
+Forever 1.60.1 (71619, interface 16001), 3440×1440, UI scale 0.64 (about 413×67 pixels for 344×56). Report: 1 case pass, 0 fail, 26 of 26 texture assignments, 0 settle timeouts, 0 TwichUI blocks, seven poses. The 26 staged files match the kit manifest's TGA hashes. Screenshots are the client's JPGs, not PNG.
+
+- Matches the assembly proof: silhouette, cap joins and socket at 300/344/410 and 212/256/322, nine emblems, critical rim, no fill bleed.
+- Differs: health, power and cast fills are paler than the proof (theme colors); incoming healing is faint; the 1% sliver is almost hidden under the trim point and 99% is close to 100%; over-maximum absorb looks the same as 100%; the rogue hood is weak on the dark socket.
+- Pending: bright scene, 1920×1080, combat placement, and everything listed as not built above.
+
+## R3.1 comparison
+
+The owner's review of the 5fd33a66 capture: fix the health reading first, compare the proof's colors, and judge the intended placement. R3 stays selectable as the control. Static native fixtures only; no live data, production stays off. `/tui dev heartforge review r31`, record with `review capture r31` (eleven poses).
+
+- Health read (B): the full-height crystal is drawn lighter over the health fill than over the empty well, split by native anchors to the fill texture. A two-screen-pixel ivory edge, anchored to that same texture, sits above healing and protection. Nothing reads or compares a value. Anchoring to the fill is not yet qualified with live or restricted values.
+- Incoming healing is the proof mint at lower opacity. The absorb total is written above the right cap from fixture text (6,500 for 130% of 5,000).
+- Cast edge (B): ivory with a dark companion, reaching two units past the rail so the spell name cannot hide it.
+- Proof colors: health 588B35, mana 176CAA, rage BF4433, energy ECC23B, cast D69C37, healing 91ECC7, in a Test Lab table only. Not theme tokens, no profile writes.
+- Placement: a temporary preview above the player's own action bars (their rectangles are read, nothing moves), with the below-bars pose kept. Timeflow's position and any overlap are recorded, not adjusted.
+- Audit: the shared `living_vitals`, `refined_satin`, `gilded_enamel`, `quiet_ink` and `charcoal_track` files are byte-identical to the kit's `shared/`, and the 26 R3 textures match its manifest. `Materials.Path` applies no user override. The grain is white-tinted on top of the fill, as in the proof. So the color gap comes from the theme tints, not double tinting; the capture reads each fill's tint, alpha, blend and layer back from the client to confirm it.
+- Pending: native review, 1920×1080, dark and bright scenes, live values, secure behavior, performance, motion.

@@ -3,6 +3,7 @@ local R = TwichUI
 local C, Theme = R.DesignComponents, R.DesignTheme
 local TL = R.TestLab
 local V, E, Live = TL.HeartForgeView, TL.HeartForgeEffects, TL.Live
+local R31 = TL.HeartForgeR31
 local Review = {}
 TL.HeartForgeReview = Review
 
@@ -21,13 +22,14 @@ local panel, heading, stageToggle, theme, capturing
 local suite = "heart-forge-second-forging"
 local layeredSuite = "heart-forge-v2-layered"
 local r3Suite = "heart-forge-r3"
+local r31Suite = "heart-forge-r31"
 local margin, gutter = 16, 18
 local stride = previous.width + gutter
 local fits = {}
 
 local function Stage(key)
     local prefix = key:sub(1, 3)
-    return prefix == "v2-" and "v2" or prefix == "r3-" and "r3" or "v1"
+    return prefix == "v2-" and "v2" or prefix == "r3-" and "r3" or prefix == "r31" and "r31" or "v1"
 end
 
 local function IsLayered(key)
@@ -451,13 +453,15 @@ local layouts = { assembly = Assembly, endpoints = Endpoints, overlays = Overlay
     ["v2-ward"] = LayeredWard, ["v2-wardamount"] = LayeredWardAmounts,
     ["r3-assembly"] = R3Assembly, ["r3-endpoints"] = R3Endpoints, ["r3-widths"] = R3Widths, ["r3-sigils"] = R3Sigils,
     ["r3-casting"] = R3Casting, ["r3-states"] = R3States }
+for key, layout in pairs(R31.layouts) do layouts[key] = layout end
 
 local function ShowPage(key)
     local stage = Stage(key)
-    heading:SetText(stage == "r3" and "Heart Forge · R3 candidate" or stage == "v2" and "Heart Forge · V2 Layered"
+    heading:SetText(stage == "r31" and "Heart Forge · R3.1 comparison" or stage == "r3" and "Heart Forge · R3 candidate" or stage == "v2" and "Heart Forge · V2 Layered"
         or "Heart Forge · Material review")
     panel.stage = stage
-    stageToggle:SetText(stage == "r3" and "V2 Layered" or stage == "v2" and "Second Forging" or "R3 candidate")
+    stageToggle:SetText(stage == "r31" and "R3 candidate" or stage == "r3" and "V2 Layered" or stage == "v2" and "Second Forging"
+        or "R3.1")
     for name, page in pairs(pages) do page:SetShown(name == key) end
     for name, button in pairs(buttons) do
         button:SetShown(Stage(name) == stage)
@@ -474,6 +478,7 @@ end
 
 local function Make()
     theme = Theme.New()
+    R31.Use(theme, Label)
     panel = C.Panel(theme, UIParent, true)
     panel:SetSize(margin * 2 + 3 * previous.width + 2 * gutter, 481)
     panel:SetFrameStrata("HIGH")
@@ -497,15 +502,28 @@ local function Make()
         button:SetPoint("TOPLEFT", margin + (i - 1) * 105, -63)
         buttons[key] = button
     end
+    for i, key in ipairs(R31.order) do
+        local button = C.Button(theme, panel, R31.titles[i], 95, "secondary", function() Review.Show(key) end, 24)
+        button:SetPoint("TOPLEFT", margin + (i - 1) * 99, -63)
+        buttons[key] = button
+    end
     local close = C.Button(theme, panel, "Close", 75, "secondary", function() panel:Hide() end, 24)
     close:SetPoint("TOPRIGHT", -margin, -13)
     stageToggle = C.Button(theme, panel, "V2 Layered", 134, "secondary", function()
-        Review.Show(panel.stage == "r3" and "v2-assembly" or panel.stage == "v2" and "assembly" or "r3-assembly")
+        Review.Show(panel.stage == "r31" and "r3-assembly" or panel.stage == "r3" and "v2-assembly"
+            or panel.stage == "v2" and "assembly" or "r31-materials")
     end, 24)
     stageToggle:SetPoint("RIGHT", close, "LEFT", -8, 0)
 end
 
 local function Gameplay(key)
+    if Stage(key) == "r31" then
+        -- Rebuilt each time: the action bars or the scale may have moved.
+        if not theme then theme = Theme.New(); R31.Use(theme, Label) end
+        gameplay[key] = R31.Gameplay(key)
+        gameplay[key]:Show()
+        return
+    end
     if gameplay[key] then gameplay[key]:Show(); return end
     if Stage(key) == "r3" then
         -- The cast sits centered under the vitals with the kit's clear space, as its own frame.
@@ -554,8 +572,9 @@ function Review.Show(key)
     if key == "" then key = "assembly" end
     if key == "v2" then key = "v2-assembly" end
     if key == "r3" then key = "r3-assembly" end
-    local isGameplay = key == "gameplay" or key == "v2-gameplay" or key == "r3-gameplay"
-    if not isGameplay and not layouts[key] then return R.Print("Heart Forge review: assembly, v2, r3, gameplay, v2-gameplay, r3-gameplay, capture [v2|r3], hide.") end
+    if key == "r31" then key = "r31-materials" end
+    local isGameplay = key == "gameplay" or key == "v2-gameplay" or key == "r3-gameplay" or key:sub(1, 13) == "r31-gameplay-"
+    if not isGameplay and not layouts[key] then return R.Print("Heart Forge review: assembly, v2, r3, r31, gameplay, v2-gameplay, r3-gameplay, capture [v2|r3|r31], hide.") end
     if not panel then Make() end
     if isGameplay then panel:Hide(); Gameplay(key); return end
     ShowPage(key)
@@ -565,9 +584,9 @@ end
 local function StartCapture(stage)
     if TL.Runner.Active() then return false end
     if not panel then Make(); panel:Hide() end
-    local title = stage == "r3" and "HEART FORGE R3" or stage == "v2" and "HEART FORGE V2" or "HEART FORGE"
+    local title = stage == "r31" and "HEART FORGE R31" or stage == "r3" and "HEART FORGE R3" or stage == "v2" and "HEART FORGE V2" or "HEART FORGE"
     if not Live.Begin(title) then return false end
-    local target = stage == "r3" and r3Suite or stage == "v2" and layeredSuite or suite
+    local target = stage == "r31" and r31Suite or stage == "r3" and r3Suite or stage == "v2" and layeredSuite or suite
     capturing = target
     local cats = { [target] = true }
     local function Done(summary)
@@ -586,8 +605,43 @@ function Review.Capture(stage)
     if not Live.Request(StartCapture, stage) then R.Print("Heart Forge capture needs an idle Test Lab outside combat.") end
 end
 
+-- Reads the fills back from the client, current theme beside the proof preset, so a second tint or a theme override
+-- would show. Also records where the preview was put against the player's own bars and Timeflow.
+local function Audit(t)
+    if not theme then return end
+    local host = C.Frame(theme, "Frame", UIParent)
+    for _, set in ipairs({ "current", "proof" }) do
+        for _, token in ipairs({ "MANA", "RAGE", "ENERGY" }) do
+            local vitals, cast = V.R3Vitals(host, theme), V.R3Cast(host, theme)
+            vitals.power:SetStatusBarColor(R.ClassBarResources.Color(token))
+            if set == "proof" then V.R3Preset(vitals, token); V.R3Preset(cast) end
+            local rows = { power = vitals.power }
+            if token == "MANA" then
+                rows.health, rows.cast = vitals.health, cast.bar
+                rows["health-grain"], rows["power-grain"] = vitals.grain.health, vitals.grain.power
+                rows["cast-grain"] = cast.grain.bar
+            end
+            for name, bar in pairs(rows) do
+                local ok, value = pcall(V.R3Audit, bar)
+                t:Fact(("audit.%s.%s.%s"):format(set, name, token:lower()), ok and value or "unreadable")
+            end
+        end
+    end
+    host:Hide()
+    for _, row in ipairs({ { "health", "living_vitals" }, { "power", "refined_satin" }, { "cast", "gilded_enamel" } }) do
+        t:Fact("audit.material." .. row[1], row[2] .. " " .. R.StatusBarMaterials.Path(row[2]):gsub("%s", "_"))
+    end
+    local place = R31.Placement()
+    t:Fact("placement.source", place.source)
+    t:Fact("placement.bar.top", place.barTop or "none")
+    t:Fact("placement.cast.bottom", place.cast)
+    t:Fact("placement.vitals.bottom", place.vitals)
+    t:Fact("placement.timeflow.bottom", place.timeflow or "not visible")
+    t:Fact("placement.timeflow.overlap", tostring(place.overlap))
+end
+
 local function Capture(t, target, poses)
-    if capturing ~= target then t:Skip("Start with /tui dev heartforge review capture [v2|r3].") end
+    if capturing ~= target then t:Skip("Start with /tui dev heartforge review capture [v2|r3|r31].") end
     local width, height = GetPhysicalScreenSize()
     t:Fact("physical.width", width)
     t:Fact("physical.height", height)
@@ -602,6 +656,15 @@ local function Capture(t, target, poses)
         t:Fact("r3.texture.assignments", assigned)
         t:Fact("r3.construction", "R3 kit geometry, static fixtures")
         t:Check(assigned == 26, "all R3 texture assignments accepted")
+    end
+    if target == r31Suite then
+        local assigned = 0
+        for _, result in pairs(V.CheckR3Assets()) do
+            if result == "assigned" then assigned = assigned + 1 end
+        end
+        t:Fact("r3.texture.assignments", assigned)
+        t:Check(assigned == 26, "all R3 texture assignments accepted")
+        Audit(t)
     end
     if target == layeredSuite then
         local assigned = 0
@@ -642,3 +705,6 @@ TL.Case { id = layeredSuite .. ".capture", cat = layeredSuite, class = "owned", 
 TL.Category { id = r3Suite, label = "Heart Forge R3 static review", optin = true }
 TL.Case { id = r3Suite .. ".capture", cat = r3Suite, class = "owned", budget = 55,
     run = function(t) Capture(t, r3Suite, r3Order) end }
+TL.Category { id = r31Suite, label = "Heart Forge R3.1 comparison", optin = true }
+TL.Case { id = r31Suite .. ".capture", cat = r31Suite, class = "owned", budget = 55,
+    run = function(t) Capture(t, r31Suite, R31.order) end }

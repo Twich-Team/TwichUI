@@ -665,7 +665,7 @@ function HF.Command(arg)
         table.sort(keys)
         for _, key in ipairs(keys) do R.Print("%s %d", key, report.counts[key]) end
     else
-        R.Print("/tui dev heartforge review [r3|v2|assembly|endpoints|overlays|type|sigils|casting|gameplay|capture [r3|v2]] | start [compact|signature|expanded] | stop | profile | compare | preview | assets | status")
+        R.Print("/tui dev heartforge review [r31|r3|v2|assembly|endpoints|overlays|type|sigils|casting|gameplay|capture [r31|r3|v2]] | start [compact|signature|expanded] | stop | profile | compare | preview | assets | status")
         R.Print("castpos <x> <y> | flow simple/edge | prediction compact/diagnostic/edge | fallback | roundtrip player/cast | holdcast | motion reduced/normal | mark <case> pass/fail/skip")
     end
 end
