@@ -59,3 +59,18 @@ for py in range(right.height):
             color = original[:3]
         right.putpixel((px, py), color + (round(alpha / len(samples)),))
 save(right, "vitals-right")
+
+# The rogue's hood edge and dagger, lifted a little. Dark pixels (the face) stay as they are.
+SIGILS = HOUSING.parent / "sigils"
+rogue = Image.open(SIGILS / "rogue.tga").convert("RGBA")
+for py in range(rogue.height):
+    for px in range(rogue.width):
+        r, g, b, a = rogue.getpixel((px, py))
+        light = 0.299 * r + 0.587 * g + 0.114 * b
+        t = min(max((light - 30) / 50, 0), 1)
+        gain = 1 + 0.4 * t * t * (3 - 2 * t)
+        rogue.putpixel((px, py), (min(round(r * gain), 255), min(round(g * gain), 255), min(round(b * gain), 255), a))
+source = (SIGILS / "rogue.tga").read_bytes()
+rows = rogue if source[17] & 0x20 else rogue.transpose(Image.FLIP_TOP_BOTTOM)
+r, g, b, a = rows.split()
+(SIGILS / "rogue-lift.tga").write_bytes(source[:18] + Image.merge("RGBA", (b, g, r, a)).tobytes())

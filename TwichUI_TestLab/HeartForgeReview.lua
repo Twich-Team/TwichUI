@@ -503,8 +503,8 @@ local function Make()
         buttons[key] = button
     end
     for i, key in ipairs(R31.order) do
-        local button = C.Button(theme, panel, R31.titles[i], 95, "secondary", function() Review.Show(key) end, 24)
-        button:SetPoint("TOPLEFT", margin + (i - 1) * 99, -63)
+        local button = C.Button(theme, panel, R31.titles[i], 75, "secondary", function() Review.Show(key) end, 24)
+        button:SetPoint("TOPLEFT", margin + (i - 1) * 78, -63)
         buttons[key] = button
     end
     local close = C.Button(theme, panel, "Close", 75, "secondary", function() panel:Hide() end, 24)
@@ -637,7 +637,10 @@ local function Audit(t)
     t:Fact("placement.cast.bottom", place.cast)
     t:Fact("placement.vitals.bottom", place.vitals)
     t:Fact("placement.timeflow.bottom", place.timeflow or "not visible")
+    t:Fact("placement.timeflow.top", place.timeflowTop or "not visible")
     t:Fact("placement.timeflow.overlap", tostring(place.overlap))
+    local probe = C.Frame(theme, "Frame", UIParent):CreateTexture()
+    t:Fact("fill.shear.supported", tostring(probe.SetVertexOffset ~= nil))
 end
 
 local function Capture(t, target, poses)
@@ -655,7 +658,7 @@ local function Capture(t, target, poses)
         end
         t:Fact("r3.texture.assignments", assigned)
         t:Fact("r3.construction", "R3 kit geometry, static fixtures")
-        t:Check(assigned == 28, "all R3 texture assignments accepted")
+        t:Check(assigned == 29, "all R3 texture assignments accepted")
     end
     if target == r31Suite then
         local assigned = 0
@@ -663,7 +666,7 @@ local function Capture(t, target, poses)
             if result == "assigned" then assigned = assigned + 1 end
         end
         t:Fact("r3.texture.assignments", assigned)
-        t:Check(assigned == 28, "all R3 texture assignments accepted")
+        t:Check(assigned == 29, "all R3 texture assignments accepted")
         Audit(t)
     end
     if target == layeredSuite then
