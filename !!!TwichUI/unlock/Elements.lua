@@ -521,6 +521,7 @@ if R.Adventure and R.Adventure.Tracker then
     end)
     U.Register({
         id = "twichui.dungeonTracker", name = "Dungeon tracker", category = "Adventure", icon = "workspaceAdventure", page = "adventureTracker",
+        enabled = function() return Store.Get("trackerShown") end,
         -- its saved place is in the tracker's own (scaled) units
         position = function()
             if Store.Get("trackerX") and Store.Get("trackerY") then

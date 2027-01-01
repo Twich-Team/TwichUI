@@ -912,6 +912,13 @@ local function Build(w)
     local hosts = C.Dropdown(w.ctx, w, 160, HOSTS, host, function(value) drag.Cancel(); host = value; stage.factor = nil; refresh() end)
     U.Place(hosts, w, 294, 0, 160, 32)
     C.Tooltip(w.ctx, hosts, { title = "How the data bar shows it", text = "Bars that support it draw the painted layout. Others show text.", width = 220 })
+    -- the on-screen tracker's on/off switch sits above the canvas; the data bar tracker keeps its own
+    local shownSwitch = C.Check(w.ctx, w, "On-screen tracker", Store.Get("trackerShown"), function(v) Option("trackerShown", v) end,
+        true, { width = 240 })
+    U.Place(shownSwitch, w, 466, 0, 240, 32)
+    C.Tooltip(w.ctx, shownSwitch, { title = "On-screen tracker", text = "Show the tracker in dungeons and raids. Turning it off keeps your design and leaves the data bar tracker alone.", width = 240 })
+    shownSwitch:SetShown(Floating())
+    sync[#sync + 1] = function() shownSwitch:SetValue(Store.Get("trackerShown")); shownSwitch:SetShown(Floating()) end
     -- the canvas takes the side panels' room while previewing or maximized
     local function Arrange()
         local full = maximized or not editing
@@ -1095,10 +1102,9 @@ local function Build(w)
     Check("Keep everything on one row", function() return layout.single end,
         function(v) pending = nil; Save(function(copy) copy.single = v end) end, OnTracker)
     stack:Heading("Visibility", OnTracker)
-    for i, pair in ipairs({ { "trackerShown", "Show during runs" }, { "trackerHoverOnly", "Show on mouseover" },
-        { "trackerLocked", "Lock in place" }, { "trackerBrokerShown", "Enable tracker feed" },
+    for i, pair in ipairs({ { "trackerHoverOnly", "Show on mouseover" }, { "trackerLocked", "Lock in place" }, { "trackerBrokerShown", "Enable tracker feed" },
         { "trackerBrokerOutside", "Show outside runs" }, { "trackerBrokerRich", "Icons in text hosts" } }) do
-        local key, floating = pair[1], i <= 3
+        local key, floating = pair[1], i <= 2
         Check(pair[2], function() return Store.Get(key) end, function(v) Option(key, v) end,
             All(OnTracker, function() return Floating() == floating end))
     end
