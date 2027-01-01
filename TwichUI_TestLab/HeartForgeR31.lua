@@ -26,7 +26,7 @@ local function Vitals(parent, x, y, variant, fixture)
     local view = V.R3Vitals(parent, theme, fixture.width, variant > 1)
     view:SetPoint("TOPLEFT", x, -y)
     V.R3Class(view, class)
-    view.power:SetStatusBarColor(R.ClassBarResources.Color(token))
+    V.R3Color(view, "power", R.ClassBarResources.Color(token))
     if variant == 3 then V.R3Preset(view, token) end
     local health, power = fixture.health, fixture.power or 65
     V.R3Set(view, "health", health)

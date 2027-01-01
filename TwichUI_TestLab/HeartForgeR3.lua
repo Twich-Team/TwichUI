@@ -8,8 +8,8 @@ local V = R.TestLab.HeartForgeView
 local geometry = {
     vitals = { width = 344, height = 56, left = 72, right = 24, health = { 59, 9, 272, 18 }, power = { 59, 30, 272, 16 },
         socket = { 11.5, 3.5, 49, 49 },
-        -- Fitted candidate: both wells run up to the socket diamond, which clips the fills.
-        fit = 40, gem = { 325.4, 21.4, 13.2, 13.2 }, widths = { 300, 344, 410 } },
+        -- Fitted candidate: both wells also run left from the rail to the socket diamond, which clips them.
+        root = 40, gem = { 325.4, 21.4, 13.2, 13.2 }, widths = { 300, 344, 410 } },
     cast = { width = 256, height = 26, left = 26, right = 26, rail = { 11, 7, 234, 12 }, widths = { 212, 256, 322 },
         seconds = 219, gap = 5 },
 }
@@ -103,9 +103,27 @@ local function Rail(view, key, rail, delta, material, grain)
     view.grain[key] = Bar(view, view, 2, rail, width, Path("effects/" .. grain))
 end
 
-local function Number(view, owner, alignment, x)
+-- The run between the socket and the rail's start. It is outside the value scale: the rail keeps the kit's 59 to 331,
+-- so 1% shows where it always did. This piece takes the same value at the same rate, and so is full from about 7% up
+-- and empty at zero, without any code reading or comparing the value.
+local function Root(view, key, spec, delta, material, grain)
+    local rail = spec[key]
+    local width = rail[3] + delta
+    Texture(view, "BACKGROUND", Theme.Root .. [[StatusBars\charcoal_track.tga]], spec.root, rail[2], rail[1] - spec.root,
+        rail[4])
+    local clip = CreateFrame("Frame", nil, view)
+    clip:SetClipsChildren(true)
+    clip:SetSize(rail[1] - spec.root, rail[4])
+    clip:SetPoint("TOPLEFT", view, "TOPLEFT", spec.root, -rail[2])
+    local at = { spec.root, rail[2], rail[3], rail[4] }
+    local fill = Bar(clip, view, 1, at, width, Materials.Path(material))
+    local finish = Bar(clip, view, 2, at, width, Path("effects/" .. grain))
+    view.roots[key] = { fill = fill, grain = finish }
+end
+
+local function Number(view, owner, alignment)
     local text = C.Text(view.theme, view.readout, "gameplayValue", "", "bodyText")
-    text:SetPoint(alignment or "CENTER", owner, alignment or "CENTER", x or 0, 0)
+    text:SetPoint(alignment or "CENTER", owner, alignment or "CENTER")
     text:SetJustifyH(alignment or "CENTER")
     text:SetWordWrap(false)
     C.TextShadow(text, 2)
@@ -126,19 +144,16 @@ function V.R3Vitals(parent, theme, width, fitted)
     width = width or spec.width
     local delta = width - spec.width
     local view = View(parent, theme, spec, width)
-    local health, power = spec.health, spec.power
-    -- The hidden run under the socket; numbers stay where the kit centers them.
-    local shift = fitted and health[1] - spec.fit or 0
+    Rail(view, "health", spec.health, delta, "living_vitals", "health-grain")
+    Rail(view, "power", spec.power, delta, "refined_satin", "power-grain")
+    view.roots = {}
     if fitted then
-        health = { spec.fit, health[2], health[3] + shift, health[4] }
-        power = { spec.fit, power[2], power[3] + shift, power[4] }
+        Root(view, "health", spec, delta, "living_vitals", "health-grain")
+        Root(view, "power", spec, delta, "refined_satin", "power-grain")
     end
-    view.fitted = fitted
-    Rail(view, "health", health, delta, "living_vitals", "health-grain")
-    Rail(view, "power", power, delta, "refined_satin", "power-grain")
     view.health:SetStatusBarColor(theme:Color("success"))
-    Slices(Host(view, 5), spec, "vitals", width, fitted and "left-fit")
-    local face = Host(view, 6)
+    Slices(Host(view, 6), spec, "vitals", width, fitted and "left-fit")
+    local face = Host(view, 7)
     local s = spec.socket
     Texture(face, "ARTWORK", Path("housing/socket"), s[1], s[2], s[3], s[4])
     view.sigil = Texture(face, "ARTWORK", Path("sigils/priest"), s[1], s[2], s[3], s[4], 1)
@@ -147,9 +162,9 @@ function V.R3Vitals(parent, theme, width, fitted)
     local g = spec.gem
     view.gem = Texture(face, "ARTWORK", Path("effects/ward-gem"), g[1] + delta, g[2], g[3], g[4], 1)
     view.gem:Hide()
-    view.readout = Host(view, 8)
-    view.healthText = Number(view, view.health, nil, shift / 2)
-    view.powerText = Number(view, view.power, nil, shift / 2)
+    view.readout = Host(view, 9)
+    view.healthText = Number(view, view.health)
+    view.powerText = Number(view, view.power)
     return view
 end
 
@@ -161,6 +176,17 @@ end
 function V.R3Set(view, key, value)
     view[key]:SetValue(value)
     view.grain[key]:SetValue(value)
+    local root = view.roots and view.roots[key]
+    if root then
+        root.fill:SetValue(value)
+        root.grain:SetValue(value)
+    end
+end
+
+function V.R3Color(view, key, r, g, b)
+    view[key]:SetStatusBarColor(r, g, b)
+    local root = view.roots and view.roots[key]
+    if root then root.fill:SetStatusBarColor(r, g, b) end
 end
 
 -- Projected healing: starts where the client ends the health fill and is clipped to the well.
@@ -181,7 +207,7 @@ function V.R3Heal(view, value)
     bar:SetAlpha(.9)
     bar:SetMinMaxValues(0, 100)
     bar:SetValue(value)
-    view.heal = bar
+    view.heal, view.healClip = bar, clip
     return bar
 end
 
@@ -238,15 +264,15 @@ local preset = { health = { 88, 139, 53 }, MANA = { 23, 108, 170 }, RAGE = { 191
     cast = { 214, 156, 55 }, heal = { 145, 236, 199 } }
 V.r3.preset = preset
 
-local function Tint(region, key)
+local function Color(key)
     local c = preset[key]
-    region:SetStatusBarColor(c[1] / 255, c[2] / 255, c[3] / 255)
+    return c[1] / 255, c[2] / 255, c[3] / 255
 end
 
 function V.R3Preset(view, token)
-    if view.bar then return Tint(view.bar, "cast") end
-    Tint(view.health, "health")
-    Tint(view.power, token)
+    if view.bar then return view.bar:SetStatusBarColor(Color("cast")) end
+    V.R3Color(view, "health", Color("health"))
+    V.R3Color(view, "power", Color(token))
 end
 
 -- A line of exactly so many screen pixels in the frame's units.
@@ -293,7 +319,7 @@ function V.R3ClearWard(view, value)
     end
     view.wardOver = Crystal("TOPLEFT", view.health, .34)
     view.wardEmpty = Crystal("TOPRIGHT", fill, .69)
-    local edge = Clip(view, 4)
+    local edge = Clip(view, 5)
     edge.theme = view.theme
     edge:SetAllPoints(view.health)
     view.edge = Line(edge, fill, 2, "bodyText", 0, 0)
@@ -302,8 +328,11 @@ end
 
 -- Paler and lighter in weight than health.
 function V.R3Mint(view)
-    Tint(view.heal, "heal")
-    view.heal:SetAlpha(.55)
+    view.heal:SetStatusBarColor(Color("heal"))
+    view.heal:SetAlpha(.85)
+    -- Over the crystal, so it stays mint under a shield.
+    view.healClip:SetFrameLevel(view:GetFrameLevel() + 4)
+    view.heal:SetFrameLevel(view:GetFrameLevel() + 4)
 end
 
 -- The total the capped bar cannot show, above the right cap and clear of the health numbers. Fixtures only.
@@ -316,8 +345,8 @@ end
 
 -- The cast's leading edge: ivory with a dark companion, reaching past the rail so the spell name cannot hide it.
 function V.R3CastEdge(view)
-    -- Under the trim, and held off the two pointed ends so the line never crosses the frame there.
-    local host = Clip(view, 4)
+    -- Over the trim so it shows above and below the name, and held off the two pointed ends.
+    local host = Clip(view, 6)
     host:SetPoint("TOPLEFT", view.bar, "TOPLEFT", 4, 2)
     host:SetPoint("BOTTOMRIGHT", view.bar, "BOTTOMRIGHT", -4, -2)
     host.theme = view.theme

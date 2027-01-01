@@ -294,7 +294,10 @@ end
 assert(binds == 2 and R.Experience.Motion.Count() == 0, "the R3 review creates no binding or animation")
 do
     local view = viewFactory.R3Vitals(env.UIParent, R.DesignTheme.New(), 300, true)
-    assert(view.health.point[4] == 40 and view.health.width == 247 and view.power.point[4] == 40)
+    assert(view.health.point[4] == 59 and view.health.width == 228 and view.power.point[4] == 59)
+    viewFactory.R3Set(view, "health", 1)
+    assert(view.roots.health.fill.value == 1 and view.roots.health.grain.value == 1
+        and view.roots.health.fill.width == view.health.width)
 end
 -- R3.1: the clear read anchors to the client's own health fill, and the preview goes above the player's bars.
 do
