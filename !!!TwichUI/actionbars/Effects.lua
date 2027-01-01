@@ -146,8 +146,32 @@ local function Cooldown(record)
     local slot = B.Slot(record)
     return slot and C_ActionBar.GetActionCooldown(slot) or nil
 end
+-- A wand shot or a lockout marks spells as cooling down without calling it the global cooldown, so a spell's ready cue
+-- also needs your own cast of it since the button last gave one. Items, and a client that hides your casts, go without.
+local casts, answered, owed = {}, {}, {}   -- [spell] = number of its last cast, [button] = the one answered
+local count, castsHidden = 0, false
+local function Named(spell)
+    return C_Spell and C_Spell.GetSpellName and Plain(C_Spell.GetSpellName(spell)) or spell   -- every rank is one spell
+end
+local function OnCast(unit, _, spell)
+    if Plain(unit) ~= "player" then return end
+    local plain = Plain(spell)
+    if not plain then castsHidden = true return end
+    count = count + 1
+    casts[Named(plain)] = count
+end
+local function Yours(record)
+    local action = B.Action(record)
+    if castsHidden or count == 0 or not action or action.item or not action.spell then return true end
+    local cast = casts[Named(action.spell)]
+    if not cast or answered[record.button] == cast then return false end
+    answered[record.button] = cast
+    return true
+end
+
 local function Ended(record, charge)
     if not record.button:IsVisible() then return end
+    if not charge and not Yours(record) then return end
     local v = Setting(record.bar)
     local decorated = Cue(record, charge and "charge" or "ready")
     if not decorated then Ready(record.button, v) end
@@ -164,7 +188,7 @@ local function OnCooldowns()
         if not record.held or record.reads then return end
         -- out of sight nothing is followed, so nothing that ended meanwhile is announced when the bar returns
         if not button:IsVisible() then
-            cooling[button] = nil
+            cooling[button], owed[button] = nil, nil
             R.ActionBarLight.Cooling(record, false, true)
             return
         end
@@ -179,8 +203,10 @@ local function OnCooldowns()
             global[button] = shared
             R.ActionBarLook.Swipe(button, Setting(record.bar), shared)
         end
-        -- A shared GCD can cover the end of an own cooldown. It does not prove completion.
-        if was and on == false and not shared then Ended(record) end
+        -- A shared GCD can cover the end of an own cooldown. It does not prove completion: the cue waits for its end.
+        local due = was or owed[button]
+        owed[button] = due and on == false and shared or nil
+        if due and on == false and not shared then Ended(record) end
     end)
     if pt then R.Perf.Stop(pt) end
 end
@@ -232,18 +258,18 @@ end
 -- The sweep ran out: the game does not always say so with an event.
 local function OnSwept(cooldown)
     local record = running and B.Of(cooldown:GetParent())
-    if not record or not cooling[record.button] then return end
+    if not record or not (cooling[record.button] or owed[record.button]) then return end
     -- isOnGCD only describes the cooldown during SPELL_UPDATE_COOLDOWN.
     local active = Active(Cooldown(record))
     if active == true then return end
-    cooling[record.button] = active
+    cooling[record.button], owed[record.button] = active, nil
     R.ActionBarLight.Cooling(record, false)
     if active == false then Ended(record) end
 end
 
 local function Reset(record)
     local button = record.button
-    cooling[button] = nil
+    cooling[button], owed[button] = nil, nil
     if global[button] then R.ActionBarLook.Swipe(button, Setting(record.bar), false) end
     global[button] = nil
     R.ActionBarLight.Cooling(record, false, true)
@@ -351,7 +377,7 @@ function E.Refresh(id)
 end
 
 local EVENTS = { SPELL_ACTIVATION_OVERLAY_GLOW_SHOW = OnGlowShow, SPELL_ACTIVATION_OVERLAY_GLOW_HIDE = OnGlowHide,
-    SPELL_UPDATE_COOLDOWN = OnCooldowns, SPELL_UPDATE_CHARGES = OnCharges,
+    UNIT_SPELLCAST_SUCCEEDED = OnCast, SPELL_UPDATE_COOLDOWN = OnCooldowns, SPELL_UPDATE_CHARGES = OnCharges,
     ADDON_RESTRICTION_STATE_CHANGED = OnRestrictions, PLAYER_REGEN_ENABLED = OnRestrictions, PLAYER_REGEN_DISABLED = OnRestrictions }
 function E.Start()
     if running then return end
@@ -369,6 +395,9 @@ function E.Stop()
     if L then B.Each(function(record) L.SetProcOwner(record.button, false) end) end
     wipe(lit)
     B.Each(Reset)
+    wipe(casts)
+    wipe(answered)
+    count, castsHidden = 0, false
 end
 function E.Snapshot()
     local out = { lit = 0, flashes = 0, presses = 0 }
