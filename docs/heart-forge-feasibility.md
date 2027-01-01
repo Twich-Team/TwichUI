@@ -308,3 +308,12 @@ Added for the static evidence set; offline checks only, not yet seen in Forever 
 - The projected segments are anchored by the client to a static fill. Anchoring to restricted live values, a zero-width fill, and the extension's duplicate reading of the total are all still open.
 - The live probe, motion, ownership and production paths are unchanged.
 
+### Native result, build 0166fbf7
+
+The owner's eight-pose sweep ran in Forever 1.60.1.71619 at 3440×1440, UI scale 0.64. All three V2 masks attached, 27 texture assignments were accepted and no settle timed out. Owner and overseer approval is still pending.
+
+- Trim only shows no fill bleed, open seam or gap at 0, 1, 50, 99 or 100%. The 1% cast tick is faint. The masked cast columns differ from trim only by a handful of pixels, so trim only is the recommended construction.
+- The bevel still reads as a thin bronze line. The trim polygon spans artwork y 5–50 inside a 54-unit shell, leaving about 6 units of metal above the health channel and 5 below power.
+- Current/max power text is taller than the 10-unit channel. The shared type roles have no size below 13.
+- Only the full-height crystal extension reads as crystal, and it disappears at full health. The 7-unit sheath and the inset read as a flat strip. Their vertical crop was changed after this sweep and is unverified.
+

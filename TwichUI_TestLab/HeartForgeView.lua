@@ -648,6 +648,9 @@ end
 function V.LayeredSheath(view)
     local bar = LayeredEffect(view, view, "wardglass-v2", vitalsV2.health[3], 7)
     bar:SetPoint("TOPLEFT", view.health, "TOPLEFT")
+    -- A short rail crops the art instead of flattening all 64 rows into it.
+    local fill = bar:GetStatusBarTexture()
+    if fill then fill:SetTexCoord(0, 1, .29, .71) end
     return bar
 end
 
@@ -656,6 +659,8 @@ function V.LayeredInset(view)
     local bar = LayeredEffect(view, view, "wardglass-v2", vitalsV2.health[3], 9)
     bar:SetPoint("TOPLEFT", view, "TOPLEFT", vitalsV2.health[1], -(vitalsV2.height + 2))
     Track(bar)
+    local fill = bar:GetStatusBarTexture()
+    if fill then fill:SetTexCoord(0, 1, .29, .71) end
     return bar
 end
 
