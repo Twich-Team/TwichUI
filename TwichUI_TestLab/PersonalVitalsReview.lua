@@ -346,6 +346,8 @@ end
 
 local function Prepare(t, pose, pass)
     peak = 0
+    -- the canvas keeps its zoom while Settings is loaded, so a pose at actual size would pass it to all the later ones
+    if R.SettingsCenter then R.SettingsCenter.ReviewState("fit") end
     local before = debugprofilestop()
     local ran, done = pcall(pose.prepare)
     local took = debugprofilestop() - before
