@@ -346,6 +346,10 @@ local function CleanRecord(key, rec)
     rec.realm = type(rec.realm) == "string" and rec.realm ~= "" and rec.realm or realm or "?"
     rec.since = Whole(rec.since, 0, MAX_TIME)
     rec.lastBalance = Whole(rec.lastBalance, 0, MAX)
+    local mark = rec.reset   -- where today's counter was last reset: { day, i, o } of that day's totals then
+    if type(mark) ~= "table" or not (Whole(mark.day, 0, MAX_TIME / DAY) and Whole(mark.i, 0, MAX) and Whole(mark.o, 0, MAX)) then
+        rec.reset = nil
+    end
     local list, maxId, sorted = {}, 0, true
     if type(rec.entries) == "table" then
         for _, e in ipairs(P.Sequence(rec.entries)) do
@@ -819,6 +823,33 @@ end
 
 function Lg.Session()
     if active and base ~= nil and baseKey == CharKey() then return earned, spent end
+end
+
+local function TodayRecord()
+    if not active or held then return end
+    local key = CharKey()
+    local rec = key and Lg.Record(key)
+    local _, day = Clock()
+    if rec and day then return rec, day end
+end
+
+-- This character's income and spending for the local calendar day, from the saved day totals (so across reloads and logins),
+-- counted from the last reset if there was one today. The journal and the day totals themselves are never changed by a reset.
+function Lg.Today()
+    local rec, day = TodayRecord()
+    if not rec then return end
+    local d, mark = rec.days[day], rec.reset
+    local i, o = d and d.i or 0, d and d.o or 0
+    if mark and mark.day == day then i, o = math.max(0, i - mark.i), math.max(0, o - mark.o) end
+    return i, o
+end
+
+function Lg.ResetToday()
+    local rec, day = TodayRecord()
+    if not rec then return end
+    local d = rec.days[day]
+    rec.reset = { day = day, i = d and d.i or 0, o = d and d.o or 0 }
+    Changed()
 end
 
 -- Counts only, for the diagnostics gauges and the tests. Read only.

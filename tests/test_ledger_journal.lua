@@ -161,6 +161,31 @@ do
     Same(#c.TwichUILedgerDB.chars["Rich - Forever"].entries, 1)
 end
 
+-- Today's counter: the saved day totals, so it survives a reload; a reset starts it over without touching the history
+do
+    local c = Client({ money = 1000 })
+    c.Set(1500); c.Set(1300)
+    local earned, spent = c.L.Today()
+    Same(earned, 500); Same(spent, 200)
+    local c2 = Client({ db = c.TwichUILedgerDB, money = 1300 })
+    earned, spent = c2.L.Today()
+    Same(earned, 500, "today survives a reload"); Same(spent, 200)
+    local entries = #c2.Rec().entries
+    c2.L.ResetToday()
+    earned, spent = c2.L.Today()
+    Same(earned, 0); Same(spent, 0)
+    Same(#c2.Rec().entries, entries, "a reset keeps the journal")
+    c2.Set(1350)
+    local c3 = Client({ db = c2.TwichUILedgerDB, money = 1350 })
+    earned, spent = c3.L.Today()
+    Same(earned, 50, "the reset survives a reload"); Same(spent, 0)
+    c3.NOW = c3.NOW + DAY
+    earned, spent = c3.L.Today()
+    Same(earned, 0, "a new day starts at zero"); Same(spent, 0)
+    c3.Set(1360)
+    Same((c3.L.Today()), 10, "yesterday's reset does not carry over")
+end
+
 -- 8. Date boundaries (the test client's own clock is UTC)
 do
     local c = Client({ now = 20001 * DAY - 1 })

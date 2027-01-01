@@ -23,6 +23,8 @@ Action("gold", "Open Gold Ledger", function() return WorkshopLedger() or R.OpenS
     if launcher then return launcher.OpenLedger() end
     if R.OpenSettings then return R:OpenSettings("goldLedger") end
 end)
+Action("gold_reset", "Reset today's gold", function() return R.Ledger and R.Ledger.Today and R.Ledger.Today() ~= nil end,
+    function() R.Ledger.ResetToday() end)
 Settings("settings", "Open TwichUI Settings")
 Settings("designer", "Open Databar Designer", "databarDesigner")
 Settings("layout", "Layout Studio", "layoutStudio")
@@ -207,14 +209,14 @@ local function Gold(_, data, review, expanded)
         coinStyle = "forged", sections = {} }
     local ledger = not review and R.Ledger
     local earned, spent
-    if ledger and ledger.Session then earned, spent = ledger.Session() end
+    if ledger and ledger.Today then earned, spent = ledger.Today() end
     if review then earned, spent = 180000, 56000 end
     if earned ~= nil and spent ~= nil then
         local net = earned - spent
-        model.sections[1] = { MoneyReading("Session", net, net > 0 and "success" or net < 0 and "error" or nil, true),
+        model.sections[1] = { MoneyReading("Today", net, net > 0 and "success" or net < 0 and "error" or nil, true),
             MoneyReading("Income", earned), MoneyReading("Expenses", spent) }
     else
-        model.sections[1] = { Reading("Session", "Unavailable", "supportText") }
+        model.sections[1] = { Reading("Today", "Unavailable", "supportText") }
     end
     if expanded and ledger and ledger.Characters and ledger.CharKey then
         local balances = { title = "Last seen balances" }
@@ -452,7 +454,7 @@ local function Define(id, list, details, formats, hoverSource, primary)
 end
 local clocks = { {"12h", "12 hour"}, {"24h", "24 hour"} }
 local latencies = { {"home", "Home"}, {"world", "World"}, {"both", "Home and world"} }
-Define("money", { "gold", "details" }, nil, { {"compact", "Gold and silver"}, {"whole_gold", "Whole gold"}, {"full", "All denominations"} })
+Define("money", { "gold", "gold_reset", "details" }, nil, { {"compact", "Gold and silver"}, {"whole_gold", "Whole gold"}, {"full", "All denominations"} })
 Define("bags", { "bags", "equipment", "details", "free_slot" }, nil, { {"free", "Free slots"}, {"total", "Total slots"}, {"compact", "Occupied / total"} })
 Define("durability", { "equipment", "details" }, nil, { {"lowest", "Lowest equipped"}, {"weighted", "Weighted overall"} })
 Define("local_clock", { "calendar", "details" }, nil, clocks)
@@ -563,7 +565,7 @@ local function QuickAccess()
 end
 
 D.providers.money.interaction.readout = Gold
-D.providers.money.interaction.commands = { { { "gold", "coins" } } }
+D.providers.money.interaction.commands = { { { "gold", "coins" }, { "gold_reset", "coins" } } }
 D.providers.durability.interaction.readout = Durability
 D.providers.durability.interaction.commands = { { { "equipment", "durability" } } }
 D.providers.micro_menu.interaction.readout = QuickAccess
