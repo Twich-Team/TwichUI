@@ -7,7 +7,9 @@ local V = R.TestLab.HeartForgeView
 -- Top-left logical units. A wider instrument adds the difference to the center slice and its rails.
 local geometry = {
     vitals = { width = 344, height = 56, left = 72, right = 24, health = { 59, 9, 272, 18 }, power = { 59, 30, 272, 16 },
-        socket = { 11.5, 3.5, 49, 49 }, gem = { 325.4, 21.4, 13.2, 13.2 }, widths = { 300, 344, 410 } },
+        socket = { 11.5, 3.5, 49, 49 },
+        -- Fitted candidate: both wells run up to the socket diamond, which clips the fills.
+        fit = 40, gem = { 325.4, 21.4, 13.2, 13.2 }, widths = { 300, 344, 410 } },
     cast = { width = 256, height = 26, left = 26, right = 26, rail = { 11, 7, 234, 12 }, widths = { 212, 256, 322 },
         seconds = 219, gap = 5 },
 }
@@ -15,7 +17,8 @@ V.r3 = { name = "R3", r3 = true, width = 344, castWidth = 256, geometry = geomet
 
 local root = [[Interface\AddOns\TwichUI_TestLab\media\HeartForge\r3\]]
 local assets = {
-    { "housing/vitals-left", 256, 128 }, { "housing/vitals-center", 512, 128 }, { "housing/vitals-right", 128, 128 },
+    { "housing/vitals-left", 256, 128 }, { "housing/vitals-left-fit", 256, 128 },
+    { "housing/vitals-center", 512, 128 }, { "housing/vitals-right", 128, 128 },
     { "housing/cast-left", 128, 128 }, { "housing/cast-center", 512, 128 }, { "housing/cast-right", 128, 128 },
     { "housing/socket", 128, 128 }, { "housing/portrait-mask", 128, 128 },
     { "effects/health-grain", 512, 32 }, { "effects/power-grain", 512, 32 }, { "effects/cast-grain", 512, 32 },
@@ -80,11 +83,11 @@ local function Bar(parent, owner, level, rail, width, file)
 end
 
 -- The trim: fixed end slices and a center stretched between them.
-local function Slices(host, spec, kind, width)
+local function Slices(host, spec, kind, width, leftName)
     local function Part(name, x, w)
         return Texture(host, "ARTWORK", Path("housing/" .. kind .. "-" .. name), x, 0, w, spec.height)
     end
-    local left = Part("left", 0, spec.left)
+    local left = Part(leftName or "left", 0, spec.left)
     local right = Part("right", width - spec.right, spec.right)
     local center = Part("center", spec.left, width - spec.left - spec.right)
     center:ClearAllPoints()
@@ -100,9 +103,9 @@ local function Rail(view, key, rail, delta, material, grain)
     view.grain[key] = Bar(view, view, 2, rail, width, Path("effects/" .. grain))
 end
 
-local function Number(view, owner, alignment)
+local function Number(view, owner, alignment, x)
     local text = C.Text(view.theme, view.readout, "gameplayValue", "", "bodyText")
-    text:SetPoint(alignment or "CENTER", owner, alignment or "CENTER")
+    text:SetPoint(alignment or "CENTER", owner, alignment or "CENTER", x or 0, 0)
     text:SetJustifyH(alignment or "CENTER")
     text:SetWordWrap(false)
     C.TextShadow(text, 2)
@@ -118,15 +121,23 @@ local function View(parent, theme, spec, width)
     return view
 end
 
-function V.R3Vitals(parent, theme, width)
+function V.R3Vitals(parent, theme, width, fitted)
     local spec = geometry.vitals
     width = width or spec.width
     local delta = width - spec.width
     local view = View(parent, theme, spec, width)
-    Rail(view, "health", spec.health, delta, "living_vitals", "health-grain")
-    Rail(view, "power", spec.power, delta, "refined_satin", "power-grain")
+    local health, power = spec.health, spec.power
+    -- The hidden run under the socket; numbers stay where the kit centers them.
+    local shift = fitted and health[1] - spec.fit or 0
+    if fitted then
+        health = { spec.fit, health[2], health[3] + shift, health[4] }
+        power = { spec.fit, power[2], power[3] + shift, power[4] }
+    end
+    view.fitted = fitted
+    Rail(view, "health", health, delta, "living_vitals", "health-grain")
+    Rail(view, "power", power, delta, "refined_satin", "power-grain")
     view.health:SetStatusBarColor(theme:Color("success"))
-    Slices(Host(view, 5), spec, "vitals", width)
+    Slices(Host(view, 5), spec, "vitals", width, fitted and "left-fit")
     local face = Host(view, 6)
     local s = spec.socket
     Texture(face, "ARTWORK", Path("housing/socket"), s[1], s[2], s[3], s[4])
@@ -137,8 +148,8 @@ function V.R3Vitals(parent, theme, width)
     view.gem = Texture(face, "ARTWORK", Path("effects/ward-gem"), g[1] + delta, g[2], g[3], g[4], 1)
     view.gem:Hide()
     view.readout = Host(view, 8)
-    view.healthText = Number(view, view.health)
-    view.powerText = Number(view, view.power)
+    view.healthText = Number(view, view.health, nil, shift / 2)
+    view.powerText = Number(view, view.power, nil, shift / 2)
     return view
 end
 
@@ -305,7 +316,10 @@ end
 
 -- The cast's leading edge: ivory with a dark companion, reaching past the rail so the spell name cannot hide it.
 function V.R3CastEdge(view)
-    local host = Host(view, 6)
+    -- Under the trim, and held off the two pointed ends so the line never crosses the frame there.
+    local host = Clip(view, 4)
+    host:SetPoint("TOPLEFT", view.bar, "TOPLEFT", 4, 2)
+    host:SetPoint("BOTTOMRIGHT", view.bar, "BOTTOMRIGHT", -4, -2)
     host.theme = view.theme
     local fill = assert(view.bar:GetStatusBarTexture())
     view.edgeShade = Line(host, fill, 2, "inputBackground", -Pixels(2), 2)

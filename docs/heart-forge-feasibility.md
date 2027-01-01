@@ -369,3 +369,13 @@ The owner's review of the 5fd33a66 capture: fix the health reading first, compar
 - Placement: a temporary preview above the player's own action bars (their rectangles are read, nothing moves), with the below-bars pose kept. Timeflow's position and any overlap are recorded, not adjusted.
 - Audit: the shared `living_vitals`, `refined_satin`, `gilded_enamel`, `quiet_ink` and `charcoal_track` files are byte-identical to the kit's `shared/`, and the 26 R3 textures match its manifest. `Materials.Path` applies no user override. The grain is white-tinted on top of the fill, as in the proof. So the color gap comes from the theme tints, not double tinting; the capture reads each fill's tint, alpha, blend and layer back from the client to confirm it.
 - Pending: native review, 1920×1080, dark and bright scenes, live values, secure behavior, performance, motion.
+
+### R3.1 native review and left-end fit
+
+Build 5b18f60f, 3440×1440, UI scale 0.64: 1 case pass, 11 poses, 0 settle timeouts, 0 TwichUI blocks. The preview sat above `TwichUIActionBar1`; Timeflow was not visible. One scene only: a second scene and 1920×1080 are missing.
+
+- Read back from the client: proof tints and current theme tints as expected, alpha 1, grain white. No double tinting.
+- The health edge is clear at 70% under every shield. At 100% it hides in the right tip. Incoming healing stays faint, above all under a shield. The rogue hood stays weak. Three nav labels were cut off (shortened now).
+- The owner asked for a better left-end fit. The bars were already behind the art; the left slice's curved opening and corner blocks were the problem. `tools/make_heart_forge_fit.py` derives `vitals-left-fit.tga` (the kit file is kept): both wells run to the socket diamond, and B starts its rails at x=40 instead of 59 so the socket clips them. R3 (A) is unchanged.
+- Cost of the fit: the diamond covers part of the first 7% of a fill (up to 19 units at mid height, less toward the rail's outer edge). At 1% only a very small corner shows.
+- The cast edge now sits under the trim and stops short of the pointed ends.
