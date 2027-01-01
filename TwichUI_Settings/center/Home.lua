@@ -176,6 +176,7 @@ end
 
 -- The pages a category leads with, drawn larger.
 local FEATURED={adventure=1,adventureTracker=2}
+local FOUR_MIN=250   -- the narrowest card that still holds the longest title and its art
 
 local function FeatureTile(parent, x, y, width, height, page, selected, click)
     local cell=S.FeatureCard(parent,x,y,width,height,page,PageStatus,click)
@@ -207,6 +208,20 @@ local function DrawDirectory(w, initialGroup)
         yStart=yStart+46
     end
     local cols=width>=900 and 3 or width>=560 and 2 or 1
+    -- One category that would scroll at three across takes four, when the pane is wide enough for full titles and art
+    -- and four across really does fit; otherwise it keeps three and scrolls.
+    if initialGroup and cols==3 and (width-3*GAP)/4>=FOUR_MIN and S.DirectoryHeight then
+        local lead,rest=0,0
+        for _,page in ipairs(K.GroupPages(initialGroup)) do
+            if not page.failed then if FEATURED[page.key] then lead=lead+1 else rest=rest+1 end end
+        end
+        local function Tall(across)
+            local featured=math.floor(math.floor((width-GAP)/2)/2.7)
+            return yStart+math.ceil(lead/2)*(featured+GAP)
+                +math.ceil(rest/across)*(math.floor(math.floor((width-(across-1)*GAP)/across)/2.2)+GAP)
+        end
+        if Tall(3)>S.DirectoryHeight() and Tall(4)<=S.DirectoryHeight() then cols=4 end
+    end
     local cellW=math.floor((width-(cols-1)*GAP)/cols)
     local cellH=math.floor(cellW/2.2)
     local featuredW=cols>1 and math.floor((width-GAP)/2) or width

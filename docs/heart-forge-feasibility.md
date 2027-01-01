@@ -474,3 +474,21 @@ no single action is attributed (the capture now records `prepare.ms.<pose>`).
 - Fixed: "Select part" cut off Cast bar.
 - Interface directory scrolls with 13 cards. Proposed, waiting for the owner: four across.
 - Simulator only: the page draws with no Test Lab loaded, and at 1920×1080.
+
+## Personal Vitals refinement (January 1, Rich's brief)
+
+Starting build: source 7d041053, installed as 7c7e5ac8f83a.
+
+- A category directory that would scroll at three cards across takes four when the pane is wide enough and four fit.
+- Own page icon (`tools/make_vitals_icon_source.py`). Status stays "Design only".
+- Inspector lists every part, offers the sample that shows a missing one without saving anything, has "Actual size",
+  and hides the sample controls in Behavior.
+- Cast accents sit on the rail's lips only. No health or cast accent at empty or full. 100% means full and a shortened
+  pair is written out when it would read equal. The crystal over occupied health is a faint neutral facet.
+- Live values the client restricts are never compared, so their boundary stays drawn at full and empty.
+
+Capture: `/reload`, leave Settings closed, then `/tui dev heartforge review capture vitals`. One timed pass without
+screenshots, then 48 screens. By hand: the same run at 1920×1080, and one screenshot with Test Lab turned off.
+
+The simulator cannot show the cast accents or health edge (its status bar texture does not shrink with the value), and
+its colors are paler than the client's.

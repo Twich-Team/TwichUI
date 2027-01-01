@@ -111,6 +111,7 @@ local list = {
     foresight = { file = ICONS .. "foresight", small = ICONS .. "foresight-small", size = 128, pad = 3, source = "foresight" },
     -- the seventh sheet (assets/settings-icons-7-source.png, 3 x 2), with Timeflow's hourglass
     actionBars = Sheet("actionBars"),             -- a forged bar with three empty sockets
+    personalVitals = Sheet("personalVitals"),     -- a bronze diamond with a health and a power channel
     radial = Sheet("radial"),                     -- a six-part dial around a brass hub
     livingForge = Sheet("livingForge"),           -- an anvil with a lit ember
     interfaceOwnership = Sheet("interfaceOwnership"), -- two interlocking metal plates

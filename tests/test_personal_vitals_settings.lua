@@ -33,3 +33,11 @@ local art = assert(io.open(ROOT .. "media/design-v1/Cards/personalVitals.blp", "
 assert(art:read(4) == "BLP2", "the card ships as a WoW texture"); art:close()
 for _, name in pairs(V.Renderer.assets) do assert(name) end
 print("PERSONAL VITALS SETTINGS TESTS PASSED")
+
+-- 100% means full, a shortened pair never claims two different amounts are equal, and Reduce motion says it is shared
+assert(V.Format(4975, 5000, "percent") == "99%" and V.Format(5000, 5000, "percent") == "100%", "only full reads 100%")
+assert(V.Format(1, 5000, "percent") == "1%" and V.Format(0, 5000, "percent") == "0%", "only empty reads 0%")
+assert(V.Format(4975, 5000, "value", true) == "4975 / 5000", "nearly full is written out")
+assert(V.Format(5000, 5000, "value", true) == "5k / 5k", "full may be shortened")
+assert(K.rowsById.personalVitalsReducedMotion:GetName():find("all of TwichUI", 1, true), "shared setting is labelled")
+print("PERSONAL VITALS FORMAT TESTS PASSED")

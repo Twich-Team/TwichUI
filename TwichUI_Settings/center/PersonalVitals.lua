@@ -68,7 +68,19 @@ S.Register("personalVitals", function(w)
         end,
         parts = { { "health", "Health" }, { "power", "Power" }, { "values", "Values" }, { "class", "Class emblem" },
             { "ward", "Wardglass" }, { "cast", "Cast bar" } },
-        partRows = 8,
+        partRows = 8, stableParts = true, actualSize = true, previewOnly = true,
+        -- a part the sample doesn't show offers the sample that does; nothing saved changes
+        offer = function(object)
+            local values = VALUES[scene]
+            if object == "cast" then
+                if not C.Get("showCast") then return nil, nil, "The cast bar is turned off." end
+                if not values.cast then return "Show the casting example", function() scene = "casting" end end
+            elseif object == "ward" then
+                if not C.Get("showWard") then return nil, nil, "Shields are turned off." end
+                if not values.absorb then return "Show the shield example", function() scene = "shield" end end
+            elseif object == "class" and not C.Get("showEmblem") then return nil, nil, "The class emblem is turned off."
+            end
+        end,
         scenarios = { noPlay = true, list = SCENES, get = function() return scene end, set = function(key) scene = key end },
         samples = { { key = "class", list = classes, get = Class, set = function(value) class = value end, width = 140 } },
         onHide = function() scene, class = "idle", nil end,
@@ -131,6 +143,8 @@ S.Register("personalVitals", function(w)
             }
         end,
     })
+    -- review fixtures: other amounts on the sample, until the next scenario
+    w.review.vitalsIs = function(key) return scene == key end
     w.review.vitalsScene = function(key) if VALUES[key] then scene = key; S.Refresh(); return true end return false end
     w.review.vitalsClass = function(token) if CLASS_NAMES[token] then class = token; S.Refresh(); return true end return false end
 end)

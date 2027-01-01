@@ -583,6 +583,8 @@ function S.ReviewForesight1080()
     R.SettingsUI.ClampWindowPlace(win)
     return true
 end
+-- The height a category directory has before it scrolls (a directory has no page header).
+function S.DirectoryHeight() return HEIGHT - 136 end
 function S.ScrollToTop() if current then viewport:SetVerticalScroll(0) end end
 function S.Reveal(frame)
     if not (current and frame and frame:IsVisible()) then return end
