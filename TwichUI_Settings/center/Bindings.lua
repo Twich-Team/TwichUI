@@ -567,7 +567,12 @@ S.Register("bindings", function(w)
         if missing then issues[#issues + 1] = missing end
         for _, problem in ipairs(not S.reviewPrivacy and E.problems[one.id] or {}) do issues[#issues + 1] = problem end
         local key = S.reviewPrivacy and REVIEW_KEYS[one.key] or not S.reviewPrivacy and one.key and inspect(one.key)
-        if Warn(state) and key and key.note then table.insert(issues, 1, key.note) end
+        if Warn(state) and key then
+            if key.shared and key.shared[1] then table.insert(issues, 1, table.concat(key.shared, "\n"))
+            elseif key.blocked and key.blocked[1] and not key.competing[one.id] then
+                issues[#issues + 1] = table.concat(key.blocked, ", ") .. " shares this key and can't happen."
+            elseif not key.shared and key.note then table.insert(issues, 1, key.note) end
+        end
         local paged = not S.reviewPrivacy and not one.off and E.PagedBar(one.key)
         if paged then
             issues[#issues + 1] = ("Your first bar turns pages while %s is held; this binding wins on this key."):format(paged)

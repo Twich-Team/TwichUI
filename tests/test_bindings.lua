@@ -37,8 +37,8 @@ local function Put(one) return assert(Bind.Put(one)) end
 local a = Put({ kind = "spell", value = 139, name = "Renew", key = "SHIFT-F", targets = { "mouseover", "player" }, react = "help", life = "alive" })
 local b = Put({ kind = "spell", value = 585, name = "Smite", key = "SHIFT-F", targets = { "target" }, react = "harm" })
 local keys, problems = C.Keys(Bind.List(), Bind.Me())
-Check(#keys == 1 and keys[1].macrotext == "/cast [@mouseover,help,nodead] Renew; [@player] Renew", "priorities become clauses")
-Check(problems[b] and problems[b][1]:find("Never happens"), "what can't be reached is reported")
+Check(#keys == 1 and keys[1].macrotext == "/cast [@mouseover,help,nodead] Renew; [@target,harm] Smite; [@player] Renew"
+    and not problems[b], "priorities become clauses, and one binding's Self step doesn't hide the next")
 Bind.Move(b, -1)
 keys = C.Keys(Bind.List(), Bind.Me())
 Check(keys[1].macrotext == "/cast [@target,harm] Smite; [@mouseover,help,nodead] Renew; [@player] Renew", "order decides")
@@ -93,9 +93,19 @@ local both, clash = Shared(dispel, raise)
 Check(both[1].macrotext == "/cast [help,nodead] Dispel Magic; [help,dead] Resurrection" and not next(clash), "alive and dead share a key")
 dispel.life = nil
 both, clash = Shared(dispel, raise)
-Check(both[1].macrotext == "/cast [help] Dispel Magic" and clash[2][1]:find("Never happens"), "an overlap is still reported")
-both, clash = Shared(raise, dispel)
 Check(both[1].macrotext == "/cast [help,dead] Resurrection; [help] Dispel Magic" and not next(clash), "the narrower one first")
+both, clash = Shared(dispel, { kind = "spell", value = 528, name = "Cure", key = "BUTTON3", react = "help" })
+Check(both[1].macrotext == "/cast [help] Dispel Magic" and clash[2][1]:find("Never happens"), "a real clash is still reported")
+
+-- the same pair with a target list ending in Self, whether or not Dispel says Alive
+dispel.targets, raise.targets = { "mouseover", "target", "player" }, { "mouseover", "target", "player" }
+both, clash = Shared(dispel, raise)
+Check(not next(clash) and both[1].macrotext == "/cast [@mouseover,help,dead] Resurrection; [@mouseover,help] Dispel Magic; "
+    .. "[@target,help,dead] Resurrection; [@target,help] Dispel Magic; [@player] Dispel Magic", "merged target by target")
+dispel.life = "alive"
+both, clash = Shared(dispel, raise)
+Check(not next(clash) and both[1].macrotext == "/cast [@mouseover,help,nodead] Dispel Magic; [@mouseover,help,dead] Resurrection; "
+    .. "[@target,help,nodead] Dispel Magic; [@target,help,dead] Resurrection; [@player] Dispel Magic", "alive and dead on each target")
 
 -- the game allows 255 characters: a long name with every target still fits
 local long = { kind = "spell", value = 1, name = "Greater Blessing of Sanctuary", rank = "Rank 2", key = "Q",
@@ -467,6 +477,23 @@ do
     Check(format("CTRL-SHIFT-F") == "Ctrl+Shift+F" and format("ALT-CTRL--") == "Ctrl+Alt+-",
         "settings display readable modifiers without changing the native punctuation identifier")
     engine.keys, engine.problems, engine.theirs, GetBindingAction = keys, problems, theirs, native
+end
+
+-- Two spells on middle mouse told apart by alive or dead, as saved and judged by the page (rows and key map).
+do
+    local engine, native = R.BindingEngine, GetBindingAction
+    TwichUIDB.ui.bindings = nil
+    R.Bindings.Put({ kind = "spell", value = 527, name = "Dispel Magic", key = "BUTTON3", react = "help", life = "alive", frames = true })
+    R.Bindings.Put({ kind = "spell", value = 2006, name = "Resurrection", key = "BUTTON3", react = "help", life = "dead", frames = true })
+    for _, game in ipairs({ "", "TOGGLEAUTORUN" }) do
+        GetBindingAction = function(_, effective) return effective and "CLICK TwichUIBindKey1:LeftButton" or game end
+        engine.Refresh()
+        local inspect = R.SettingsCenter.BindingKeyStates(R.Bindings.List())
+        Check(not next(engine.problems) and inspect("BUTTON3").state == (game == "" and "twichui" or "override")
+            and engine.keys.BUTTON3.macrotext == "/cast [help,nodead] Dispel Magic; [help,dead] Resurrection",
+            "no clash on the page; a game command underneath is only an override")
+    end
+    GetBindingAction = native
 end
 
 print("test_bindings: " .. checks .. " checks PASSED")

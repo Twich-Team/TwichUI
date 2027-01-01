@@ -81,7 +81,7 @@ S.ReadBindingCommand = Native
 local function ActionLabel(one)
     if one.kind == "macro" then return one.value or "Macro" end
     if one.kind == "text" then return one.name or "Macro text" end
-    return R.BindingCompiler.Name(one, E.Names) or one.name or one.kind
+    return R.BindingCompiler.Name(one, E.Names) or one.name or one.kind or "Binding"
 end
 
 local function IsCompeting(reason)
@@ -112,13 +112,18 @@ function S.BindingKeyStates(list)
         if entry then
             for order, id in ipairs(entry.ids) do active[id] = order end
         end
+        local blocked, blamed = {}, {}   -- the bindings that compete, and the compiler's lines about them
         for _, one in ipairs(bindings) do
             if active[one.id] then
                 claims[active[one.id]] = ActionLabel(one)
             end
             for _, reason in ipairs(E.problems[one.id] or {}) do
-                problems[#problems + 1] = reason
-                if IsCompeting(reason) then competing[one.id] = true end
+                local line = ActionLabel(one) .. ": " .. reason
+                problems[#problems + 1], blamed[line] = line, true
+                if IsCompeting(reason) then
+                    if not competing[one.id] then blocked[#blocked + 1] = ActionLabel(one) end
+                    competing[one.id] = true
+                end
             end
         end
 
@@ -148,7 +153,10 @@ function S.BindingKeyStates(list)
             or state == "neutral" and "No binding in the current registry."
             or state == "disabled" and (not Bind.Key(key) and "Reserved for the game. Inspect modified mouse clicks on another layer."
                 or "Native binding status unavailable.")
-        local verdict = { state = state, action = action, owner = owner, note = note, binding = binding, active = active, competing = competing }
+        -- what is true of the key itself, for an editor that already lists the binding's own problems
+        local shared = {}
+        for _, line in ipairs(problems) do if not blamed[line] then shared[#shared + 1] = line end end
+        local verdict = { shared = shared, blocked = blocked, state = state, action = action, owner = owner, note = note, binding = binding, active = active, competing = competing }
         cache[key] = verdict
         return verdict
     end

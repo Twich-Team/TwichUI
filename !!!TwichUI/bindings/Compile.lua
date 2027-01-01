@@ -46,6 +46,16 @@ local function Leaning(one)
     if help ~= harm then return help and "help" or "harm" end
 end
 
+-- The targets a binding can really be tried on. You can't cast on yourself while dead, so "Who is: Dead" passes
+-- Self by instead of letting it take the press.
+local function Targets(one)
+    local all = one.targets or {}
+    if one.life ~= "dead" then return all end
+    local out = {}
+    for _, unit in ipairs(all) do if unit ~= "player" then out[#out + 1] = unit end end
+    return out
+end
+
 -- The secure clauses of one binding, in the order the game tries them: each the inside of one [ ].
 -- followed: another binding shares the key and comes after this one.
 function C.Clauses(one, followed)
@@ -55,13 +65,14 @@ function C.Clauses(one, followed)
         for _, extra in ipairs(extras) do parts[#parts + 1] = extra end
         out[#out + 1] = table.concat(parts, ",")
     end
-    for i = 1, C.Reached(one.targets) do
-        local unit = one.targets[i]
+    local targets = Targets(one)
+    for i = 1, C.Reached(targets) do
+        local unit = targets[i]
         local parts = { "@" .. unit }
         if unit ~= "player" and unit ~= "cursor" then
             -- A last "target" stays the usual target. Before another it has to exist, or [@target] takes every
             -- press, and be someone the spell can go on, so a heal passes a hostile target by.
-            local after = one.targets[i + 1] or followed
+            local after = targets[i + 1] or followed
             if one.react then parts[#parts + 1] = one.react
             elseif after and leaning then parts[#parts + 1] = leaning
             elseif unit ~= "target" or after then parts[#parts + 1] = "exists" end
@@ -116,6 +127,77 @@ local function Problem(problems, id, text)
     table.insert(problems[id], text)
 end
 
+local function Unit(clause) return clause:match("@(%a+)") or "target" end   -- no unit named: the target
+local function Last(unit) return unit == "player" or unit == "cursor" end
+
+-- One command for the bindings sharing a key. They are read target by target (every binding's mouseover, then every
+-- binding's current target, and so on; yourself and the ground last), so one binding's Self step doesn't hide the next
+-- binding. On the same target the narrower condition goes first, then list order. Clauses that always hold go at the
+-- very end. casts: { { one, name, clauses }, ... } in list order. Returns the command, who is in it, and who closed it.
+local function Merge(casts)
+    local units, steps, always = {}, {}, {}
+    for _, cast in ipairs(casts) do
+        local before = #units + 1
+        for i = #cast.clauses, 1, -1 do   -- backwards, so a new unit lands ahead of the ones this binding tries after it
+            local unit, at = Unit(cast.clauses[i]), nil
+            for k, known in ipairs(units) do if known == unit then at = k break end end
+            if at then before = at else table.insert(units, before, unit) end
+        end
+        for _, clause in ipairs(cast.clauses) do
+            local item = { clause = clause, cast = cast }
+            if Always(clause) then
+                always[#always + 1] = item
+            else
+                local unit = Unit(clause)
+                local step = steps[unit] or {}
+                steps[unit] = step
+                local at = #step + 1
+                for k, known in ipairs(step) do
+                    if Covered(clause, { known.clause }) and not Covered(known.clause, { clause }) then at = k break end
+                end
+                table.insert(step, at, item)
+            end
+        end
+    end
+    local items = {}
+    for _, last in ipairs({ false, true }) do
+        for _, unit in ipairs(units) do
+            if Last(unit) == last then
+                for _, item in ipairs(steps[unit] or {}) do items[#items + 1] = item end
+            end
+        end
+    end
+    for _, item in ipairs(always) do items[#items + 1] = item end
+
+    local written, segments, used, closed = {}, {}, {}, nil
+    for _, item in ipairs(items) do
+        if not closed and not Covered(item.clause, written) then
+            written[#written + 1] = item.clause
+            segments[#segments + 1] = item
+            used[item.cast] = true
+            if Always(item.clause) then closed = item.cast.name end
+        end
+    end
+    local verb = "/use "
+    for cast in pairs(used) do if cast.one.kind ~= "item" then verb = "/cast " end end
+    local function Write(packed)   -- packed: conditions for the same spell share its name
+        local out = {}
+        for i, item in ipairs(segments) do
+            local bracket = item.clause == "" and "" or "[" .. item.clause .. "]"
+            local name, prior = item.cast.name, segments[i - 1]
+            if packed and prior and prior.cast == item.cast and bracket ~= "" and prior.clause ~= "" then
+                out[#out] = out[#out]:sub(1, -(#name + 2)) .. bracket .. " " .. name
+            else
+                out[#out + 1] = (bracket == "" and "" or bracket .. " ") .. name
+            end
+        end
+        return verb .. table.concat(out, "; ")
+    end
+    local text = Write(false)
+    if #text > LIMIT then text = Write(true) end
+    return text, used, closed
+end
+
 function C.Keys(list, me, names)
     local byKey, order, problems = {}, {}, {}
     for _, one in ipairs(list) do
@@ -141,50 +223,42 @@ function C.Keys(list, me, names)
                 Problem(problems, shared[i].id, "Never happens: a macro above takes this key.")
             end
         else
-            local clauses, seen, closed, verb = {}, {}, nil, nil   -- seen: the clauses already written
-            local used = {}
-            local last   -- the last spell or item on the key; the ones before it must not swallow the press
+            local casts, final, ending = {}, nil, 0
             for i, one in ipairs(shared) do
-                if one.kind == "spell" or one.kind == "item" then last = i end
+                if one.kind == "spell" or one.kind == "item" then
+                    final = i
+                    local targets = Targets(one)
+                    local unit = targets[C.Reached(targets)]
+                    if Last(unit) then ending = ending + 1 end
+                end
             end
             for i, one in ipairs(shared) do
                 if one.kind == "macro" or one.kind == "text" then
                     Problem(problems, one.id, "Never happens: macros can't share a key.")
-                elseif closed then
-                    Problem(problems, one.id, "Never happens: " .. closed .. " above always applies. Move this one up.")
                 else
-                    local name, added, fresh, always = Name(one, names), {}, {}, nil
-                    for _, clause in ipairs(C.Clauses(one, i < last)) do
-                        if not Covered(clause, seen) then
-                            fresh[#fresh + 1] = clause
-                            added[#added + 1] = (clause == "" and "" or "[" .. clause .. "] ") .. name
-                            if Always(clause) then always = true break end
-                        end
-                    end
-                    if not added[1] then
-                        Problem(problems, one.id, "Never happens: the conditions above already cover it. Move this one up or change its conditions.")
-                    else
-                        local kind = one.kind == "item" and "/use " or "/cast "
-                        local line = table.concat(clauses, "; ")
-                        local extra = table.concat(added, "; ")
-                        -- too long with the name after every condition: the game also takes them side by side
-                        if #line + #extra + 8 > LIMIT and #fresh > 1 then
-                            extra = "[" .. table.concat(fresh, "][") .. "] " .. name
-                        end
-                        if #line + #extra + 8 > LIMIT then
-                            Problem(problems, one.id, "Too much on one key: the game allows " .. LIMIT .. " characters.")
-                        else
-                            verb = (verb == nil or verb == kind) and kind or "/cast "
-                            for _, clause in ipairs(fresh) do seen[#seen + 1] = clause end
-                            closed = always and name
-                            clauses[#clauses + 1] = extra
-                            used[#used + 1] = one.id
-                        end
+                    -- followed: something of another binding can be written after this one's steps
+                    local targets = Targets(one)
+                    local own = Last(targets[C.Reached(targets)]) and 1 or 0
+                    local cast = { one = one, name = Name(one, names), clauses = C.Clauses(one, i < final or ending > own) }
+                    casts[#casts + 1] = cast
+                    if #Merge(casts) > LIMIT then
+                        casts[#casts] = nil
+                        Problem(problems, one.id, "Too much on one key: the game allows " .. LIMIT .. " characters.")
                     end
                 end
             end
+            local text, used, closed = Merge(casts)
+            local ids = {}
+            for _, cast in ipairs(casts) do
+                if used[cast] then ids[#ids + 1] = cast.one.id
+                elseif closed then
+                    Problem(problems, cast.one.id, "Never happens: " .. closed .. " above always applies. Move this one up.")
+                else
+                    Problem(problems, cast.one.id, "Never happens: the conditions above already cover it. Move this one up or change its conditions.")
+                end
+            end
             -- nothing fitted: leave the key to whatever had it
-            if used[1] then entry.macrotext, entry.ids = verb .. table.concat(clauses, "; "), used
+            if ids[1] then entry.macrotext, entry.ids = text, ids
             else entry = nil end
         end
         out[#out + 1] = entry
@@ -214,11 +288,12 @@ function C.Describe(one, names)
     elseif one.kind == "text" then return "Runs the macro written here." end
     what = (one.kind == "item" and "Uses " or "Casts ") .. (Name(one, names) or "it")
     local units = {}
-    for i = 1, C.Reached(one.targets) do
-        local unit = one.targets[i]
+    local targets = Targets(one)
+    for i = 1, C.Reached(targets) do
+        local unit = targets[i]
         local word = UNIT_WORDS[unit]
         if unit ~= "player" and unit ~= "cursor" then
-            local kind = (one.life == "dead" and "dead " or "") .. (one.react == "help" and "friendly " or one.react == "harm" and "hostile " or "")
+            local kind = (one.life == "dead" and "dead " or one.life == "alive" and "living " or "") .. (one.react == "help" and "friendly " or one.react == "harm" and "hostile " or "")
             if kind ~= "" then word = word .. " if " .. kind:gsub(" $", "") end
         end
         units[#units + 1] = word
