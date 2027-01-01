@@ -469,4 +469,21 @@ do
     engine.keys, engine.problems, engine.theirs, GetBindingAction = keys, problems, theirs, native
 end
 
+-- Two spells on middle mouse told apart by alive or dead, as saved and judged by the page (rows and key map).
+do
+    local engine, native = R.BindingEngine, GetBindingAction
+    TwichUIDB.ui.bindings = nil
+    R.Bindings.Put({ kind = "spell", value = 527, name = "Dispel Magic", key = "BUTTON3", react = "help", life = "alive", frames = true })
+    R.Bindings.Put({ kind = "spell", value = 2006, name = "Resurrection", key = "BUTTON3", react = "help", life = "dead", frames = true })
+    for _, game in ipairs({ "", "TOGGLEAUTORUN" }) do
+        GetBindingAction = function(_, effective) return effective and "CLICK TwichUIBindKey1:LeftButton" or game end
+        engine.Refresh()
+        local inspect = R.SettingsCenter.BindingKeyStates(R.Bindings.List())
+        Check(not next(engine.problems) and inspect("BUTTON3").state == (game == "" and "twichui" or "override")
+            and engine.keys.BUTTON3.macrotext == "/cast [help,nodead] Dispel Magic; [help,dead] Resurrection",
+            "no clash on the page; a game command underneath is only an override")
+    end
+    GetBindingAction = native
+end
+
 print("test_bindings: " .. checks .. " checks PASSED")
