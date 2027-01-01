@@ -287,14 +287,18 @@ for _, result in pairs(viewFactory.CheckR3Assets()) do
     assert(result == "assigned")
     r3Assets = r3Assets + 1
 end
-assert(r3Assets == 27, "nine housing, nine effect and nine emblem textures")
+assert(r3Assets == 28, "ten housing, nine effect and nine emblem textures")
 for _, page in ipairs({ "r3", "r3-endpoints", "r3-widths", "r3-sigils", "r3-casting", "r3-states", "r3-gameplay", "v2", "hide" }) do
     command("review " .. page)
 end
 assert(binds == 2 and R.Experience.Motion.Count() == 0, "the R3 review creates no binding or animation")
 do
+    local plain = methods.SetStatusBarColor
+    methods.SetStatusBarColor = function(self) self.tinted = true end
     local view = viewFactory.R3Vitals(env.UIParent, R.DesignTheme.New(), 300, true)
-    assert(view.health.point[4] == 59 and view.health.width == 228 and view.power.point[4] == 59)
+    methods.SetStatusBarColor = plain
+    assert(view.health.tinted and view.roots.health.fill.tinted, "the run into the socket takes the health color")
+    assert(view.health.point[4] == 59 and view.health.width == 229 and view.power.point[4] == 59)
     viewFactory.R3Set(view, "health", 1)
     assert(view.roots.health.fill.value == 1 and view.roots.health.grain.value == 1
         and view.roots.health.fill.width == view.health.width)

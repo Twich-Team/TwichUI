@@ -655,7 +655,7 @@ local function Capture(t, target, poses)
         end
         t:Fact("r3.texture.assignments", assigned)
         t:Fact("r3.construction", "R3 kit geometry, static fixtures")
-        t:Check(assigned == 27, "all R3 texture assignments accepted")
+        t:Check(assigned == 28, "all R3 texture assignments accepted")
     end
     if target == r31Suite then
         local assigned = 0
@@ -663,7 +663,7 @@ local function Capture(t, target, poses)
             if result == "assigned" then assigned = assigned + 1 end
         end
         t:Fact("r3.texture.assignments", assigned)
-        t:Check(assigned == 27, "all R3 texture assignments accepted")
+        t:Check(assigned == 28, "all R3 texture assignments accepted")
         Audit(t)
     end
     if target == layeredSuite then

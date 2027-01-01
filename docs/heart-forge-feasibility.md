@@ -391,3 +391,9 @@ The socket fit held at 300, 344 and 410 units with no gaps on the left. Three fa
 - The cast edge was hidden by the spell name once it sat under the trim. It is above the trim again, clear of the pointed ends.
 
 Still open against the review: a second (bright or dark) scene, 1920×1080, Timeflow in the placement, and the rogue hood, which is weak in the approved art.
+
+### R3.1 right-end fit
+
+Capture of 583b09fd (3440×1440, a bright dock scene, 11 poses, 1 case pass): 1% now reads, incoming healing is a distinct mint, and the run into the socket had no health tint in current theme colors (drawn white). That tint is fixed.
+
+The owner asked for the same fit work on the right. `tools/make_heart_forge_fit.py` now also derives `vitals-right-fit.tga`: each well ends on a straight cut parallel to the cap's outer chevron, down to the gem bezel, and B's rails end at 332 instead of 331. The kit files and R3 are unchanged. The cast bar's ends are mirror images in the kit and were left alone. Offline composite only; not yet seen in game.
