@@ -41,3 +41,32 @@ assert(V.Format(4975, 5000, "value", true) == "4975 / 5000", "nearly full is wri
 assert(V.Format(5000, 5000, "value", true) == "5k / 5k", "full may be shortened")
 assert(K.rowsById.personalVitalsReducedMotion:GetName():find("all of TwichUI", 1, true), "shared setting is labelled")
 print("PERSONAL VITALS FORMAT TESTS PASSED")
+
+-- Text: every readout follows the shared choice until it has its own, property by property, and a color of its own
+-- stays even where it equals what it would have inherited.
+C.Reset()
+local function Text(name) return V.Style(theme).text[name] end
+assert(Text("health").color == nil and Text("health").size == 13 and Text("absorb").size == nil, "nothing is overridden at first")
+assert(c.TwichUIDB.ui.personalVitals.textColor == nil, "resolving saves nothing")
+C.Set("textColor", "FFF2E8CF"); C.Set("powerInk", "FFA9D2FF"); C.Set("timerInk", "FFFFB347")
+C.Set("textColor", "FFFFFFFF")
+assert(Text("health").color[3] == 1 and Text("spell").color[3] == 1, "linked readouts follow the shared color")
+assert(Text("timer").color[3] < .3 and Text("power").color[1] < .7, "own colors stay")
+assert(Text("power").size == 13 and Text("power").font == "default", "a color leaves size and font linked")
+C.Set("powerInk", "FFFFFFFF")
+assert(c.TwichUIDB.ui.personalVitals.powerInk == "FFFFFFFF", "a chosen color is kept even when it matches")
+C.Set("powerInk", "")
+assert(Text("power").color[1] == 1, "cleared, it inherits again")
+local red, green, blue, alpha = V.RGBA("80FF0000")
+assert(red == 1 and green == 0 and blue == 0 and math.floor(alpha * 255 + .5) == 128, "color round trip keeps alpha")
+C.Set("healthSize", 16)
+assert(Text("health").size == 16 and Text("power").size == 13, "size is per readout")
+assert(not C.Set("healthSize", 40) and not C.Set("spellX", 90), "unsafe sizes and offsets are refused")
+C.Set("abbreviate", true); C.Set("powerShort", "off")
+assert(Text("health").abbreviate and not Text("power").abbreviate, "shortening is per bar")
+local power = K.rowsById.personalVitalsPowerInk:GetSetting()
+assert(power:GetValue() == "" and power.display() == "FFFFFFFF", "history keeps the source; the swatch shows the color")
+C.Reset()
+assert(C.Get("textColor") == "" and C.Get("healthSize") == 0 and C.Get("timerInk") == "" and C.Get("x") == 25,
+    "reset restores the design and leaves places")
+print("PERSONAL VITALS TEXT TESTS PASSED")

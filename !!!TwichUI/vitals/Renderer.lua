@@ -107,14 +107,27 @@ local function Text(view, role)
     return text
 end
 
--- Player-chosen font, size and outline, over the shared text role.
-local function Dress(view, text, role, style)
-    local size = style.fontSize
-    view.theme:Font(text, role, "bodyText", size, style.font ~= "default" and style.font or nil)
-    local flags = style.outline == "outline" and "OUTLINE" or style.outline == "thick" and "THICKOUTLINE" or ""
+-- A readout's resolved look (style.text[key]) over the shared text role. Without one, the shared choices apply.
+local function Dress(view, text, key)
+    local style = view.style
+    local own = style.text and style.text[key]
+    local role = key == "absorb" and "supporting" or "gameplayValue"
+    local size, font, outline
+    if own then size, font, outline = own.size, own.font, own.outline
+    else size, font, outline = key ~= "absorb" and style.fontSize or nil, style.font, style.outline end
+    view.theme:Font(text, role, "bodyText", size, font ~= "default" and font or nil)
+    local flags = outline == "outline" and "OUTLINE" or outline == "thick" and "THICKOUTLINE" or ""
     local file = text:GetFont()
     if file then text:SetFont(file, size or select(2, text:GetFont()), flags) end
-    if style.outline == "shadow" then C.TextShadow(text, 2) else text:SetShadowOffset(0, 0) end
+    if outline == "shadow" then C.TextShadow(text, 2) else text:SetShadowOffset(0, 0) end
+    if own and own.color then text:SetTextColor(unpack(own.color)) end
+end
+
+-- A theme refresh repaints every label with its role; the player's choices go back on after it.
+local function KeepDressed(view, texts)
+    view.theme:Bind(view.readout, function()
+        if view.style then for key, text in pairs(texts) do Dress(view, text, key) end end
+    end)
 end
 
 local function View(parent, theme, height, width)
@@ -181,6 +194,7 @@ function D.Vitals(parent, theme)
     view.healthText = Text(view, "gameplayValue")
     view.powerText = Text(view, "gameplayValue")
     view.absorb = Text(view, "supporting")
+    KeepDressed(view, { health = view.healthText, power = view.powerText, absorb = view.absorb })
     view.Apply, view.Update = Vitals.Apply, Vitals.Update
     return view
 end
@@ -222,7 +236,7 @@ function Vitals:Apply(style)
         bar:SetShown(style.showWard ~= false)
     end
     Crystal(view.wardUnder, .85)
-    Crystal(view.wardOver, .14)
+    Crystal(view.wardOver, .14 * (style.wardFilled or 100) / 100)
     view.wardOver:GetStatusBarTexture():SetDesaturated(true)
 
     Place(view.healWindow, view, spec.from, health[2], bars, health[4])
@@ -230,7 +244,7 @@ function Vitals:Apply(style)
     view.heal:SetPoint("TOPLEFT", fill, "TOPRIGHT")
     view.heal:SetSize(health[3] + delta, health[4])
     view.heal:SetStatusBarColor(unpack(colors.heal))
-    view.heal:SetAlpha(.85)
+    view.heal:SetAlpha((style.healOpacity or 85) / 100)
     Shear(assert(view.heal:GetStatusBarTexture()), "health", health.lean)
     view.heal:SetShown(style.showIncoming ~= false)
 
@@ -275,18 +289,20 @@ function Vitals:Apply(style)
     local g = spec.gem
     Place(view.gem, view, g[1] + delta, g[2], g[3], g[4])
 
-    local align = style.textAlign or "CENTER"
-    local x = align == "LEFT" and spec.textLeft or align == "RIGHT" and width - spec.textRight or spec.label + delta / 2
     for key, text in pairs({ health = view.healthText, power = view.powerText }) do
         local rail = spec[key]
-        Dress(view, text, "gameplayValue", style)
+        local own = style.text and style.text[key]
+        local align = own and own.align or style.textAlign or "CENTER"
+        local x = align == "LEFT" and spec.textLeft or align == "RIGHT" and width - spec.textRight or spec.label + delta / 2
+        Dress(view, text, key)
         text:ClearAllPoints()
-        text:SetPoint(align, view, "TOPLEFT", x, -(rail[2] + rail[4] / 2))
+        text:SetPoint(align, view, "TOPLEFT", x + (own and own.x or 0), -(rail[2] + rail[4] / 2) + (own and own.y or 0))
         text:SetJustifyH(align)
     end
-    Dress(view, view.absorb, "supporting", { font = style.font, outline = style.outline })
+    local total = style.text and style.text.absorb
+    Dress(view, view.absorb, "absorb")
     view.absorb:ClearAllPoints()
-    view.absorb:SetPoint("BOTTOMRIGHT", view, "TOPRIGHT", -2, -3)
+    view.absorb:SetPoint("BOTTOMRIGHT", view, "TOPRIGHT", -2 + (total and total.x or 0), -3 + (total and total.y or 0))
 end
 
 -- state: health, healthMax, power, powerMax, incoming, absorb (amounts), healthText, powerText, absorbText, rim.
@@ -341,6 +357,7 @@ function D.Cast(parent, theme)
     view.seconds = Text(view, "gameplayValue")
     view.icon = Texture(view.readout, "ARTWORK")
     view.iconRim = Texture(view.readout, "OVERLAY", Theme.Asset("Gameplay/icon_socket_antique_brass"))
+    KeepDressed(view, { spell = view.caption, timer = view.seconds })
     view.Apply, view.Update = Cast.Apply, Cast.Update
     return view
 end
@@ -351,7 +368,7 @@ function Cast:Apply(style)
     local delta = width - spec.width
     view.style = style
     view:SetSize(width, spec.height)
-    view:SetAlpha((style.opacity or 100) / 100)
+    view:SetAlpha((style.castOwnOpacity and style.castOpacity or style.opacity or 100) / 100)
     local rail = spec.rail
     Place(view.track, view, rail[1], rail[2], rail[3] + delta, rail[4])
     local material = Materials.Path(style.castMaterial or "gilded_enamel")
@@ -378,12 +395,18 @@ function Cast:Apply(style)
         line:ClearAllPoints()
         line:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, -piece[1])
     end
-    for _, text in ipairs({ view.caption, view.seconds }) do Dress(view, text, "gameplayValue", style) end
+    Dress(view, view.caption, "spell")
+    Dress(view, view.seconds, "timer")
+    -- The name and the timer each keep to their own part of the rail; the name takes the whole of it when no timer
+    -- shows. Moving the name narrows it by as much, so it never leaves its room.
+    local name, timer = style.text and style.text.spell, style.text and style.text.timer
+    local nameX = name and name.x or 0
+    local room = style.showCastTime ~= false and 2 * (spec.seconds - 20) - spec.width or rail[3] - 24
     view.caption:ClearAllPoints()
-    view.caption:SetPoint("CENTER", view, "CENTER")
-    view.caption:SetWidth(2 * (spec.seconds - 20) - spec.width + delta)
+    view.caption:SetPoint("CENTER", view, "CENTER", nameX, name and name.y or 0)
+    view.caption:SetWidth(room + delta - 2 * math.abs(nameX))
     view.seconds:ClearAllPoints()
-    view.seconds:SetPoint("CENTER", view, "LEFT", spec.seconds + delta, 0)
+    view.seconds:SetPoint("CENTER", view, "LEFT", spec.seconds + delta + (timer and timer.x or 0), timer and timer.y or 0)
     view.caption:SetShown(style.showCastName ~= false)
     view.seconds:SetShown(style.showCastTime ~= false)
     local size = spec.icon
@@ -408,6 +431,6 @@ function Cast:Update(state)
     view.bar:SetStatusBarColor(unpack(view.style.colors[state.interrupted and "interrupted" or "cast"]))
     view.caption:SetText(state.name or "")
     view.seconds:SetText(state.interrupted and "" or state.seconds or "")
-    view.edgeHost:SetShown(not state.interrupted and Between(state.progress, maximum))
+    view.edgeHost:SetShown(view.style.castTip ~= "off" and not state.interrupted and Between(state.progress, maximum))
     if view.style.showCastIcon then view.icon:SetTexture(state.icon) end
 end

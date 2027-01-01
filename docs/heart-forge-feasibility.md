@@ -480,7 +480,17 @@ no single action is attributed (the capture now records `prepare.ms.<pose>`).
 Starting build: source 7d041053, installed as 7c7e5ac8f83a.
 
 - A category directory that would scroll at three cards across takes four when the pane is wide enough and four fit.
-- Own page icon (`tools/make_vitals_icon_source.py`). Status stays "Design only".
+- Own page icon. Status stays "Design only".
+
+### Icon and text controls (owner supplement)
+
+- The owner's icon replaces the drawn one. It is a standalone pair in `media/icons/`, outside the generated sheets; the
+  master is `assets/originals/icons/personalVitals-master.png`.
+- Five readouts (health, power, shield total, spell name, cast timer) resolve color, size, font and outline on their
+  own, then from Values, then from the theme or role. Health and power also resolve alignment and shortening. Saved
+  `""`/`0` means inherit; a chosen value stays. Offsets are bounded so the spell name and timer keep their own room.
+- Added: incoming heal tint and opacity, crystal strength over filled health, own cast opacity, cast tip on or off.
+- The capture has a `text` step and an `icon-registry` sheet for these.
 - Inspector lists every part, offers the sample that shows a missing one without saving anything, has "Actual size",
   and hides the sample controls in Behavior.
 - Cast accents sit on the rail's lips only. No health or cast accent at empty or full. 100% means full and a shortened

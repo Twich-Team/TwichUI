@@ -36,7 +36,7 @@ end
 -- The poses, in groups that each stay inside a case budget. kind sorts the timings; check says what must be true of
 -- the screen before it counts: a picture of the wrong selection fails.
 local function Poses(S)
-    local groups = { {}, {}, {} }
+    local groups = { {}, {}, {}, {} }
     local group = groups[1]
     local function Pose(kind, name, prepare, check) group[#group + 1] = { kind = kind, name = name, prepare = prepare, check = check } end
     local function State(state, ...) return S.ReviewState(state, ...) end
@@ -80,7 +80,7 @@ local function Poses(S)
             Open(); State("vitalsScene", "idle"); State("selectObject", part[1])
         end, Heading(part[2]))
     end
-    for _, hit in ipairs({ { "health", "health", "Health" }, { "values:health", "values", "Values" }, { "cast", "cast", "Cast bar" } }) do
+    for _, hit in ipairs({ { "health", "health", "Health" }, { "cast", "cast", "Cast bar" } }) do
         Pose("select", "preview-select-" .. hit[2], function()   -- as a click on the preview does
             Open(); State("vitalsScene", "casting"); State("selectPart", hit[1])
         end, Heading(hit[3]))
@@ -144,6 +144,63 @@ local function Poses(S)
     end)
     Pose("draw", "behaviour", function() Open(); State("vitalsScene", "channel"); State("behaviour") end)
     Pose("draw", "design-again", function() State("canvas") end, function() return State("vitalsIs", "channel") end)
+    -- Text colors and inheritance, each readout's own panel, and the feedback choices.
+    group = groups[4]
+    local IVORY, BLUE, AMBER, WHITE = "FFF2E8CF", "FFA9D2FF", "FFFFB347", "FFFFFFFF"
+    local inks = R.DesignTheme.New()
+    local function Ink(text) return R.PersonalVitals.Style(inks).text[text].color end
+    local function Is(text, hex)
+        local c = Ink(text)
+        local r, g, b = R.PersonalVitals.RGBA(hex)
+        return c ~= nil and math.abs(c[1] - r) + math.abs(c[2] - g) + math.abs(c[3] - b) < .01
+    end
+    local function Casting() Open(); State("canvas"); State("vitalsScene", "casting") end
+    Pose("write", "text-all-ivory", function()
+        Config().Reset(); S.Close(); S.Open("personalVitals"); State("vitalsScene", "casting")
+        State("selectObject", "values"); State("write", Id("textColor"), IVORY)
+    end, function() return Is("health", IVORY) and Is("timer", IVORY) and State("heading", "Values") end)
+    local readouts = { { "health", "Health numbers", "casting" }, { "power", "Power numbers", "casting" },
+        { "absorb", "Shield total", "shield" }, { "spell", "Spell name", "casting" }, { "timer", "Cast timer", "casting" } }
+    for _, readout in ipairs(readouts) do   -- as a click on the words in the preview does
+        Pose("select", "text-click-" .. readout[1], function()
+            Open(); State("canvas"); State("vitalsScene", readout[3]); State("selectPart", "text:" .. readout[1])
+        end, Heading(readout[2]))
+    end
+    Pose("write", "text-own-colors", function()
+        Casting(); State("selectObject", "text:power"); State("write", Id("powerInk"), BLUE)
+        State("selectObject", "text:timer"); State("write", Id("timerInk"), AMBER)
+    end, function() return Is("power", BLUE) and Is("timer", AMBER) and Is("health", IVORY) end)
+    Pose("write", "text-shared-white", function()
+        Casting(); State("selectObject", "values"); State("write", Id("textColor"), WHITE)
+    end, function() return Is("health", WHITE) and Is("spell", WHITE) and Is("power", BLUE) and Is("timer", AMBER) end)
+    Pose("draw", "text-custom-actual-size", function() Casting(); State("actualSize") end)
+    Pose("menu", "text-selector", function()
+        Open(); State("canvas"); State("selectObject", "text:health")
+        return State("openSubject")
+    end, Heading("Health numbers"))
+    Pose("menu", "text-color-picker", function()
+        Casting(); State("selectObject", "text:power"); return State("openPicker", Id("powerInk"))
+    end, Heading("Power numbers"))
+    Pose("draw", "text-color-picker-closed", function() Casting(); State("selectObject", "text:power") end,
+        Heading("Power numbers"))
+    Pose("write", "text-inherit-again", function()
+        Casting(); State("selectObject", "text:power"); Config().Set("powerInk", ""); S.Refresh()
+    end, function() return Is("power", WHITE) and Is("timer", AMBER) end)
+    Pose("write", "feedback-custom", function()
+        Open(); State("canvas"); State("vitalsScene", "shield"); State("selectObject", "health")
+        State("write", Id("healColor"), "FF7FC8FF"); State("write", Id("healOpacity"), 100)
+        State("selectObject", "text:absorb"); State("write", Id("absorbSize"), 14)
+        State("selectObject", "ward"); State("write", Id("wardOpacity"), 150); State("write", Id("wardFilled"), 100)
+    end, function() return Config().Get("healOpacity") == 100 and Config().Get("absorbSize") == 14 end)
+    Pose("write", "cast-own-opacity", function()
+        Casting(); State("selectObject", "cast"); State("write", Id("castOwnOpacity"), true)
+        State("write", Id("castOpacity"), 60); State("write", Id("castTip"), "off")
+    end, function() return Config().Get("castOpacity") == 60 and Config().Get("castTip") == "off" end)
+    Pose("write", "text-reload-kept", function() S.Close(); S.Open("personalVitals"); State("vitalsScene", "casting") end,
+        function() return Is("health", WHITE) and Is("timer", AMBER) end)
+    Pose("write", "text-global-reset", function() Config().Reset(); S.Refresh(); State("selectWhole") end, function()
+        return Config().Get("textColor") == "" and Config().Get("timerInk") == "" and Config().Get("castTip") == "subtle"
+    end)
     return groups
 end
 
@@ -246,7 +303,26 @@ local function Casts(name, enlarged)
     return panel
 end
 
-local SHEETS = { { "health-endpoints", Endpoints }, { "wardglass", Wardglass },
+-- The Personal Vitals icon through the shared registry, at the sizes the window draws it.
+local ICON_SIZES = { 64, 32, 26 }
+local function Icon()
+    local panel = Sheet("icon", 300, 110, function(panel, Label)
+        local textures = {}
+        for i, size in ipairs(ICON_SIZES) do
+            Label(size .. " units", 20 + (i - 1) * 100, 10)
+            local texture = panel:CreateTexture(nil, "ARTWORK")
+            texture:SetSize(size, size)
+            texture:SetPoint("TOPLEFT", 20 + (i - 1) * 100, -32)
+            textures[i] = texture
+        end
+        panel.textures = textures
+    end)
+    panel.drawn = {}
+    for i, size in ipairs(ICON_SIZES) do panel.drawn[i] = R.Icons.Apply(panel.textures[i], "personalVitals", size) end
+    return panel
+end
+
+local SHEETS = { { "icon-registry", Icon }, { "health-endpoints", Endpoints }, { "wardglass", Wardglass },
     { "cast-actual-size", function() return Casts("cast-actual", false) end },
     { "cast-enlarged", function() return Casts("cast-enlarged", true) end } }
 
@@ -350,6 +426,12 @@ local function ReviewSheets(t)
     if S.IsShown() then S.Close() end
     for _, sheet in ipairs(SHEETS) do
         local panel = sheet[2]()
+        if sheet[1] == "icon-registry" then
+            for i, size in ipairs(ICON_SIZES) do
+                t:Check(panel.drawn[i] == "personalVitals", "icon drawn without fallback at " .. size)
+                t:Fact("icon.path." .. size, R.Icons.Path("personalVitals", size))
+            end
+        end
         number = number + 1
         t:Wait(.25)
         if Live.Capture(t, number, sheet[1], nil, function() return panel:IsVisible() and not InCombatLockdown() end,
@@ -374,7 +456,7 @@ local function Run(t, step)
             Note("cold.load-and-open.lua", debugprofilestop() - before)
         end
         Timing(t)
-    elseif step == 5 then ReviewSheets(t)
+    elseif step == 6 then ReviewSheets(t)
     else Screens(t, step - 1) end
 end
 
@@ -406,7 +488,7 @@ function Review.Capture()
 end
 
 TL.Category { id = SUITE, label = "Personal Vitals settings", optin = true }
-for step, name in ipairs({ "timing", "selection", "examples", "edits", "sheets" }) do
+for step, name in ipairs({ "timing", "selection", "examples", "edits", "text", "sheets" }) do
     TL.Case { id = SUITE .. "." .. step .. "." .. name, cat = SUITE, class = "owned", budget = 60,
         run = function(t) Run(t, step) end }
 end

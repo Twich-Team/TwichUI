@@ -76,6 +76,9 @@ end
 --   offer(object)      for the inspected object: a button's label, what it does, and words to show instead of the usual
 --   actualSize         true: a button that shows the design at the size it has in game
 --   previewOnly        true: the scenario, sample and size controls go away where there is no preview (Behavior)
+--   choose             several objects edited as one subject: { label, list = { { object, label }, ... } }; any of
+--                       them selected shows a list to move between them. None needs to be drawn.
+--   links              { [object] = { { object, label }, ... } } buttons that go from an object to a related one
 --   partRows           how many entries that list shows before it scrolls (6 when left out)
 --   samples            optional session-only choices about the sample itself (a class, a role), beside the scenarios:
 --       { { key, list = { { value, label }, ... }, get(), set(value), width }, ... }  never saved, never in history
@@ -92,6 +95,11 @@ function S.VisualEditor(w, spec)
     local selected, editing, mode, maximized = nil, true, "design", false
     local standing = {}
     for _, entry in ipairs(spec.parts or {}) do standing[entry[1]] = entry[2] end
+    local chosen = {}
+    for _, entry in ipairs(spec.choose and spec.choose.list or {}) do
+        chosen[entry[1]] = true
+        standing[entry[1]] = standing[entry[1]] or entry[2]
+    end
 
     local rows, objects, surfaces = {}, {}, {}
     for _, row in ipairs(K.pages[spec.page] and K.pages[spec.page].rows or {}) do
@@ -587,6 +595,7 @@ function S.VisualEditor(w, spec)
         end or nil })
         if field then
             fields[row.id] = field
+            if row.kind == "button" then row.around = Act end   -- a button that writes is one undo step
             into:Add(field, tall, shown)
         end
     end
@@ -595,6 +604,23 @@ function S.VisualEditor(w, spec)
     local function Inspected() return selected and ObjectOf(selected) or "whole" end
     -- Without an element library, the whole design also lists its parts, so each is one click away.
     local partList, partSlots = {}, {}
+    local subject
+    if spec.choose then
+        local holder = stack:Frame(36, function() return chosen[Inspected()] == true end)
+        local choices = {}
+        for i, entry in ipairs(spec.choose.list) do choices[i] = { value = entry[1], label = entry[2] } end
+        local caption = C.Text(ctx, holder, "supporting", spec.choose.label, "supportText")
+        caption:SetPoint("LEFT", 2, 0)
+        subject = C.Dropdown(ctx, holder, inner - 74, choices, spec.choose.list[1][1], function(value) Select(value) end, { maxRows = 8 })
+        subject:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
+        w.subjectPicker = subject
+    end
+    for object, list in pairs(spec.links or {}) do
+        for _, link in ipairs(list) do
+            local holder = stack:Frame(32, function() return selected ~= nil and Inspected() == object end)
+            U.Button(holder, link[2], 0, 0, inner, function() Select(link[1]) end, "secondary", 28)
+        end
+    end
     local offerLabel, offerAction
     if spec.offer then
         local holder = stack:Frame(36, function() return offerLabel ~= nil end)
@@ -623,7 +649,10 @@ function S.VisualEditor(w, spec)
         local listed = {}
         if spec.stableParts then
             local drawn = {}
-            for _, part in ipairs(parts) do drawn[part.object or part.key] = true end
+            for _, part in ipairs(parts) do
+                drawn[part.object or part.key] = true
+                if part.group then drawn[part.group] = true end
+            end
             for _, entry in ipairs(spec.parts or {}) do
                 partList[#partList + 1] = { key = entry[1], title = entry[2] .. (drawn[entry[1]] and "" or " (not in this sample)") }
             end
@@ -795,6 +824,7 @@ function S.VisualEditor(w, spec)
             end
         end
         title:SetText(selected and ObjectName(selected) or wholeName)
+        if subject and chosen[object] then subject:SetValue(object) end
         local words = ""
         if (object == "background" or object == "border") and selected and spec.surfaceNote then words = spec.surfaceNote
         elseif selected and any and spec.partNote and object ~= "whole" and object ~= "background" and object ~= "border" then words = spec.partNote
@@ -925,6 +955,17 @@ function S.VisualEditor(w, spec)
         return true
     end
     -- what "Select part" does: it reaches a part that is not drawn, which selectPart cannot
+    w.review.openSubject = function()
+        if not (w.subjectPicker and w.subjectPicker:IsVisible()) then return false end
+        w.subjectPicker:OpenMenu()
+        return true
+    end
+    w.review.openPicker = function(id)
+        local control = fields[id] and fields[id].control
+        if not (control and control.Picker and control:IsVisible()) then return false end
+        control:Open()
+        return true
+    end
     w.review.selectObject = function(key) return Design(key) end
     -- what the inspector says it is showing, so a capture can refuse a screen that shows something else
     w.review.heading = function(text) return title:GetText() == text and inspector:IsVisible() end

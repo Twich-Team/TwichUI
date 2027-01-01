@@ -443,7 +443,9 @@ function U.Field(parent, rowId, x, y, width, options)
     local height = options.height or (options.stacked and 64 or 36)
     U.Place(f, parent, x, y, width, height)
     local setting, kind = row:GetSetting(), row.kind
-    local value = setting and setting:GetValue()
+    -- a setting may show something else than it stores (an inherited color shows the color it inherits)
+    local function Current() if setting.display then return setting.display() end return setting:GetValue() end
+    local value = setting and Current()
     local wideControl=kind=="dropdown" or kind=="swatch" or kind=="button" or kind=="link" or kind=="slider"
     local cw=options.controlWidth or (options.stacked and width or math.floor(width*(wideControl and .56 or .43)))
     if w and w.contextualSettings and row.reset and not options.stacked then cw=math.min(cw,148) end
@@ -480,7 +482,9 @@ function U.Field(parent, rowId, x, y, width, options)
         if cw>=214 then control=C.NumericSlider(ctx,f,cw,spec.min,spec.max,spec.step,value or spec.min,Change)
         else control=C.Stepper(ctx,f,cw,spec.min,spec.max,spec.step,value or spec.min,Change) end
     elseif kind == "swatch" then
-        control = C.ColorPicker(ctx, f, cw, {value={RGBA(value)}, alpha=options.alpha, preview=options.previewColor, commit=function(r,g,b,a) Change(Hex(r,g,b,a)) end})
+        local alpha = options.alpha
+        if alpha == nil and setting.noAlpha then alpha = false end
+        control = C.ColorPicker(ctx, f, cw, {value={RGBA(value)}, alpha=alpha, preview=options.previewColor, commit=function(r,g,b,a) Change(Hex(r,g,b,a)) end})
     elseif kind == "button" and row.money and cw >= 180 then
         control = MoneyInput(ctx, f, row.money, cw, function() return not S.reviewPrivacy and Enabled() end)
     elseif kind == "button" or kind == "link" then
@@ -507,11 +511,11 @@ function U.Field(parent, rowId, x, y, width, options)
         painting = true
         local enabled = Enabled()
         if setting then
-            local v = setting:GetValue()
+            local v = Current()
             if kind == "swatch" then
                 if f.lastColor ~= v then f.lastColor = v; control:SetValue(RGBA(v)) end
             elseif kind == "dropdown" then
-                if f.lastValue ~= v then f.lastValue=v; control:SetValue(v) end
+                if f.lastValue ~= v or setting.live then f.lastValue=v; control:SetValue(v) end
             elseif kind == "slider" then control:SetValue(v or row.options.min)
             else control:SetValue(v) end
         elseif kind == "status" then control:SetText(row.value and tostring(row.value() or "") or "")
