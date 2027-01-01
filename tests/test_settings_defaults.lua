@@ -100,7 +100,8 @@ local IMAGE_ONLY = { ["Background tiling"] = true, ["Background tile size"] = tr
   -- only while a card (not the shared look) is being edited in the notification appearance page
   ["Give this card its own look"] = true, ["Reset this card"] = true,
   ["Position on the frame"] = true,   -- only while the party sprite sits on the frame
-  ["Quiet opacity (%)"] = true, ["Living role"] = true }   -- only while an action bar is "living"
+  ["Quiet opacity (%)"] = true, ["Living role"] = true,   -- only while an action bar is "living"
+  ["Cast bar opacity (%)"] = true }   -- only while the cast bar has its own opacity
 local RECOVERY_ONLY = { ["Recover saved profile"] = true, ["EllesmereUI's layout"] = true }   -- (the second: only with EllesmereUI there)
 assert(R.TargetArt.Get("style") == "modern", "modern portrait frames are the default")
 R.TargetArt.Set("style", "legacy") -- these checks include the preserved legacy customization controls

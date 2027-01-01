@@ -220,3 +220,6 @@ pipeline into `media/icons/executeRange.tga` (64 px) and `executeRange-small.tga
 
 `assets/settings-icons-7-source.png` (3 x 2, the owner's, real transparency): `actionBars`, `radial`, `timeflow`,
 `livingForge`, `interfaceOwnership`, `support`, each used by the page of the same key.
+
+`personalVitals` (a bronze diamond with a health and a power channel) is the owner's finished art, a standalone
+64 and 32 px pair outside the generated sheets. Its master is `assets/originals/icons/personalVitals-master.png`.

@@ -1388,7 +1388,7 @@ do
     "resurrection", "releaseSpirit", "declineDuels", "quickKeybind",
     "reminders", "reminderShow", "reminderWhen", "reminderPlacement", "reminderPreview", "reminderTest",
     "diagOverview", "diagTimeline", "diagMemory", "diagOperations", "diagEvents", "diagCompare", "diagErrors", "diagExport",
-    "auraweave", "timeflow", "actionBars", "radial", "livingForge", "interfaceOwnership", "support", "personalVitals" }
+    "auraweave", "timeflow", "actionBars", "radial", "livingForge", "interfaceOwnership", "support" }
   local function TgaSide(path)
     local stem = ROOT .. path:gsub("^Interface\\AddOns\\!!!TwichUI\\", ""):gsub("\\", "/"):gsub("%.tga$", "")
     local f = io.open(stem .. ".tga", "rb")
@@ -1414,7 +1414,7 @@ do
   -- besides the sheets, only a feature's own artwork cut by its own tool (Healer Watch: tools/make_healer_watch_art.py; the
   -- Reminders designer's emblem: tools/make_reminder_designer_art.py; Guild Locations: tools/make_guild_locations_art.py; Action bar glows: tools/make_bar_glows_art.py;
   -- Fishing: tools/make_fishing_art.py)
-  local OWN = { executeRange = true, classPortrait = true, healerWatch = true, healerWatchDrink = true, reminderDesigner = true, guildLocations = true, barGlows = true, camping = true, magicInventory = true, fishing = true, foresight = true }
+  local OWN = { executeRange = true, classPortrait = true, healerWatch = true, healerWatchDrink = true, reminderDesigner = true, guildLocations = true, barGlows = true, camping = true, magicInventory = true, fishing = true, foresight = true, personalVitals = true }
   local count, own, loot, center, navigation, cards = 0, 0, 0, 0, 0, 0
   for id, e in pairs(Icons.list) do
     if e.source == "lootRolls" then loot = loot + 1 end
@@ -1438,8 +1438,8 @@ do
     assert(w == e.size and h == e.size / (e.aspect or 1), id .. "'s file is " .. tostring(w) .. " px, the registry says " .. e.size)
   end
   assert(center == 5 and navigation == 12 and cards == 18, "registered artwork used by V2.5 Settings Center")
-  assert(count == #SHEET and count == 56, "the original sheets, Auraweave, the seventh sheet and the Personal Vitals mark: " .. count)
-  assert(own - loot == 12, "the feature paintings including Foresight, Fishing, Execute Range and Echoes of Faith: " .. (own - loot))
+  assert(count == #SHEET and count == 55, "the original sheets, Auraweave and the seventh sheet: " .. count)
+  assert(own - loot == 13, "the feature paintings including Foresight, Fishing, Execute Range, Echoes of Faith and Personal Vitals: " .. (own - loot))
   assert(loot == 14, "Loot Rolls' own icons: " .. loot)
   assert(Icons.Path("home", 20):find("%-small$") and not Icons.Path("home", 40):find("%-small$"), "the 32 px file when drawn small")
   local stub = { SetTexCoord = function() end, SetVertexColor = function() end }

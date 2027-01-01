@@ -28,9 +28,13 @@ local function Row(object, key, label, kind, tip)
         function(value)
             -- picking the palette's own color keeps following the palette
             if color and value:upper() == C().PaletteHex(Theme(), key) then value = "" end
+            if C().INKS[key] then value = value:upper() end
             C().Set(key, value)
         end)
-    if color then function setting:GetDefaultValue() return C().PaletteHex(Theme(), key) end end
+    if color then
+        function setting:GetDefaultValue() return C().PaletteHex(Theme(), key) end
+        setting.noAlpha = true   -- bar colors are drawn solid
+    end
     local row
     if kind == "check" then row = K.Checkbox(setting, tip)
     elseif kind == "slider" then row = K.Slider(setting, C().LIMITS[key][1], C().LIMITS[key][2], tip)
@@ -48,6 +52,95 @@ local function Row(object, key, label, kind, tip)
     return row
 end
 
+local function ThemeInk()
+    local r, g, b = Theme():Color("bodyText")
+    return ("FF%02X%02X%02X"):format(math.floor(r * 255 + .5), math.floor(g * 255 + .5), math.floor(b * 255 + .5))
+end
+
+-- A text color. The saved value is "" while it is inherited, and that is what history keeps; the swatch shows the
+-- color in use. The row under it says where that color comes from and puts inheritance back.
+local function Ink(object, key, label, shared)
+    local setting = K.Proxy(Id(key), "string", label, "", function() return C().Get(key) end,
+        function(value) C().Set(key, value:upper()) end)
+    setting.display = function()
+        local own = C().Get(key)
+        if own ~= "" then return own end
+        local all = shared and C().Get("textColor") or ""
+        return all ~= "" and all or ThemeInk()
+    end
+    local row = K.Swatch(setting, shared and "Uses the shared text color until you pick one here."
+        or "Every readout without a color of its own follows this one.")
+    if not row then return end
+    row:AddModifyPredicate(Editable)
+    Page.objects[row.id], Page.keys[row.id] = object, key
+
+    local source = shared and "shared color" or "theme color"
+    local clear
+    clear = K.Button(shared and (label .. " source") or "Text color source", function()
+        return C().Get(key) == "" and ("Using " .. source) or ("Use " .. source)
+    end, function()
+        local function Put() setting:SetValue("") end
+        if clear.around then clear.around(Put) else Put() end
+    end)
+    if not clear then return end
+    clear.why = "Already inherited."
+    clear:AddModifyPredicate(function() return Editable() and C().Get(key) ~= "" end)
+    Page.objects[clear.id] = object
+end
+
+-- A list whose first entry is "inherit", named after what that currently is.
+local function Inherits(object, key, label, inherited, choices, tip)
+    local default = C().DEFAULTS[key]
+    local setting = K.Proxy(Id(key), type(default), label, default, function() return C().Get(key) end,
+        function(value) C().Set(key, value) end)
+    setting.live = true   -- the first entry's words change with what it inherits
+    local row = K.Dropdown(setting, function()
+        local out = { { default, inherited() } }
+        for _, choice in ipairs(choices()) do out[#out + 1] = choice end
+        return out
+    end, tip)
+    if not row then return end
+    row:AddModifyPredicate(Editable)
+    Page.objects[row.id], Page.keys[row.id] = object, key
+end
+
+local function ChoiceName(list, value)
+    for _, choice in ipairs(list) do if choice[1] == value then return choice[2] end end
+    return value
+end
+
+local function FontChoices(current)
+    return R.MenuStyle.Fonts.Choices(current, { { "default", "Quiet Forged (default)" } })
+end
+
+local function TextRows(text)
+    local object, name = "text:" .. text, C().TEXT_NAMES[text]
+    Ink(object, text .. "Ink", name .. " color", true)
+    Inherits(object, text .. "Size", name .. " size", function()
+        return text == "absorb" and "Supporting size" or ("Shared (" .. C().Get("fontSize") .. ")")
+    end, function()
+        local out = {}
+        for size = C().SIZES[1], C().SIZES[2] do out[#out + 1] = { size, tostring(size) } end
+        return out
+    end)
+    Inherits(object, text .. "Font", name .. " font", function()
+        return "Shared (" .. ChoiceName(FontChoices(C().Get("font")), C().Get("font")) .. ")"
+    end, function() return FontChoices(C().Get(text .. "Font")) end)
+    Inherits(object, text .. "Outline", name .. " outline", function()
+        return "Shared (" .. ChoiceName(C().CHOICES.outline, C().Get("outline")) .. ")"
+    end, function() return C().CHOICES.outline end)
+    if text == "health" or text == "power" then
+        Inherits(object, text .. "Align", name .. " alignment", function()
+            return "Shared (" .. ChoiceName(C().CHOICES.textAlign, C().Get("textAlign")) .. ")"
+        end, function() return C().CHOICES.textAlign end)
+        Inherits(object, text .. "Short", name .. " shortening", function()
+            return "Shared (" .. (C().Get("abbreviate") and "Shortened" or "Written out") .. ")"
+        end, function() return C().CHOICES[text .. "Short"] end)
+    end
+    Row(object, text .. "X", name .. " sideways", "slider", "Moves the text right or, below zero, left.")
+    Row(object, text .. "Y", name .. " up or down", "slider", "Moves the text up or, below zero, down.")
+end
+
 local function Build()
     K.Header("Personal Vitals", "Your health, resource and cast bar. The frame on screen is not built yet: this is where it is designed.")
 
@@ -60,6 +153,8 @@ local function Build()
     Row("health", "healthColor", "Health color", "color")
     Row("health", "healthText", "Health numbers")
     Row("health", "showIncoming", "Show incoming healing", "check")
+    Row("health", "healColor", "Incoming heal tint", "color")
+    Row("health", "healOpacity", "Incoming heal opacity (%)", "slider")
 
     Row("power", "powerMaterial", "Power texture", "material")
     Row("power", "manaColor", "Mana color", "color")
@@ -67,21 +162,27 @@ local function Build()
     Row("power", "energyColor", "Energy color", "color")
     Row("power", "powerText", "Power numbers")
 
+    Ink("values", "textColor", "Text color", false)
     Row("values", "font", "Font", "font")
     Row("values", "fontSize", "Size", "slider")
     Row("values", "outline", "Outline or shadow")
     Row("values", "textAlign", "Alignment")
     Row("values", "abbreviate", "Shorten large numbers", "check", "Writes 3400 as 3.4k.")
 
-    Row("class", "showEmblem", "Show the class emblem", "check")
+    Row("class", "showEmblem", "Show the class icon", "check", "Hides the class picture. Its diamond setting stays.")
     Row("class", "emblemOpacity", "Emblem opacity (%)", "slider")
     Row("class", "emblemSize", "Emblem size (%)", "slider", "The emblem stays inside its diamond.")
 
     Row("ward", "showWard", "Show shields", "check")
-    Row("ward", "wardOpacity", "Crystal opacity (%)", "slider")
+    Row("ward", "wardOpacity", "Crystal strength (%)", "slider", "How strong the crystal is. Above 100% is stronger than designed, not a bigger shield.")
+    Row("ward", "wardFilled", "Strength over filled health (%)", "slider", "The softer overlay on health you still have, as a share of the crystal's strength.")
     Row("ward", "showAbsorbTotal", "Show the shield total", "check")
 
     Row("cast", "showCast", "Show the cast bar", "check")
+    Row("cast", "castOwnOpacity", "Own opacity for the cast bar", "check", "Off: the cast bar follows the whole design's opacity.")
+    local opacity = Row("cast", "castOpacity", "Cast bar opacity (%)", "slider")
+    if opacity then opacity:AddShownPredicate(function() return C().Get("castOwnOpacity") end) end
+    Row("cast", "castTip", "Progress tip")
     Row("cast", "castWidth", "Cast bar width", "slider")
     Row("cast", "castScale", "Cast bar scale (%)", "slider")
     Row("cast", "castMaterial", "Cast texture", "material")
@@ -91,8 +192,13 @@ local function Build()
     Row("cast", "showCastTime", "Show the time left", "check")
     Row("cast", "showCastIcon", "Show the spell icon", "check")
 
+    for _, text in ipairs(C().TEXTS) do TextRows(text) end
+
     local resettable = {}
-    for id in pairs(Page.objects) do resettable[#resettable + 1] = { setting = K.rowsById[id]:GetSetting() } end
+    for id in pairs(Page.objects) do
+        local setting = K.rowsById[id]:GetSetting()
+        if setting then resettable[#resettable + 1] = { setting = setting } end
+    end
     local reset = K.ResetButton("Reset the look", resettable, function() C().Reset() end,
         "Puts Personal Vitals' look back to how it shipped. Screen positions stay.")
     if reset then Page.objects[reset.id] = "whole" end

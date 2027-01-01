@@ -16,11 +16,14 @@ C.DEFAULTS = {
     showCast = true, castWidth = 256, castScale = 100, castMaterial = "gilded_enamel", castColor = "",
     interruptColor = "", showCastName = true, showCastTime = true, showCastIcon = false,
     x = 0, y = -175, castX = 0, castY = -215,
+    healColor = "", healOpacity = 85, wardFilled = 100, castOwnOpacity = false, castOpacity = 100, castTip = "subtle",
+    textColor = "",
 }
 C.LIMITS = {
     width = { 300, 410 }, scale = { 60, 150 }, opacity = { 30, 100 }, fontSize = { 11, 16 }, emblemOpacity = { 20, 100 },
     emblemSize = { 70, 100 }, wardOpacity = { 40, 150 }, castWidth = { 212, 322 }, castScale = { 60, 150 },
     x = { -4000, 4000 }, y = { -4000, 4000 }, castX = { -4000, 4000 }, castY = { -4000, 4000 },
+    healOpacity = { 30, 100 }, wardFilled = { 0, 200 }, castOpacity = { 30, 100 },
 }
 local FORMATS = { { "value", "Current / maximum" }, { "current", "Current" }, { "percent", "Percent" },
     { "both", "Current and percent" }, { "none", "Hidden" } }
@@ -30,9 +33,37 @@ C.CHOICES = {
     outline = { { "shadow", "Shadow" }, { "outline", "Outline" }, { "thick", "Thick outline" }, { "none", "None" } },
     textAlign = { { "LEFT", "Left" }, { "CENTER", "Middle" }, { "RIGHT", "Right" } },
 }
+C.CHOICES.castTip = { { "subtle", "Subtle tip" }, { "off", "Off" } }
+
+-- The five readouts. Each property of one is its own key, and "" or 0 means inherit: from the shared Values
+-- setting where there is one, and from the design's own default otherwise. A value that is set stays set, even
+-- where it matches what would have been inherited.
+C.TEXTS = { "health", "power", "absorb", "spell", "timer" }
+C.TEXT_NAMES = { health = "Health numbers", power = "Power numbers", absorb = "Shield total", spell = "Spell name",
+    timer = "Cast timer" }
+C.SIZES = { 9, 18 }   -- a readout's own size
+local OFFSETS = { health = { x = { -24, 24 }, y = { -6, 6 } }, power = { x = { -24, 24 }, y = { -6, 6 } },
+    absorb = { x = { -120, 0 }, y = { -4, 8 } }, spell = { x = { -12, 12 }, y = { -4, 4 } },
+    timer = { x = { -4, 10 }, y = { -4, 4 } } }
+local OWN_SIZE, INKS = {}, { textColor = true }
+for _, text in ipairs(C.TEXTS) do
+    INKS[text .. "Ink"] = true
+    C.DEFAULTS[text .. "Ink"], C.DEFAULTS[text .. "Font"], C.DEFAULTS[text .. "Outline"] = "", "", ""
+    C.DEFAULTS[text .. "Size"], C.DEFAULTS[text .. "X"], C.DEFAULTS[text .. "Y"] = 0, 0, 0
+    C.LIMITS[text .. "X"], C.LIMITS[text .. "Y"] = OFFSETS[text].x, OFFSETS[text].y
+    OWN_SIZE[text .. "Size"] = true
+    C.CHOICES[text .. "Outline"] = C.CHOICES.outline
+end
+for _, text in ipairs({ "health", "power" }) do
+    C.DEFAULTS[text .. "Align"], C.DEFAULTS[text .. "Short"] = "", ""
+    C.CHOICES[text .. "Align"] = C.CHOICES.textAlign
+    C.CHOICES[text .. "Short"] = { { "on", "Shortened" }, { "off", "Written out" } }
+end
+C.INKS = INKS
+
 -- each color setting and its role in a palette
 C.COLORS = { healthColor = "health", manaColor = "mana", rageColor = "rage", energyColor = "energy", castColor = "cast",
-    interruptColor = "interrupted" }
+    interruptColor = "interrupted", healColor = "heal" }
 local MATERIALS = { healthMaterial = true, powerMaterial = true, castMaterial = true }
 -- what Reset leaves alone: where things sit
 C.PLACE = { x = true, y = true, castX = true, castY = true }
@@ -61,12 +92,14 @@ function C.Valid(key, value)
     local default = C.DEFAULTS[key]
     if default == nil or type(value) ~= type(default) then return false end
     if type(default) == "number" then
+        if OWN_SIZE[key] then return value % 1 == 0 and (value == 0 or (value >= C.SIZES[1] and value <= C.SIZES[2])) end
         local limit = C.LIMITS[key]
         return value % 1 == 0 and value >= limit[1] and value <= limit[2]
     end
     if type(default) == "boolean" then return true end
-    if C.COLORS[key] then return value == "" or (#value == 8 and value:match("^%x+$") ~= nil) end
-    if key == "font" then return #value > 0 and #value <= 80 and not value:find("[%c|]") end
+    if value == "" and default == "" then return true end
+    if C.COLORS[key] or INKS[key] then return (#value == 8 and value:match("^%x+$") ~= nil) end
+    if key == "font" or key:find("Font$") then return #value > 0 and #value <= 80 and not value:find("[%c|]") end
     if MATERIALS[key] then return R.StatusBarMaterials.Path(value) ~= nil end
     for _, choice in ipairs(C.CHOICES[key] or {}) do if choice[1] == value then return true end end
     return false
@@ -160,7 +193,38 @@ function V.Style(theme)
     local own = {}
     for key in pairs(C.COLORS) do own[key] = style[key] end
     style.colors = V.Colors(theme, style.palette, own)
+    style.text = V.TextStyles(style)
     return style
+end
+
+-- What each readout is drawn with, resolved once per settings change. color is nil where the theme's text color
+-- applies, and size is nil for the shield total's own supporting size.
+function V.TextStyles(style)
+    local out = {}
+    for _, text in ipairs(C.TEXTS) do
+        local function Own(suffix)
+            local value = style[text .. suffix]
+            if value ~= nil and value ~= "" and value ~= 0 then return value end
+        end
+        local ink = Own("Ink") or (style.textColor ~= "" and style.textColor) or nil
+        local short = Own("Short")
+        out[text] = {
+            color = ink and { V.RGBA(ink) } or nil,
+            size = Own("Size") or (text ~= "absorb" and style.fontSize or nil),
+            font = Own("Font") or style.font,
+            outline = Own("Outline") or style.outline,
+            align = Own("Align") or style.textAlign,
+            abbreviate = (short == "on") or (short == nil and style.abbreviate == true),
+            x = style[text .. "X"] or 0, y = style[text .. "Y"] or 0,
+        }
+    end
+    return out
+end
+
+-- AARRGGBB, as the shared color swatch writes it.
+function V.RGBA(hex)
+    return tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255, tonumber(hex:sub(7, 8), 16) / 255,
+        tonumber(hex:sub(1, 2), 16) / 255
 end
 
 ---------------------------------------------------------------------------

@@ -45,8 +45,8 @@ S.Register("personalVitals", function(w)
         local absorb = values.absorb or 0
         vitals:Update({ health = values.health, healthMax = HEALTH, power = power, powerMax = powerMax,
             incoming = values.incoming, absorb = absorb, rim = values.rim,
-            healthText = V.Format(values.health, HEALTH, style.healthText, style.abbreviate),
-            powerText = V.Format(power, powerMax, style.powerText, style.abbreviate),
+            healthText = V.Format(values.health, HEALTH, style.healthText, style.text.health.abbreviate),
+            powerText = V.Format(power, powerMax, style.powerText, style.text.power.abbreviate),
             absorbText = absorb > 0 and style.showWard and style.showAbsorbTotal
                 and (V.Format(absorb, HEALTH, "current", style.abbreviate) .. " absorb") or "" })
         cast:Apply(style)
@@ -55,6 +55,9 @@ S.Register("personalVitals", function(w)
         return style, values
     end
 
+    local SUBJECTS = { { "values", "All text" } }
+    for _, text in ipairs(C.TEXTS) do SUBJECTS[#SUBJECTS + 1] = { "text:" .. text, C.TEXT_NAMES[text] } end
+
     local quick = { whole = { { Page.Id("width"), "Width" } }, cast = { { Page.Id("castWidth"), "Width" } } }
     S.VisualEditor(w, {
         page = "personalVitals", name = "Personal Vitals", whole = "Whole design", maxFit = 2.4, margins = { 60, 60 },
@@ -62,7 +65,13 @@ S.Register("personalVitals", function(w)
         classify = function(row) return Page.objects[row.id] end,
         tool = function() return false end,
         quick = quick,
+        choose = { label = "Edit text", list = SUBJECTS },
+        links = { health = { { "text:health", "Edit health numbers" } }, power = { { "text:power", "Edit power numbers" } },
+            ward = { { "text:absorb", "Edit the shield total" } },
+            cast = { { "text:spell", "Edit the spell name" }, { "text:timer", "Edit the cast timer" } } },
         objectName = function(key)
+            local text = key:match("^text:(%a+)$")
+            if text then return C.TEXT_NAMES[text] end
             return ({ health = "Health", power = "Power", values = "Values", class = "Class emblem", ward = "Wardglass",
                 cast = "Cast bar" })[key]
         end,
@@ -72,6 +81,22 @@ S.Register("personalVitals", function(w)
         -- a part the sample doesn't show offers the sample that does; nothing saved changes
         offer = function(object)
             local values = VALUES[scene]
+            local text = object and object:match("^text:(%a+)$")
+            if text then
+                if text == "health" or text == "power" then
+                    if C.Get(text .. "Text") == "none" then return nil, nil, "Hidden: its number format is set to Hidden." end
+                elseif text == "absorb" then
+                    if not (C.Get("showWard") and C.Get("showAbsorbTotal")) then return nil, nil, "The shield total is turned off." end
+                    if not values.absorb then return "Show the shield example", function() scene = "shield" end end
+                else
+                    local on = C.Get("showCast") and C.Get(text == "spell" and "showCastName" or "showCastTime")
+                    if not on then return nil, nil, "This text is turned off." end
+                    if not values.cast or (text == "timer" and values.cast.interrupted) then
+                        return "Show the casting example", function() scene = "casting" end
+                    end
+                end
+                return
+            end
             if object == "cast" then
                 if not C.Get("showCast") then return nil, nil, "The cast bar is turned off." end
                 if not values.cast then return "Show the casting example", function() scene = "casting" end end
@@ -117,25 +142,50 @@ S.Register("personalVitals", function(w)
                     end
                     local s = spec.socket
                     Add("class", "class", "Class emblem", left + s[1], TOP + s[2], s[3], s[4], 14)
+                    -- each readout is its own target, where it is drawn; the bar around it stays the bar's
+                    local function Words(region) return (region:GetText() or "") ~= "" end
+                    local function Size(region, most)
+                        return math.max(24, math.min(most, region:GetStringWidth() or 60)),
+                            math.max(10, math.min(20, region:GetStringHeight() or 14))
+                    end
                     for _, key in ipairs({ "health", "power" }) do
                         local text = key == "health" and vitals.healthText or vitals.powerText
-                        if (text:GetText() or "") ~= "" then
-                            local rail = spec[key]
-                            local tw = math.max(30, math.min(160, text:GetStringWidth() or 60))
-                            local x = style.textAlign == "LEFT" and spec.textLeft or style.textAlign == "RIGHT"
+                        if Words(text) then
+                            local rail, own = spec[key], style.text[key]
+                            local tw, th = Size(text, 180)
+                            local x = own.align == "LEFT" and spec.textLeft or own.align == "RIGHT"
                                 and width - spec.textRight - tw or spec.label + delta / 2 - tw / 2
-                            Add("values:" .. key, "values", "Values", left + x, TOP + rail[2] + 1, tw, rail[4] - 2, 16)
+                            Add("text:" .. key, "text:" .. key, C.TEXT_NAMES[key], left + x + own.x,
+                                TOP + rail[2] + rail[4] / 2 - th / 2 - own.y, tw, th, 16)
+                            parts[#parts].group = "values"
                         end
                     end
                     if (values.absorb or 0) > 0 and style.showWard then
                         local g = spec.gem
                         Add("ward", "ward", "Wardglass", left + g[1] + delta - 2, TOP + g[2] - 2, g[3] + 4, g[4] + 4, 18)
-                        if style.showAbsorbTotal then
-                            Add("ward:total", "ward", "Wardglass", left + width - 92, 0, 90, TOP - 1, 16)
+                        if style.showAbsorbTotal and Words(vitals.absorb) then
+                            local own = style.text.absorb
+                            local tw, th = Size(vitals.absorb, 160)
+                            Add("text:absorb", "text:absorb", C.TEXT_NAMES.absorb, left + width - 2 - tw + own.x,
+                                TOP - 3 - th - own.y, tw, th, 19)
+                            parts[#parts].group = "values"
                         end
                     end
                     if cast:IsShown() then
                         Add("cast", "cast", "Cast bar", castLeft, castTop, castWidth * ratio, castSpec.height * ratio)
+                        local middle = castSpec.height / 2
+                        for _, entry in ipairs({ { "spell", cast.caption, castWidth / 2, 140 },
+                            { "timer", cast.seconds, castSpec.seconds + castWidth - castSpec.width, 50 } }) do
+                            local key, region = entry[1], entry[2]
+                            if region:IsShown() and Words(region) then
+                                local own = style.text[key]
+                                local tw, th = Size(region, entry[4])
+                                Add("text:" .. key, "text:" .. key, C.TEXT_NAMES[key],
+                                    castLeft + (entry[3] + own.x - tw / 2) * ratio, castTop + (middle - own.y - th / 2) * ratio,
+                                    tw * ratio, th * ratio, 16)
+                                parts[#parts].group = "values"
+                            end
+                        end
                     end
                     return wide, tall, parts
                 end,
