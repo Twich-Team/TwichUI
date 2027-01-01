@@ -53,3 +53,5 @@ ui\Tools.lua
 ui\Tests.lua
 ui\Observatory.lua
 Main.lua
+
+HeartForge.lua

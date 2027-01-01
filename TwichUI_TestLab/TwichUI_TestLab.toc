@@ -77,3 +77,9 @@ Modernization.lua
 SettingsReviewFixtures.lua
 MigrationReview.lua
 NativeHover.lua
+
+HeartForgeView.lua
+HeartForgeEffects.lua
+HeartForgePlayback.lua
+HeartForgeReview.lua
+HeartForge.lua
