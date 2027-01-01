@@ -1,6 +1,6 @@
 -- The Personal Vitals instrument and its cast bar (the approved Heart Forge R3.1 design). Regions are built once and
 -- updated in place. SetStyle(style) lays out and paints; Update(state) moves the values. Native status bars own every fill.
--- No live data, events, motion or secure frames are here; Settings and the Test Lab both draw through this.
+-- No live data, events, motion or secure frames are here: Settings, the Test Lab and Live.lua draw through this.
 local R = TwichUI
 local V = R.PersonalVitals
 local C, Theme, Materials = R.DesignComponents, R.DesignTheme, R.StatusBarMaterials
@@ -205,10 +205,11 @@ function D.Vitals(parent, theme)
     view.absorb = Text(view, "supporting")
     KeepDressed(view, { health = view.healthText, power = view.powerText, absorb = view.absorb })
     view.SetStyle, view.Update = Vitals.SetStyle, Vitals.Update
+    view.SetHealth, view.SetPower, view.SetPowerRole = Vitals.SetHealth, Vitals.SetPower, Vitals.SetPowerRole
     return view
 end
 
--- style: V.Style(theme), plus for review fixtures class, edgeStyle ("adaptive", "fine" or "strong") and sigil (a file).
+-- style: V.Style(theme), plus class and powerRole (what the client reports, live) and for review fixtures edgeStyle ("adaptive", "fine" or "strong") and sigil (a file).
 function Vitals:SetStyle(style)
     local spec, view = geometry.vitals, self
     D.applied = D.applied + 1
@@ -218,7 +219,7 @@ function Vitals:SetStyle(style)
     view:SetSize(width, spec.height)
     view:SetAlpha((style.opacity or 100) / 100)
     local colors = style.colors
-    local role = D.PowerRole(style.class or "PRIEST")
+    local role = style.powerRole or D.PowerRole(style.class or "PRIEST")
     local bars = width - (spec.width - spec.to) - spec.from   -- the drawn span of a rail
     for _, key in ipairs({ "health", "power" }) do
         local rail = spec[key]
@@ -315,25 +316,49 @@ function Vitals:SetStyle(style)
     view.absorb:SetPoint("BOTTOMRIGHT", view, "TOPRIGHT", -2 + (total and total.x or 0), -3 + (total and total.y or 0))
 end
 
--- state: health, healthMax, power, powerMax, incoming, absorb (amounts), healthText, powerText, absorbText, rim.
--- Fills go to the client as given, so nothing here works out a width or branches on a low value.
+local function Set(bar, maximum, value)
+    bar:SetMinMaxValues(0, maximum)
+    bar:SetValue(value)
+end
+
+-- One fill and its grain, from amounts that go to the client as given (they may be restricted). Without a reading
+-- (nil) the fill is hidden, so nothing old is shown as current. type() is safe on a restricted value.
+local function Fill(view, key, value, maximum)
+    local ok = type(value) == "number" and type(maximum) == "number"
+    if ok then
+        Set(view[key], maximum, value)
+        Set(view.grain[key], maximum, value)
+    end
+    view[key]:SetShown(ok)
+    view.grain[key]:SetShown(ok)
+    return ok
+end
+
+function Vitals:SetHealth(value, maximum)
+    local ok = Fill(self, "health", value, maximum)
+    self.edgeMarked = ok and Between(value, maximum)
+    self.edgeWindow:SetShown(self.edgeMarked)
+end
+
+function Vitals:SetPower(value, maximum) Fill(self, "power", value, maximum) end
+
+-- The power bar's color, for a power type that changed, without laying anything out again.
+function Vitals:SetPowerRole(role)
+    local color = assert(self.style.colors[role], role)
+    self.power:SetStatusBarColor(unpack(color))
+end
+
+-- The whole instrument from plain sample amounts: health, healthMax, power, powerMax, incoming, absorb, healthText,
+-- powerText, absorbText, rim. It compares the shield amount, so a live frame never calls it: Live.lua uses SetHealth
+-- and SetPower, and writes the words through Unit.lua.
 function Vitals:Update(state)
     local view = self
-    local function Set(bar, maximum, value)
-        bar:SetMinMaxValues(0, maximum)
-        bar:SetValue(value)
-    end
-    Set(view.health, state.healthMax, state.health)
-    Set(view.grain.health, state.healthMax, state.health)
-    Set(view.power, state.powerMax, state.power)
-    Set(view.grain.power, state.powerMax, state.power)
+    view:SetHealth(state.health, state.healthMax)
+    view:SetPower(state.power, state.powerMax)
     Set(view.heal, state.healthMax, state.incoming or 0)
-    view.edgeMarked = Between(state.health, state.healthMax)
-    view.edgeWindow:SetShown(view.edgeMarked)
     local absorb = state.absorb or 0
     Set(view.wardUnder, state.healthMax, absorb)
     Set(view.wardOver, state.healthMax, absorb)
-    -- plain sample values only: a live frame must not compare a restricted shield amount
     view.gem:SetShown(absorb > 0 and view.style.showWard ~= false)
     view.healthText:SetText(state.healthText or "")
     view.powerText:SetText(state.powerText or "")

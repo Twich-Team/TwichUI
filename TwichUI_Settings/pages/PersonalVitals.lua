@@ -144,7 +144,7 @@ local function TextRows(text)
 end
 
 local function Build()
-    K.Header("Personal Vitals", "Your health, resource and cast bar. The frame on screen is not built yet: this is where it is designed.")
+    K.Header("Personal Vitals", "Your health, resource and cast bar. Health and power can be shown on screen from the Behavior tab.")
 
     Row("whole", "palette", "Colors", nil, "Heart Forge's own colors, or the ones your theme and class resource settings use. A color you pick for one bar stays with either.")
     Row("whole", "width", "Width", "slider")
@@ -205,13 +205,17 @@ local function Build()
         "Puts Personal Vitals' look back to how it shipped. Screen positions stay.")
     if reset then Page.objects[reset.id] = "whole" end
 
+    -- on or off: its own row, outside Reset and undo, which are about the look
+    local live = K.Toggle("personalVitals", "Show health and power on screen",
+        "Shows your live health and power in this design, beside the game's own frames, which stay as they are.")
+    if live then Page.objects[live.id] = "behaviour" end
     local motion = K.Proxy(Id("reducedMotion"), K.BOOL, "Reduce motion (all of TwichUI)", false,
         function() return R.Experience ~= nil and R.Experience.Get("reducedMotion") == true end,
         function(value) if R.Experience then R.Experience.Set("reducedMotion", value) end end)
     local quiet = K.Checkbox(motion, "TwichUI's shared setting: it applies everywhere.")
     if quiet then Page.objects[quiet.id] = "behaviour" end
-    local pending = K.Status("Design only", function() return "Nothing on screen yet" end,
-        "Your health and cast bar stay the game's own. Replacing them and placing these in Layout Studio come later.")
+    local pending = K.Status("Cast bar", function() return "Preview only" end,
+        "Your cast bar stays the game's own, as do your player frame and any shield or incoming heal display. Move health and power in Layout Studio once they are on screen.")
     if pending then Page.objects[pending.id] = "behaviour" end
 end
 
@@ -220,7 +224,7 @@ K.Page({
     description = "Design your health, resource and cast bar.",
     keywords = "personal vitals health power player frame unit frame cast bar shield absorb incoming heal emblem heart forge",
     overview = { label = "Personal Vitals", tip = "Design your health, resource and cast bar.",
-        status = function() return "Design only" end },
+        status = function() return R:Enabled("personalVitals") and "Enabled" or "Disabled" end },
     when = function() return R.PersonalVitals ~= nil end,
     build = Build,
 })

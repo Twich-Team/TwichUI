@@ -1,6 +1,7 @@
--- Personal Vitals settings (db.ui.personalVitals). Appearance only: nothing here holds health, power or cast data.
+-- Personal Vitals settings (db.ui.personalVitals). Appearance and place only: nothing here holds health, power or cast
+-- data. Whether the instrument is on screen is the "personalVitals" switch (Live.lua).
 local R = TwichUI
-local V = { VERSION = 1, live = false }   -- live: no frame replaces the player's yet
+local V = { VERSION = 1 }
 R.PersonalVitals = V
 
 local C = {}
@@ -267,12 +268,12 @@ function V.Format(value, maximum, format, abbreviate)
 end
 
 ---------------------------------------------------------------------------
--- Layout Studio: two elements, listed once a live frame exists to move
+-- Layout Studio: the instrument is listed while it is on screen; the cast bar once it has a live frame
 ---------------------------------------------------------------------------
-local function Register(id, name, xKey, yKey, size)
+local function Register(id, name, xKey, yKey, size, available)
     R.Unlock.Register({
         id = id, name = name, category = "Interface", icon = "personalVitals", page = "personalVitals",
-        available = function() return V.live end,
+        available = available,
         position = function() return C.Get(xKey), C.Get(yKey) end,
         setPosition = function(x, y) C.Set(xKey, math.floor(x + .5)); C.Set(yKey, math.floor(y + .5)) end,
         default = function() return C.DEFAULTS[xKey], C.DEFAULTS[yKey] end,
@@ -284,11 +285,11 @@ function V.RegisterElements()
     Register("twichui.personalVitals", "Personal Vitals", "x", "y", function()
         local s = C.Get("scale") / 100
         return C.Get("width") * s, 56 * s
-    end)
+    end, function() return R:Enabled("personalVitals") == true end)
     Register("twichui.personalCast", "Personal cast bar", "castX", "castY", function()
         local s = C.Get("castScale") / 100
         return C.Get("castWidth") * s, 26 * s
-    end)
+    end, function() return false end)
 end
 
 V.RegisterElements()

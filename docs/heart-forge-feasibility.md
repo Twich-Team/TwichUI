@@ -529,3 +529,13 @@ its colors are paler than the client's.
 - Subtle draws the bevel-only accent. Off is unchanged.
 - The renderer's method is `SetStyle`, which keeps the Test Lab inside its safety scan.
 - Known: each step of a slider drag is its own undo step, in every page built on the shared editor.
+
+## Assignment 03: live Personal Vitals
+
+- `!!!TwichUI/vitals/Unit.lua` reads the player's health and primary power and writes their text. Restricted values
+  are only handed to native widgets and formatters. `vitals/Live.lua` owns the frame, the events and the switch.
+- Off by default: Settings, Interface, Personal Vitals, Behavior, "Show health and power on screen". Blizzard's
+  frames, bindings and other addons are not touched. It takes no mouse input.
+- Evidence: turn it on, play, then `/tui dev heartforge review capture live` out of combat. It records counts (never a
+  reading), costs and pictures, and leaves the player's design and switch as they were.
+- Not built: live cast and channel, heal prediction, absorbs, motion, secure clicks, other unit frames.
