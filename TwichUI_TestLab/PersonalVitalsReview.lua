@@ -611,10 +611,13 @@ local function Timing(t)
     meter:Hide()
     local build = S.ReviewValue("built")
     for name, ms in pairs(build or {}) do t:Fact("build." .. name .. ".ms", ("%.1f"):format(ms)) end
-    Parts(t)
+    -- read before Parts, which builds its own renderer to time one
+    local served = V.Renderer.created
     t:Fact("renderer.created.first", first or 0)
-    t:Fact("renderer.created.after-timing", V.Renderer.created)
-    t:Check(first == V.Renderer.created, "the same renderer served every pose")
+    t:Fact("renderer.created.after-timing", served)
+    t:Check(first == served, "the same renderer served every pose")
+    Parts(t)
+    t:Fact("renderer.created.parts-probe", V.Renderer.created - served)
     -- nothing should go on working once the window is closed
     S.Close()
     local before, applied = Memory(), V.Renderer.applied
@@ -736,4 +739,4 @@ for step, name in ipairs({ "timing", "selection", "examples", "edits", "text", "
         run = function(t) Run(t, step) end }
 end
 Review.Poses, Review.Sheets = Poses, SHEETS
-Review.Targets, Review.Arm, Review.VerifyReload = Targets, Arm, VerifyReload   -- for the simulator, which draws them without capturing
+Review.Timing, Review.Targets, Review.Arm, Review.VerifyReload = Timing, Targets, Arm, VerifyReload   -- for the simulator, which draws them without capturing
