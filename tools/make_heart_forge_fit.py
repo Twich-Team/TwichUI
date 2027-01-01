@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Derive the R3 fitted left slice: the health and power wells run up to the socket diamond.
+"""Derive the R3 fitted end slices: the health and power wells run into the socket diamond and the gem bezel.
 
-Right of the diamond's center, every pixel outside the diamond becomes the center slice's first column, so the two rails
-reach the socket with the same trim as the rest of the well. The socket is drawn above and clips the fills."""
+Each well keeps the center slice's own rows up to a clean boundary. Left: the socket, drawn above, clips the fills.
+Right: a straight line parallel to the cap's outer chevron, stopped by the gem bezel. The kit files are kept."""
 from pathlib import Path
 
 from PIL import Image
@@ -18,9 +18,44 @@ for py in range(left.height):
         if x > 36 and abs(x - 36) + abs(y - 28) > 23.8:
             left.putpixel((px, py), center.getpixel((0, py)))
 
-source = (HOUSING / "vitals-left.tga").read_bytes()
-bottom_up = not source[17] & 0x20
-rows = left.transpose(Image.FLIP_TOP_BOTTOM) if bottom_up else left
-r, g, b, a = rows.split()
-pixels = Image.merge("RGBA", (b, g, r, a)).tobytes()
-(HOUSING / "vitals-left-fit.tga").write_bytes(source[:18] + pixels)
+def save(image, name):
+    """Write beside the kit slice with the same header and row order."""
+    source = (HOUSING / (name + ".tga")).read_bytes()
+    bottom_up = not source[17] & 0x20
+    rows = image.transpose(Image.FLIP_TOP_BOTTOM) if bottom_up else image
+    r, g, b, a = rows.split()
+    (HOUSING / (name + "-fit.tga")).write_bytes(source[:18] + Image.merge("RGBA", (b, g, r, a)).tobytes())
+
+
+save(left, "vitals-left")
+
+right = Image.open(HOUSING / "vitals-right.tga").convert("RGBA")
+kit = right.copy()
+STEPS = (0.125, 0.375, 0.625, 0.875)
+for py in range(right.height):
+    for px in range(right.width):
+        original = kit.getpixel((px, py))
+        # Averaged over sub-pixel samples, so the slanted cuts are not stair-stepped.
+        samples = []
+        for sy in STEPS:
+            y = (py + sy) * 56 / right.height
+            # The cap's outer edge runs from (329, 4) to (343.75, 28); the opening stays 5 units inside it.
+            boundary = min(324 + 0.615 * (24 - abs(y - 28)), 332)
+            for sx in STEPS:
+                x = 320 + (px + sx) * 24 / right.width
+                # Only the two wells and their inner shadows change, and never the gem bezel.
+                if not 8.5 < y < 47.5 or abs(x - 332) + abs(y - 28) <= 9.6 or x >= boundary + 1:
+                    samples.append(original)
+                elif x < boundary:
+                    samples.append(center.getpixel((center.width - 1, py)))
+                else:
+                    # A shaded inner lip, so the cut through the bronze reads as an edge.
+                    r, g, b = original[:3] if original[3] >= 200 else (24, 17, 12)
+                    samples.append((r // 2, g // 2, b // 2, 255))
+        alpha = sum(c[3] for c in samples)
+        if alpha:
+            color = tuple(round(sum(c[i] * c[3] for c in samples) / alpha) for i in range(3))
+        else:
+            color = original[:3]
+        right.putpixel((px, py), color + (round(alpha / len(samples)),))
+save(right, "vitals-right")
