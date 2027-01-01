@@ -53,7 +53,10 @@ latest capture with its full path, the installed build, a table of all captures,
   - written by the watcher: `id`, `folder`, `suite`, `finishedAt` (epoch), `time`, `build`, `xbuild`, `resolution`,
     `screens`, `expected`, `result`, `summary`, `overruns`, `worstStep`, `worstFrame`, `overrunsByCase`,
     `autoProblems`, `packagedAt`;
-  - hand-written: `notes` (`shows`, `source`, `problems[]`, `approval`).
+  - hand-written: `notes` (`shows`, `source`, `problems[]`, `approval`, and any others you need).
+- `latestReturn`, hand-written: the newest written return to the overseer (`path` under the evidence root,
+  `assignment`, `capture`, `written`, `summary`). The README shows it first. Put the return and its comparison images in
+  a `review` folder inside the capture they report on.
 
 **A passed capture only means every screen was taken and the Test Lab checks passed. It is never approval of the look.**
 Only the owner approves appearance, as [AGENTS.md](../AGENTS.md) says. Record approval in `notes.approval`.
@@ -61,7 +64,7 @@ Only the owner approves appearance, as [AGENTS.md](../AGENTS.md) says. Record ap
 ## Keeping the notes current
 
 Edit `index.json` on Z: to record a capture's Heart Forge or feature source commit, its known faults, later fixes, or
-its approval. Change only `about`, `installed.source` and `notes`, then re-render. The watcher keeps those fields. It
+its approval. Change only `about`, `installed.source`, `latestReturn` and `notes`, then re-render. The watcher keeps those fields. It
 regenerates everything else, and rewrites `README.md` whole every time, so never edit `README.md` by hand.
 
 ## Start, stop, re-render
