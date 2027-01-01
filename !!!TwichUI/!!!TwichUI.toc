@@ -721,9 +721,12 @@ actionbars\Unlock.lua
 unlock\Editor.lua
 unlock\EllesmereMove.lua
 
-# Personal Vitals: the player instrument and cast bar, drawn for Settings and the Test Lab; nothing live yet
+# Personal Vitals: the player instrument and cast bar (drawn for Settings and the Test Lab too). Live.lua shows the
+# player's health and power when the "personalVitals" switch is on (off by default); the cast bar is not live yet
 vitals\Config.lua
 vitals\Renderer.lua
+vitals\Unit.lua
+vitals\Live.lua
 
 # Troubleshooting: one report to copy and optional temporary tracing (/tui diagnostics), and a short status and support
 # information view (diag\Status.lua, diag\SupportWindow.lua). Local only; off until asked for.

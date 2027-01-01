@@ -79,6 +79,7 @@ end
 --   choose             several objects edited as one subject: { label, list = { { object, label }, ... } }; any of
 --                       them selected shows a list to move between them. None needs to be drawn.
 --   links              { [object] = { { object, label }, ... } } buttons that go from an object to a related one
+--   standalone(row)    true: not part of the design (a feature switch); written directly, outside undo and redo
 --   tabbed             true: keeps a Behavior view even for fewer than three behaviour rows
 --   partRows           how many entries that list shows before it scrolls (6 when left out)
 --   samples            optional session-only choices about the sample itself (a class, a role), beside the scenarios:
@@ -132,11 +133,13 @@ function S.VisualEditor(w, spec)
     end
 
     local function Setting(row) return row.kind ~= "button" and row.kind ~= "link" and row.kind ~= "status" and row:GetSetting() or nil end
+    -- a setting that is not part of the design (spec.standalone, such as a feature's switch): outside undo and redo
+    local function Standalone(row) return spec.standalone ~= nil and spec.standalone(row) == true end
     local history = V.History({
         snapshot = function()
             local values = {}
             for _, row in ipairs(rows) do
-                local setting = Setting(row)
+                local setting = not Standalone(row) and Setting(row)
                 if setting then values[row.id] = setting:GetValue() end
             end
             for id, setting in pairs(spec.values or {}) do values[id] = setting:GetValue() end
@@ -601,7 +604,7 @@ function S.VisualEditor(w, spec)
     local fields = {}
     local function Build(into, row, fieldWidth, stacked)
         local field, tall = U.Field(into.body, row.id, 0, 0, fieldWidth, { stacked = stacked, origin = spec.origin and function() return spec.origin(row) end, write = Setting(row) and function(value)
-            Write(Setting(row), value)
+            if Standalone(row) then Setting(row):SetValue(value); S.Refresh() else Write(Setting(row), value) end
         end or nil })
         if field then fields[row.id] = field end
         return field, tall

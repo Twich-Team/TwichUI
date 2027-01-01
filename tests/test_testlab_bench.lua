@@ -61,7 +61,10 @@ local function Setup(opts)
       cl.UIParent = MIFake("Frame"); cl.UIParent.w, cl.UIParent.h = 1920, 1080
       cl.GameTooltip = MIFake("GameTooltip")
       cl.UISpecialFrames = {}
-      for _, file in ipairs({ "chronicle/Style.lua", "Look.lua", "FrameLook.lua", "CraftLook.lua" }) do
+      -- the shared vitals renderer, which the game loads before the Lab and the Heart Forge files read at load
+      cl.TwichUI = cl.TwichUI or {}
+      cl.TwichUI.PersonalVitals = { Config = { Discard = function() end } }
+      for _, file in ipairs({ "chronicle/Style.lua", "Look.lua", "FrameLook.lua", "CraftLook.lua", "vitals/Renderer.lua" }) do
         local chunk = assert(loadfile(ROOT .. file)); setfenv(chunk, cl); chunk("!!!TwichUI", {})
       end
     end,

@@ -49,8 +49,9 @@ for key, default in pairs(defaults) do
   n = n + 1
   assert(default == R.DEFAULT_MODULES[key], key .. " default matches a new install")
 end
-assert(n == 91, "every module has a toggle but the retired foodDrinkUnlock: " .. n)
+assert(n == 92, "every module has a toggle but the retired foodDrinkUnlock: " .. n)
 assert(defaults.databars == false, "Data Bars is opt-in")
+assert(defaults.personalVitals == false, "the live Personal Vitals are opt-in")
 assert(defaults.executeRange == false, "execute range is opt-in")
 assert(defaults.barGlows == true, "action bar glows are on by default (each spell can be turned off)")
 assert(defaults.hazardAlerts == false, "hazard alerts are opt-in")

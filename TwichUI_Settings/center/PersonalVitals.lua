@@ -77,7 +77,7 @@ S.Register("personalVitals", function(w)
         end,
         parts = { { "health", "Health" }, { "power", "Power" }, { "values", "Values" }, { "class", "Class emblem" },
             { "ward", "Wardglass" }, { "cast", "Cast bar" } },
-        partRows = 8, tabbed = true, stableParts = true, lazyFields = true, actualSize = true, previewOnly = true,
+        partRows = 8, standalone = function(row) return row.switch ~= nil end, tabbed = true, stableParts = true, lazyFields = true, actualSize = true, previewOnly = true,
         -- a part the sample doesn't show offers the sample that does; nothing saved changes
         offer = function(object)
             local values = VALUES[scene]

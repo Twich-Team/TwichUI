@@ -9,7 +9,7 @@ local V, K = R.PersonalVitals, S.K
 local C = V.Config
 
 assert(not c.TwichUI.TestLab, "the page is described without the Test Lab")
-assert(not V.live, "nothing replaces the game's frames yet")
+assert(R.PersonalVitalsLive == nil, "the settings suite loads no live frame")
 assert(C.Get("palette") == "heartforge", "new designs start on the Heart Forge palette")
 assert(c.TwichUIDB.ui.personalVitals == nil, "describing the page saves nothing")
 

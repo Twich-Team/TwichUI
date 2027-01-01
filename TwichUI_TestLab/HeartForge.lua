@@ -631,6 +631,7 @@ function HF.Command(arg)
     elseif cmd == "review" and not InCombatLockdown() then
         if a ~= "capture" then return Review.Show(a) end
         if b == "vitals" then return R.TestLab.PersonalVitalsReview.Capture() end
+        if b == "live" then return R.TestLab.PersonalVitalsLiveReview.Capture() end
         if run then return R.Print("Stop the live Heart Forge probe before capturing the material fixtures.") end
         Review.Capture(b)
     elseif cmd == "playback" then

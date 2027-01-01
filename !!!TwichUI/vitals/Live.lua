@@ -1,0 +1,229 @@
+-- Personal Vitals on screen: the player's health and primary power in the Personal Vitals renderer, beside the game's
+-- own frames. Off until the player turns it on (the "personalVitals" switch). It draws and nothing else: no mouse, no
+-- secure frames, nothing of the game's or another addon's is hidden, moved or changed. It needs neither Settings nor
+-- the Test Lab.
+--
+-- Events only mark what changed; one driver frame draws it once on the next frame and hides itself, so nothing runs
+-- while nothing changes. A value event moves fills and words and never restyles. Readings are never stored (Unit.lua).
+--
+--   L.Refresh()     start or stop to match the switch
+--   L.Hold(bool)    hidden for a review, without touching the switch; held in memory only
+--   L.Stats()       counts of what happened this session: never a reading
+--   L.Redraw(what)  draws at once, for the review's timings
+local R = TwichUI
+local V = R.PersonalVitals
+local C, D, U = V.Config, V.Renderer, V.Unit
+local Perf = R.Perf
+
+local L = {}
+R.PersonalVitalsLive = L
+V.Live = L
+
+local SWITCH, UNIT = "personalVitals", "player"
+local ROLES = { MANA = "mana", RAGE = "rage", ENERGY = "energy" }
+
+local UNIT_EVENTS = {
+    UNIT_HEALTH = { "health" }, UNIT_MAXHEALTH = { "health" },
+    UNIT_POWER_FREQUENT = { "power" }, UNIT_MAXPOWER = { "power" }, UNIT_DISPLAYPOWER = { "kind", "power" },
+}
+local GLOBAL_EVENTS = {
+    PLAYER_ENTERING_WORLD = { "style" }, PLAYER_LEVEL_UP = { "health", "power" },
+    PLAYER_DEAD = { "health", "power" }, PLAYER_ALIVE = { "health", "power" }, PLAYER_UNGHOST = { "health", "power" },
+    PLAYER_REGEN_DISABLED = { "health", "power" }, PLAYER_REGEN_ENABLED = { "health", "power" },
+    ADDON_RESTRICTION_STATE_CHANGED = { "health", "power" }, UPDATE_SHAPESHIFT_FORM = { "kind", "power" },
+    UI_SCALE_CHANGED = { "style" }, DISPLAY_SIZE_CHANGED = { "style" },
+}
+
+local host, view, theme, listener, driver, style
+local running, held = false, false
+local dirty, health, power = {}, {}, {}
+local stats = { starts = 0, stops = 0, events = 0, draws = 0, styles = 0, health = 0, power = 0, combatHealth = 0,
+    combatPower = 0, restrictedHealth = 0, restrictedPower = 0, unavailableHealth = 0, unavailablePower = 0,
+    refused = 0, faults = 0, tokens = {} }
+
+function L.Running() return running end
+function L.Frames() return host, view end
+
+function L.Stats()
+    local out = { running = running, startedAtLogin = stats.startedAtLogin == true }
+    for key, value in pairs(stats) do
+        if key ~= "tokens" then out[key] = value end
+    end
+    out.tokens = {}
+    for token, count in pairs(stats.tokens) do out.tokens[token] = count end
+    return out
+end
+
+local function Mark(...)
+    if not running then return end
+    for i = 1, select("#", ...) do dirty[(select(i, ...))] = true end
+    driver:Show()
+end
+
+-- The words and fills of one reading. count keys are the stats names.
+local function Count(state, drawn, fought, restricted, unavailable)
+    stats[drawn] = stats[drawn] + 1
+    if InCombatLockdown and InCombatLockdown() then stats[fought] = stats[fought] + 1 end
+    if state.restricted then stats[restricted] = stats[restricted] + 1 end
+    if not state.ok then stats[unavailable] = stats[unavailable] + 1 end
+end
+
+local function Health()
+    U.Health(UNIT, health)
+    Count(health, "health", "combatHealth", "restrictedHealth", "unavailableHealth")
+    view:SetHealth(health.value, health.max)
+    if not U.Write(view.healthText, health, style.healthText, style.text.health.abbreviate) then stats.refused = stats.refused + 1 end
+end
+
+local function Power()
+    U.Power(UNIT, power)
+    Count(power, "power", "combatPower", "restrictedPower", "unavailablePower")
+    if power.token then stats.tokens[power.token] = (stats.tokens[power.token] or 0) + 1 end
+    view:SetPower(power.value, power.max)
+    if not U.Write(view.powerText, power, style.powerText, style.text.power.abbreviate) then stats.refused = stats.refused + 1 end
+end
+
+-- The color of the power the client reports: the design's own for mana, rage and energy, the class resource color
+-- for any other.
+local function PowerRole()
+    local _, token = U.PowerKind(UNIT)
+    local role = token and ROLES[token]
+    if role then return role end
+    if token then
+        local r, g, b = R.ClassBarResources.Color(token)
+        style.colors.other = { r, g, b }
+        return "other"
+    end
+    return "mana"
+end
+
+local function Kind()
+    local role = PowerRole()
+    if role ~= style.powerRole or role == "other" then
+        style.powerRole = role
+        view:SetPowerRole(role)
+    end
+end
+
+local function Style()
+    stats.styles = stats.styles + 1
+    style = V.Style(theme)
+    local _, class = UnitClass(UNIT)
+    local known = false
+    for _, token in ipairs(D.CLASSES) do known = known or token == class end
+    style.class = known and class or "PRIEST"
+    style.powerRole = PowerRole()
+    view:SetStyle(style)
+    local scale = style.scale / 100
+    host:SetScale(scale)
+    host:SetSize(style.width, D.geometry.vitals.height)
+    host:ClearAllPoints()
+    host:SetPoint("CENTER", UIParent, "CENTER", style.x / scale, style.y / scale)
+end
+
+local faulted = {}
+local function Step(name, fn)
+    local pt = Perf.on and Perf.Start(name)
+    local ok, err = pcall(fn)
+    if pt then Perf.Stop(pt) end
+    if not ok then
+        stats.faults = stats.faults + 1
+        if not faulted[name] then faulted[name] = true; R.Fault(name, err) end
+    end
+end
+
+-- Draws what is marked, once.
+function L.Draw()
+    driver:Hide()
+    if not running then return end
+    stats.draws = stats.draws + 1
+    local restyle, kind, h, p = dirty.style, dirty.kind, dirty.health, dirty.power
+    dirty.style, dirty.kind, dirty.health, dirty.power = nil, nil, nil, nil
+    if restyle or not style then Step("vitals.style", Style); h, p = true, true
+    elseif kind then Step("vitals.kind", Kind) end
+    if not style then return end
+    if h then Step("vitals.health", Health) end
+    if p then Step("vitals.power", Power) end
+end
+
+-- For a review: marks as an event would and draws at once. what: "health", "power", "burst" or "style".
+function L.Redraw(what)
+    if what == "burst" then Mark("kind", "health", "power") else Mark(what) end
+    L.Draw()
+end
+
+local function OnEvent(_, event)
+    stats.events = stats.events + 1
+    local marks = UNIT_EVENTS[event] or GLOBAL_EVENTS[event]
+    if marks then Mark(unpack(marks)) end
+end
+
+local function Create()
+    if host then return end
+    local before = D.created
+    local t = Perf.on and Perf.Start("vitals.create")
+    host = CreateFrame("Frame", nil, UIParent)
+    host:SetFrameStrata("LOW")
+    host:EnableMouse(false)
+    host:SetSize(D.geometry.vitals.width, D.geometry.vitals.height)
+    host:SetPoint("CENTER")
+    host:Hide()
+    theme = R.QuietForged.Context(host)
+    view = D.Vitals(host, theme)
+    view:SetPoint("TOPLEFT")
+    listener = CreateFrame("Frame")
+    driver = CreateFrame("Frame")
+    driver:Hide()
+    driver:SetScript("OnUpdate", L.Draw)
+    -- a theme or font change repaints the words itself; bar colors from the theme palette need a restyle
+    theme:Bind(host, function() Mark("style") end)
+    if t then Perf.Stop(t) end
+    stats.regions = D.created - before
+end
+
+local function Start()
+    Create()
+    running = true
+    stats.starts = stats.starts + 1
+    for event in pairs(UNIT_EVENTS) do pcall(listener.RegisterUnitEvent, listener, event, UNIT) end
+    for event in pairs(GLOBAL_EVENTS) do pcall(listener.RegisterEvent, listener, event) end
+    listener:SetScript("OnEvent", OnEvent)
+    host:Show()
+    Mark("style")
+end
+
+local function Stop()
+    running = false
+    stats.stops = stats.stops + 1
+    listener:UnregisterAllEvents()
+    listener:SetScript("OnEvent", nil)
+    driver:Hide()
+    dirty.style, dirty.kind, dirty.health, dirty.power = nil, nil, nil, nil
+    host:Hide()
+    -- nothing stale is left for the next start to flash
+    view:SetHealth(nil, nil)
+    view:SetPower(nil, nil)
+    view.healthText:SetText("")
+    view.powerText:SetText("")
+    style = nil
+end
+
+function L.Refresh()
+    local want = not held and TwichUIDB ~= nil and R:Enabled(SWITCH)
+    if want and not running then Start()
+    elseif not want and running then Stop() end
+end
+
+function L.Hold(on)
+    held = on == true
+    L.Refresh()
+end
+
+C.Subscribe(function() Mark("style") end)
+if R.Profiles and R.Profiles.OnApply then
+    R.Profiles.OnApply("views", "personal-vitals-live", function() L.Refresh(); Mark("style") end)
+end
+R:OnInit(function()
+    L.Refresh()
+    stats.startedAtLogin = running
+end)
