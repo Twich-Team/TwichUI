@@ -261,10 +261,14 @@ do
     assert(D.ReadingArtwork(unconfigured, { learned = { skill } }) == "forged_profession_alchemy")
     local oldTime = now
     now, current = now + 4000, false
-    assert(D.SelectedCooldown(selected, ReadSkill()).value == "Unknown", "elapsed observation cannot imply readiness")
-    current, seconds, linked = true, nil, true
-    assert(D.SelectedCooldown(selected, ReadSkill()).value == "Unknown", "other player's recipes ignored")
-    linked = false
+    local finished = ReadSkill()
+    assert(D.SelectedCooldown(selected, finished).value == "Ready", "a countdown that ran out is ready")
+    assert(D.ProfessionReady(selected, finished) and D.ProfessionReady({ provider = "profession" }, finished),
+        "the indicator lights for the chosen recipe, or any cooldown when none is chosen")
+    assert(not D.ProfessionReady({ provider = "profession", recipeReady = "off" }, finished))
+    current, seconds, linked = true, 500, true
+    assert(D.SelectedCooldown(selected, ReadSkill()).value == "Ready", "other player's recipes ignored")
+    seconds, linked = nil, false
     assert(D.SelectedCooldown(selected, ReadSkill()).value == "Ready")
 
     local oldDB, oldGUID = TwichUIDB, UnitGUID
@@ -296,8 +300,9 @@ do
     assert(D.SelectedCooldown(selected, ReadSkill()).status == "Cooling", "a missing API can still show a verified countdown")
     epoch = captured.availableAt
     local expired = D.SelectedCooldown(selected, ReadSkill())
-    assert(expired.status == "Unavailable" and not expired.remaining and not expired.availableAt)
-    assert(not TwichUIDB.professionCooldowns[character][171][11479], "expired cooldown removed from the cache")
+    assert(expired.status == "Ready" and not expired.remaining and not expired.availableAt)
+    state = {}
+    assert(D.SelectedCooldown(selected, ReadSkill()).status == "Ready", "a finished cooldown stays ready next session")
 
     C_TradeSkillUI.GetRecipeCooldown, book, seconds = cooldownAPI, true, 120
     assert(D.SelectedCooldown(selected, ReadSkill()).remaining == 120)

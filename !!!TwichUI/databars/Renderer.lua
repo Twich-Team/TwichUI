@@ -292,7 +292,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         end
         local iconShown = self.hasArt == true
         showText = showText or not iconShown and text ~= ""
-        local badge = cd and cd.status == "Ready" and instance.recipeReady == "on" and "success"
+        local badge = skill and D.ProfessionReady(instance, skill) and "success"
             or nextState == "critical" and "failure" or nextState == "warning" and "warning"
         local alertShown = not not badge
         if badge and badge ~= self.badge then alert:SetStatus(badge) end
@@ -1087,8 +1087,7 @@ function D.CreateView(parent, ctx, options)
         local text = D.Present(node, cell.sample)
         text = Plain(text) or ""
         local skill = node.provider == "profession" and D.LearnedProfession(node, cell.sample and cell.sample.data)
-        local cd = skill and node.professionCooldown ~= "off" and D.SelectedCooldown(node, skill)
-        local ready = cd and cd.status == "Ready" and node.recipeReady == "on"
+        local ready = skill and D.ProfessionReady(node, skill) or false
         if cell.measuredReady ~= ready then cell.measuredText = nil; cell.measuredReady = ready end
         if cell.measuredText == text and cell.measuredStyle == cell.rect.style.font and cell.measuredSize == cell.rect.style.fontSize
             and naturalWidths[node.id] ~= nil then return end
