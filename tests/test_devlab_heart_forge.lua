@@ -95,6 +95,7 @@ Load("!!!TwichUI/experience/Motion.lua", env)
 Load("TwichUI_DeveloperLab/HeartForge.lua", env)
 Load("TwichUI_TestLab/HeartForgeView.lua", env)
 Load("TwichUI_TestLab/HeartForgeR3.lua", env)
+Load("TwichUI_TestLab/HeartForgeR31.lua", env)
 Load("TwichUI_TestLab/HeartForgeEffects.lua", env)
 Load("TwichUI_TestLab/HeartForgePlayback.lua", env)
 Load("TwichUI_TestLab/HeartForgeReview.lua", env)
@@ -291,6 +292,28 @@ for _, page in ipairs({ "r3", "r3-endpoints", "r3-widths", "r3-sigils", "r3-cast
     command("review " .. page)
 end
 assert(binds == 2 and R.Experience.Motion.Count() == 0, "the R3 review creates no binding or animation")
+-- R3.1: the clear read anchors to the client's own health fill, and the preview goes above the player's bars.
+do
+    local view = viewFactory.R3Vitals(env.UIParent, R.DesignTheme.New())
+    viewFactory.R3ClearWard(view, 38)
+    local fill = view.health:GetStatusBarTexture()
+    assert(view.edge.point[2] == fill and view.wardOver.value == 38 and view.wardEmpty.value == 38)
+    assert(view.wardOver.width == view.health.width and view.wardEmpty.width == view.health.width)
+    local cast = viewFactory.R3Cast(env.UIParent, R.DesignTheme.New(), 212)
+    viewFactory.R3CastEdge(cast)
+    assert(cast.edge.point[2] == cast.bar:GetStatusBarTexture())
+end
+for _, page in ipairs({ "r31", "r31-sigils", "r31-health70", "r31-health100", "r31-incoming", "r31-hidden",
+    "r31-endpoints", "r31-casting", "r31-gameplay-idle", "r31-gameplay-cast", "r31-gameplay-below", "hide" }) do
+    command("review " .. page)
+end
+env.UIParent.GetSize = function() return 2867, 1200 end
+env._G = { TwichUIActionBar1 = { IsVisible = function() return true end, GetEffectiveScale = function() return 1 end,
+    GetRect = function() return 1250, 340, 360, 40 end } }
+local place = R.TestLab.HeartForgeR31.Placement()
+assert(place.source == "TwichUIActionBar1" and place.cast == 386 and place.vitals == 417)
+env.UIParent.GetSize, env._G = nil, nil
+assert(binds == 2 and R.Experience.Motion.Count() == 0, "the R3.1 review creates no binding or animation")
 methods.CreateMaskTexture, methods.SetReverseFill, methods.GetStatusBarTexture, methods.GetWidth = nil, nil, nil, nil
 
 local playback = R.TestLab.HeartForgePlayback

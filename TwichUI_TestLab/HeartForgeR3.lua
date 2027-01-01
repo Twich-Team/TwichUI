@@ -126,8 +126,8 @@ function V.R3Vitals(parent, theme, width)
     Rail(view, "health", spec.health, delta, "living_vitals", "health-grain")
     Rail(view, "power", spec.power, delta, "refined_satin", "power-grain")
     view.health:SetStatusBarColor(theme:Color("success"))
-    Slices(Host(view, 4), spec, "vitals", width)
-    local face = Host(view, 5)
+    Slices(Host(view, 5), spec, "vitals", width)
+    local face = Host(view, 6)
     local s = spec.socket
     Texture(face, "ARTWORK", Path("housing/socket"), s[1], s[2], s[3], s[4])
     view.sigil = Texture(face, "ARTWORK", Path("sigils/priest"), s[1], s[2], s[3], s[4], 1)
@@ -136,7 +136,7 @@ function V.R3Vitals(parent, theme, width)
     local g = spec.gem
     view.gem = Texture(face, "ARTWORK", Path("effects/ward-gem"), g[1] + delta, g[2], g[3], g[4], 1)
     view.gem:Hide()
-    view.readout = Host(view, 7)
+    view.readout = Host(view, 8)
     view.healthText = Number(view, view.health)
     view.powerText = Number(view, view.power)
     return view
@@ -217,4 +217,106 @@ function V.R3CastFlow(view, value)
     streak:SetShown(value > 0 and value < 100)
     view.flow = streak
     return streak
+end
+
+-- R3.1 review treatments. R3 above stays as the control.
+
+-- The kit proof's fill tints, asked for by the owner as an isolated comparison preset. Test Lab only: these are not
+-- theme tokens and never reach a profile.
+local preset = { health = { 88, 139, 53 }, MANA = { 23, 108, 170 }, RAGE = { 191, 68, 51 }, ENERGY = { 236, 194, 59 },
+    cast = { 214, 156, 55 }, heal = { 145, 236, 199 } }
+V.r3.preset = preset
+
+local function Tint(region, key)
+    local c = preset[key]
+    region:SetStatusBarColor(c[1] / 255, c[2] / 255, c[3] / 255)
+end
+
+function V.R3Preset(view, token)
+    if view.bar then return Tint(view.bar, "cast") end
+    Tint(view.health, "health")
+    Tint(view.power, token)
+end
+
+-- A line of exactly so many screen pixels in the frame's units.
+local function Pixels(count)
+    local _, height = GetPhysicalScreenSize()
+    return count * 768 / height / UIParent:GetEffectiveScale()
+end
+
+local function Line(parent, fill, pixels, role, x, reach)
+    local line = parent:CreateTexture(nil, "OVERLAY")
+    line:SetColorTexture(parent.theme:Color(role))
+    line:SetWidth(Pixels(pixels))
+    line:SetPoint("TOPRIGHT", fill, "TOPRIGHT", -x, reach)
+    line:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", -x, -reach)
+    return line
+end
+
+local function Clip(view, level)
+    local clip = CreateFrame("Frame", nil, view)
+    clip:SetClipsChildren(true)
+    clip:SetFrameLevel(view:GetFrameLevel() + level)
+    return clip
+end
+
+-- Protection that leaves the health fill readable: a light crystal over health, the full crystal over the empty well,
+-- and an ivory edge that the client itself keeps at the end of the health fill. Nothing reads or compares a value.
+function V.R3ClearWard(view, value)
+    local spec = geometry.vitals
+    local fill = assert(view.health:GetStatusBarTexture())
+    local function Crystal(fromPoint, from, alpha)
+        local clip = Clip(view, 3)
+        clip:SetPoint("TOPLEFT", from, fromPoint)
+        clip:SetPoint("BOTTOMRIGHT", from == fill and view.health or fill, "BOTTOMRIGHT")
+        local bar = CreateFrame("StatusBar", nil, clip)
+        bar:SetSize(view.health:GetWidth(), spec.health[4])
+        bar:SetPoint("TOPLEFT", view.health, "TOPLEFT")
+        bar:SetFrameLevel(view:GetFrameLevel() + 3)
+        assert(bar:SetStatusBarTexture(Path("effects/wardglass")) ~= false, "wardglass")
+        bar:SetMinMaxValues(0, 100)
+        bar:SetReverseFill(true)
+        bar:SetAlpha(alpha)
+        bar:SetValue(value)
+        return bar
+    end
+    view.wardOver = Crystal("TOPLEFT", view.health, .34)
+    view.wardEmpty = Crystal("TOPRIGHT", fill, .69)
+    local edge = Clip(view, 4)
+    edge.theme = view.theme
+    edge:SetAllPoints(view.health)
+    view.edge = Line(edge, fill, 2, "bodyText", 0, 0)
+    view.gem:SetShown(value > 0)
+end
+
+-- Paler and lighter in weight than health.
+function V.R3Mint(view)
+    Tint(view.heal, "heal")
+    view.heal:SetAlpha(.55)
+end
+
+-- The total the capped bar cannot show, above the right cap and clear of the health numbers. Fixtures only.
+function V.R3Absorb(view, text)
+    view.absorb = C.Text(view.theme, view.readout, "supporting", text, "bodyText")
+    view.absorb:SetPoint("BOTTOMRIGHT", view, "TOPRIGHT", -2, -3)
+    C.TextShadow(view.absorb, 2)
+    return view.absorb
+end
+
+-- The cast's leading edge: ivory with a dark companion, reaching past the rail so the spell name cannot hide it.
+function V.R3CastEdge(view)
+    local host = Host(view, 6)
+    host.theme = view.theme
+    local fill = assert(view.bar:GetStatusBarTexture())
+    view.edgeShade = Line(host, fill, 2, "inputBackground", -Pixels(2), 2)
+    view.edge = Line(host, fill, 2, "bodyText", 0, 2)
+end
+
+-- What the client actually holds for a fill: texture, vertex tint, alpha, blend and draw layer.
+function V.R3Audit(bar)
+    local fill = bar:GetStatusBarTexture()
+    local r, g, b, a = fill:GetVertexColor()
+    return ("texture=%s tint=%.0f,%.0f,%.0f,%.2f alpha=%.2f bar-alpha=%.2f blend=%s layer=%s"):format(
+        tostring(fill:GetTexture()):gsub("%s", "_"), r * 255, g * 255, b * 255, a or 1, fill:GetAlpha(), bar:GetAlpha(),
+        tostring(fill:GetBlendMode()), tostring((fill:GetDrawLayer())))
 end
