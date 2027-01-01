@@ -72,6 +72,8 @@ end
 --   extra              row ids from other pages shown with the behaviour rows
 --   scenarios          optional sample situations to look at: { list = { { key, label }, ... }, get(), set(key) }
 --   parts              { { object, label }, ... }  objects with settings that are not always drawn; "Select part" lists them
+--   samples            optional session-only choices about the sample itself (a class, a role), beside the scenarios:
+--       { { key, list = { { value, label }, ... }, get(), set(value), width }, ... }  never saved, never in history
 --   onSelect(key, element)  after every selection, before anything is redrawn
 --   onHide()
 function S.VisualEditor(w, spec)
@@ -700,9 +702,24 @@ function S.VisualEditor(w, spec)
         w:HookScript("OnHide", function() play(false) end)
     end
 
+    -- What the sample is (a class, a role): picked beside the scenarios, and forgotten with the session.
+    local sampleX = (tabbed and 232 or 0) + (scenes and 198 or 0) + (playButton and 84 or 0)
+    local samplePickers = {}
+    for _, sample in ipairs(spec.samples or {}) do
+        local choices = {}
+        for i, entry in ipairs(sample.list) do choices[i] = { value = entry[1], label = entry[2] } end
+        local wide = sample.width or 150
+        local picker = C.Dropdown(ctx, w, wide, choices, sample.get(), function(value) sample.set(value); refresh() end, { maxRows = 12 })
+        U.Place(picker, w, sampleX, 4)
+        sampleX = sampleX + wide + 8
+        samplePickers[sample.key] = { picker = picker, sample = sample }
+    end
+    w.samplePickers = samplePickers
+
     refresh = function()
         history.Sync("page")
         if scenePicker then scenePicker:SetValue(scenes.get()) end
+        for _, entry in pairs(samplePickers) do entry.picker:SetValue(entry.sample.get()) end
         local design = mode == "design"
         stage.frame:SetShown(design)
         context.frame:SetShown(design and editing)
@@ -853,6 +870,34 @@ function S.VisualEditor(w, spec)
     w.review.actions = function(key) return Actions(key) end
     w.review.destination = function(id) return drag and drag.Find(id) end
     w.review.undo = function() history.Undo("page"); S.Refresh() end
+    w.review.redo = function() history.Redo("page"); S.Refresh() end
+    -- a change made as the inspector makes it, so Undo takes it back
+    w.review.write = function(id, value)
+        local row = K.rowsById[id]
+        local setting = row and Setting(row)
+        if not setting then return false end
+        Write(setting, value); S.Refresh()
+        return true
+    end
+    w.review.openField = function(id)
+        local control = fields[id] and fields[id].control
+        if not (control and control.OpenMenu and control:IsVisible()) then return false end
+        control:OpenMenu()
+        return true
+    end
+    w.review.openSample = function(key)
+        local entry = samplePickers[key]
+        if not entry then return false end
+        entry.picker:OpenMenu()
+        return true
+    end
+    -- what "Select part" does: it reaches a part that is not drawn, which selectPart cannot
+    w.review.selectObject = function(key) return Design(key) end
+    w.review.openParts = function() selectButton:Click(); return true end
+    w.review.scrollInspector = function(share)
+        stack.scroll:SetVerticalScroll((stack.scroll:GetVerticalScrollRange() or 0) * share)
+        return true
+    end
     function w:VisualReviewDetails() return { selected = selected, parts = #parts, rows = #rows } end
 
     U.OnRefresh(w, refresh)

@@ -7,7 +7,7 @@ local U = S.Components
 -- media/design-v1/Cards/<page key> (2:1). A page without art keeps a plain panel.
 local ART = {}
 for key in ([[actionBars adventure adventureTracker auraweave barGlows bindings buffBack camping chatClean chronicle classBars classPortrait databars
-    cozyBag echoesOfFaith interfaceOwnership layoutStudio livingForge executeRange fishing food gear globalAppearance goldLedger guildLocations hazard healerWatch junkMarking
+    cozyBag echoesOfFaith interfaceOwnership layoutStudio livingForge executeRange fishing food gear globalAppearance goldLedger guildLocations hazard healerWatch junkMarking personalVitals
     lootRolls mage magicInventory mapToolbar markers navigation notifications npcs pins profiles qol radial reminders restedxp
     restock sharing skins support targetArt timeflow tooltips troubleshooting workshop worldMap]]):gmatch("%S+") do ART[key] = true end
 

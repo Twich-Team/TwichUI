@@ -1,0 +1,401 @@
+-- The Personal Vitals instrument and its cast bar (the approved Heart Forge R3.1 design). Regions are built once and
+-- updated in place. Apply(style) lays out and paints; Update(state) moves the values. Native status bars own every fill.
+-- No live data, events, motion or secure frames are here; Settings and the Test Lab both draw through this.
+local R = TwichUI
+local V = R.PersonalVitals
+local C, Theme, Materials = R.DesignComponents, R.DesignTheme, R.StatusBarMaterials
+local D = { created = 0 }   -- regions built so far, for the reuse check
+V.Renderer = D
+
+local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+D.CLASSES = CLASSES
+local POWER = { WARRIOR = "rage", ROGUE = "energy" }
+function D.PowerRole(class) return POWER[class] or "mana" end
+
+-- Top-left logical units. A wider instrument adds the difference to the center slice and its rails. Each fill is a
+-- parallelogram that starts along the socket diamond's edge: lean is how far the far side of the rail sits left of the
+-- near one, and from and to bound what is drawn.
+D.geometry = {
+    vitals = { width = 344, height = 56, left = 72, right = 24, socket = { 11.5, 3.5, 49, 49 }, from = 40, to = 332,
+        health = { 59.5, 9, 282.4, 18, lean = 18 }, power = { 58.5, 30, 282.4, 16, lean = 16 },
+        label = 195, textLeft = 68, textRight = 30, gem = { 325.4, 21.4, 13.2, 13.2 }, widths = { 300, 344, 410 } },
+    cast = { width = 256, height = 26, left = 26, right = 26, rail = { 11, 7, 234, 12 }, widths = { 212, 256, 322 },
+        seconds = 219, gap = 5, icon = 22 },
+}
+local geometry = D.geometry
+
+local root = [[Interface\AddOns\!!!TwichUI\media\vitals\]]
+local assets = {
+    { "housing/vitals-left-fit", 256, 128 }, { "housing/vitals-center", 512, 128 },
+    { "housing/vitals-right-fit", 128, 128 }, { "housing/cast-left", 128, 128 }, { "housing/cast-center", 512, 128 },
+    { "housing/cast-right", 128, 128 }, { "housing/socket", 128, 128 },
+    { "effects/health-grain", 512, 32 }, { "effects/power-grain", 512, 32 }, { "effects/cast-grain", 512, 32 },
+    { "effects/healing", 512, 32 }, { "effects/wardglass", 512, 32 }, { "effects/ward-gem", 64, 64 },
+    { "effects/last-stand", 128, 128 },
+}
+for _, class in ipairs(CLASSES) do
+    assets[#assets + 1] = { "sigils/" .. (class == "ROGUE" and "rogue-lift" or class:lower()), 128, 128 }
+end
+D.assets = assets
+function D.Path(name) return root .. name:gsub("/", "\\") .. ".tga" end
+function D.SigilPath(class) return D.Path("sigils/" .. (class == "ROGUE" and "rogue-lift" or class:lower())) end
+
+---------------------------------------------------------------------------
+-- Region builders
+---------------------------------------------------------------------------
+local function Count(region) D.created = D.created + 1; return region end
+
+local function Host(view, level)
+    local host = Count(CreateFrame("Frame", nil, view))
+    host:SetAllPoints(view)
+    host:SetFrameLevel(view:GetFrameLevel() + level)
+    host:EnableMouse(false)
+    return host
+end
+
+local function Clip(view, level)
+    local clip = Count(CreateFrame("Frame", nil, view))
+    clip:SetClipsChildren(true)
+    clip:SetFrameLevel(view:GetFrameLevel() + level)
+    return clip
+end
+
+local function Texture(parent, layer, file, sublevel)
+    local texture = Count(parent:CreateTexture(nil, layer, nil, sublevel))
+    if file then assert(texture:SetTexture(file) ~= false, file) end
+    texture:SetTexCoord(0, 1, 0, 1)
+    if texture.SetSnapToPixelGrid then texture:SetSnapToPixelGrid(true) end
+    if texture.SetTexelSnappingBias then texture:SetTexelSnappingBias(0) end
+    return texture
+end
+
+local function Place(region, owner, x, y, width, height)
+    region:ClearAllPoints()
+    region:SetPoint("TOPLEFT", owner, "TOPLEFT", x, -y)
+    region:SetSize(width, height)
+end
+
+local function Bar(parent, view, level, file)
+    local bar = Count(CreateFrame("StatusBar", nil, parent))
+    bar:SetFrameLevel(view:GetFrameLevel() + level)
+    assert(bar:SetStatusBarTexture(file) ~= false, file)
+    bar:SetMinMaxValues(0, 100)
+    bar:SetValue(0)
+    return bar
+end
+
+-- Slant a region's near or far horizontal side left. Health leans at the top and power at the bottom, following the
+-- diamond. The client applies it to the drawn quad, so a fill keeps its exact width on every row and empty stays empty.
+local function Shear(region, key, lean)
+    if not region.SetVertexOffset then return false end
+    local left, right = 1, 3
+    if key == "power" then left, right = 2, 4 end
+    region:SetVertexOffset(left, -lean, 0)
+    region:SetVertexOffset(right, -lean, 0)
+    return true
+end
+
+-- A line of exactly so many screen pixels in the frame's units.
+local function Pixels(count)
+    local _, height = GetPhysicalScreenSize()
+    return count * 768 / height / UIParent:GetEffectiveScale()
+end
+
+local function Text(view, role)
+    local text = Count(C.Text(view.theme, view.readout, role, "", "bodyText"))
+    text:SetWordWrap(false)
+    return text
+end
+
+-- Player-chosen font, size and outline, over the shared text role.
+local function Dress(view, text, role, style)
+    local size = style.fontSize
+    view.theme:Font(text, role, "bodyText", size, style.font ~= "default" and style.font or nil)
+    local flags = style.outline == "outline" and "OUTLINE" or style.outline == "thick" and "THICKOUTLINE" or ""
+    local file = text:GetFont()
+    if file then text:SetFont(file, size or select(2, text:GetFont()), flags) end
+    if style.outline == "shadow" then C.TextShadow(text, 2) else text:SetShadowOffset(0, 0) end
+end
+
+local function View(parent, theme, height, width)
+    local view = Count(C.Frame(theme, "Frame", parent))
+    view.theme, view.grain = theme, {}
+    view:SetSize(width, height)
+    view:EnableMouse(false)
+    return view
+end
+
+---------------------------------------------------------------------------
+-- The instrument
+---------------------------------------------------------------------------
+local Vitals = {}
+
+function D.Vitals(parent, theme)
+    local spec = geometry.vitals
+    local view = View(parent, theme, spec.height, spec.width)
+    view.track, view.window = {}, {}
+    for _, key in ipairs({ "health", "power" }) do
+        view.track[key] = Texture(view, "BACKGROUND", Theme.Root .. [[StatusBars\charcoal_track.tga]])
+        view.window[key] = Clip(view, 1)
+        view[key] = Bar(view.window[key], view, 2, Materials.Path("living_vitals"))
+        view.grain[key] = Bar(view.window[key], view, 3, D.Path("effects/" .. key .. "-grain"))
+    end
+    -- A strong crystal under the fill, which only shows over the empty well, and a light one over it. Draw order does
+    -- the split, so it follows any fill shape and nothing reads a value.
+    view.wardUnder = Bar(view.window.health, view, 1, D.Path("effects/wardglass"))
+    view.wardOver = Bar(view.window.health, view, 4, D.Path("effects/wardglass"))
+    view.wardUnder:SetReverseFill(true)
+    view.wardOver:SetReverseFill(true)
+    view.healWindow = Clip(view, 5)
+    view.heal = Bar(view.healWindow, view, 5, D.Path("effects/healing"))
+    -- The health boundary: a fine warm line, strengthened only inside the crystal's own rectangle.
+    view.edgeWindow = Clip(view, 6)
+    view.edge = Texture(view.edgeWindow, "OVERLAY")
+    view.edgeShown = Count(CreateFrame("Frame", nil, view.edgeWindow))
+    view.edgeShown:SetClipsChildren(true)
+    view.edgeShown:SetFrameLevel(view:GetFrameLevel() + 6)
+    view.edgeStrong = Texture(view.edgeShown, "OVERLAY")
+
+    local trim = Host(view, 7)
+    view.left = Texture(trim, "ARTWORK", D.Path("housing/vitals-left-fit"))
+    view.center = Texture(trim, "ARTWORK", D.Path("housing/vitals-center"))
+    view.right = Texture(trim, "ARTWORK", D.Path("housing/vitals-right-fit"))
+
+    local face = Host(view, 8)
+    view.socket = Texture(face, "ARTWORK", D.Path("housing/socket"))
+    view.sigil = Texture(face, "ARTWORK", D.SigilPath("PRIEST"), 1)
+    view.rim = Texture(face, "ARTWORK", D.Path("effects/last-stand"), 2)
+    view.rim:Hide()
+    view.gem = Texture(face, "ARTWORK", D.Path("effects/ward-gem"), 1)
+    view.gem:Hide()
+
+    view.readout = Host(view, 10)
+    view.healthText = Text(view, "gameplayValue")
+    view.powerText = Text(view, "gameplayValue")
+    view.absorb = Text(view, "supporting")
+    view.Apply, view.Update = Vitals.Apply, Vitals.Update
+    return view
+end
+
+-- style: V.Style(theme), plus for review fixtures class, edgeStyle ("adaptive", "fine" or "strong") and sigil (a file).
+function Vitals:Apply(style)
+    local spec, view = geometry.vitals, self
+    local width = style.width or spec.width
+    local delta = width - spec.width
+    view.style = style
+    view:SetSize(width, spec.height)
+    view:SetAlpha((style.opacity or 100) / 100)
+    local colors = style.colors
+    local role = D.PowerRole(style.class or "PRIEST")
+    local bars = width - (spec.width - spec.to) - spec.from   -- the drawn span of a rail
+    for _, key in ipairs({ "health", "power" }) do
+        local rail = spec[key]
+        Place(view.track[key], view, spec.from, rail[2], bars, rail[4])
+        Place(view.window[key], view, spec.from, rail[2], bars, rail[4])
+        local function Fit(bar)
+            Place(bar, view, rail[1], rail[2], rail[3] + delta, rail[4])
+            Shear(assert(bar:GetStatusBarTexture()), key, rail.lean)
+        end
+        local material = Materials.Path(style[key .. "Material"])
+        if view[key].material ~= material then
+            assert(view[key]:SetStatusBarTexture(material) ~= false, material)
+            view[key].material = material
+        end
+        view[key]:SetStatusBarColor(unpack(colors[key == "health" and "health" or role]))
+        Fit(view[key])
+        Fit(view.grain[key])
+    end
+    local health = spec.health
+    local fill = assert(view.health:GetStatusBarTexture())
+    local function Crystal(bar, alpha)
+        Place(bar, view, health[1], health[2], health[3] + delta, health[4])
+        bar:SetAlpha(math.min(1, alpha * (style.wardOpacity or 100) / 100))
+        Shear(assert(bar:GetStatusBarTexture()), "health", health.lean)
+        bar:SetShown(style.showWard ~= false)
+    end
+    Crystal(view.wardUnder, .5)
+    Crystal(view.wardOver, .34)
+
+    Place(view.healWindow, view, spec.from, health[2], bars, health[4])
+    view.heal:ClearAllPoints()
+    view.heal:SetPoint("TOPLEFT", fill, "TOPRIGHT")
+    view.heal:SetSize(health[3] + delta, health[4])
+    view.heal:SetStatusBarColor(unpack(colors.heal))
+    view.heal:SetAlpha(.85)
+    Shear(assert(view.heal:GetStatusBarTexture()), "health", health.lean)
+    view.heal:SetShown(style.showIncoming ~= false)
+
+    Place(view.edgeWindow, view, spec.from, health[2], bars, health[4])
+    local edgeStyle = style.edgeStyle or "adaptive"
+    local ivory = { view.theme:Color("bodyText") }
+    local function Line(line, pixels, color, alpha)
+        line:SetColorTexture(color[1], color[2], color[3])
+        line:SetAlpha(alpha)
+        line:SetWidth(Pixels(pixels))
+        line:ClearAllPoints()
+        line:SetPoint("TOPRIGHT", fill, "TOPRIGHT")
+        line:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
+        Shear(line, "health", health.lean)
+    end
+    -- Partly clear, so the sliver of fill at 1% still shows through the fine line.
+    if edgeStyle == "strong" then Line(view.edge, 2, ivory, 1)
+    else Line(view.edge, 1, colors.edge, .6) end
+    local crystal = assert(view.wardOver:GetStatusBarTexture())
+    view.edgeShown:ClearAllPoints()
+    view.edgeShown:SetPoint("TOPLEFT", crystal, "TOPLEFT", -health.lean, 0)
+    view.edgeShown:SetPoint("BOTTOMRIGHT", crystal, "BOTTOMRIGHT")
+    Line(view.edgeStrong, 2, ivory, 1)
+    view.edgeShown:SetShown(edgeStyle == "adaptive" and style.showWard ~= false)
+
+    Place(view.left, view, 0, 0, spec.left, spec.height)
+    Place(view.right, view, width - spec.right, 0, spec.right, spec.height)
+    view.center:ClearAllPoints()
+    view.center:SetPoint("TOPLEFT", view.left, "TOPRIGHT")
+    view.center:SetPoint("BOTTOMRIGHT", view.right, "BOTTOMLEFT")
+
+    local s = spec.socket
+    Place(view.socket, view, s[1], s[2], s[3], s[4])
+    Place(view.rim, view, s[1], s[2], s[3], s[4])
+    local size = (style.emblemSize or 100) / 100
+    local inset = s[3] * (1 - size) / 2
+    Place(view.sigil, view, s[1] + inset, s[2] + inset, s[3] * size, s[4] * size)
+    view.sigil:SetTexture(style.sigil or D.SigilPath(style.class or "PRIEST"))
+    view.sigil:SetAlpha((style.emblemOpacity or 100) / 100)
+    view.sigil:SetShown(style.showEmblem ~= false)
+    local g = spec.gem
+    Place(view.gem, view, g[1] + delta, g[2], g[3], g[4])
+
+    local align = style.textAlign or "CENTER"
+    local x = align == "LEFT" and spec.textLeft or align == "RIGHT" and width - spec.textRight or spec.label + delta / 2
+    for key, text in pairs({ health = view.healthText, power = view.powerText }) do
+        local rail = spec[key]
+        Dress(view, text, "gameplayValue", style)
+        text:ClearAllPoints()
+        text:SetPoint(align, view, "TOPLEFT", x, -(rail[2] + rail[4] / 2))
+        text:SetJustifyH(align)
+    end
+    Dress(view, view.absorb, "supporting", { font = style.font, outline = style.outline })
+    view.absorb:ClearAllPoints()
+    view.absorb:SetPoint("BOTTOMRIGHT", view, "TOPRIGHT", -2, -3)
+end
+
+-- state: health, healthMax, power, powerMax, incoming, absorb (amounts), healthText, powerText, absorbText, rim.
+-- Fills go to the client as given, so nothing here works out a width or branches on a low value.
+function Vitals:Update(state)
+    local view = self
+    local function Set(bar, maximum, value)
+        bar:SetMinMaxValues(0, maximum)
+        bar:SetValue(value)
+    end
+    Set(view.health, state.healthMax, state.health)
+    Set(view.grain.health, state.healthMax, state.health)
+    Set(view.power, state.powerMax, state.power)
+    Set(view.grain.power, state.powerMax, state.power)
+    Set(view.heal, state.healthMax, state.incoming or 0)
+    local absorb = state.absorb or 0
+    Set(view.wardUnder, state.healthMax, absorb)
+    Set(view.wardOver, state.healthMax, absorb)
+    -- plain sample values only: a live frame must not compare a restricted shield amount
+    view.gem:SetShown(absorb > 0 and view.style.showWard ~= false)
+    view.healthText:SetText(state.healthText or "")
+    view.powerText:SetText(state.powerText or "")
+    view.absorb:SetText(state.absorbText or "")
+    view.rim:SetShown(state.rim == true)
+end
+
+---------------------------------------------------------------------------
+-- The cast bar
+---------------------------------------------------------------------------
+local Cast = {}
+-- { top of the piece below the rail's top, its height, screen pixels wide, alpha }: a tip at the top and at the bottom
+-- of the rail, tapering away before the name, so nothing stands between the letters like a text cursor.
+local TIPS = { { -1, 3, 2, 1 }, { 2, 1.5, 1, .45 }, { 8.5, 1.5, 1, .45 }, { 10, 3, 2, 1 } }
+
+function D.Cast(parent, theme)
+    local spec = geometry.cast
+    local view = View(parent, theme, spec.height, spec.width)
+    view.track = Texture(view, "BACKGROUND", Theme.Root .. [[StatusBars\charcoal_track.tga]])
+    view.bar = Bar(view, view, 1, Materials.Path("gilded_enamel"))
+    view.grain.bar = Bar(view, view, 2, D.Path("effects/cast-grain"))
+    local trim = Host(view, 4)
+    view.left = Texture(trim, "ARTWORK", D.Path("housing/cast-left"))
+    view.center = Texture(trim, "ARTWORK", D.Path("housing/cast-center"))
+    view.right = Texture(trim, "ARTWORK", D.Path("housing/cast-right"))
+    view.edgeHost = Clip(view, 6)
+    view.edge = {}
+    for i = 1, #TIPS do view.edge[i] = Texture(view.edgeHost, "OVERLAY") end
+    view.readout = Host(view, 7)
+    view.caption = Text(view, "gameplayValue")
+    view.seconds = Text(view, "gameplayValue")
+    view.icon = Texture(view.readout, "ARTWORK")
+    view.iconRim = Texture(view.readout, "OVERLAY", Theme.Asset("Gameplay/icon_socket_antique_brass"))
+    view.Apply, view.Update = Cast.Apply, Cast.Update
+    return view
+end
+
+function Cast:Apply(style)
+    local spec, view = geometry.cast, self
+    local width = style.castWidth or spec.width
+    local delta = width - spec.width
+    view.style = style
+    view:SetSize(width, spec.height)
+    view:SetAlpha((style.opacity or 100) / 100)
+    local rail = spec.rail
+    Place(view.track, view, rail[1], rail[2], rail[3] + delta, rail[4])
+    local material = Materials.Path(style.castMaterial or "gilded_enamel")
+    if view.bar.material ~= material then
+        assert(view.bar:SetStatusBarTexture(material) ~= false, material)
+        view.bar.material = material
+    end
+    Place(view.bar, view, rail[1], rail[2], rail[3] + delta, rail[4])
+    Place(view.grain.bar, view, rail[1], rail[2], rail[3] + delta, rail[4])
+    Place(view.left, view, 0, 0, spec.left, spec.height)
+    Place(view.right, view, width - spec.right, 0, spec.right, spec.height)
+    view.center:ClearAllPoints()
+    view.center:SetPoint("TOPLEFT", view.left, "TOPRIGHT")
+    view.center:SetPoint("BOTTOMRIGHT", view.right, "BOTTOMLEFT")
+    view.edgeHost:ClearAllPoints()
+    view.edgeHost:SetPoint("TOPLEFT", view.bar, "TOPLEFT", 4, 1)
+    view.edgeHost:SetPoint("BOTTOMRIGHT", view.bar, "BOTTOMRIGHT", -4, -1)
+    local fill = assert(view.bar:GetStatusBarTexture())
+    for i, piece in ipairs(TIPS) do
+        local line = view.edge[i]
+        line:SetColorTexture(unpack(style.colors.edge))
+        line:SetAlpha(piece[4])
+        line:SetSize(Pixels(piece[3]), piece[2])
+        line:ClearAllPoints()
+        line:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, -piece[1])
+    end
+    for _, text in ipairs({ view.caption, view.seconds }) do Dress(view, text, "gameplayValue", style) end
+    view.caption:ClearAllPoints()
+    view.caption:SetPoint("CENTER", view, "CENTER")
+    view.caption:SetWidth(2 * (spec.seconds - 20) - spec.width + delta)
+    view.seconds:ClearAllPoints()
+    view.seconds:SetPoint("CENTER", view, "LEFT", spec.seconds + delta, 0)
+    view.caption:SetShown(style.showCastName ~= false)
+    view.seconds:SetShown(style.showCastTime ~= false)
+    local size = spec.icon
+    view.icon:ClearAllPoints()
+    view.icon:SetSize(size - 4, size - 4)
+    view.icon:SetPoint("CENTER", view, "LEFT", -size / 2 - 2, 0)
+    view.iconRim:ClearAllPoints()
+    view.iconRim:SetSize(size, size)
+    view.iconRim:SetPoint("CENTER", view.icon, "CENTER")
+    view.icon:SetShown(style.showCastIcon == true)
+    view.iconRim:SetShown(style.showCastIcon == true)
+end
+
+-- state: progress of maximum, name, seconds (text), interrupted, icon.
+function Cast:Update(state)
+    local view = self
+    local maximum = state.maximum or 100
+    for _, bar in ipairs({ view.bar, view.grain.bar }) do
+        bar:SetMinMaxValues(0, maximum)
+        bar:SetValue(state.progress)
+    end
+    view.bar:SetStatusBarColor(unpack(view.style.colors[state.interrupted and "interrupted" or "cast"]))
+    view.caption:SetText(state.name or "")
+    view.seconds:SetText(state.interrupted and "" or state.seconds or "")
+    view.edgeHost:SetShown(not state.interrupted)
+    if view.style.showCastIcon then view.icon:SetTexture(state.icon) end
+end

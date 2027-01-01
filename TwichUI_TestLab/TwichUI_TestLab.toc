@@ -84,4 +84,5 @@ HeartForgeR31.lua
 HeartForgeEffects.lua
 HeartForgePlayback.lua
 HeartForgeReview.lua
+PersonalVitalsReview.lua
 HeartForge.lua

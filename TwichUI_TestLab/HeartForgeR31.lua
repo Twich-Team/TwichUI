@@ -16,64 +16,80 @@ local margin, stride = 16, 370
 local markers = { { "Fine warm line", "fine" }, { "Fine, strong under shield", "adaptive" },
     { "Solid white (before)", "strong" } }
 local theme, Label
+local Core = R.PersonalVitals
+local D = Core.Renderer
 
-local function Token(class)
-    return class == "WARRIOR" and "RAGE" or class == "ROGUE" and "ENERGY" or "MANA"
+-- A fixture's style: the shipped defaults, never the player's saved settings.
+function R31.Style(useTheme, variant, extra)
+    local style = {}
+    for key, value in pairs(Core.Config.DEFAULTS) do style[key] = value end
+    style.colors = Core.Colors(useTheme, variant == 3 and "heartforge" or "theme")
+    for key, value in pairs(extra or {}) do style[key] = value end
+    return style
 end
 
 -- variant: 1 the R3 control, 2 the fitted candidate in current colors, 3 the same in the proof colors.
 local function Vitals(parent, x, y, variant, fixture)
     local class = fixture.class or "PRIEST"
-    local token = Token(class)
-    local view = V.R3Vitals(parent, theme, fixture.width, variant > 1)
-    view:SetPoint("TOPLEFT", x, -y)
-    V.R3Class(view, class, fixture.lifted)
-    V.R3Color(view, "power", R.ClassBarResources.Color(token))
-    if variant == 3 then V.R3Preset(view, token) end
+    local role = D.PowerRole(class)
     local health, power = fixture.health, fixture.power or 65
-    V.R3Set(view, "health", health)
-    V.R3Set(view, "power", power)
-    view.healthText:SetFormattedText("%d / %d", math.floor(health * 50), 5000)
-    if token == "MANA" then view.powerText:SetFormattedText("%d / %d", math.floor(power * 35), 3500)
-    else view.powerText:SetFormattedText("%d / %d", power, 100) end
+    local mana = role == "mana"
+    local powerNow, powerMax = mana and math.floor(power * 35) or power, mana and 3500 or 100
+    local healthText = ("%d / %d"):format(math.floor(health * 50), 5000)
+    local powerText = ("%d / %d"):format(powerNow, powerMax)
     local rim = fixture.rim
     if rim == nil then rim = health <= 20 end
-    view.rim:SetShown(rim)
-    if fixture.incoming then
-        if pcall(V.R3Heal, view, fixture.incoming) then
-            if variant > 1 then V.R3Mint(view) end
-        else Label(parent, "Fill anchor unavailable", x, y + 58) end
-    end
     local shield = fixture.shield or 0
-    local ok
-    if variant == 1 then ok = pcall(V.R3Ward, view, shield)
-    else ok = pcall(V.R3ClearWard, view, shield, fixture.style) end
-    if not ok then Label(parent, "Protection unavailable", x, y + 58) end
-    -- A capped rail cannot show more than one bar of protection, so the total is written out.
-    if variant > 1 and shield > 0 then V.R3Absorb(view, fixture.total) end
+    local view
+    if variant == 1 then
+        view = V.R3Vitals(parent, theme, fixture.width)
+        V.R3Class(view, class)
+        V.R3Color(view, "power", R.ClassBarResources.Color(role:upper()))
+        V.R3Set(view, "health", health)
+        V.R3Set(view, "power", power)
+        view.healthText:SetText(healthText)
+        view.powerText:SetText(powerText)
+        view.rim:SetShown(rim)
+        if fixture.incoming and not pcall(V.R3Heal, view, fixture.incoming) then
+            Label(parent, "Fill anchor unavailable", x, y + 58)
+        end
+        if not pcall(V.R3Ward, view, shield) then Label(parent, "Protection unavailable", x, y + 58) end
+    else
+        view = D.Vitals(parent, theme)
+        local ok = pcall(view.Apply, view, R31.Style(theme, variant, { width = fixture.width, class = class,
+            edgeStyle = fixture.style, sigil = class == "ROGUE" and not fixture.lifted and V.R3Path("sigils/rogue") or nil }))
+        -- A capped rail cannot show more than one bar of protection, so the total is written out.
+        ok = ok and pcall(view.Update, view, { health = health * 50, healthMax = 5000, power = powerNow, powerMax = powerMax,
+            incoming = (fixture.incoming or 0) * 50, absorb = shield * 50, rim = rim, healthText = healthText,
+            powerText = powerText, absorbText = shield > 0 and fixture.total or "" })
+        if not ok then Label(parent, "Fill anchor unavailable", x, y + 58) end
+    end
+    view:SetPoint("TOPLEFT", x, -y)
     if fixture.hidden then view.readout:Hide() end
     view:Show()
     return view
 end
 
 local function Cast(parent, x, y, variant, fixture, width)
-    local view = V.R3Cast(parent, theme, width)
-    view:SetPoint("TOPLEFT", x, -y)
-    if variant == 3 then V.R3Preset(view) end
-    view.caption:SetText(fixture.name)
-    if fixture.interrupted then
-        view.bar:SetStatusBarColor(theme:Color("error"))
+    local view
+    if variant == 1 then
+        -- The control keeps the kit's streak and theme color.
+        view = V.R3Cast(parent, theme, width)
+        view.caption:SetText(fixture.name)
+        if fixture.interrupted then view.bar:SetStatusBarColor(theme:Color("error"))
+        else view.seconds:SetFormattedText("%.1f s", fixture.seconds) end
+        V.R3Set(view, "bar", fixture.progress)
+        if not fixture.interrupted and not pcall(V.R3CastFlow, view, fixture.progress) then
+            Label(parent, "Fill anchor unavailable", x, y + 28)
+        end
     else
-        view.seconds:SetFormattedText("%.1f s", fixture.seconds)
-    end
-    V.R3Set(view, "bar", fixture.progress)
-    if not fixture.interrupted then
-        -- The control keeps the kit's streak; the candidate has only its two tips.
-        local ok
-        if variant == 1 then ok = pcall(V.R3CastFlow, view, fixture.progress)
-        else ok = pcall(V.R3CastEdge, view) end
+        view = D.Cast(parent, theme)
+        local ok = pcall(view.Apply, view, R31.Style(theme, variant, { castWidth = width }))
+        ok = ok and pcall(view.Update, view, { progress = fixture.progress, name = fixture.name,
+            interrupted = fixture.interrupted, seconds = fixture.seconds and ("%.1f s"):format(fixture.seconds) })
         if not ok then Label(parent, "Fill anchor unavailable", x, y + 28) end
     end
+    view:SetPoint("TOPLEFT", x, -y)
     view:Show()
     return view
 end

@@ -82,6 +82,7 @@ TC.LOCAL = {
     
     ["ui.timeflow.x"] = "place", ["ui.timeflow.y"] = "place", ["ui.timeflow.frameScale"] = "place", ["ui.timeflow.unlockMode"] = "place",
     ["ui.timeflow.version"] = "other",
+    ["ui.personalVitals"] = "other",   -- design only until the frame is live; it then gets its own group
     ["ui.auraweave.playerAnchor"] = "place", ["ui.auraweave.playerMatchWidth"] = "place", ["ui.auraweave.playerWidth"] = "place",
     ["ui.auraweave.playerX"] = "place", ["ui.auraweave.playerY"] = "place", ["ui.auraweave.playerGrow"] = "place", ["ui.auraweave.playerScale"] = "place",
     ["ui.auraweave.anchor"] = "place", ["ui.auraweave.matchWidth"] = "place", ["ui.auraweave.width"] = "place",

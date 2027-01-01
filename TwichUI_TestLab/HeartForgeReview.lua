@@ -612,9 +612,13 @@ local function Audit(t)
     local host = C.Frame(theme, "Frame", UIParent)
     for _, set in ipairs({ "current", "proof" }) do
         for _, token in ipairs({ "MANA", "RAGE", "ENERGY" }) do
-            local vitals, cast = V.R3Vitals(host, theme), V.R3Cast(host, theme)
-            vitals.power:SetStatusBarColor(R.ClassBarResources.Color(token))
-            if set == "proof" then V.R3Preset(vitals, token); V.R3Preset(cast) end
+            local D = R.PersonalVitals.Renderer
+            local vitals, cast = D.Vitals(host, theme), D.Cast(host, theme)
+            local style = R31.Style(theme, set == "proof" and 3 or 2,
+                { class = token == "RAGE" and "WARRIOR" or token == "ENERGY" and "ROGUE" or "PRIEST" })
+            vitals:Apply(style)
+            cast:Apply(style)
+            cast:Update({ progress = 54 })
             local rows = { power = vitals.power }
             if token == "MANA" then
                 rows.health, rows.cast = vitals.health, cast.bar

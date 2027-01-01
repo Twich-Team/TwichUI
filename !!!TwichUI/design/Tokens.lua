@@ -27,6 +27,20 @@ TwichUI.DesignTokens = {
         ["warning"] = "#C8A66A",
         ["danger"] = "#EC6A5D",
     },
+    -- Named color sets a feature can offer beside the player's theme colors. Heart Forge is the approved Personal
+    -- Vitals proof palette.
+    ["semanticPalettes"] = {
+        ["heartForge"] = {
+            ["health"] = "#588B35",
+            ["mana"] = "#176CAA",
+            ["rage"] = "#BF4433",
+            ["energy"] = "#ECC23B",
+            ["cast"] = "#D69C37",
+            ["heal"] = "#91ECC7",
+            ["edge"] = "#FFDA8C",
+            ["interrupted"] = "#EC6A5D",
+        },
+    },
     ["semantic"] = {
         ["windowBackground"] = "background",
         ["panelBackground"] = "surface",
