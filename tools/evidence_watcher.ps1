@@ -164,6 +164,7 @@ function Render-Readme([string]$Root, $Index) {
     if ($ret) {
         $L.Add('## Latest written return to the overseer'); $L.Add('')
         $L.Add(('- `{0}`' -f (Join-Path $Root (Val $ret 'path'))))
+        $pp = Val $ret 'proposal'; if ($pp) { $L.Add(('- Proposal beside it: `{0}`' -f (Join-Path $Root $pp))) }
         foreach ($k in 'assignment', 'capture', 'written', 'summary') { $v = Val $ret $k; if ($v) { $L.Add("- **${k}:** $v") } }
         $L.Add('')
     }

@@ -54,7 +54,7 @@ latest capture with its full path, the installed build, a table of all captures,
     `screens`, `expected`, `result`, `summary`, `overruns`, `worstStep`, `worstFrame`, `overrunsByCase`,
     `autoProblems`, `packagedAt`;
   - hand-written: `notes` (`shows`, `source`, `problems[]`, `approval`, and any others you need).
-- `latestReturn`, hand-written: the newest written return to the overseer (`path` under the evidence root,
+- `latestReturn`, hand-written: the newest written return to the overseer (`path` under the evidence root, optional `proposal`,
   `assignment`, `capture`, `written`, `summary`). The README shows it first. Put the return and its comparison images in
   a `review` folder inside the capture they report on.
 
