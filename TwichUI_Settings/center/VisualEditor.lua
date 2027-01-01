@@ -599,15 +599,24 @@ function S.VisualEditor(w, spec)
     stack = V.Stack(w, inspector, 10, 100, inner, height - 108)
 
     local fields = {}
-    local function Field(into, row, fieldWidth, stacked, shown)
+    local function Build(into, row, fieldWidth, stacked)
         local field, tall = U.Field(into.body, row.id, 0, 0, fieldWidth, { stacked = stacked, origin = spec.origin and function() return spec.origin(row) end, write = Setting(row) and function(value)
             Write(Setting(row), value)
         end or nil })
-        if field then
-            fields[row.id] = field
-            if row.kind == "button" then row.around = Act end   -- a button that writes is one undo step
-            into:Add(field, tall, shown)
+        if field then fields[row.id] = field end
+        return field, tall
+    end
+    -- stands in for a field not built yet (spec.lazyFields): the row is here, its control is not
+    local UNBUILT = { IsVisible = function() return false end }
+    local function Field(into, row, fieldWidth, stacked, shown)
+        if row.kind == "button" then row.around = Act end   -- a button that writes is one undo step
+        if spec.lazyFields and into == stack then
+            fields[row.id] = UNBUILT
+            into:Lazy(shown, function() return Build(into, row, fieldWidth, stacked) end)
+            return
         end
+        local field, tall = Build(into, row, fieldWidth, stacked)
+        if field then into:Add(field, tall, shown) end
     end
     local function Stacked(row) return row.kind == "slider" or row.kind == "dropdown" or row.kind == "swatch" or row.kind == "button" end
     -- with nothing selected the inspector describes the whole design, so it is never a blank column
@@ -951,6 +960,7 @@ function S.VisualEditor(w, spec)
     w.review.behaviour = function() if not behaviour then return false end mode = "behaviour"; refresh(); return true end
     w.review.actions = function(key) return Actions(key) end
     w.review.destination = function(id) return drag and drag.Find(id) end
+    w.review.depth = function() local h = history.Sync("page"); return #h.undo end
     w.review.undo = function() history.Undo("page"); S.Refresh() end
     w.review.redo = function() history.Redo("page"); S.Refresh() end
     -- a change made as the inspector makes it, so Undo takes it back
@@ -958,7 +968,7 @@ function S.VisualEditor(w, spec)
         local row = K.rowsById[id]
         local setting = row and Setting(row)
         if not setting then return false end
-        Write(setting, value); S.Refresh()
+        Write(setting, value)   -- refreshes, as the field's own write does
         return true
     end
     w.review.openField = function(id)

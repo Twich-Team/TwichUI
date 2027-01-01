@@ -11,12 +11,6 @@ local capturing
 
 local function Id(key) return "personalVitals" .. key:sub(1, 1):upper() .. key:sub(2) end
 
-local function Copy(value)
-    if type(value) ~= "table" then return value end
-    local out = {}
-    for k, v in pairs(value) do out[k] = Copy(v) end
-    return out
-end
 
 -- The first visible button under a frame that carries this label: with art, a directory card; without, a sidebar row.
 -- Never start higher than the Settings window: UIParent's children include forbidden frames.
@@ -267,7 +261,7 @@ local function Instrument(panel, x, y, values, extra)
     for k, v in pairs(extra or {}) do style[k] = v end
     local view = V.Renderer.Vitals(panel, theme)
     view:SetPoint("TOPLEFT", x, -y)
-    view:Apply(style)
+    view:SetStyle(style)
     local health, absorb = values.health * 50, (values.absorb or 0) * 50
     view:Update({ health = health, healthMax = 5000, power = 2275, powerMax = 3500, incoming = values.incoming,
         absorb = absorb,
@@ -325,7 +319,7 @@ local function Casts(name, enlarged)
                 style.castWidth, style.showCastIcon = width, fixture[4] == true
                 local view = V.Renderer.Cast(panel, theme)
                 view:SetPoint("TOPLEFT", column == 1 and 40 or 300, -(8 + i * 38))
-                view:Apply(style)
+                view:SetStyle(style)
                 view:Update({ progress = fixture[2], name = fixture[1], seconds = "1.1 s", interrupted = fixture[3],
                     icon = [[Interface\Icons\Spell_Holy_GreaterHeal]] })
             end
@@ -352,12 +346,15 @@ local function Icon()
         panel.textures = textures
     end)
     panel.drawn = {}
-    for i, size in ipairs(ICON_SIZES) do panel.drawn[i] = R.Icons.Apply(panel.textures[i], "personalVitals", size) end
+    for i, size in ipairs(ICON_SIZES) do
+        local path = R.Icons.Path("personalVitals", size)
+        panel.drawn[i] = panel.textures[i]:SetTexture(path) ~= false and path:find("personalVitals", 1, true) ~= nil
+    end
     return panel
 end
 
--- The cast tip as it is, off, and held to the rail's inner bevels: the same casts, widths and progress in each.
-local BEVEL = { { -1, 1.5, 1, .85 }, { 11.5, 1.5, 1, .85 } }
+-- The cast tip before this change, off, and as Subtle draws it now: the same casts, widths and progress in each.
+local PREVIOUS = { { -1, 2.5, 2, 1 }, { 10.5, 2.5, 2, 1 } }
 local SWEEP = { { "Smite", 20 }, { "Greater Heal", 30 }, { "Greater Heal", 50 }, { "Greater Heal", 62 },
     { "Greater Heal", 78 }, { "Greater Heal", 82 }, { "Greater Heal", 86 }, { "Greater Heal", 90 },
     { "Greater Heal", 94 }, { "Greater Blessing of Sanctuary", 50 }, { "Mind Flay", 38 }, { "Interrupted", 46, true },
@@ -365,7 +362,7 @@ local SWEEP = { { "Smite", 20 }, { "Greater Heal", 30 }, { "Greater Heal", 50 },
 local function Tips(width)
     return Sheet("tips-" .. width, 3 * (width + 56) + 24, 40 + #SWEEP * 38, function(panel, Label)
         local V = R.PersonalVitals
-        for column, variant in ipairs({ { "A: current tip" }, { "B: tip off", "off" }, { "C: bevel only", nil, BEVEL } }) do
+        for column, variant in ipairs({ { "A: previous tip", nil, PREVIOUS }, { "B: tip off", "off" }, { "C: Subtle (bevel only)" } }) do
             local x = 44 + (column - 1) * (width + 56)
             Label(variant[1] .. ", " .. width .. " wide", x, 10)
             for i, fixture in ipairs(SWEEP) do
@@ -374,7 +371,7 @@ local function Tips(width)
                 style.castTip, style.tips = variant[2] or "subtle", variant[3]
                 local view = V.Renderer.Cast(panel, theme)
                 view:SetPoint("TOPLEFT", x, -(8 + i * 38))
-                view:Apply(style)
+                view:SetStyle(style)
                 view:Update({ progress = fixture[2], name = fixture[1], seconds = "1.1 s", interrupted = fixture[3],
                     icon = [[Interface\Icons\Spell_Holy_GreaterHeal]] })
             end
@@ -467,6 +464,10 @@ end
 -- the reload, the second reads it back and removes it before capturing.
 ---------------------------------------------------------------------------
 local SCRATCH, armed = "personalVitalsReloadCheck", false
+-- The whole run reads and writes this throwaway design, never the player's. The redirect is held in memory, so a
+-- reload in the middle of a run comes back to the player's own; what it left behind is removed here.
+local RUN, owner = "personalVitalsReviewRun", nil
+R.PersonalVitals.Config.Discard(RUN)
 local KEPT = { textColor = "FFF2E8CF", healthInk = "FFF2E8CF", powerInk = "FFA9D2FF", timerSize = 16, spellX = 6,
     width = 380, castTip = "off", showAbsorbTotal = false }
 
@@ -482,25 +483,25 @@ end
 local function Arm()
     local C = R.PersonalVitals.Config
     if not C.CanEdit() then return false end
-    local owner = Print(TwichUIDB.ui and TwichUIDB.ui.personalVitals)
-    C.Use(SCRATCH)
+    local design = Print(C.Peek())
+    local was = C.Use(SCRATCH)
     local ok = true
     for key, value in pairs(KEPT) do ok = C.Set(key, value) and ok end
-    C.Use()
-    local scratch = TwichUIDB.ui[SCRATCH]
-    if not (ok and scratch) then TwichUIDB.ui[SCRATCH] = nil return false end
-    scratch.review = { owner = owner }
+    C.Use(was)
+    local scratch = C.Peek(SCRATCH)
+    if not (ok and scratch) then C.Discard(SCRATCH) return false end
+    scratch.review = { owner = design }
     armed = true
     return true
 end
 
-local function VerifyReload(t)
-    local scratch = TwichUIDB.ui and TwichUIDB.ui[SCRATCH]
-    if not scratch then t:Fact("reload.check", "not run"); return end
+local function CheckKept(t)
     local V, C = R.PersonalVitals, R.PersonalVitals.Config
-    local owner = scratch.review and scratch.review.owner
+    local scratch = C.Peek(SCRATCH)
+    if not scratch then t:Fact("reload.check", "not run"); return end
+    local design = scratch.review and scratch.review.owner
     local inks = R.DesignTheme.New()
-    C.Use(SCRATCH)
+    local was = C.Use(SCRATCH)
     local kept = true
     for key, value in pairs(KEPT) do
         if C.Get(key) ~= value then kept = false; t:Check(false, "kept across the reload: " .. key) end
@@ -508,14 +509,14 @@ local function VerifyReload(t)
     C.Set("textColor", "FFFFFFFF")
     local text = V.Style(inks).text
     local pinned = text.health.color[3] < .9 and text.spell.color[3] == 1
-    C.Use()
-    local untouched = Print(TwichUIDB.ui.personalVitals) == owner
-    TwichUIDB.ui[SCRATCH] = nil
+    C.Use(was)
+    local untouched = Print(C.Peek()) == design
+    C.Discard(SCRATCH)
     C.Notify()
     t:Fact("reload.values.kept", kept and "yes" or "no")
     t:Fact("reload.pinned.same.color", pinned and "stayed" or "followed")
     t:Fact("reload.owner.design", untouched and "unchanged" or "changed")
-    t:Check(kept and pinned and untouched and TwichUIDB.ui[SCRATCH] == nil,
+    t:Check(kept and pinned and untouched and C.Peek(SCRATCH) == nil,
         "a design survives a real reload, its own color stays, and the player's is untouched")
 end
 
@@ -534,6 +535,21 @@ local function Note(key, value)
     timings[key] = list
 end
 
+-- The editor's own frames, the same tables from the first screen to the last: after poses, edits and reopening.
+local instance, instanceChecks, replaced = nil, 0, false
+local function SameRenderer(t, where)
+    local S = R.SettingsCenter
+    if not (S and S.IsShown()) then return end
+    local vitals, cast = S.ReviewValue("vitalsSample")
+    if not vitals then return end
+    instance = instance or { vitals = vitals, cast = cast }
+    instanceChecks = instanceChecks + 1
+    if instance.vitals ~= vitals or instance.cast ~= cast then
+        replaced = true
+        t:Check(false, "the editor's renderer was replaced at " .. where)
+    end
+end
+
 local function Prepare(t, pose, pass)
     peak = 0
     -- the canvas keeps its zoom while Settings is loaded, so a pose at actual size would pass it to all the later ones
@@ -545,6 +561,7 @@ local function Prepare(t, pose, pass)
     t:Wait(.25)
     local good = ran and done ~= false and (not pose.check or pose.check() == true)
     t:Check(good, "screen shows what it should: " .. pose.name)
+    SameRenderer(t, pass .. " " .. pose.name)
     local kind = pose.name == "open-cold" and (cold and "cold-open" or "warm-open") or pose.kind
     Note(pass .. "." .. kind .. ".lua", took)
     t:Fact(pass .. ".lua.ms." .. pose.name, ("%.1f"):format(took))
@@ -568,39 +585,69 @@ local function Memory()
     return GetAddOnMemoryUsage("!!!TwichUI") + GetAddOnMemoryUsage("TwichUI_Settings")
 end
 
--- The pieces of one change, each on its own: ten of each, reported as the mean.
+-- One editor action at a time, its setup outside the clock: milliseconds and renderer layouts per step.
+local function Action(t, name, times, step, setup)
+    local D = R.PersonalVitals.Renderer
+    local total, worst, layouts = 0, 0, 0
+    for i = 1, times do
+        if setup then setup(i) end
+        local applied, before = D.applied, debugprofilestop()
+        step(i)
+        local took = debugprofilestop() - before
+        total, worst, layouts = total + took, math.max(worst, took), layouts + D.applied - applied
+    end
+    t:Fact("action." .. name, ("mean=%.2f max=%.2f n=%d layouts=%.2f"):format(total / times, worst, times, layouts / times))
+    t:Wait(.05)
+end
+
+local function Actions(t)
+    local S, C = R.SettingsCenter, R.PersonalVitals.Config
+    local function Whole() S.ReviewState("selectWhole") end
+    local function Fresh() C.Reset(); S.Refresh() end
+    C.Reset()
+    S.Open("personalVitals")
+    Whole()
+    Action(t, "setting-change", 10, function(i) C.Set("width", 320 + i); S.Refresh() end)
+    Action(t, "inspector-edit", 10, function(i) S.ReviewState("write", Id("width"), 330 + i) end)
+    local objects = { "health", "power", "cast", "ward", "whole" }
+    Action(t, "selection", 20, function(i) S.ReviewState("selectObject", objects[(i - 1) % #objects + 1]) end)
+    Whole()
+    for i = 1, 10 do S.ReviewState("write", Id("width"), 350 + i) end
+    Action(t, "undo", 10, function() S.ReviewState("undo") end)
+    Action(t, "redo", 10, function() S.ReviewState("redo") end)
+    Action(t, "reset", 10, Fresh, function() C.Set("width", 400); S.Refresh() end)
+    Whole()
+    local depth = S.ReviewValue("depth") or 0
+    Action(t, "slider-step", 30, function(i) S.ReviewState("write", Id("width"), 300 + i * 3) end)
+    t:Fact("action.slider.undo-steps", (S.ReviewValue("depth") or 0) - depth)
+    Action(t, "reopen", 10, function() S.Open("personalVitals") end, function() S.Close() end)
+    SameRenderer(t, "reopening")
+    Fresh()
+end
+
+-- The renderer's own pieces, on a second renderer built for the purpose. It is kept, so running the capture again
+-- in one session adds no frames.
+local probe
 local function Parts(t)
-    local S, V = R.SettingsCenter, R.PersonalVitals
+    local V = R.PersonalVitals
     local D, theme = V.Renderer, R.DesignTheme.New()
     local function Mean(name, step)
         local before = debugprofilestop()
         for i = 1, 10 do step(i) end
         t:Fact("part." .. name .. ".ms", ("%.2f"):format((debugprofilestop() - before) / 10))
     end
-    V.Config.Reset()
-    S.Open("personalVitals")
+    if not probe then
+        local host = CreateFrame("Frame", nil, UIParent)
+        host:Hide()
+        local before = debugprofilestop()
+        probe = D.Vitals(host, theme)
+        D.Cast(host, theme)
+        t:Fact("part.renderer-create.ms", ("%.2f"):format(debugprofilestop() - before))
+    end
     local style = V.Style(theme)
-    local host = CreateFrame("Frame", nil, UIParent)
-    host:Hide()
-    local view
-    local before = debugprofilestop()
-    view = D.Vitals(host, theme)
-    D.Cast(host, theme)
-    t:Fact("part.renderer-create.ms", ("%.2f"):format(debugprofilestop() - before))
     Mean("theme-context", function() R.DesignTheme.New() end)
     Mean("resolve-style", function() V.Style(theme) end)
-    Mean("renderer-apply", function() view:Apply(style) end)
-    Mean("page-redraw", function() S.Refresh() end)
-    local applied = D.applied
-    Mean("one-setting", function(i) V.Config.Set("width", 344 + i); S.Refresh() end)
-    t:Fact("part.one-setting.layouts", (D.applied - applied) / 10)
-    applied = D.applied
-    before = debugprofilestop()
-    S.ReviewState("selectWhole")
-    S.ReviewState("write", Id("width"), 400)
-    t:Fact("part.edit-through-editor.ms", ("%.2f"):format(debugprofilestop() - before))
-    t:Fact("part.edit-through-editor.layouts", D.applied - applied)
-    Mean("reset-all", function() V.Config.Set("width", 400); V.Config.Reset(); S.Refresh() end)
+    Mean("renderer-apply", function() probe:SetStyle(style) end)
 end
 
 local function Timing(t)
@@ -625,8 +672,12 @@ local function Timing(t)
     t:Fact("renderer.created.first", first or 0)
     t:Fact("renderer.created.after-timing", served)
     t:Check(first == served, "the same renderer served every pose")
+    Actions(t)
+    t:Fact("renderer.created.after-actions", V.Renderer.created)
+    t:Check(served == V.Renderer.created, "the same renderer served every edit, undo, reset and reopening")
+    local own = V.Renderer.created
     Parts(t)
-    t:Fact("renderer.created.parts-probe", V.Renderer.created - served)
+    t:Fact("renderer.created.timing-probe", V.Renderer.created - own)
     -- nothing should go on working once the window is closed
     S.Close()
     local before, applied = Memory(), V.Renderer.applied
@@ -663,7 +714,7 @@ local function ReviewSheets(t)
         local panel = sheet[2]()
         if sheet[1] == "icon-registry" then
             for i, size in ipairs(ICON_SIZES) do
-                t:Check(panel.drawn[i] == "personalVitals", "icon drawn without fallback at " .. size)
+                t:Check(panel.drawn[i] == true, "icon drawn without fallback at " .. size)
                 t:Fact("icon.path." .. size, R.Icons.Path("personalVitals", size))
             end
         end
@@ -673,6 +724,11 @@ local function ReviewSheets(t)
             true, nil, ("pose.%02d"):format(number)) == false then break end
     end
     HideSheets()
+    local C = R.PersonalVitals.Config
+    t:Fact("renderer.same-instance", replaced and "no" or "yes")
+    t:Fact("renderer.instance.checks", instanceChecks)
+    t:Fact("owner.design.during-run", Print(C.Peek()) == owner and "unchanged" or "changed")
+    t:Check(Print(C.Peek()) == owner, "the player's own design is as it was before the run")
     Summaries(t)
     Live.Diagnostics(t)
 end
@@ -688,7 +744,7 @@ local function Run(t, step)
         t:Fact("runtime", table.concat({ GetBuildInfo() }, "/", 1, 2))
         local meta = C_AddOns and C_AddOns.GetAddOnMetadata
         t:Fact("x-build", meta and meta("!!!TwichUI", "X-Build") or "unknown")
-        VerifyReload(t)
+        CheckKept(t)
         t:Fact("cold.open", cold and "yes" or "no: Settings had been opened since the last reload")
         if cold then
             local loading = debugprofilestop()
@@ -709,14 +765,20 @@ local function Start()
     if not cold and R.SettingsCenter.IsShown() then R.SettingsCenter.Close() end
     if not Live.Begin("PERSONAL VITALS") then return false end
     capturing, number, first, timings = SUITE, 0, nil, {}
-    local kept = Copy(TwichUIDB.ui.personalVitals)
-    -- runs however the capture ends, so the player's own settings always go back
+    instance, instanceChecks, replaced = nil, 0, false
+    local C = R.PersonalVitals.Config
+    owner = Print(C.Peek())
+    C.Discard(RUN)
+    C.Use(RUN)
+    -- runs however the capture ends: back to the player's design, and the throwaway one removed
     local function Done(summary)
         capturing = nil
         meter:Hide()
         HideSheets()
-        TwichUIDB.ui.personalVitals = kept
-        R.PersonalVitals.Config.Notify()
+        C.Use()
+        C.Discard(RUN)
+        C.Notify()
+        if Print(C.Peek()) ~= owner then R.Print("Personal Vitals: your design differs from before the capture.") end
         if R.SettingsCenter then R.SettingsCenter.Close() end
         local result = Live.End()
         if summary then Live.Finish(summary, result) end
@@ -732,7 +794,7 @@ function Review.Capture()
         return
     end
     if armed then R.Print("Personal Vitals: type /reload, then run the same command again.") return end
-    if not (TwichUIDB.ui and TwichUIDB.ui[SCRATCH]) then
+    if not R.PersonalVitals.Config.Peek(SCRATCH) then
         if not Arm() then R.Print("Personal Vitals: the reload check could not be set up.") return end
         R.Print("Personal Vitals: reload now, then run the same command again to capture.")
         R.Interact.Confirm("TWICHUI_VITALS_RELOAD_CHECK", "Reload the UI, then run the same command again. Your own design is not touched.",
@@ -748,4 +810,5 @@ for step, name in ipairs({ "timing", "selection", "examples", "edits", "text", "
         run = function(t) Run(t, step) end }
 end
 Review.Poses, Review.Sheets = Poses, SHEETS
-Review.Timing, Review.Targets, Review.Arm, Review.VerifyReload = Timing, Targets, Arm, VerifyReload   -- for the simulator, which draws them without capturing
+Review.Timing, Review.Targets, Review.Arm, Review.CheckKept = Timing, Targets, Arm, CheckKept
+Review.Start = Start   -- for the simulator, which draws them without capturing

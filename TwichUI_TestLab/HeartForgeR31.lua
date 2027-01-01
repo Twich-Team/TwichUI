@@ -56,7 +56,7 @@ local function Vitals(parent, x, y, variant, fixture)
         if not pcall(V.R3Ward, view, shield) then Label(parent, "Protection unavailable", x, y + 58) end
     else
         view = D.Vitals(parent, theme)
-        local ok = pcall(view.Apply, view, R31.Style(theme, variant, { width = fixture.width, class = class,
+        local ok = pcall(view.SetStyle, view, R31.Style(theme, variant, { width = fixture.width, class = class,
             edgeStyle = fixture.style, sigil = class == "ROGUE" and not fixture.lifted and V.R3Path("sigils/rogue") or nil }))
         -- A capped rail cannot show more than one bar of protection, so the total is written out.
         ok = ok and pcall(view.Update, view, { health = health * 50, healthMax = 5000, power = powerNow, powerMax = powerMax,
@@ -84,7 +84,7 @@ local function Cast(parent, x, y, variant, fixture, width)
         end
     else
         view = D.Cast(parent, theme)
-        local ok = pcall(view.Apply, view, R31.Style(theme, variant, { castWidth = width }))
+        local ok = pcall(view.SetStyle, view, R31.Style(theme, variant, { castWidth = width }))
         ok = ok and pcall(view.Update, view, { progress = fixture.progress, name = fixture.name,
             interrupted = fixture.interrupted, seconds = fixture.seconds and ("%.1f s"):format(fixture.seconds) })
         if not ok then Label(parent, "Fill anchor unavailable", x, y + 28) end

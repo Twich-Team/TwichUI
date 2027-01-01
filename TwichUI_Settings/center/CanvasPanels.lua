@@ -337,12 +337,18 @@ function V.Stack(w, parent, x, y, width, height)
         U.Place(f.control, f, 0, 20, width)
         return f
     end
+    -- A control built the first time it is shown, in the place it was added: build() returns the frame and its height.
+    function stack:Lazy(shown, build) items[#items + 1] = { shown = shown, build = build } end
     function stack:Layout()
         local at = 0
         for _, item in ipairs(items) do
             local visible = not item.shown or item.shown() == true
-            item.frame:SetShown(visible)
-            if visible then
+            if visible and item.build then
+                item.frame, item.height = item.build()
+                item.build = nil
+            end
+            if item.frame then item.frame:SetShown(visible) end
+            if visible and item.frame then
                 local h
                 if item.text then
                     U.Place(item.frame, body, 0, at, width - 4)
