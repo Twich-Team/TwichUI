@@ -10,7 +10,7 @@ local geometry = {
         socket = { 11.5, 3.5, 49, 49 },
         -- Fitted candidate: each fill is a parallelogram that starts along the socket diamond's edge. lean is how far
         -- the far side of the rail sits left of the near one; from and to bound what is drawn.
-        fitted = { from = 40, to = 332, health = { 58.8, 9, 286, 18, lean = 18 }, power = { 57.8, 30, 286, 16, lean = 16 } },
+        fitted = { from = 40, to = 332, health = { 59.5, 9, 282.4, 18, lean = 18 }, power = { 58.5, 30, 282.4, 16, lean = 16 } },
         label = 195, gem = { 325.4, 21.4, 13.2, 13.2 }, widths = { 300, 344, 410 } },
     cast = { width = 256, height = 26, left = 26, right = 26, rail = { 11, 7, 234, 12 }, widths = { 212, 256, 322 },
         seconds = 219, gap = 5 },
@@ -134,9 +134,11 @@ local function Window(view, key, level, to)
     return clip
 end
 
+-- The fills, their grain and the crystal of one rail share one clipping window; each bar keeps its own level.
 local function Sheared(view, key, level, file)
     local rail = geometry.vitals.fitted[key]
-    local bar = Bar(Window(view, key, level), view, level, rail, rail[3] + view.delta, file)
+    view.windows[key] = view.windows[key] or Window(view, key, 1)
+    local bar = Bar(view.windows[key], view, level, rail, rail[3] + view.delta, file)
     Shear(assert(bar:GetStatusBarTexture()), key, rail.lean)
     return bar
 end
@@ -173,7 +175,7 @@ function V.R3Vitals(parent, theme, width, fitted)
     width = width or spec.width
     local delta = width - spec.width
     local view = View(parent, theme, spec, width)
-    view.delta, view.fitted = delta, fitted
+    view.delta, view.fitted, view.windows = delta, fitted, {}
     if fitted then
         FittedRail(view, "health", "living_vitals", "health-grain")
         FittedRail(view, "power", "refined_satin", "power-grain")
@@ -348,8 +350,8 @@ function V.R3ClearWard(view, value, style)
     style = style or "adaptive"
     local fill = assert(view.health:GetStatusBarTexture())
     local lean = geometry.vitals.fitted.health.lean
-    -- Stopped short of the cap, so no fleck of the line shows beside it at full health.
-    local window = Window(view, "health", 6, 324)
+    -- At full the line sits just past the cap's cut, so nothing shows beside it.
+    local window = Window(view, "health", 6)
     local function Mark(parent, pixels, r, g, b)
         local line = Line(parent, fill, pixels, 0, 0, r, g, b)
         Shear(line, "health", lean)
@@ -362,6 +364,8 @@ function V.R3ClearWard(view, value, style)
     end
     local c = preset.edge
     view.edge = Mark(window, 1, c[1] / 255, c[2] / 255, c[3] / 255)
+    -- Partly clear, so the sliver of fill at 1% still shows through it.
+    view.edge:SetAlpha(.6)
     if style == "adaptive" then
         local crystal = assert(view.wardOver:GetStatusBarTexture())
         local shown = CreateFrame("Frame", nil, window)
@@ -387,8 +391,8 @@ function V.R3Absorb(view, text)
     return view.absorb
 end
 
--- The cast's leading edge: honey gold, bright toward the top and bottom of the rail and quiet behind the name, and
--- tapered so it does not read as a text cursor. Static. It sits under the lettering and is held off the pointed ends.
+-- The cast's leading edge: a honey gold tip at the top and at the bottom of the rail, tapering away before the name, so
+-- nothing stands between the letters like a text cursor. Static. It sits under the lettering and is held off the pointed ends.
 function V.R3CastEdge(view)
     local host = Clip(view, 6)
     host:SetPoint("TOPLEFT", view.bar, "TOPLEFT", 4, 1)
@@ -397,7 +401,7 @@ function V.R3CastEdge(view)
     local c = preset.edge
     view.edge = {}
     -- { top of the piece below the rail's top, its height, screen pixels wide, alpha }
-    for i, piece in ipairs({ { -1, 3, 2, 1 }, { 2, 2, 1, .75 }, { 4, 4, 1, .3 }, { 8, 2, 1, .75 }, { 10, 3, 2, 1 } }) do
+    for i, piece in ipairs({ { -1, 3, 2, 1 }, { 2, 1.5, 1, .45 }, { 8.5, 1.5, 1, .45 }, { 10, 3, 2, 1 } }) do
         local line = host:CreateTexture(nil, "OVERLAY")
         line:SetColorTexture(c[1] / 255, c[2] / 255, c[3] / 255)
         line:SetAlpha(piece[4])

@@ -416,3 +416,15 @@ Changes after it, Test Lab only, **not yet seen in game**:
 - Cast edge: honey gold, bright at the top and bottom, faint behind the name, under the lettering. Static.
 - Rogue: `sigils/rogue-lift.tga` brightens the hood edge and dagger; the kit file is kept.
 - `review capture r31` is now fourteen poses, including a pressured pose with a labelled sample absorb total.
+
+### First native capture of the slanted fills (build 8d946f6b) and the changes after it
+
+One run, 3440×1440, UI scale 0.64, warm daylight (Valley of Spirits). Timeflow did not appear in it. The slant applies in
+Forever (`fill.shear.supported=true`). Five 5 ms slice overruns, worst 6.9 ms; earlier R3.1 runs had one, 5.6 to 6.2 ms.
+
+Found: the edge line hid the 1% health sliver; 99% and 100% looked alike; the cast edge still read as a text cursor; two
+page names were cut off.
+
+Changed, checked offline only: the right cap's cut now runs at the fills' slant; the plain edge line is partly clear; the
+candidate's cast edge is two short tips without the kit's streak; the pages are "No text" and "At full"; the fills of one
+rail share a clipping window. Whether the shared window removes the extra overruns needs a native run.

@@ -9,7 +9,7 @@ R.TestLab.HeartForgeR31 = R31
 R31.order = { "r31-materials", "r31-sigils", "r31-health70", "r31-hidden", "r31-health100", "r31-ends1",
     "r31-ends2", "r31-bare1", "r31-bare2", "r31-casting", "r31-gameplay-idle", "r31-gameplay-cast",
     "r31-gameplay-pressed", "r31-gameplay-below" }
-R31.titles = { "Colors", "Classes", "At 70%", "70% bare", "At 100%", "Ends 1", "Ends 2", "Bare 1", "Bare 2",
+R31.titles = { "Colors", "Classes", "At 70%", "No text", "At full", "Ends 1", "Ends 2", "Bare 1", "Bare 2",
     "Casting", "Idle", "Cast", "Pressed", "Below" }
 
 local margin, stride = 16, 370
@@ -68,8 +68,10 @@ local function Cast(parent, x, y, variant, fixture, width)
     end
     V.R3Set(view, "bar", fixture.progress)
     if not fixture.interrupted then
-        local ok = pcall(V.R3CastFlow, view, fixture.progress)
-        if ok and variant > 1 then ok = pcall(V.R3CastEdge, view) end
+        -- The control keeps the kit's streak; the candidate has only its two tips.
+        local ok
+        if variant == 1 then ok = pcall(V.R3CastFlow, view, fixture.progress)
+        else ok = pcall(V.R3CastEdge, view) end
         if not ok then Label(parent, "Fill anchor unavailable", x, y + 28) end
     end
     view:Show()
