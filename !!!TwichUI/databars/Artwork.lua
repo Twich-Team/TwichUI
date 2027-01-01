@@ -9,7 +9,7 @@ local professions = {
 }
 local currencies = { ["Tarnished Undermine Real"] = "undermine_real", ["Honor Points"] = "honor", ["Merchant's Favor"] = "merchants_favor" }
 local actions = { free_slot = "bag_slot_cleanup", bag_pickup = "bag_slot_cleanup", calendar = "calendar",
-    broker = "external_broker", memory_collect = "garbage_collect", gold = "ledger", performance = "performance",
+    broker = "external_broker", memory_collect = "garbage_collect", gold = "ledger", gold_reset = "ledger", performance = "performance",
     quiet = "quiet_screen", reload_ui = "reload_ui", restedxp = "rested_xp", repair_search = "search", search = "search",
     settings = "settings", support = "support", unlock = "unlock_mode" }
 function D.ActionArtwork(id, state)
