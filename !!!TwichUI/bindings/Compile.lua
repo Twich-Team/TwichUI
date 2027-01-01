@@ -69,7 +69,12 @@ function C.Clauses(one, followed)
         end
         Add(parts)
     end
-    if not out[1] then Add({}) end
+    if not out[1] then
+        -- the usual target: who it is must still be asked, or this takes every press from the ones after it
+        local parts = { one.react or (followed and leaning) or nil }
+        if one.life then parts[#parts + 1] = one.life == "alive" and "nodead" or "dead" end
+        Add(parts)
+    end
     return out
 end
 
@@ -82,6 +87,27 @@ function C.Reached(targets)
         if unit == "player" or unit == "cursor" then return i end
     end
     return targets and #targets or 0
+end
+
+-- What a clause asks for. One naming no unit asks the target, and asking what a unit is also asks that it is there.
+local function Asks(clause)
+    local out = {}
+    for part in clause:gmatch("[^,]+") do out[part] = true end
+    if not clause:find("@", 1, true) then out["@target"] = true end
+    if out.help or out.harm or out.dead then out.exists = true end
+    return out
+end
+-- Whether an earlier clause asks for nothing this one doesn't, so this one is never the first to hold.
+local function Covered(clause, earlier)
+    local asks = Asks(clause)
+    for _, known in ipairs(earlier) do
+        local all = true
+        for part in pairs(Asks(known)) do
+            if not asks[part] then all = false break end
+        end
+        if all then return true end
+    end
+    return false
 end
 
 local function Problem(problems, id, text)
@@ -115,7 +141,7 @@ function C.Keys(list, me, names)
                 Problem(problems, shared[i].id, "Never happens: a macro above takes this key.")
             end
         else
-            local clauses, seen, closed, verb = {}, {}, nil, nil
+            local clauses, seen, closed, verb = {}, {}, nil, nil   -- seen: the clauses already written
             local used = {}
             local last   -- the last spell or item on the key; the ones before it must not swallow the press
             for i, one in ipairs(shared) do
@@ -125,18 +151,18 @@ function C.Keys(list, me, names)
                 if one.kind == "macro" or one.kind == "text" then
                     Problem(problems, one.id, "Never happens: macros can't share a key.")
                 elseif closed then
-                    Problem(problems, one.id, "Never happens: the one above always applies.")
+                    Problem(problems, one.id, "Never happens: " .. closed .. " above always applies. Move this one up.")
                 else
                     local name, added, fresh, always = Name(one, names), {}, {}, nil
                     for _, clause in ipairs(C.Clauses(one, i < last)) do
-                        if not seen[clause] then
+                        if not Covered(clause, seen) then
                             fresh[#fresh + 1] = clause
                             added[#added + 1] = (clause == "" and "" or "[" .. clause .. "] ") .. name
                             if Always(clause) then always = true break end
                         end
                     end
                     if not added[1] then
-                        Problem(problems, one.id, "Never happens: same conditions as one above.")
+                        Problem(problems, one.id, "Never happens: the conditions above already cover it. Move this one up or change its conditions.")
                     else
                         local kind = one.kind == "item" and "/use " or "/cast "
                         local line = table.concat(clauses, "; ")
@@ -149,8 +175,8 @@ function C.Keys(list, me, names)
                             Problem(problems, one.id, "Too much on one key: the game allows " .. LIMIT .. " characters.")
                         else
                             verb = (verb == nil or verb == kind) and kind or "/cast "
-                            for _, clause in ipairs(fresh) do seen[clause] = true end
-                            closed = always
+                            for _, clause in ipairs(fresh) do seen[#seen + 1] = clause end
+                            closed = always and name
                             clauses[#clauses + 1] = extra
                             used[#used + 1] = one.id
                         end
@@ -173,6 +199,8 @@ function C.Summary(one)
     local out = {}
     for i = 1, C.Reached(one.targets) do out[#out + 1] = SHORT[one.targets[i]] end
     local parts = { out[1] and table.concat(out, ", then ") or (one.kind == "spell" or one.kind == "item") and "Usual target" or "Macro" }
+    if one.react then parts[#parts + 1] = one.react == "help" and "friendly" or "hostile" end
+    if one.life then parts[#parts + 1] = one.life end
     if one.combat then parts[#parts + 1] = one.combat == "in" and "in combat" or "out of combat" end
     if one.form then parts[#parts + 1] = "form " .. one.form end
     if one.stealth then parts[#parts + 1] = "stealthed" end
@@ -195,7 +223,12 @@ function C.Describe(one, names)
         end
         units[#units + 1] = word
     end
-    if units[1] then what = what .. " on " .. table.concat(units, ", else ") end
+    if units[1] then what = what .. " on " .. table.concat(units, ", else ")
+    elseif one.react or one.life then
+        local kind = (one.life == "dead" and "dead " or one.life == "alive" and "living " or "")
+            .. (one.react == "help" and "friendly " or one.react == "harm" and "hostile " or "")
+        what = what .. " on your target if " .. kind:gsub(" $", "")
+    end
     local when = {}
     if one.form then when[#when + 1] = one.form == 0 and "not in a form" or ("in form " .. one.form) end
     if one.stealth then when[#when + 1] = "stealthed" end

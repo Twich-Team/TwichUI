@@ -21,6 +21,8 @@ bindings of their own). Food and drink and the Camping bar offer the action bars
 ## Rules it keeps
 
 - Sharing is opt-in and carries spell and item bindings only; arriving ones never replace yours.
+- Bindings sharing a key are tried in list order; the first whose conditions hold is used. "Only on" and "Who is" apply
+  with or without a target list. One that an earlier one already covers is reported as never happening.
 - A named group can be switched off; its bindings stay and give their keys back.
 - A closed vocabulary: units, friendly or hostile, alive or dead, combat, form, stealth. The game decides at the press.
 - Spell and item keys are override bindings (never saved) that win over the game's and TwichUI's bar keys. The page says

@@ -86,6 +86,17 @@ shield.combat = "in"
 Check(Shared(shield, mine)[1].macrotext == "/cast [@target,exists,combat] Shield; [@player] Renew", "with a condition too")
 Check(Line("spell", { "player", "target" }) == "/cast [@player] Shield", "nothing is written after myself")
 
+-- one key, two spells, told apart by who the target is, with no target list chosen
+local dispel = { kind = "spell", value = 527, name = "Dispel Magic", key = "BUTTON3", react = "help", life = "alive" }
+local raise = { kind = "spell", value = 2006, name = "Resurrection", key = "BUTTON3", react = "help", life = "dead" }
+local both, clash = Shared(dispel, raise)
+Check(both[1].macrotext == "/cast [help,nodead] Dispel Magic; [help,dead] Resurrection" and not next(clash), "alive and dead share a key")
+dispel.life = nil
+both, clash = Shared(dispel, raise)
+Check(both[1].macrotext == "/cast [help] Dispel Magic" and clash[2][1]:find("Never happens"), "an overlap is still reported")
+both, clash = Shared(raise, dispel)
+Check(both[1].macrotext == "/cast [help,dead] Resurrection; [help] Dispel Magic" and not next(clash), "the narrower one first")
+
 -- the game allows 255 characters: a long name with every target still fits
 local long = { kind = "spell", value = 1, name = "Greater Blessing of Sanctuary", rank = "Rank 2", key = "Q",
     targets = { "mouseover", "focus", "targettarget", "target", "player" } }
