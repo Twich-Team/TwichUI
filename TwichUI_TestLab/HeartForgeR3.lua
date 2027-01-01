@@ -106,6 +106,13 @@ local function Rail(view, key, rail, delta, material, grain)
     view.grain[key] = Bar(view, view, 2, rail, width, Path("effects/" .. grain))
 end
 
+local function Clip(view, level)
+    local clip = CreateFrame("Frame", nil, view)
+    clip:SetClipsChildren(true)
+    clip:SetFrameLevel(view:GetFrameLevel() + level)
+    return clip
+end
+
 -- The run between the socket and the rail's start. It is outside the value scale: the rail keeps the kit's 59 to 331,
 -- so 1% shows where it always did. This piece takes the same value at the same rate, and so is full from about 7% up
 -- and empty at zero, without any code reading or comparing the value.
@@ -120,7 +127,15 @@ local function Root(view, key, spec, delta, material, grain)
     clip:SetPoint("TOPLEFT", view, "TOPLEFT", spec.root, -rail[2])
     local at = { spec.root, rail[2], rail[3], rail[4] }
     local fill = Bar(clip, view, 1, at, width, Materials.Path(material))
-    local finish = Bar(clip, view, 2, at, width, Path("effects/" .. grain))
+    -- The grain is not even along its length, so here it is mirrored: both sides of the join sample the same end of it.
+    -- It is clipped where the client ends this fill.
+    local shade = Clip(view, 2)
+    shade:SetParent(clip)
+    shade:SetFrameLevel(view:GetFrameLevel() + 2)
+    shade:SetPoint("TOPLEFT", clip, "TOPLEFT")
+    shade:SetPoint("BOTTOMRIGHT", assert(fill:GetStatusBarTexture()), "BOTTOMRIGHT")
+    local finish = Texture(shade, "ARTWORK", Path("effects/" .. grain), 0, 0, rail[1] - spec.root, rail[4])
+    finish:SetTexCoord((rail[1] - spec.root) / width, 0, 0, 1)
     view.roots[key] = { fill = fill, grain = finish }
 end
 
@@ -184,7 +199,6 @@ function V.R3Set(view, key, value)
     local root = view.roots and view.roots[key]
     if root then
         root.fill:SetValue(value)
-        root.grain:SetValue(value)
     end
 end
 
@@ -295,12 +309,6 @@ local function Line(parent, fill, pixels, role, x, reach)
     return line
 end
 
-local function Clip(view, level)
-    local clip = CreateFrame("Frame", nil, view)
-    clip:SetClipsChildren(true)
-    clip:SetFrameLevel(view:GetFrameLevel() + level)
-    return clip
-end
 
 -- Protection that leaves the health fill readable: a light crystal over health, the full crystal over the empty well,
 -- and an ivory edge that the client itself keeps at the end of the health fill. Nothing reads or compares a value.
@@ -326,7 +334,9 @@ function V.R3ClearWard(view, value)
     view.wardEmpty = Crystal("TOPRIGHT", fill, .69)
     local edge = Clip(view, 5)
     edge.theme = view.theme
-    edge:SetAllPoints(view.health)
+    -- Stopped just short of the tip, so at full health no fleck of the line shows beside the cap.
+    edge:SetPoint("TOPLEFT", view.health, "TOPLEFT")
+    edge:SetPoint("BOTTOMRIGHT", view.health, "BOTTOMRIGHT", -(Pixels(2) + .4), 0)
     view.edge = Line(edge, fill, 2, "bodyText", 0, 0)
     view.gem:SetShown(value > 0)
 end

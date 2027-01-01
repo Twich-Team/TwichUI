@@ -397,3 +397,9 @@ Still open against the review: a second (bright or dark) scene, 1920×1080, Time
 Capture of 583b09fd (3440×1440, a bright dock scene, 11 poses, 1 case pass): 1% now reads, incoming healing is a distinct mint, and the run into the socket had no health tint in current theme colors (drawn white). That tint is fixed.
 
 The owner asked for the same fit work on the right. `tools/make_heart_forge_fit.py` now also derives `vitals-right-fit.tga`: each well ends on a straight cut parallel to the cap's outer chevron, down to the gem bezel, and B's rails end at 332 instead of 331. The kit files and R3 are unchanged. The cast bar's ends are mirror images in the kit and were left alone. Offline composite only; not yet seen in game.
+
+### R3.1 both ends, native
+
+Build e7270835, 3440×1440: 1 case pass, 11 poses, 28 assignments, 0 settle timeouts. Both ends hold at 300, 344 and 410 units with the kit's chamfer gone and no see-through. Two small faults, corrected after this capture and **not yet seen in game**: a faint line at x=59 (the grain is uneven along its length and restarted at the join, now mirrored there), and a fleck of the health edge beside the cap at 100% (the edge now stops just short of the tip).
+
+Still open: 1920×1080, Timeflow in the placement, the rogue hood.
