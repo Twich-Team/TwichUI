@@ -515,3 +515,6 @@ its colors are paler than the client's.
   player's design is never written.
 - Cast tip sheets compare the current tip, no tip and a bevel-only tip at 212, 256 and 322. The default is unchanged.
 - Timing facts split cold load into addon load and page open, and measure each piece of a change.
+- Native run of ed6c1d77 (X-Build da4b33c3ce9b, 3440x1440): 316 of 316 targets and the reload check passed. The renderer
+  count check failed because the timing probe built a second renderer (fixed). The screens showed a stale zoom readout
+  after Actual size and a shield total target set too high; both fixed, checked in the simulator only.
