@@ -177,7 +177,12 @@ end
 function V.Format(value, maximum, format, abbreviate)
     if format == "none" or maximum <= 0 then return "" end
     local percent = math.floor(value / maximum * 100 + .5)
+    -- 100% means full and 0% means empty, never a rounding of nearly either
+    if value < maximum then percent = math.min(percent, 99) end
+    if value > 0 then percent = math.max(percent, 1) end
     if format == "percent" then return percent .. "%" end
+    -- shortened amounts that read the same while they differ are written out
+    if abbreviate and value ~= maximum and Short(value, true) == Short(maximum, true) then abbreviate = false end
     if format == "current" then return Short(value, abbreviate) end
     if format == "both" then return Short(value, abbreviate) .. "  " .. percent .. "%" end
     return Short(value, abbreviate) .. " / " .. Short(maximum, abbreviate)
@@ -188,7 +193,7 @@ end
 ---------------------------------------------------------------------------
 local function Register(id, name, xKey, yKey, size)
     R.Unlock.Register({
-        id = id, name = name, category = "Interface", icon = "reminderShow", page = "personalVitals",
+        id = id, name = name, category = "Interface", icon = "personalVitals", page = "personalVitals",
         available = function() return V.live end,
         position = function() return C.Get(xKey), C.Get(yKey) end,
         setPosition = function(x, y) C.Set(xKey, math.floor(x + .5)); C.Set(yKey, math.floor(y + .5)) end,

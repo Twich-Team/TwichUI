@@ -97,22 +97,18 @@ local function Build()
         "Puts Personal Vitals' look back to how it shipped. Screen positions stay.")
     if reset then Page.objects[reset.id] = "whole" end
 
-    local motion = K.Proxy(Id("reducedMotion"), K.BOOL, "Reduce motion", false,
+    local motion = K.Proxy(Id("reducedMotion"), K.BOOL, "Reduce motion (all of TwichUI)", false,
         function() return R.Experience ~= nil and R.Experience.Get("reducedMotion") == true end,
         function(value) if R.Experience then R.Experience.Set("reducedMotion", value) end end)
     local quiet = K.Checkbox(motion, "TwichUI's shared setting: it applies everywhere.")
     if quiet then Page.objects[quiet.id] = "behaviour" end
-    local function Pending(label, detail)
-        local row = K.Status(label, function() return "Not available yet" end, detail)
-        if row then Page.objects[row.id] = "behaviour" end
-    end
-    Pending("Replace the game's player frame", "The live frame is not built yet. The game's own stays.")
-    Pending("Replace the game's cast bar", "The live cast bar is not built yet. The game's own stays.")
-    Pending("Screen position", "Layout Studio will move the vitals and the cast bar separately once they are on screen.")
+    local pending = K.Status("Design only", function() return "Nothing on screen yet" end,
+        "Your health and cast bar stay the game's own. Replacing them and placing these in Layout Studio come later.")
+    if pending then Page.objects[pending.id] = "behaviour" end
 end
 
 K.Page({
-    key = "personalVitals", name = "Personal Vitals", nav = "Personal Vitals", icon = "reminderShow", group = "interface", order = 7.5,
+    key = "personalVitals", name = "Personal Vitals", nav = "Personal Vitals", icon = "personalVitals", group = "interface", order = 7.5,
     description = "Design your health, resource and cast bar.",
     keywords = "personal vitals health power player frame unit frame cast bar shield absorb incoming heal emblem heart forge",
     overview = { label = "Personal Vitals", tip = "Design your health, resource and cast bar.",

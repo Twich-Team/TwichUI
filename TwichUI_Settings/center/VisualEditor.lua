@@ -72,6 +72,10 @@ end
 --   extra              row ids from other pages shown with the behaviour rows
 --   scenarios          optional sample situations to look at: { list = { { key, label }, ... }, get(), set(key) }
 --   parts              { { object, label }, ... }  objects with settings that are not always drawn; "Select part" lists them
+--   stableParts        true: the whole design's part list names every entry of "parts", drawn or not
+--   offer(object)      for the inspected object: a button's label, what it does, and words to show instead of the usual
+--   actualSize         true: a button that shows the design at the size it has in game
+--   previewOnly        true: the scenario, sample and size controls go away where there is no preview (Behavior)
 --   partRows           how many entries that list shows before it scrolls (6 when left out)
 --   samples            optional session-only choices about the sample itself (a class, a role), beside the scenarios:
 --       { { key, list = { { value, label }, ... }, get(), set(value), width }, ... }  never saved, never in history
@@ -591,14 +595,22 @@ function S.VisualEditor(w, spec)
     local function Inspected() return selected and ObjectOf(selected) or "whole" end
     -- Without an element library, the whole design also lists its parts, so each is one click away.
     local partList, partSlots = {}, {}
+    local offerLabel, offerAction
+    if spec.offer then
+        local holder = stack:Frame(36, function() return offerLabel ~= nil end)
+        w.offerButton = U.Button(holder, "", 0, 0, inner, function()
+            if offerAction then offerAction(); refresh() end
+        end, "primary", 28)
+    end
     if not E then
         local function Listed() return (selected == nil or selected == "whole") and #partList > 0 end
         stack:Heading("Parts", Listed)
         for i = 1, 8 do
-            local holder = stack:Frame(32, function() return Listed() and partList[i] ~= nil end)
+            -- a list that names every part sits a little closer, so the settings below it stay on screen
+            local holder = stack:Frame(spec.stableParts and 29 or 32, function() return Listed() and partList[i] ~= nil end)
             partSlots[i] = U.Button(holder, "", 0, 0, inner, function()
                 if partList[i] then Select(partList[i].key) end
-            end, "secondary", 28)
+            end, "secondary", spec.stableParts and 26 or 28)
         end
     end
     local function ListParts()
@@ -609,7 +621,14 @@ function S.VisualEditor(w, spec)
         end
         -- several parts can stand for one thing (every sample icon): the list names it once
         local listed = {}
-        for _, part in ipairs(parts) do
+        if spec.stableParts then
+            local drawn = {}
+            for _, part in ipairs(parts) do drawn[part.object or part.key] = true end
+            for _, entry in ipairs(spec.parts or {}) do
+                partList[#partList + 1] = { key = entry[1], title = entry[2] .. (drawn[entry[1]] and "" or " (not in this sample)") }
+            end
+        end
+        for _, part in ipairs(spec.stableParts and {} or parts) do
             if part.key ~= "whole" and part.key ~= "background" and part.key ~= "border" then
                 local same = (part.object or part.key) .. "\0" .. (part.title or "")
                 if not listed[same] then listed[same] = true; partList[#partList + 1] = part end
@@ -716,12 +735,19 @@ function S.VisualEditor(w, spec)
         samplePickers[sample.key] = { picker = picker, sample = sample }
     end
     w.samplePickers = samplePickers
+    local actualButton = spec.actualSize and U.Button(w, "Actual size", sampleX, 4, 96,
+        function() stage:SetZoom(1) end, "secondary", 28)
 
     refresh = function()
         history.Sync("page")
         if scenePicker then scenePicker:SetValue(scenes.get()) end
         for _, entry in pairs(samplePickers) do entry.picker:SetValue(entry.sample.get()) end
         local design = mode == "design"
+        if spec.previewOnly then
+            if scenePicker then scenePicker:SetShown(design) end
+            for _, entry in pairs(samplePickers) do entry.picker:SetShown(design) end
+            if actualButton then actualButton:SetShown(design) end
+        end
         stage.frame:SetShown(design)
         context.frame:SetShown(design and editing)
         inspector:SetShown(design and editing and not maximized)
@@ -781,6 +807,12 @@ function S.VisualEditor(w, spec)
         if words == "" and any and not here then words = "Format it with the tools above." end
         if spec.inspectorNote then
             local note = spec.inspectorNote()
+            if note then words = note end
+        end
+        if spec.offer then
+            local note
+            offerLabel, offerAction, note = spec.offer(object)
+            if offerLabel then w.offerButton:SetLabel(offerLabel) end
             if note then words = note end
         end
         detail:SetText(words)
@@ -894,6 +926,13 @@ function S.VisualEditor(w, spec)
     end
     -- what "Select part" does: it reaches a part that is not drawn, which selectPart cannot
     w.review.selectObject = function(key) return Design(key) end
+    -- what the inspector says it is showing, so a capture can refuse a screen that shows something else
+    w.review.heading = function(text) return title:GetText() == text and inspector:IsVisible() end
+    w.review.actualSize = function() stage:SetZoom(1); return true end
+    w.review.offer = function()
+        if not (w.offerButton and w.offerButton:IsVisible()) then return false end
+        w.offerButton:Click(); return true
+    end
     w.review.openParts = function() selectButton:Click(); return true end
     w.review.scrollInspector = function(share)
         stack.scroll:SetVerticalScroll((stack.scroll:GetVerticalScrollRange() or 0) * share)

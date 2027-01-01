@@ -50,7 +50,7 @@ from make_map_tool_icons import read_png, resample  # noqa: E402
 SOURCES = [("settings-icons-source.png", 4, 4, False), ("settings-icons-2-source.png", 4, 4, False),
            ("settings-icons-3-source.png", 2, 1, True), ("settings-icons-4-source.png", 3, 2, False),
            ("settings-icons-5-source.png", 4, 2, False), ("settings-icons-6-source.png", 1, 1, False),
-           ("settings-icons-7-source.png", 3, 2, False)]
+           ("settings-icons-7-source.png", 3, 2, False), ("settings-icons-8-source.png", 1, 1, False)]
 # The sheets whose icons set the median the optical balance aims for. A sheet added later is balanced against the
 # same median without moving it, so adding one never changes an icon that was already made.
 MEDIAN_SHEETS = 3
@@ -86,6 +86,7 @@ SHEETS = [
     [("reminders", None)],   # sheet 6: a rolled parchment scroll with a bronze ribbon
     [("actionBars", None), ("radial", None), ("timeflow", None),
      ("livingForge", None), ("interfaceOwnership", None), ("support", None)],
+    [("personalVitals", None)],
 ]   # expected solid parts per icon; None: not known beforehand (any number, merged into one icon)
 
 # output: suffix, canvas side, content's longer side (the rest is clear margin)

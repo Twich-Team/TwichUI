@@ -125,6 +125,14 @@ local function View(parent, theme, height, width)
     return view
 end
 
+-- Whether a boundary is worth marking: not at empty or full, where the housing's own cap says it. A value the client
+-- restricts is never compared; its boundary stays drawn.
+local function Between(value, maximum)
+    if issecretvalue and (issecretvalue(value) or issecretvalue(maximum)) then return true end
+    if type(value) ~= "number" or type(maximum) ~= "number" then return true end
+    return value > 0 and value < maximum
+end
+
 ---------------------------------------------------------------------------
 -- The instrument
 ---------------------------------------------------------------------------
@@ -140,8 +148,8 @@ function D.Vitals(parent, theme)
         view[key] = Bar(view.window[key], view, 2, Materials.Path("living_vitals"))
         view.grain[key] = Bar(view.window[key], view, 3, D.Path("effects/" .. key .. "-grain"))
     end
-    -- A strong crystal under the fill, which only shows over the empty well, and a light one over it. Draw order does
-    -- the split, so it follows any fill shape and nothing reads a value.
+    -- A strong crystal under the fill, which only shows over the empty well, and a faint neutral facet over it, so the
+    -- health color stays its own. Draw order does the split, so it follows any fill shape and nothing reads a value.
     view.wardUnder = Bar(view.window.health, view, 1, D.Path("effects/wardglass"))
     view.wardOver = Bar(view.window.health, view, 4, D.Path("effects/wardglass"))
     view.wardUnder:SetReverseFill(true)
@@ -213,8 +221,9 @@ function Vitals:Apply(style)
         Shear(assert(bar:GetStatusBarTexture()), "health", health.lean)
         bar:SetShown(style.showWard ~= false)
     end
-    Crystal(view.wardUnder, .5)
-    Crystal(view.wardOver, .34)
+    Crystal(view.wardUnder, .85)
+    Crystal(view.wardOver, .14)
+    view.wardOver:GetStatusBarTexture():SetDesaturated(true)
 
     Place(view.healWindow, view, spec.from, health[2], bars, health[4])
     view.heal:ClearAllPoints()
@@ -246,6 +255,7 @@ function Vitals:Apply(style)
     view.edgeShown:SetPoint("BOTTOMRIGHT", crystal, "BOTTOMRIGHT")
     Line(view.edgeStrong, 2, ivory, 1)
     view.edgeShown:SetShown(edgeStyle == "adaptive" and style.showWard ~= false)
+    view.edgeWindow:SetShown(view.edgeMarked ~= false)
 
     Place(view.left, view, 0, 0, spec.left, spec.height)
     Place(view.right, view, width - spec.right, 0, spec.right, spec.height)
@@ -292,6 +302,8 @@ function Vitals:Update(state)
     Set(view.power, state.powerMax, state.power)
     Set(view.grain.power, state.powerMax, state.power)
     Set(view.heal, state.healthMax, state.incoming or 0)
+    view.edgeMarked = Between(state.health, state.healthMax)
+    view.edgeWindow:SetShown(view.edgeMarked)
     local absorb = state.absorb or 0
     Set(view.wardUnder, state.healthMax, absorb)
     Set(view.wardOver, state.healthMax, absorb)
@@ -307,9 +319,9 @@ end
 -- The cast bar
 ---------------------------------------------------------------------------
 local Cast = {}
--- { top of the piece below the rail's top, its height, screen pixels wide, alpha }: a tip at the top and at the bottom
--- of the rail, tapering away before the name, so nothing stands between the letters like a text cursor.
-local TIPS = { { -1, 3, 2, 1 }, { 2, 1.5, 1, .45 }, { 8.5, 1.5, 1, .45 }, { 10, 3, 2, 1 } }
+-- { top of the piece below the rail's top, its height, screen pixels wide, alpha }: a short accent on the rail's upper
+-- and lower lip. The middle stays clear, so nothing crosses the name or the timer.
+local TIPS = { { -1, 2.5, 2, 1 }, { 10.5, 2.5, 2, 1 } }
 
 function D.Cast(parent, theme)
     local spec = geometry.cast
@@ -396,6 +408,6 @@ function Cast:Update(state)
     view.bar:SetStatusBarColor(unpack(view.style.colors[state.interrupted and "interrupted" or "cast"]))
     view.caption:SetText(state.name or "")
     view.seconds:SetText(state.interrupted and "" or state.seconds or "")
-    view.edgeHost:SetShown(not state.interrupted)
+    view.edgeHost:SetShown(not state.interrupted and Between(state.progress, maximum))
     if view.style.showCastIcon then view.icon:SetTexture(state.icon) end
 end
