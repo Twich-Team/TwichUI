@@ -246,7 +246,7 @@ S.Register("bindings", function(w)
     local X, CW = 124, rw - 144
 
     local tabs = C.Tabs(ctx, form, rw - 40, { { value = "action", label = "Binding" },
-        { value = "when", label = "Advanced conditions" }, { value = "who", label = "Organization & sharing" },
+        { value = "when", label = "Conditions" }, { value = "who", label = "Organization & sharing" },
         { value = "tech", label = "Technical details" } }, tab, function(value) Settle(); tab = value; Refresh() end)
     U.Place(tabs, form, 20, 12)
     local act, adv = C.Frame(ctx, "Frame", form), C.Frame(ctx, "Frame", form)
@@ -427,29 +427,16 @@ S.Register("bindings", function(w)
         U.Place(control, adv, X, y)
         return control, title
     end
-    local react, reactLabel = Choice("Only on", 0, CHOICES.react, "react")
-    local life, lifeLabel = Choice("Who is", 36, CHOICES.life, "life")
-    Targeted(react) Targeted(reactLabel) Targeted(life) Targeted(lifeLabel)
-    local combat, combatLabel = Choice("Combat", 72, CHOICES.combat, "combat")
-    local formLabel = Field(adv, "Form", 108)
-    local stance = C.Dropdown(ctx, adv, 220, Forms, -1, function(value) Change({ form = value >= 0 and value or false }) end)
-    U.Place(stance, adv, X, 108)
-    local stealth = C.Check(ctx, adv, "Only while stealthed", false, function(on) Change({ stealth = on }) end, false, { plain = true })
-    U.Place(stealth, adv, X + 232, 110, 220)
-
-    -- who it is for: moved up when the rows above it don't apply
-    local who = C.Frame(ctx, "Frame", form)
-    local rule = C.Divider(ctx, who)
-    U.Place(rule, who, 20, 0, rw - 40, 1)
-    Field(who, "Used by", 12)
+    -- who it is for leads the tab: a class or specialization condition is the one players look for
+    Field(adv, "Used by", 0)
     local half = math.floor((math.min(CW, 460) - 8) / 2)
-    local loads = C.Dropdown(ctx, who, half, UsedByChoices, "all", function(value)
+    local loads = C.Dropdown(ctx, adv, half, UsedByChoices, "all", function(value)
         local me, class = Bind.Me(), value:match("^class:(%u+)$")
         Change({ load = class and { class = class } or value == "character" and { character = me.character }
             or value == "group" and { spec = me.spec } or false })
     end, { maxRows = 8 })
-    U.Place(loads, who, X, 12)
-    local spec = C.Dropdown(ctx, who, half, function()
+    U.Place(loads, adv, X, 0)
+    local spec = C.Dropdown(ctx, adv, half, function()
         local one = Current()
         local out = { { label = "Any specialization", value = 0 } }
         for _, tree in ipairs(Trees(one and one.load and one.load.class)) do
@@ -462,22 +449,36 @@ S.Register("bindings", function(w)
             Change({ load = { class = one.load.class, tree = value > 0 and value or nil } })
         end
     end, { maxRows = 8 })
-    U.Place(spec, who, X + half + 8, 12)
-    local specNote = Text(who, "Your specialization is the talent tree with the most points.", "note", X, 46, CW, 1)
+    U.Place(spec, adv, X + half + 8, 0)
+    local specNote = Text(adv, "Your specialization is the talent tree with the most points.", "note", X, 34, CW, 1)
 
-    Field(who, "Group", 70)
+    local react, reactLabel = Choice("Only on", 64, CHOICES.react, "react")
+    local life, lifeLabel = Choice("Who is", 100, CHOICES.life, "life")
+    Targeted(react) Targeted(reactLabel) Targeted(life) Targeted(lifeLabel)
+    local combat, combatLabel = Choice("Combat", 136, CHOICES.combat, "combat")
+    local formLabel = Field(adv, "Form", 172)
+    local stance = C.Dropdown(ctx, adv, 220, Forms, -1, function(value) Change({ form = value >= 0 and value or false }) end)
+    U.Place(stance, adv, X, 172)
+    local stealth = C.Check(ctx, adv, "Only while stealthed", false, function(on) Change({ stealth = on }) end, false, { plain = true })
+    U.Place(stealth, adv, X + 232, 174, 220)
+
+    -- how it is filed and shared
+    local who = C.Frame(ctx, "Frame", form)
+    local rule = C.Divider(ctx, who)
+    U.Place(rule, who, 20, 0, rw - 40, 1)
+    Field(who, "Group", 14)
     local group = C.Input(ctx, who, 220, "")
     group:SetMaxLetters(30)
     Typed(group, "group", function() return true end)
-    U.Place(group, who, X, 68)
+    U.Place(group, who, X, 12)
     U.Hint(group, "None")
     local groupOn = C.Check(ctx, who, "Whole group on", true, function(on)
         local one = Current()
         if one and not S.reviewPrivacy then Bind.SetGroup(one.group, on) end
     end, true, { plain = true })
-    U.Place(groupOn, who, X + 232, 70, 220)
+    U.Place(groupOn, who, X + 232, 14, 220)
     local private = C.Check(ctx, who, "Leave out when I share", false, function(on) Change({ private = on }) end, false, { plain = true })
-    U.Place(private, who, X, 106, 260)
+    U.Place(private, who, X, 50, 260)
 
     local tech = C.Frame(ctx, "Frame", form)
     U.Place(tech, form, 0, 64, rw, 320)

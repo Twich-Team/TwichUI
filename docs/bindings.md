@@ -36,7 +36,7 @@ bindings of their own). Food and drink and the Camping bar offer the action bars
   each row can be taken out.
 - A target that has another after it, or another binding after it on the same key, must exist (`[@target,exists]`; `help` or `harm` when the game says the spell or
   item goes only one way and "Only on" is Anyone). Yourself and the ground always apply, so nothing after them is tried.
-- Who a binding is for: everyone, one character, a talent group, a class, or a class with a specialization (the talent
+- Who a binding is for ("Used by" on the Conditions tab): everyone, one character, a talent group, a class, or a class with a specialization (the talent
   tree with strictly the most points, as gear hints and reminders read it; tied or unread means none).
 
 ## Unit frames (the contract for 2.8)
