@@ -59,6 +59,21 @@ Action("dungeon_run", "Open current run", AdventureAvailable, function()
     if instance then return adventure.Open("journal", { instance = instance.id, tab = "bosses" }) end
     return adventure.Open("overview")
 end)
+-- The popped-out map for the dungeon you are in; a second click closes it.
+Action("dungeon_map", "Open dungeon map", AdventureAvailable, function()
+    local adventure = R.Adventure
+    local context = adventure.Runs.ReadInstance()
+    if not (context and context.inside) then return adventure.Open("overview") end
+    local run = adventure.Runs.Current()
+    local instance = run and run.instance == context.instance and adventure.Runs.Content(run)
+        or adventure.Content.ForInstance(context.instance, context.name)
+    if not instance then return adventure.Open("overview") end
+    local open = adventure.Routing.Popout()
+    if open and open.inst == instance then return adventure.Routing.ClosePopout() end
+    if not adventure.Routing.ShowPopout(instance) then
+        return adventure.Open("journal", { instance = instance.id, tab = "map" })
+    end
+end)
 local function SearchAvailable()
     return R.NpcSearchBar and (R.NpcSearchBar.Active() or R.NpcSearchBar.CanInline and R.NpcSearchBar.CanInline()) or R.OpenSettings and R.Enabled and R:Enabled("npcMap")
 end
@@ -492,11 +507,12 @@ Define("dungeon", { "dungeon_run", "adventure", "details" }, nil,
     { {"full", "Run, progress and time"}, {"name", "Run name"}, {"progress", "Progress"}, {"time", "Time"} })
 if D.Adaptive then
     Action("quick_access", "Open Quick Access", function() return true end, function(cell) cell:QuickAccess() end)
-    Define("adaptive_centerpiece", { "quick_access", "map", "search", "dungeon_run", "navigation", "details", "gold", "calendar" }, nil, nil, nil,
+    Define("adaptive_centerpiece", { "quick_access", "map", "search", "dungeon_map", "dungeon_run", "navigation",
+        "details", "gold", "calendar" }, nil, nil, nil,
         function(data)
             local id = data and data.action
             if id == "search" and not SearchAvailable() then return "map" end
-            if id == "dungeon_run" and not AdventureAvailable() then return "details" end
+            if (id == "dungeon_run" or id == "dungeon_map") and not AdventureAvailable() then return "details" end
             return id or "details"
         end)
     D.providers.adaptive_centerpiece.interaction.right = "quick_access"

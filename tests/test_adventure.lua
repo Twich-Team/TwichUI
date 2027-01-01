@@ -106,6 +106,9 @@ local run = Runs.Current()
 assert(run and run.instance == 230 and run.content == 230 and run.state == "active", "entering starts a run")
 assert(run.quests and run.quests.total == 1, "the instance's quests are noted")
 local id1 = run.id
+Advance(20)
+assert(Runs.Elapsed(run) == 0, "the clock waits for the first pull")
+c.FireEvent("PLAYER_REGEN_DISABLED")
 Advance(60); Enter(230, "Blackrock Depths", true)
 assert(Runs.Current().id == id1 and Runs.Current().flags.resumed == "reload" and #c.TwichUIAdventureDB.runs == 1, "a reload resumes the same run")
 Advance(30); Leave()
@@ -307,6 +310,7 @@ assert(#Runs.Current().loot == before and Runs.Current().state == "active")
 
 Enter(389, "Ragefire Chasm")
 local cleared = assert(Runs.Current())
+c.FireEvent("PLAYER_REGEN_DISABLED")
 Advance(45)
 for _, boss in ipairs(A.Content.Instance(389).bosses) do Runs.Kill(0, boss.name, "bosskill") end
 assert(cleared.completedAt and cleared.state == "active", "the clear is recognized while the run stays open for loot")
@@ -315,6 +319,23 @@ assert(Runs.Elapsed(cleared) == 45, "clear time stops at the last required boss"
 assert(not Runs.Delete(cleared.id), "a cleared instance still being played cannot be deleted")
 Leave(); Runs.OnReset("Ragefire Chasm")
 assert(cleared.state == "complete" and Runs.History(nil, 1)[1] == cleared, "the finished clear is available in history")
+
+-- A corpse run keeps the run: kills, deaths and clock survive, however long it takes or what the re-entry reports.
+Enter(230, "Blackrock Depths")
+Runs.OnReset("Blackrock Depths")
+Leave(); Enter(230, "Blackrock Depths")
+local corpse = assert(Runs.Current())
+c.FireEvent("PLAYER_REGEN_DISABLED")
+local dead = true
+c.UnitIsDeadOrGhost = function() return dead end
+c.FireEvent("PLAYER_DEAD"); Leave()
+Runs.Kill(0, "High Interrogator Gerstahn", "bosskill")
+assert(Runs.BossKill(corpse, A.Content.Boss(BRD, "High Interrogator Gerstahn")), "a boss the group kills while you run back is recorded")
+Advance(Runs.RESUME + 60); corpse.difficulty = 1
+dead = false; Enter(230, "Blackrock Depths")
+assert(Runs.Current() == corpse and corpse.deaths == 1 and not corpse.fallen, "running back continues the same run")
+assert(Runs.Elapsed(corpse) >= Runs.RESUME, "the clock counts the whole run from the pull")
+c.UnitIsDeadOrGhost = nil
 local member = assert(Players.Get("Dawnmend Brightwater"))
 local n = #member.runs
 member.runs[n + 1] = { id = cleared.id, t = cleared.started, seen = cleared.last }

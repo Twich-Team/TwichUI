@@ -86,6 +86,9 @@ local function Handlers()
     handlers.TRADE_SHOW = function() Runs.SetBlocked("trade", true) end
     handlers.TRADE_CLOSED = function() Runs.SetBlocked("trade", false) end
     handlers.PLAYER_DEAD = function() Runs.PlayerDied() end
+    handlers.PLAYER_ALIVE = function() Runs.Revived() end
+    handlers.PLAYER_UNGHOST = handlers.PLAYER_ALIVE
+    handlers.PLAYER_REGEN_DISABLED = function() Runs.CombatStarted() end
     handlers.GROUP_ROSTER_UPDATE = function() Debounce("roster", 1, function() Runs.UpdateParty(); A.Changed("party") end) end
     handlers.QUEST_LOG_UPDATE = function()
         Debounce("quests", 1, function() Recommend.Invalidate("quests"); Runs.QuestsChanged(); A.Changed("quests") end)

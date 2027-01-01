@@ -95,8 +95,30 @@ end
 
 function U.Elapsed(run)
     if not run then return 0 end
+    -- The clock starts at the first pull; runs saved before that existed count from entry.
+    if run.waiting then return 0 end
+    local start = run.pulled or run.started
     local finish = run.ended or run.completedAt or (run.state == "active" and U.inside and Current() == run and Now()) or run.last
-    return math.max(0, (finish or run.started) - run.started)
+    return math.max(0, (finish or start) - start)
+end
+
+local function Pulled(run)
+    if run and run.waiting then run.waiting, run.pulled = nil, Now(); return true end
+end
+
+function U.CombatStarted()
+    local run = Current()
+    if run and U.inside and run.state == "active" and Pulled(run) then run.last = Now(); Emit("pull") end
+end
+
+local function Fallen()
+    return UnitIsDeadOrGhost and Plain(UnitIsDeadOrGhost("player")) == true
+end
+
+-- Back on your feet inside the instance: the corpse run is over.
+function U.Revived()
+    local run = Current()
+    if run and U.inside and not Fallen() then run.fallen = nil end
 end
 
 ---------------------------------------------------------------------------
@@ -125,7 +147,8 @@ local function NewRun(ctx, reason)
     local inst = Content.ForInstance(ctx.instance, ctx.name)
     local run = { id = id, char = Store.CharKey(), instance = ctx.instance, content = inst and inst.id or nil, name = ctx.name,
         kind = ctx.kind, difficulty = ctx.difficulty, started = Now(), last = Now(), state = "active", kills = {}, loot = {},
-        party = {}, gold = 0, deaths = 0, groupDeaths = 0, xp = 0, startReason = reason, flags = {} }
+        party = {}, gold = 0, deaths = 0, groupDeaths = 0, xp = 0, startReason = reason, flags = {}, waiting = true }
+    if UnitAffectingCombat and Plain(UnitAffectingCombat("player")) == true then Pulled(run) end
     db.runs[#db.runs + 1] = run
     db.active[run.char] = id
     Store.Prune(db)
@@ -145,15 +168,17 @@ function U.Check(reload)
     if ctx.inside and U.discardedHere and not run then U.inside = true; return end
     if not ctx.inside then
         if U.inside and run and run.state == "active" then run.last = Now() end
-        if run and run.state == "active" and Now() - run.last > U.RESUME then Finish(run, "expired"); Emit("end") end
+        if run and run.state == "active" and not run.fallen and Now() - run.last > U.RESUME then Finish(run, "expired"); Emit("end") end
         U.inside = false
         Emit("context")
         return
     end
     U.inside = true
     if run then
-        local same = run.instance == ctx.instance and run.difficulty == ctx.difficulty and not run.reset
-        local recent = reload or Now() - run.last <= U.RESUME
+        -- A corpse run never starts a new run. An unreported difficulty (0) is not a different one.
+        local difficulty = run.difficulty == ctx.difficulty or run.difficulty == 0 or ctx.difficulty == 0 or run.fallen
+        local same = run.instance == ctx.instance and difficulty and not run.reset
+        local recent = reload or run.fallen or Now() - run.last <= U.RESUME
         local lockMatch = run.lockout and U.lockouts and U.lockouts[ctx.name] == run.lockout
         local lockChanged = run.lockout and U.lockouts and U.lockouts[ctx.name] and U.lockouts[ctx.name] ~= run.lockout
         if same and not lockChanged and (recent or lockMatch) then
@@ -163,13 +188,19 @@ function U.Check(reload)
                 run.flags.resumed = reload and "reload" or "re-entry"
             end
             run.last = Now()
+            if not Fallen() then run.fallen = nil end
             Emit("resume")
             return run
         end
         Finish(run, same and "expired" or "left")
     end
     resumedThisSession = {}
-    return NewRun(ctx, reload and "reload" or "entry")
+    local new = NewRun(ctx, reload and "reload" or "entry")
+    -- Kept with the run so an unexpected restart can be explained from the saved history.
+    if run and run.instance == ctx.instance then
+        new.flags.replaced = ("%s, difficulty %s to %s"):format(tostring(run.endReason), tostring(run.difficulty), tostring(ctx.difficulty))
+    end
+    return new
 end
 
 -- A reset the client reported for an instance (system chat). The run ends; re-entry starts a new one.
@@ -205,12 +236,15 @@ end
 
 function U.Kill(encounterID, name, source)
     local run = Current()
-    if not run or not U.inside then return nil end
+    -- The group can finish a boss while you are still running back.
+    if not run or not (U.inside or run.fallen) then return nil end
     U.stats.events = U.stats.events + 1
     encounterID = type(encounterID) == "number" and encounterID or nil
     name = type(name) == "string" and name:sub(1, 80) or nil
     if not name and not encounterID then return nil end
     local boss, inst = U.MatchBoss(run, encounterID, name)
+    if not U.inside and not boss then return nil end
+    Pulled(run)
     if boss and inst and run.content ~= inst.id then
         -- The first kill decides which entry of a shared instance this run is (Lower or Upper Blackrock Spire).
         if next(run.kills) == nil or inst.id == 1229 then run.content = inst.id end
@@ -302,6 +336,7 @@ function U.PlayerDied()
     local run = Current()
     if not run or not U.inside then return end
     run.deaths = math.min(run.deaths + 1, 100000)
+    run.fallen = true
     run.last = Now()
     Emit("death")
 end
