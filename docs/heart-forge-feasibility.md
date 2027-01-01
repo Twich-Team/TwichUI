@@ -338,3 +338,14 @@ Seven-pose sweep on the owner's client at 3440×1440, 27 assignments accepted, n
 
 The owner rejected the V2.1 look. The V2.2 kit changes the RGB of 13 housing and socket textures (all 27 match its manifest). Geometry, rails, sigils, masks, effects, status materials and the renderer are unchanged. The `41c0d669` captures and that commit are the V2.1 baseline. Offline checks only; native approval is pending.
 
+## R3 candidate
+
+The owner approved the R3 compact visual direction and nine emblems; the exported assembly awaits Forever review. V2.2 and earlier stay selectable for comparison and rollback (`review v2`, `review assembly`). Offline checks only.
+
+- `verify.cjs` passed on the kit. Its 26 textures are staged byte for byte under `media/HeartForge/r3/`. The nine emblems differ from the earlier sigils, so they are stored beside them. Shared status materials are reused.
+- `HeartForgeR3.lua` holds the geometry table: 344×56 vitals (72 and 24 fixed slices), health `[59,9,272,18]`, power `[59,30,272,16]`, 256×26 cast, tested widths 300/344/410 and 212/256/322.
+- `/tui dev heartforge review r3` shows assembly, endpoints, widths, class emblems, casting, states and a gameplay placement; `review capture r3` records the seven.
+- Fills use the theme success, class resource and frame accent colors, not the proof's tint values. Numbers use the shared 13-unit gameplay value role, not the proof's 12.5/11.5/10/9.5.
+- Static only: incoming healing, Wardglass with end gem, Last Stand rim and cast flow. Not built: the live probe, portrait mode, Vital Echo, motion and reduced motion, Layout Studio anchors, saved selection and Canvas preview.
+- Pending: native captures, 1920×1080, secure behavior, restricted values and performance.
+

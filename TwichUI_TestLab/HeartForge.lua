@@ -631,7 +631,7 @@ function HF.Command(arg)
     elseif cmd == "review" and not InCombatLockdown() then
         if a ~= "capture" then return Review.Show(a) end
         if run then return R.Print("Stop the live Heart Forge probe before capturing the material fixtures.") end
-        Review.Capture(b == "v2")
+        Review.Capture(b)
     elseif cmd == "playback" then
         R.Print("Heart Forge motion playback is paused for material review. Use /tui dev heartforge review.")
     elseif cmd == "assets" then Assets()
@@ -665,7 +665,7 @@ function HF.Command(arg)
         table.sort(keys)
         for _, key in ipairs(keys) do R.Print("%s %d", key, report.counts[key]) end
     else
-        R.Print("/tui dev heartforge review [v2|assembly|endpoints|overlays|type|sigils|casting|gameplay|capture [v2]] | start [compact|signature|expanded] | stop | profile | compare | preview | assets | status")
+        R.Print("/tui dev heartforge review [r3|v2|assembly|endpoints|overlays|type|sigils|casting|gameplay|capture [r3|v2]] | start [compact|signature|expanded] | stop | profile | compare | preview | assets | status")
         R.Print("castpos <x> <y> | flow simple/edge | prediction compact/diagnostic/edge | fallback | roundtrip player/cast | holdcast | motion reduced/normal | mark <case> pass/fail/skip")
     end
 end

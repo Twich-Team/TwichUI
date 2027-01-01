@@ -79,6 +79,7 @@ MigrationReview.lua
 NativeHover.lua
 
 HeartForgeView.lua
+HeartForgeR3.lua
 HeartForgeEffects.lua
 HeartForgePlayback.lua
 HeartForgeReview.lua

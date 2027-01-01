@@ -14,16 +14,24 @@ local titles = { assembly = "Assembly", endpoints = "Endpoints", overlays = "War
     sigils = "Class sigils", casting = "Casting", gameplay = "Gameplay" }
 local layeredTitles = { "Assembly", "Endpoints", "Class sigils", "Casting", "Wardglass", "Amounts",
     "Gameplay" }
+local r3Order = { "r3-assembly", "r3-endpoints", "r3-widths", "r3-sigils", "r3-casting", "r3-states", "r3-gameplay" }
+local r3Titles = { "Assembly", "Endpoints", "Widths", "Class sigils", "Casting", "States", "Gameplay" }
 local pages, buttons, gameplay = {}, {}, {}
 local panel, heading, stageToggle, theme, capturing
 local suite = "heart-forge-second-forging"
 local layeredSuite = "heart-forge-v2-layered"
+local r3Suite = "heart-forge-r3"
 local margin, gutter = 16, 18
 local stride = previous.width + gutter
 local fits = {}
 
+local function Stage(key)
+    local prefix = key:sub(1, 3)
+    return prefix == "v2-" and "v2" or prefix == "r3-" and "r3" or "v1"
+end
+
 local function IsLayered(key)
-    return key:sub(1, 3) == "v2-"
+    return Stage(key) == "v2"
 end
 
 local function Label(parent, text, x, y, style)
@@ -326,18 +334,133 @@ local function LayeredWardAmounts(page)
     })
 end
 
+local function R3Vitals(page, x, y, class, health, power, width)
+    local view = V.R3Vitals(page, theme, width)
+    view:SetPoint("TOPLEFT", x, -y)
+    V.R3Class(view, class)
+    local token = class == "WARRIOR" and "RAGE" or class == "ROGUE" and "ENERGY" or "MANA"
+    view.power:SetStatusBarColor(R.ClassBarResources.Color(token))
+    V.R3Set(view, "health", health)
+    V.R3Set(view, "power", power)
+    view.healthText:SetFormattedText("%d / %d", health * 50, 5000)
+    view.powerText:SetFormattedText("%d / %d", power * 35, 3500)
+    view.rim:SetShown(health <= 20)
+    view:Show()
+    return view
+end
+
+local function R3Cast(page, x, y, caption, progress, remaining, width)
+    local view = V.R3Cast(page, theme, width)
+    view:SetPoint("TOPLEFT", x, -y)
+    view.caption:SetText(caption)
+    view.seconds:SetFormattedText("%.1f s", remaining)
+    V.R3Set(view, "bar", progress)
+    local ok = pcall(V.R3CastFlow, view, progress)
+    view:Show()
+    if not ok then Label(page, "Fill anchor unavailable", x, y + 27) end
+    return view
+end
+
+local function R3Assembly(page)
+    Headers(page, "V2.2", "R3", "R3 · light surface")
+    for i, fixture in ipairs({
+        { "Full health and power", 100, 100 }, { "Partial health and power", 68, 75 }, { "Critical health", 17, 35 },
+    }) do
+        local y = 28 + 92 * (i - 1)
+        for column = 1, 3 do
+            local x = margin + stride * (column - 1)
+            Label(page, fixture[1], x, y)
+            if column == 1 then
+                Vitals(page, x, y + 17, V.layered, "PRIEST", fixture[2], fixture[3])
+            else
+                if column == 3 then LightGround(page, x - 3, y + 16, 350, 58) end
+                R3Vitals(page, x, y + 17, "PRIEST", fixture[2], fixture[3])
+            end
+        end
+    end
+end
+
+local function R3Endpoints(page)
+    Headers(page, "R3", "R3 · no text", "R3 · light surface")
+    for i, value in ipairs({ 0, 1, 50, 99, 100 }) do
+        local y = 22 + 67 * (i - 1)
+        Label(page, value .. "% health and mana", margin, y)
+        LightGround(page, margin + 2 * stride - 3, y + 12, 350, 56)
+        R3Vitals(page, margin, y + 13, "PRIEST", value, value)
+        local bare = R3Vitals(page, margin + stride, y + 13, "PRIEST", value, value)
+        bare.readout:Hide()
+        R3Vitals(page, margin + 2 * stride, y + 13, "PRIEST", value, value)
+    end
+end
+
+local function R3Widths(page)
+    local widths = V.r3.geometry.vitals.widths
+    local columns = { margin, margin + widths[1] + 16, margin + widths[1] + widths[2] + 32 }
+    for column, width in ipairs(widths) do Label(page, width .. " units wide", columns[column], 0, "body") end
+    for i, value in ipairs({ 0, 1, 50, 99, 100 }) do
+        local y = 22 + 67 * (i - 1)
+        Label(page, value .. "%", margin, y)
+        for column, width in ipairs(widths) do R3Vitals(page, columns[column], y + 13, "PRIEST", value, value, width) end
+    end
+end
+
+local function R3Sigils(page)
+    for i, class in ipairs(V.classes) do
+        local column, row = (i - 1) % 3, math.floor((i - 1) / 3)
+        local x, y = margin + column * stride, row * 103
+        Label(page, V.classNames[i], x, y, "body")
+        R3Vitals(page, x, y + 21, class, 72, 59)
+    end
+end
+
+local function R3Casting(page)
+    local widths = V.r3.geometry.cast.widths
+    for column, width in ipairs(widths) do Label(page, width .. " units wide", margin + stride * (column - 1), 0, "body") end
+    for i, fixture in ipairs({
+        { "Greater Heal", 0, 2.4 }, { "Greater Heal", 1, 2.4 }, { "Greater Heal", 50, 1.2 }, { "Mind Flay", 38, 1.1 },
+        { "Greater Heal", 99, .1 }, { "Greater Heal", 100, 0 },
+    }) do
+        local y = 23 + 55 * (i - 1)
+        local label = i == 4 and "Channel · 38% remaining" or ("Cast · %d%% elapsed"):format(fixture[2])
+        for column, width in ipairs(widths) do
+            local x = margin + stride * (column - 1)
+            Label(page, label, x, y)
+            R3Cast(page, x, y + 17, fixture[1], fixture[2], fixture[3], width)
+        end
+    end
+end
+
+-- Synthetic protection and healing, including the overlap and over-maximum cases.
+local function R3States(page)
+    Headers(page, "Full health", "70% health", "70% health · 15% incoming")
+    for i, shield in ipairs({ 0, 10, 38, 130 }) do
+        local y = 22 + 86 * (i - 1)
+        for column = 1, 3 do
+            local x = margin + stride * (column - 1)
+            Label(page, shield .. "% absorb", x, y)
+            local view = R3Vitals(page, x, y + 17, "PRIEST", column == 1 and 100 or 70, 65)
+            if column == 3 and not pcall(V.R3Heal, view, 15) then Label(page, "Fill anchor unavailable", x, y + 74) end
+            if not pcall(V.R3Ward, view, shield) then Label(page, "Reverse fill unavailable", x, y + 74) end
+        end
+    end
+end
+
 local layouts = { assembly = Assembly, endpoints = Endpoints, overlays = Overlays, type = Numbers, sigils = Sigils, casting = Casting,
     ["v2-assembly"] = LayeredAssembly, ["v2-endpoints"] = LayeredEndpoints,
     ["v2-sigils"] = function(page) Sigils(page, V.layered) end, ["v2-casting"] = LayeredCasting,
-    ["v2-ward"] = LayeredWard, ["v2-wardamount"] = LayeredWardAmounts }
+    ["v2-ward"] = LayeredWard, ["v2-wardamount"] = LayeredWardAmounts,
+    ["r3-assembly"] = R3Assembly, ["r3-endpoints"] = R3Endpoints, ["r3-widths"] = R3Widths, ["r3-sigils"] = R3Sigils,
+    ["r3-casting"] = R3Casting, ["r3-states"] = R3States }
 
 local function ShowPage(key)
-    local layered = IsLayered(key)
-    heading:SetText(layered and "Heart Forge · V2 Layered" or "Heart Forge · Material review")
-    stageToggle:SetText(layered and "Second Forging" or "V2 Layered")
+    local stage = Stage(key)
+    heading:SetText(stage == "r3" and "Heart Forge · R3 candidate" or stage == "v2" and "Heart Forge · V2 Layered"
+        or "Heart Forge · Material review")
+    panel.stage = stage
+    stageToggle:SetText(stage == "r3" and "V2 Layered" or stage == "v2" and "Second Forging" or "R3 candidate")
     for name, page in pairs(pages) do page:SetShown(name == key) end
     for name, button in pairs(buttons) do
-        button:SetShown(IsLayered(name) == layered)
+        button:SetShown(Stage(name) == stage)
         button:SetSelected(name == key)
     end
     if pages[key] then return end
@@ -369,16 +492,41 @@ local function Make()
         button:SetPoint("TOPLEFT", margin + (i - 1) * 105, -63)
         buttons[key] = button
     end
+    for i, key in ipairs(r3Order) do
+        local button = C.Button(theme, panel, r3Titles[i], 99, "secondary", function() Review.Show(key) end, 24)
+        button:SetPoint("TOPLEFT", margin + (i - 1) * 105, -63)
+        buttons[key] = button
+    end
     local close = C.Button(theme, panel, "Close", 75, "secondary", function() panel:Hide() end, 24)
     close:SetPoint("TOPRIGHT", -margin, -13)
     stageToggle = C.Button(theme, panel, "V2 Layered", 134, "secondary", function()
-        Review.Show(buttons["v2-assembly"]:IsShown() and "assembly" or "v2-assembly")
+        Review.Show(panel.stage == "r3" and "v2-assembly" or panel.stage == "v2" and "assembly" or "r3-assembly")
     end, 24)
     stageToggle:SetPoint("RIGHT", close, "LEFT", -8, 0)
 end
 
 local function Gameplay(key)
     if gameplay[key] then gameplay[key]:Show(); return end
+    if Stage(key) == "r3" then
+        -- The cast sits centered under the vitals with the kit's clear space, as its own frame.
+        local host = C.Frame(theme, "Frame", UIParent)
+        gameplay[key] = host
+        host:SetSize(370, 116)
+        local bottom = V.bottom - V.r3.geometry.cast.gap - V.r3.geometry.cast.height
+        host:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, bottom)
+        host:SetFrameStrata("HIGH")
+        local tile = R3Vitals(host, 0, 0, "PRIEST", 68, 75)
+        tile:ClearAllPoints()
+        tile:SetPoint("BOTTOM", host, "BOTTOM", 0, V.bottom - bottom)
+        local cast = R3Cast(host, 0, 0, "Greater Heal", 54, 1.1)
+        cast:ClearAllPoints()
+        cast:SetPoint("BOTTOM", host, "BOTTOM")
+        local label = C.Text(theme, host, "supporting", "R3 · Static fixture", "bodyText")
+        label:SetPoint("BOTTOM", tile, "TOP", 0, 1)
+        C.TextShadow(label, 2)
+        host:Show()
+        return
+    end
     local layered = IsLayered(key)
     local profile = layered and V.layered or signature
     local host = C.Frame(theme, "Frame", UIParent)
@@ -405,19 +553,21 @@ function Review.Show(key)
     end
     if key == "" then key = "assembly" end
     if key == "v2" then key = "v2-assembly" end
-    local isGameplay = key == "gameplay" or key == "v2-gameplay"
-    if not isGameplay and not layouts[key] then return R.Print("Heart Forge review: assembly, v2, gameplay, v2-gameplay, capture [v2], hide.") end
+    if key == "r3" then key = "r3-assembly" end
+    local isGameplay = key == "gameplay" or key == "v2-gameplay" or key == "r3-gameplay"
+    if not isGameplay and not layouts[key] then return R.Print("Heart Forge review: assembly, v2, r3, gameplay, v2-gameplay, r3-gameplay, capture [v2|r3], hide.") end
     if not panel then Make() end
     if isGameplay then panel:Hide(); Gameplay(key); return end
     ShowPage(key)
     panel:Show()
 end
 
-local function StartCapture(layered)
+local function StartCapture(stage)
     if TL.Runner.Active() then return false end
     if not panel then Make(); panel:Hide() end
-    if not Live.Begin(layered and "HEART FORGE V2" or "HEART FORGE") then return false end
-    local target = layered and layeredSuite or suite
+    local title = stage == "r3" and "HEART FORGE R3" or stage == "v2" and "HEART FORGE V2" or "HEART FORGE"
+    if not Live.Begin(title) then return false end
+    local target = stage == "r3" and r3Suite or stage == "v2" and layeredSuite or suite
     capturing = target
     local cats = { [target] = true }
     local function Done(summary)
@@ -432,18 +582,27 @@ local function StartCapture(layered)
     return ok
 end
 
-function Review.Capture(layered)
-    if not Live.Request(StartCapture, layered) then R.Print("Heart Forge capture needs an idle Test Lab outside combat.") end
+function Review.Capture(stage)
+    if not Live.Request(StartCapture, stage) then R.Print("Heart Forge capture needs an idle Test Lab outside combat.") end
 end
 
 local function Capture(t, target, poses)
-    if capturing ~= target then t:Skip("Start with /tui dev heartforge review capture [v2].") end
+    if capturing ~= target then t:Skip("Start with /tui dev heartforge review capture [v2|r3].") end
     local width, height = GetPhysicalScreenSize()
     t:Fact("physical.width", width)
     t:Fact("physical.height", height)
     t:Fact("ui.scale", UIParent:GetEffectiveScale())
     t:Fact("capture.expected", #poses)
     t:Fact("capture.fixture", "Native client, static synthetic Heart Forge values")
+    if target == r3Suite then
+        local assigned = 0
+        for _, result in pairs(V.CheckR3Assets()) do
+            if result == "assigned" then assigned = assigned + 1 end
+        end
+        t:Fact("r3.texture.assignments", assigned)
+        t:Fact("r3.construction", "R3 kit geometry, static fixtures")
+        t:Check(assigned == 26, "all R3 texture assignments accepted")
+    end
     if target == layeredSuite then
         local assigned = 0
         for _, result in pairs(V.CheckLayeredAssets()) do
@@ -480,3 +639,6 @@ TL.Case { id = suite .. ".capture", cat = suite, class = "owned", budget = 35,
 TL.Category { id = layeredSuite, label = "Heart Forge V2 static review", optin = true }
 TL.Case { id = layeredSuite .. ".capture", cat = layeredSuite, class = "owned", budget = 55,
     run = function(t) Capture(t, layeredSuite, layeredOrder) end }
+TL.Category { id = r3Suite, label = "Heart Forge R3 static review", optin = true }
+TL.Case { id = r3Suite .. ".capture", cat = r3Suite, class = "owned", budget = 55,
+    run = function(t) Capture(t, r3Suite, r3Order) end }
