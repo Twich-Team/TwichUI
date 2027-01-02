@@ -160,6 +160,7 @@ S.Workspaces = {
     notifications = {
         { route = "notifications", label = "Cards", icon = "notifications" },
         { route = "notificationsLook", label = "Appearance", icon = "appearance" },
+        { route = "notificationCenter", label = "Notification Center", icon = "notifications" },
     },
     navigation = {
         { route = "navigation", label = "Behavior", icon = "navigation" },

@@ -52,7 +52,7 @@ local categories = {
     pins = "adventure", npcs = "adventure", guildLocations = "adventure", restedxp = "adventure",
     magicInventory = "economy", workshop = "economy", goldLedger = "economy", lootRolls = "economy",
     junkMarking = "economy", restock = "economy",
-    notifications = "alerts", notificationCenter = "alerts", reminders = "alerts", hazard = "alerts", qol = "qol", food = "qol",
+    notifications = "alerts", reminders = "alerts", hazard = "alerts", qol = "qol", food = "qol",
     markers = "combat", bindings = "interface", radial = "interface", chatClean = "interface", camping = "adventure", cozyBag = "adventure",
     adventureTracker = "adventure", gear = "economy",
     skins = "appearance", livingForge = "appearance", profiles = "profiles", sharing = "sharing", support = "system", troubleshooting = "system",
