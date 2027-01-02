@@ -83,9 +83,43 @@ for _, name in ipairs({ "Alchemy", "Blacksmithing", "Enchanting", "Engineering",
     "Mining", "Skinning", "Cooking", "Fishing", "First Aid" }) do
     NK.PROFESSIONS[name:lower()] = R.PATH .. [[media\npcs\prof-]] .. name:lower():gsub(" ", "-") .. "-small"
 end
+-- The game's titles are cased unevenly ("Tailoring trainer", "Artisan Tailor"), so every title and label is shown with
+-- each word capitalised, except the small joining words after the first. Other letters are left as they are; the stored
+-- title is never changed.
+local SMALL = { a = true, an = true, ["and"] = true, at = true, ["for"] = true, ["in"] = true, of = true, on = true,
+    the = true, to = true, with = true }
+function NK.TitleCase(text)
+    if type(text) ~= "string" then return text end
+    local first = true
+    return (text:gsub("%S+", function(word)
+        local keep = not first and SMALL[word]
+        first = false
+        if keep then return word end
+        return (word:gsub("%a", string.upper, 1))
+    end))
+end
+
+-- A trainer noted by a visit may hold no profession; its title usually says ("Artisan Tailor").
+local BY_TITLE = {
+    { "alchem", "Alchemy" }, { "blacksmith", "Blacksmithing" }, { "armorsmith", "Blacksmithing" },
+    { "weaponsmith", "Blacksmithing" }, { "enchant", "Enchanting" }, { "engineer", "Engineering" },
+    { "leather", "Leatherworking" }, { "tailor", "Tailoring" }, { "clothier", "Tailoring" }, { "herbalis", "Herbalism" },
+    { "miner", "Mining" }, { "mining", "Mining" }, { "skinn", "Skinning" }, { "cook", "Cooking" }, { "fish", "Fishing" },
+    { "first aid", "First Aid" },
+}
+function NK.Profession(e)
+    if type(e) ~= "table" then return nil end
+    if e.prof then return e.prof end
+    if not (e.t and e.tags and e.tags.profTrainer) then return nil end
+    local title = e.t:lower()
+    for _, row in ipairs(BY_TITLE) do
+        if title:find(row[1], 1, true) then return row[2] end
+    end
+end
+
 function NK.Icon(e, kind)
     if not kind then return nil end
-    local prof = kind.id == "profTrainer" and e and e.prof
+    local prof = kind.id == "profTrainer" and NK.Profession(e)
     return prof and NK.PROFESSIONS[prof:lower()] or kind.icon
 end
 

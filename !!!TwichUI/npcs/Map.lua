@@ -323,8 +323,9 @@ end
 -- Pins on the same spot: one marker with a count, and a list of everyone there
 ---------------------------------------------------------------------------
 local function Detail(e, kind)
-    if e.prof then return e.prof .. " trainer" end
-    return e.t or kind.noun
+    -- the game's title where there is one, else what we know them as
+    local prof = NK.Profession(e)
+    return NK.TitleCase(e.t or (prof and prof .. " trainer") or kind.noun)
 end
 
 -- Which of a spot's places wears the marker: a way into an instance first, then services and trainers, then vendors.
@@ -849,7 +850,7 @@ function Tooltip(b)
     if not e then return end
     GameTooltip:SetOwner(b, "ANCHOR_RIGHT", -4, -4)
     GameTooltip:SetText(e.n, 1, 1, 1, 1, true)
-    if e.t then GameTooltip:AddLine(e.t, GOLD[1], GOLD[2], GOLD[3], true) end
+    if e.t then GameTooltip:AddLine(NK.TitleCase(e.t), GOLD[1], GOLD[2], GOLD[3], true) end
     for _, line in ipairs(NMAP.KindLines(e)) do GameTooltip:AddLine("\226\128\162 " .. line, SOFT[1], SOFT[2], SOFT[3]) end
     GameTooltip:AddLine(NMAP.Provenance(e), e.own and GOLD[1] or DIM[1], e.own and GOLD[2] or DIM[2], e.own and GOLD[3] or DIM[3], true)
     if R.Pins then GameTooltip:AddLine(R.Pins.Describe({ map = e.m, x = e.x, y = e.y }), DIM[1], DIM[2], DIM[3]) end

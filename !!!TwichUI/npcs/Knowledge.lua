@@ -179,7 +179,7 @@ function KN.Details(row)
     local lines = {}
     local PN = R.Pins
     lines.place = PN and PN.Describe({ map = e.m, x = e.x, y = e.y }) or row.zone
-    lines.title = e.t
+    lines.title = NK.TitleCase(e.t)
     lines.roles = row.lines
     -- which side it serves: the list keeps every NPC it was told of, but the map and the search show only the ones this
     -- character can deal with

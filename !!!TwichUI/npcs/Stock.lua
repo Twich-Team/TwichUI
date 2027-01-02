@@ -109,7 +109,7 @@ local function Header()
     local e = entry
     f.title:SetText(e.n)
     local bits = {}
-    if e.t then bits[#bits + 1] = e.t end
+    if e.t then bits[#bits + 1] = R.NpcKinds.TitleCase(e.t) end
     bits[#bits + 1] = R.NpcKnowledge.ZoneName(e.m)
     f.sub:SetText(table.concat(bits, " \194\183 "))
 end
