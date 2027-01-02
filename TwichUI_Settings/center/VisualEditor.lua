@@ -167,6 +167,7 @@ function S.VisualEditor(w, spec)
         S.Refresh()
     end
     local function Write(setting, value) Act(function() setting:SetValue(value) end) end
+    local slid   -- the saved value under a sideways drag in progress
 
     -----------------------------------------------------------------------
     -- Selection: nil, "whole", "background", "border", a part's key, or "element:<id>" for one that is not drawn
@@ -312,9 +313,23 @@ function S.VisualEditor(w, spec)
             for _, part in ipairs(parts) do
                 local id = part.element
                 out[#out + 1] = { key = part.key, title = part.title, x = part.x, y = part.y, w = part.w, h = part.h,
-                    level = part.level or 12, drag = E and id ~= nil and (Movable(id) or E.remove ~= nil) and id or nil }
+                    level = part.level or 12, drag = E and id ~= nil and (Movable(id) or E.remove ~= nil) and id or nil,
+                    slide = part.slide }
             end
             return out
+        end,
+        -- a part with its own sideways setting: shown as it moves, and one step of history when it is let go
+        slide = function(node, value, done)
+            local row = node.slide and K.rowsById[node.slide.row]
+            if not (row and row:Enabled()) then return end
+            local setting = row:GetSetting()
+            if not slid then slid = { saved = setting:GetValue() } end
+            if not done then setting:SetValue(value); S.Refresh(); return end
+            local saved = slid.saved
+            slid = nil
+            if saved == value then return end
+            setting:SetValue(saved)
+            Write(setting, value)
         end,
         select = function(node, button)
             local key = node and (node.object == "border" and "border" or node.key == "background" and node.object or node.key) or nil

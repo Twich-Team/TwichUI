@@ -420,13 +420,23 @@ function D.Cast(parent, theme)
     view.edge = {}
     for i = 1, #TIPS do view.edge[i] = Texture(view.edgeHost, "OVERLAY") end
     view.readout = Host(view, 7)
-    view.caption = Text(view, "gameplayValue")
+    -- One name per alignment, each justified before it ever holds words: the client keeps a string's old alignment
+    -- for words it has laid out. view.caption is whichever the design uses.
+    view.captions = {}
+    for _, side in ipairs({ "LEFT", "CENTER", "RIGHT" }) do
+        local caption = Text(view, "gameplayValue")
+        caption:SetJustifyH(side)
+        caption:Hide()
+        view.captions[side] = caption
+    end
+    view.caption = view.captions.CENTER
     view.seconds = Text(view, "gameplayValue")
     -- the well stays dark behind a missing picture; the socket covers the picture's edges
     view.iconWell = Texture(view.readout, "BACKGROUND")
     view.icon = Texture(view.readout, "ARTWORK")
     view.iconRim = Texture(view.readout, "OVERLAY", D.Path("spearpoint/socket-left"))
-    KeepDressed(view, { spell = view.caption, timer = view.seconds })
+    view.texts = { spell = view.caption, timer = view.seconds }
+    KeepDressed(view, view.texts)
     view.SetStyle, view.Update = Cast.SetStyle, Cast.Update
     view.Tint, view.Begin, view.Finish, view.SetLag = Cast.Tint, Cast.Begin, Cast.Finish, Cast.SetLag
     return view
@@ -477,40 +487,41 @@ function Cast:SetStyle(style)
         line:ClearAllPoints()
         line:SetPoint("TOPRIGHT", fill, "TOPRIGHT", -(piece[5] or 0), -piece[1])
     end
-    Dress(view, view.caption, "spell")
-    Dress(view, view.seconds, "timer")
-    -- The name sits inside the bar, or above or below it, and reads from the left, middle or right. Inside, it and
-    -- the timer each keep to their own part of the rail; it takes the whole of it when no timer shows. Moving the
-    -- name narrows it by as much, so it never leaves its room. view.nameBox says where it ended up, for the canvas.
     local name, timer = style.text and style.text.spell, style.text and style.text.timer
     local nameX, nameY = name and name.x or 0, name and name.y or 0
     local align, place = name and name.align or "CENTER", style.spellPlace or "inside"
-    local timed = style.showCastTime ~= false
-    -- without a timer the name has the rail, less as much again on the right as a socket takes on the left
-    local room = (timed and 2 * (spec.seconds - 20) - spec.width or rail[3] - 24 - (socket and 10 or 0)) + delta
-    local left, wide = (width - room) / 2, room
-    if place ~= "inside" then
-        left = (socket and align == "LEFT") and 2 or rail[1]
-        wide = width - rail[1] - left
-    elseif align ~= "CENTER" then
-        left = railX + 6
-        wide = (timed and spec.seconds + delta - 24 or railX + railWidth - 6) - left
+    local caption = view.captions[align] or view.captions.CENTER
+    if caption ~= view.caption then
+        caption:SetText(view.caption:GetText() or "")   -- handed on as it is; it may be restricted
+        view.caption:Hide()
+        view.caption, view.texts.spell = caption, caption
     end
-    wide = wide - (align == "CENTER" and 2 or 1) * math.abs(nameX)
-    -- x is the point the text is anchored by, from the bar's left: its left edge, middle or right edge
-    local x
-    if align == "LEFT" then x = left + nameX
-    elseif align == "RIGHT" then x = left + wide + math.abs(nameX) + nameX
-    else x = left + wide / 2 + math.abs(nameX) + nameX end
-    -- inside the bar, no offset may carry the name over the icon or the timer
+    Dress(view, view.caption, "spell")
+    Dress(view, view.seconds, "timer")
+    -- The name sits inside the bar, or above or below it, and reads from the left, middle or right. x is the point it
+    -- is held by, from the bar's left: its left edge, middle or right edge, moved by the player's own offset. Inside,
+    -- it may go anywhere between the icon and the timer, and its room shrinks to what is left on that side.
+    -- view.nameBox says where it ended up and view.nameRange how far the offset can go, for the canvas.
+    local timed = style.showCastTime ~= false
+    local x, wide, low, high, base
     if place == "inside" then
         local lo = railX + 2
         local hi = timed and spec.seconds + delta + math.min(0, timer and timer.x or 0) - 20 or railX + railWidth - 2
-        local a = align == "LEFT" and x or align == "RIGHT" and x - wide or x - wide / 2
-        local b = math.min(a + wide, hi)
-        a = math.max(a, lo)
-        wide = b - a
-        x = align == "LEFT" and a or align == "RIGHT" and b or a + wide / 2
+        if align == "LEFT" then base, low, high = railX + 6, lo, hi - 40
+        elseif align == "RIGHT" then base, low, high = hi - 4, lo + 40, hi
+        else base, low, high = width / 2, lo + 30, hi - 30 end
+        -- without a timer a centred name has the whole rail
+        if align == "CENTER" and not timed then base = (lo + hi) / 2 end
+        x = math.max(low, math.min(high, base + nameX))
+        if align == "LEFT" then wide = hi - x
+        elseif align == "RIGHT" then wide = x - lo
+        else wide = 2 * math.min(x - lo, hi - x) end
+    else
+        local inset = socket and 2 or rail[1]
+        wide = width - 2 * rail[1]
+        base = align == "LEFT" and inset or align == "RIGHT" and width - rail[1] or width / 2
+        low, high = 0, width
+        x = base + nameX
     end
     view.caption:ClearAllPoints()
     if place == "above" then
@@ -520,12 +531,10 @@ function Cast:SetStyle(style)
     else
         view.caption:SetPoint(align, view, "TOPLEFT", x, nameY - spec.height / 2)
     end
-    view.caption:SetJustifyH(align)
-    -- the client keeps the old alignment of words it has already laid out until the width changes
-    view.caption:SetWidth(0)
     view.caption:SetWidth(wide)
-    -- the region's left edge, width and place, for the canvas
+    -- the region's left edge, width and place
     view.nameBox = { x = align == "LEFT" and x or align == "RIGHT" and x - wide or x - wide / 2, w = wide, place = place }
+    view.nameRange = { low - base, high - base }
     view.seconds:ClearAllPoints()
     view.seconds:SetPoint("CENTER", view, "LEFT", spec.seconds + delta + (timer and timer.x or 0), timer and timer.y or 0)
     view.caption:SetShown(style.showCastName ~= false)
