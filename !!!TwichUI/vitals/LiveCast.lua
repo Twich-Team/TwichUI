@@ -78,6 +78,7 @@ local function Clear()
     Motion().Cancel(host, "cast-out")
     Quiet()
     view.caption:SetText("")
+    view.icon:SetTexture(nil)
     host:Hide()
 end
 
@@ -274,6 +275,8 @@ end
 -- time text are what is pictured. A real cast replaces it. hold keeps an ending on screen for a picture.
 function L.Demo(mode, name, icon, duration)
     if not running then return false end
+    -- a look set just before is on the bar before the demonstration starts
+    if restyle then restyle = false; Step("cast.style", Style) end
     flow:Reset()
     Motion().Cancel(host, "cast-out")
     host:SetAlpha(1)

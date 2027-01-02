@@ -290,7 +290,7 @@ for _, result in pairs(viewFactory.CheckR3Assets()) do
     assert(result == "assigned")
     r3Assets = r3Assets + 1
 end
-assert(r3Assets == 36, "21 shipped textures and 15 kept by the control")
+assert(r3Assets == 37, "22 shipped textures and 15 kept by the control")
 for _, page in ipairs({ "r3", "r3-endpoints", "r3-widths", "r3-sigils", "r3-casting", "r3-states", "r3-gameplay", "v2", "hide" }) do
     command("review " .. page)
 end
@@ -340,7 +340,7 @@ do
     end
     assert(D.created == built, "changing class, style or values builds no new region")
     assert(view.sigil and view.width == 344 and view.health.width == 243)
-    assert(#D.assets == 21, "the shipped kit")
+    assert(#D.assets == 22, "the shipped kit")
     for _, asset in ipairs(D.assets) do
         local file = io.open(REPO .. "!!!TwichUI/media/vitals/" .. asset[1] .. ".tga", "rb")
         assert(file, "shipped texture " .. asset[1])

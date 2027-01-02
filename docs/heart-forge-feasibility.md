@@ -573,3 +573,6 @@ Still to do before release:
 - The owner's chosen three-piece housing replaces the R3.1 cast slices, which moved to the Test Lab's media. Art is in
   `!!!TwichUI/media/vitals/spearpoint/`, master and exporter in `assets/originals/vitals/spearpoint/`.
 - The cast fill's moving end uses the health and power mask at 384x12. The live bar is at HIGH strata.
+- 04B: with the spell icon on, `spearpoint/socket-left` replaces the left spear and the track starts 10 units in. The
+  picture is set on every cast, shown or not, so a mid-cast toggle can't show an earlier spell. Source is in
+  `assets/originals/vitals/spearpoint-socket/`.

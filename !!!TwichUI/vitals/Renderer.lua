@@ -20,7 +20,9 @@ D.geometry = {
         health = { 64, 11, 243, 16 }, power = { 64, 29, 243, 16 }, rim = { 12, 0, 56, 56 }, mask = { 384, 16 },
         label = 185.5, textLeft = 71, textRight = 44, gem = { 309.5, 20, 16, 16 }, widths = { 300, 344, 410 } },
     cast = { width = 256, height = 26, left = 26, right = 26, rail = { 11, 7, 234, 12 }, widths = { 212, 256, 322 },
-        seconds = 219, gap = 5, icon = 22 },
+        seconds = 219, gap = 5,
+        -- with the spell icon on, the left spear gives way to a socket holding it, and the track starts further in
+        icon = { 2, 4, 18, 18 }, iconRail = 10 },
 }
 local geometry = D.geometry
 
@@ -28,7 +30,7 @@ local root = [[Interface\AddOns\!!!TwichUI\media\vitals\]]
 local assets = {
     { "tempered/left", 128, 128 }, { "tempered/rail", 512, 128 }, { "tempered/right", 128, 128 },
     { "tempered/well", 512, 32 }, { "tempered/fill-end", 512, 32 }, { "tempered/ward-inlay", 32, 32 },
-    { "spearpoint/left", 64, 64 }, { "spearpoint/rail", 512, 64 }, { "spearpoint/right", 64, 64 },
+    { "spearpoint/left", 64, 64 }, { "spearpoint/rail", 512, 64 }, { "spearpoint/right", 64, 64 }, { "spearpoint/socket-left", 64, 64 },
     { "effects/healing", 512, 32 }, { "effects/wardglass", 512, 32 },
     { "effects/last-stand", 128, 128 },
 }
@@ -378,8 +380,10 @@ function D.Cast(parent, theme)
     view.readout = Host(view, 7)
     view.caption = Text(view, "gameplayValue")
     view.seconds = Text(view, "gameplayValue")
+    -- the well stays dark behind a missing picture; the socket covers the picture's edges
+    view.iconWell = Texture(view.readout, "BACKGROUND")
     view.icon = Texture(view.readout, "ARTWORK")
-    view.iconRim = Texture(view.readout, "OVERLAY", Theme.Asset("Gameplay/icon_socket_antique_brass"))
+    view.iconRim = Texture(view.readout, "OVERLAY", D.Path("spearpoint/socket-left"))
     KeepDressed(view, { spell = view.caption, timer = view.seconds })
     view.SetStyle, view.Update = Cast.SetStyle, Cast.Update
     view.Tint, view.Begin, view.Finish = Cast.Tint, Cast.Begin, Cast.Finish
@@ -393,14 +397,16 @@ function Cast:SetStyle(style)
     view.style = style
     view:SetSize(width, spec.height)
     view:SetAlpha((style.castOwnOpacity and style.castOpacity or style.opacity or 100) / 100)
-    local rail = spec.rail
-    Place(view.track, view, rail[1], rail[2], rail[3] + delta, rail[4])
+    local socket = style.showCastIcon == true
+    local rail, inset = spec.rail, socket and spec.iconRail or 0
+    local railX, railWidth = rail[1] + inset, rail[3] + delta - inset
+    Place(view.track, view, railX, rail[2], railWidth, rail[4])
     local material = Materials.Path(style.castMaterial or "gilded_enamel")
     if view.bar.material ~= material then
         assert(view.bar:SetStatusBarTexture(material) ~= false, material)
         view.bar.material = material
     end
-    Place(view.bar, view, rail[1], rail[2], rail[3] + delta, rail[4])
+    Place(view.bar, view, railX, rail[2], railWidth, rail[4])
     -- the moving end is rounded as the health and power ends are; the client's timer moves the mask with the fill
     Round(view.bar, view.bar:GetStatusBarTexture())
     Place(view.left, view, 0, 0, spec.left, spec.height)
@@ -427,7 +433,8 @@ function Cast:SetStyle(style)
     -- shows. Moving the name narrows it by as much, so it never leaves its room.
     local name, timer = style.text and style.text.spell, style.text and style.text.timer
     local nameX = name and name.x or 0
-    local room = style.showCastTime ~= false and 2 * (spec.seconds - 20) - spec.width or rail[3] - 24
+    -- without a timer the name has the rail, less as much again on the right as a socket takes on the left
+    local room = style.showCastTime ~= false and 2 * (spec.seconds - 20) - spec.width or rail[3] - 24 - (socket and 10 or 0)
     view.caption:ClearAllPoints()
     view.caption:SetPoint("CENTER", view, "CENTER", nameX, name and name.y or 0)
     view.caption:SetWidth(room + delta - 2 * math.abs(nameX))
@@ -435,15 +442,16 @@ function Cast:SetStyle(style)
     view.seconds:SetPoint("CENTER", view, "LEFT", spec.seconds + delta + (timer and timer.x or 0), timer and timer.y or 0)
     view.caption:SetShown(style.showCastName ~= false)
     view.seconds:SetShown(style.showCastTime ~= false)
-    local size = spec.icon
-    view.icon:ClearAllPoints()
-    view.icon:SetSize(size - 4, size - 4)
-    view.icon:SetPoint("CENTER", view, "LEFT", -size / 2 - 2, 0)
+    local icon = spec.icon
+    Place(view.iconWell, view, icon[1], icon[2], icon[3], icon[4])
+    view.iconWell:SetColorTexture(view.theme:Color("inputBackground"))
+    Place(view.icon, view, icon[1], icon[2], icon[3], icon[4])
     view.iconRim:ClearAllPoints()
-    view.iconRim:SetSize(size, size)
-    view.iconRim:SetPoint("CENTER", view.icon, "CENTER")
-    view.icon:SetShown(style.showCastIcon == true)
-    view.iconRim:SetShown(style.showCastIcon == true)
+    view.iconRim:SetAllPoints(view.left)
+    view.left:SetShown(not socket)
+    view.iconWell:SetShown(socket)
+    view.icon:SetShown(socket)
+    view.iconRim:SetShown(socket)
 end
 
 -- state: progress of maximum, name, seconds (text), interrupted, icon.
@@ -456,7 +464,8 @@ function Cast:Update(state)
     view.caption:SetText(state.name or "")
     view.seconds:SetText(state.interrupted and "" or state.seconds or "")
     view.edgeHost:SetShown(view.style.castTip ~= "off" and not state.interrupted and Between(state.progress, maximum))
-    if view.style.showCastIcon then view.icon:SetTexture(state.icon) end
+    -- set even while hidden, so turning the icon on never shows an earlier spell
+    view.icon:SetTexture(state.icon)
 end
 
 -- The live bar (LiveCast.lua): the client drives the fill and the time, and the name and icon may be restricted, so
@@ -469,7 +478,7 @@ end
 function Cast:Begin(name, icon)
     self:Tint()
     self.caption:SetText(type(name) == "nil" and "" or name)
-    if self.style.showCastIcon then self.icon:SetTexture(icon) end
+    self.icon:SetTexture(icon)
 end
 
 -- outcome: "success" fills and lifts the color once; "interrupted" and "failed" fill in the interrupted color and

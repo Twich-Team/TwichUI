@@ -119,8 +119,7 @@ S.Register("personalVitals", function(w)
                     -- the canvas shows the instrument at its own scale; the cast bar's is relative to it
                     local ratio = style.castScale / style.scale
                     local width, castWidth = style.width, style.castWidth
-                    local icon = style.showCastIcon and castSpec.icon + 2 or 0
-                    local wide = math.max(width, (castWidth + icon * 2) * ratio)
+                    local wide = math.max(width, castWidth * ratio)
                     local left, castLeft = (wide - width) / 2, (wide - castWidth * ratio) / 2
                     local castTop = TOP + spec.height + castSpec.gap
                     vitals:ClearAllPoints()
