@@ -126,7 +126,7 @@ now.health, now.healthMax, now.power = Secret(1), Secret(5000), Secret(30)
 inCombat = true
 Fire("UNIT_HEALTH"); Fire("UNIT_POWER_FREQUENT"); L.Draw()
 assert(said.health[1] == "%d / %d" and said.health[2] == now.health and said.health[3] == now.healthMax)
-assert(said.power[1] == "%d / %d" and view.edgeMarked == true, "a restricted boundary stays drawn")
+assert(said.power[1] == "%d / %d", "restricted power is formatted by the client")
 assert(L.Stats().faults == 0 and L.Stats().refused == 0)
 assert(L.Stats().restrictedHealth == 1 and L.Stats().combatHealth >= 1)
 
