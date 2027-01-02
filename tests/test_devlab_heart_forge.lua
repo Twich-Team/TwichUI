@@ -290,7 +290,7 @@ for _, result in pairs(viewFactory.CheckR3Assets()) do
     assert(result == "assigned")
     r3Assets = r3Assets + 1
 end
-assert(r3Assets == 33, "24 shipped textures and 9 kept by the control")
+assert(r3Assets == 33, "22 shipped textures and 11 kept by the control")
 for _, page in ipairs({ "r3", "r3-endpoints", "r3-widths", "r3-sigils", "r3-casting", "r3-states", "r3-gameplay", "v2", "hide" }) do
     command("review " .. page)
 end
@@ -313,7 +313,8 @@ do
     view:Update(state)
     cast:Update({ progress = 54, name = "Greater Heal", seconds = "1.1 s" })
     -- One shared rectangular track: same left edge and width, nothing slanted.
-    for _, bar in ipairs({ view.health, view.power, view.grain.health, view.grain.power }) do
+    assert(not view.grain.health and not view.grain.power, "nothing is drawn over the chosen bar texture")
+    for _, bar in ipairs({ view.health, view.power }) do
         local fill, mask = bar:GetStatusBarTexture(), D.MaskOf(bar)
         assert(bar.width == 199 and bar.point[4] == 64 and not fill.lean)
         -- the moving end's mask keeps its size and rides the fill's own right edge, so no width is ever read
@@ -326,7 +327,7 @@ do
     assert(not view.health:GetStatusBarTexture().mask)
     D.round = true; view:SetStyle(Style({ width = 300 }))
     assert(view.health:GetStatusBarTexture().mask == D.MaskOf(view.health))
-    assert(view.health.value == 50 and view.grain.health.value == 50 and view.heal.value == 750)
+    assert(view.health.value == 50 and view.heal.value == 750)
     assert(view.wardOver.value == 1900 and view.wardUnder.value == 1900 and view.wardOver.width == view.health.width)
     assert(view.gem.visible and cast.bar.value == 54 and cast.bar.width == 190)
     assert(cast.edge[1].point[2] == cast.bar:GetStatusBarTexture())
@@ -339,7 +340,7 @@ do
     end
     assert(D.created == built, "changing class, style or values builds no new region")
     assert(view.sigil and view.width == 344 and view.health.width == 243)
-    assert(#D.assets == 24, "the shipped kit")
+    assert(#D.assets == 22, "the shipped kit")
     for _, asset in ipairs(D.assets) do
         local file = io.open(REPO .. "!!!TwichUI/media/vitals/" .. asset[1] .. ".tga", "rb")
         assert(file, "shipped texture " .. asset[1])
