@@ -139,6 +139,10 @@ local function TextRows(text)
             return "Shared (" .. (C().Get("abbreviate") and "Shortened" or "Written out") .. ")"
         end, function() return C().CHOICES[text .. "Short"] end)
     end
+    if text == "spell" then
+        Row(object, "spellPlace", "Spell name placement", nil, "Inside the bar, or just above or below it. The offsets below move it from there.")
+        Row(object, "spellAlign", "Spell name alignment")
+    end
     Row(object, text .. "X", name .. " sideways", "slider", "Moves the text right or, below zero, left.")
     Row(object, text .. "Y", name .. " up or down", "slider", "Moves the text up or, below zero, down.")
 end

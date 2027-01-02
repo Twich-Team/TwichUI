@@ -429,15 +429,41 @@ function Cast:SetStyle(style)
     end
     Dress(view, view.caption, "spell")
     Dress(view, view.seconds, "timer")
-    -- The name and the timer each keep to their own part of the rail; the name takes the whole of it when no timer
-    -- shows. Moving the name narrows it by as much, so it never leaves its room.
+    -- The name sits inside the bar, or above or below it, and reads from the left, middle or right. Inside, it and
+    -- the timer each keep to their own part of the rail; it takes the whole of it when no timer shows. Moving the
+    -- name narrows it by as much, so it never leaves its room. view.nameBox says where it ended up, for the canvas.
     local name, timer = style.text and style.text.spell, style.text and style.text.timer
-    local nameX = name and name.x or 0
+    local nameX, nameY = name and name.x or 0, name and name.y or 0
+    local align, place = name and name.align or "CENTER", style.spellPlace or "inside"
+    local timed = style.showCastTime ~= false
     -- without a timer the name has the rail, less as much again on the right as a socket takes on the left
-    local room = style.showCastTime ~= false and 2 * (spec.seconds - 20) - spec.width or rail[3] - 24 - (socket and 10 or 0)
+    local room = (timed and 2 * (spec.seconds - 20) - spec.width or rail[3] - 24 - (socket and 10 or 0)) + delta
+    local left, wide = (width - room) / 2, room
+    if place ~= "inside" then
+        left = (socket and align == "LEFT") and 2 or rail[1]
+        wide = width - rail[1] - left
+    elseif align ~= "CENTER" then
+        left = railX + 6
+        wide = (timed and spec.seconds + delta - 24 or railX + railWidth - 6) - left
+    end
+    wide = wide - (align == "CENTER" and 2 or 1) * math.abs(nameX)
+    -- x is the point the text is anchored by, from the bar's left: its left edge, middle or right edge
+    local x
+    if align == "LEFT" then x = left + nameX
+    elseif align == "RIGHT" then x = left + wide + math.abs(nameX) + nameX
+    else x = left + wide / 2 + math.abs(nameX) + nameX end
     view.caption:ClearAllPoints()
-    view.caption:SetPoint("CENTER", view, "CENTER", nameX, name and name.y or 0)
-    view.caption:SetWidth(room + delta - 2 * math.abs(nameX))
+    if place == "above" then
+        view.caption:SetPoint(align == "CENTER" and "BOTTOM" or "BOTTOM" .. align, view, "TOPLEFT", x, 1 + nameY)
+    elseif place == "below" then
+        view.caption:SetPoint(align == "CENTER" and "TOP" or "TOP" .. align, view, "BOTTOMLEFT", x, -1 + nameY)
+    else
+        view.caption:SetPoint(align, view, "TOPLEFT", x, nameY - spec.height / 2)
+    end
+    view.caption:SetJustifyH(align)
+    view.caption:SetWidth(wide)
+    -- the region's left edge, width and place, for the canvas
+    view.nameBox = { x = align == "LEFT" and x or align == "RIGHT" and x - wide or x - wide / 2, w = wide, place = place }
     view.seconds:ClearAllPoints()
     view.seconds:SetPoint("CENTER", view, "LEFT", spec.seconds + delta + (timer and timer.x or 0), timer and timer.y or 0)
     view.caption:SetShown(style.showCastName ~= false)
