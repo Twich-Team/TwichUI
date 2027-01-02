@@ -6,7 +6,7 @@ local M = {
     materials = {
         { "forged_satin", "Forged Satin" }, { "gilded_enamel", "Gilded Enamel" }, { "living_vitals", "Living Vitals" },
         { "quiet_ink", "Quiet Ink" }, { "living_ink", "Living Ink" }, { "enchanted_ink", "Enchanted Ink" },
-        { "refined_satin", "Refined Satin" },
+        { "refined_satin", "Refined Satin" }, { "forged_pigment", "Forged Pigment" },
     },
     tracks = { { "charcoal_track", "Charcoal Track" }, { "graphite_track", "Graphite Track" } },
     finishes = { { "top_light", "Top Light" }, { "bottom_shade", "Bottom Shade" }, { "ink_filament", "Ink Filament" } },

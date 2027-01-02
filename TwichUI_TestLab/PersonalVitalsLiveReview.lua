@@ -176,6 +176,31 @@ local function Sweep(name, bright)
     end, bright)
 end
 
+-- The bar finish before Forged Pigment beside it, at full and partial fill, then the other resources and one tint.
+local function Finishes()
+    Sheet("finishes", 800, 390, function(panel, Label)
+        local before = { healthMaterial = "living_vitals", powerMaterial = "refined_satin" }
+        Label("Before: Living Vitals and Refined Satin", 20, 10)
+        Label("Forged Pigment", 410, 10)
+        for i, percent in ipairs({ 100, 44 }) do
+            local y = 34 + (i - 1) * 74
+            Sample(panel, 20, y, percent, before)
+            Sample(panel, 410, y, percent)
+        end
+        Label("Energy", 20, 190)
+        Sample(panel, 20, 210, 70, { class = "ROGUE", powerRole = "energy" })
+        Label("Rage", 410, 190)
+        Sample(panel, 410, 210, 70, { class = "WARRIOR", powerRole = "rage" })
+        local colors = {}
+        for key, value in pairs(Style().colors) do colors[key] = value end
+        colors.health = { .55, .28, .62 }
+        Label("A health color of your own", 20, 272)
+        Sample(panel, 20, 292, 70, { colors = colors })
+        Label("Power on the old finish only", 410, 272)
+        Sample(panel, 410, 292, 70, { powerMaterial = "refined_satin" })
+    end)
+end
+
 local function Widths()
     Sheet("widths", 460, 300, function(panel, Label)
         for i, width in ipairs({ 300, 344, 410 }) do
@@ -275,6 +300,7 @@ local function Screens(t)
     end, Shown)
     C.Reset()
     local function Open(name) return function() return sheets[name] and sheets[name]:IsShown() end end
+    Shot(t, "sheet-finishes", Finishes, Open("finishes"))
     Shot(t, "sheet-widths", Widths, Open("widths"))
     Shot(t, "sheet-fill-sweep", function() Sweep("sweep", false) end, Open("sweep"))
     Shot(t, "sheet-fill-sweep-bright", function() Sweep("sweep-bright", true) end, Open("sweep-bright"))
