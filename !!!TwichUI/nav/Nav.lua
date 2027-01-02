@@ -24,7 +24,7 @@
 --   "arrived"        within the arrival distance; shown for a moment, then navigation ends
 --
 -- Where you are: the map the game puts you on (C_Map.GetBestMapForUnit), your place on it (GetPlayerMapPosition) and that
--- place in continent yards (GetWorldPosFromMapPos), the same path a destination takes, read ten times a second while
+-- place in continent yards (GetWorldPosFromMapPos), the same path a destination takes, read twenty times a second while
 -- navigating. Before the first route, NV checks that the client's world positions are in the bake's frame (x north,
 -- y west) by moving a point east on your map and seeing which coordinate falls; anything else stops with "axis".
 -- Facing (GetPlayerFacing) is read by the arrow only.
@@ -48,7 +48,7 @@ local ND, RT, NP = R.NavData, R.NavRoute, R.NavPrefs
 local NV = {}
 R.Nav = NV
 
-local POS_EVERY, PROGRESS_EVERY = 0.1, 0.25
+local POS_EVERY, PROGRESS_EVERY = 0.05, 0.25
 local SEARCH_BUDGET = 3        -- milliseconds a frame for a route search
 local OFF_HOLD = 2.5           -- seconds off the route before planning again
 local REPLAN_GAP = 4           -- seconds between plans for being off the route
@@ -57,6 +57,7 @@ local ARRIVED_HOLD = 4         -- seconds "Arrived" stays before navigation ends
 local RETRY = { 5, 10, 20, 30 } -- seconds before trying a failed plan again (it also waits for you to move)
 local NAME_MAX = 60
 local ARROW_AHEAD = 20       -- yards ahead on the current straight stretch; never skip a bend
+local ARROW_BEND = 8         -- within this of a bend, the arrow starts round it instead of swinging at the last moment
 
 local sqrt, atan2, abs, floor, pi = math.sqrt, math.atan2, math.abs, math.floor, math.pi
 
@@ -942,7 +943,16 @@ function NV.Target()
             if i >= route.n - 1 then break end
             local ax, ay = xs[i + 1] - xs[i], ys[i + 1] - ys[i]
             local bx, by = xs[i + 2] - x, ys[i + 2] - y
-            if (ax ~= 0 or ay ~= 0) and not Straight(ax, ay, bx, by) then break end
+            if (ax ~= 0 or ay ~= 0) and not Straight(ax, ay, bx, by) then
+                -- nearly at the corner: lean into the next stretch, more the closer you are
+                local near = ARROW_BEND - Dist(pos.x, pos.y, x, y)
+                local len = sqrt(bx * bx + by * by)
+                if near > 0 and len > 0 then
+                    near = math.min(near, len)
+                    x, y = x + bx * near / len, y + by * near / len
+                end
+                break
+            end
             i = i + 1
         end
         return x, y, "route"

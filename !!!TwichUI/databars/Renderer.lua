@@ -199,6 +199,30 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         return CoinStill()
     end
 
+    -- The direction arrow takes the icon's place while navigation has a way to point (nav/Arrow.lua turns it).
+    local arrowOn
+    local function ClearArrow()
+        if not arrowOn then return false end
+        arrowOn = nil
+        if R.NavArrow then R.NavArrow.Unhost(icon) end
+        icon:SetRotation(0)
+        icon:SetTexture(nil)
+        icon:SetVertexColor(1, 1, 1, 1)
+        return true
+    end
+    local function ShowArrow(size, navigation)
+        arrowOn = true
+        icon:SetTexture(R.PATH .. [[media\textures\nav-arrow-bronze]])
+        icon:SetTexCoord(0, 1, 0, 1)
+        icon:SetSize(size, size)
+        icon:Show()
+        if navigation.sample or review or cell.samplePreview then
+            icon:SetRotation(math.rad(35))
+            icon:SetVertexColor(R.NavPrefs.Rgb(R.NavPrefs.Get("arrowColor")))
+        elseif R.NavArrow then R.NavArrow.Host(icon) end
+        return true
+    end
+
     local function SearchInsets()
         local rect = cell.rect
         local caps = 0
@@ -294,6 +318,12 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
             rect.coinStyle = rect.coinStyle or setmetatable({ iconSize = 16, spacing = 3 }, { __index = rect.style })
             style = rect.coinStyle
         end
+        local navigation = data and instance.provider == "adaptive_centerpiece" and data.navigation or nil
+        if navigation and navigation.arrow then
+            rect.arrowStyle = rect.arrowStyle or setmetatable({ iconSize = math.max(12, math.min(18, rect.h - 4)), spacing = 5 },
+                { __index = rect.style })
+            style = rect.arrowStyle
+        end
         self.paintStyle = style
         local search = R.NpcSearchBar
         local leftPad, rightPad = 0, 0
@@ -374,7 +404,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         local nextState = validity == "ready" and (rawState or (review and sample and sample.cue)) or nil
         local color = D.InstrumentTextColor(instance, data, validity, nextState)
         if data and data.emphasis then color = "warning" end
-        local showText = (instance.display ~= "icon" or not nextArt or nextArt == "off" or validity ~= "ready")
+        local showText = (navigation or instance.display ~= "icon" or not nextArt or nextArt == "off" or validity ~= "ready")
             and (text ~= "" or validity ~= "ready")
         local percent
         local skill = data and instance.provider == "profession" and D.LearnedProfession(instance, data)
@@ -391,7 +421,12 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         local tint = style.iconColor or style.iconTint
         local coin = data and data.coin and nextArt and nextArt ~= "off" and instance.provider == "adaptive_centerpiece"
         if not coin and ClearCoin() then art = false end   -- a reused texture starts clean
-        if coin then
+        local arrow = navigation and navigation.arrow
+        if not arrow and ClearArrow() then art = false end
+        if arrow then
+            self.hasArt = ShowArrow(style.iconSize, navigation)
+            self.iconKey, self.iconVariant, art = "navigation_arrow", "authored", false
+        elseif coin then
             -- the coin takes the painted glyph's place; if neither picture loads the words stand alone
             self.hasArt = ShowCoin(style.iconSize)
             self.iconKey, self.iconVariant, art = "undermine_real", "authored", false
@@ -449,6 +484,12 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
                     table.remove(metrics)
                 end
                 fitted = fitted or Fits(data.title, available)
+            end
+            -- a step too long for the bar is cut short; the arrow stays
+            if navigation and not Fits(text, available) then
+                value:SetWidth(math.max(1, available))
+                value:SetText(Plain(text))
+                fitted = true
             end
             if not fitted and not Fits(text, available) and not Fits(condensed, available) and not Fits(short, available)
                 and not (base ~= text and Fits(base, available)) then

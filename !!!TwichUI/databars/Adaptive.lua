@@ -7,7 +7,7 @@ D.Adaptive = A
 
 A.contexts = {
     { "encounter", "Boss encounter", "adaptiveEncounter" }, { "raid", "Raid", "adaptiveRaid" },
-    { "dungeon", "Dungeon", "adaptiveDungeon" },
+    { "dungeon", "Dungeon", "adaptiveDungeon" }, { "navigation", "Navigation", "adaptiveNavigation" },
     { "transport", "Boats and zeppelins", "adaptiveTransport" }, { "city", "City or rest area", "adaptiveCity" },
     { "world", "Open world", "adaptiveWorld" }, { "activity", "Battleground or other activity", "adaptiveActivity" },
 }
@@ -21,7 +21,7 @@ A.modes, A.fallbacks = { auto = true, fallback = true }, { zone = true, local_cl
 local contexts = {}
 for _, row in ipairs(A.contexts) do A.modes[row[1]], contexts[row[1]] = true, row end
 
-function A.Resolve(instance, state, transport)
+function A.Resolve(instance, state, transport, navigation)
     if contexts[instance.adaptiveMode] or instance.adaptiveMode == "fallback" then return instance.adaptiveMode end
     state = state or {}
     local activity = state.activity
@@ -29,6 +29,7 @@ function A.Resolve(instance, state, transport)
     local function Eligible(id)
         local row = contexts[id]
         return row and instance[row[3]] ~= "off" and (id == activity or id == "encounter" and state.encounter
+            or id == "navigation" and navigation
             or id == "world" and activity == "city"
             or id == "transport" and transport and (activity == "city" or activity == "world" or activity == "unknown"))
     end
@@ -68,7 +69,7 @@ local function TransportValue(instance, transport)
     return verb .. mark .. Duration(transport.seconds)
 end
 
-function A.Presentation(instance, mode, state, samples, run, transport)
+function A.Presentation(instance, mode, state, samples, run, transport, navigation)
     local location = Data(samples.zone)
     local name = location and location.zone
     local row = contexts[mode]
@@ -80,7 +81,16 @@ function A.Presentation(instance, mode, state, samples, run, transport)
             pieces[#pieces + 1] = value
         end
     end
-    if mode == "transport" then
+    if mode == "navigation" then
+        model.action, model.glyph = "map", true
+        if navigation then
+            model.title, model.icon = navigation.text, navigation.icon
+            model.navigation = { arrow = navigation.arrow, sample = navigation.sample }
+            model.rows[1] = { label = "Destination", value = navigation.destination }
+        else
+            model.title, model.icon = "No destination", "forged_context_exploration"
+        end
+    elseif mode == "transport" then
         local city = state.activity == "city"
         model.action, model.inlineSearch = city and "search" or "map", city or nil
         if transport then
@@ -198,12 +208,12 @@ local function Watch(instance, deliver)
     local owner, state, mode = {}, {}, nil
     local stops, samples, run, stopRun = {}, {}, nil, nil
     local updating, last, current, subscribing = nil, nil, nil, true
-    local transport, phase, contextState
+    local transport, phase, contextState, navigation
     local loot = WantsReal(instance) and R.ReminderLoot
     local grace, stopped
     local function Publish()
         if stopped or updating or not mode then return end
-        local model = A.Presentation(instance, mode, state, samples, run, transport)
+        local model = A.Presentation(instance, mode, state, samples, run, transport, navigation)
         local notice = loot and mode == "dungeon" and state.activity == "dungeon" and loot.Notice()
         if notice and not state.combat and not state.encounter then
             local wait = notice.at + A.REAL_GRACE - GetTime()
@@ -211,7 +221,8 @@ local function Watch(instance, deliver)
             elseif not grace then grace = C_Timer.NewTimer(wait, function() grace = nil; Publish() end) end
         end
         local identity = table.concat({ model.context, model.text, model.note or "", tostring(model.emphasis),
-            model.coin and model.rows[2] and model.rows[2].value or "" }, "\n")
+            model.coin and model.rows[2] and model.rows[2].value or "",
+            model.navigation and tostring(model.navigation.arrow) .. model.icon .. model.rows[1].value or "" }, "\n")
         if last ~= identity then
             last, current = identity, { status = "ready", data = model }
             if not subscribing then deliver(current) end
@@ -223,12 +234,12 @@ local function Watch(instance, deliver)
     end
     local function Changed(newState)
         state, updating, contextState = newState, true, newState
-        mode = A.Resolve(instance, state, transport)
+        mode = A.Resolve(instance, state, transport, navigation)
         local keys = {}
         if mode == "fallback" then
             local provider = A.FallbackProvider(instance)
             if provider ~= "text" then keys[provider] = D.providers[provider].source end
-        elseif mode ~= "encounter" and mode ~= "transport" then keys.zone = "location" end
+        elseif mode ~= "encounter" and mode ~= "transport" and mode ~= "navigation" then keys.zone = "location" end
         if mode == "activity" and state.activity == "battleground" and D.sources.battleground_honor then
             keys.honor = "battleground_honor"
         end
@@ -267,6 +278,15 @@ local function Watch(instance, deliver)
             warning = instance.adaptiveTransitWarning == "off" and -1 or tonumber(instance.adaptiveTransitWarning) or 30,
             provider = instance.adaptiveTransitProvider ~= "off", guild = instance.adaptiveTransitGuild ~= "off" })
     end
+    -- the next step takes the centerpiece while navigation is open
+    local steps = observeContext and instance.adaptiveNavigation ~= "off" and R.NavStep
+    if steps then
+        steps.Listen(owner, function(value)
+            local appeared = (value == nil) ~= (navigation == nil)
+            navigation = value
+            if appeared and contextState then Changed(contextState) else Publish() end
+        end)
+    end
     if loot then
         loot.Listen(owner, Publish)
         -- a kill from before this centerpiece was shown (the bar was rebuilt)
@@ -278,6 +298,7 @@ local function Watch(instance, deliver)
         if grace then grace:Cancel(); grace = nil end
         if loot then loot.Forget(owner) end
         if wayfarer and wayfarer.Forget then wayfarer.Forget(owner) end
+        if steps then steps.Forget(owner) end
         if observeContext then context.Forget(owner) end
         for _, stop in pairs(stops) do stop() end
         if stopRun then stopRun() end
@@ -303,7 +324,9 @@ function A.Preview(instance, mode)
     local state = { activity = mode == "activity" and "battleground" or mode, encounter = mode == "encounter" and { name = "Taragaman the Hungerer", started = 72 } or nil }
     local run = (mode == "dungeon" or mode == "raid") and { name = mode == "raid" and "Molten Core" or "Ragefire Chasm",
         killed = 2, required = mode == "raid" and 10 or 4, deaths = "1", time = "17:32" } or nil
-    local data = A.Presentation(instance, mode, state, samples, run, transport)
+    local navigation = mode == "navigation" and { text = "Walk to the zeppelin tower", destination = "Undercity",
+        icon = "forged_context_exploration", arrow = true, sample = true } or nil
+    local data = A.Presentation(instance, mode, state, samples, run, transport, navigation)
     if data.bossHealth then data.healthSample = 64 end
     return { status = "ready", data = data }
 end

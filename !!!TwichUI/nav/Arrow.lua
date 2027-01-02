@@ -7,6 +7,8 @@
 --   On its own (movable when the frame is unlocked; ui.navigation.arrowPosition) or in the frame (Arrow attached).
 --     Scaled by Arrow size. Takes no mouse input when locked.
 --   Turned at most 30 times a second, only while shown; the distance under it is set only when it changes by a yard.
+--   An adaptive centerpiece showing the next step hosts the arrow itself (NA.Host); while one is visible, the arrow here
+--   and the frame (nav/Frame.lua) stay away.
 -- The picture is media/textures/nav-arrow-bronze.tga, TwichUI's own (128 x 128, pointing up; tools/make_nav_arrow_art.py,
 -- source assets/nav-arrow-source.png). Its colour is the chosen one, white by default
 -- (no tint); a direct bearing is still drawn grey.
@@ -88,44 +90,84 @@ end
 local own, inFrame                -- the arrow on its own, and the one in the frame (each made when first needed)
 local active                      -- the one in use
 local ticking, wait = false, 0
+local hosts = {}                  -- textures a databar turns as its arrow
+local wasHosted = false
+local steer = {}                  -- the eased bearing, and what it belongs to
+
+local function Visible(texture)
+    if not texture:IsVisible() then return false end
+    local parent = texture.GetParent and texture:GetParent()
+    return not (parent and parent.GetEffectiveAlpha and parent:GetEffectiveAlpha() <= 0)
+end
+
+-- Whether a databar is showing navigation right now.
+function NA.Hosted()
+    for texture in pairs(hosts) do
+        if Visible(texture) then return true end
+    end
+    return false
+end
 
 local function Wanted() return NV.Enabled() and NP.Get("arrow") and NV.Active() end
 
 local WORDS = { calculating = "Calculating…", recalculating = nil, loading = "Loading…", unavailable = "No position",
     arrived = "Arrived" }
 
+local function TurnHosts(angle, kind)
+    for texture in pairs(hosts) do
+        if angle then
+            texture:SetRotation(angle)
+            if kind == "direct" then texture:SetVertexColor(STONE[1], STONE[2], STONE[3], 0.9)
+            else
+                local r, g, b = NP.Rgb(NP.Get("arrowColor"))
+                texture:SetVertexColor(r, g, b, 1)
+            end
+        else
+            texture:SetVertexColor(1, 1, 1, 0)   -- no direction to give: an arrow left pointing would mislead
+        end
+    end
+end
+
+-- The way to point now: angle, kind, the distance for the label; or nil and the word that says why.
+local function Steer(dt)
+    local snap = NV.Snapshot()
+    if steer.destination ~= snap.dest or steer.route ~= snap.route then
+        steer.bearing = nil
+        steer.destination, steer.route = snap.dest, snap.route
+    end
+    local tx, ty, kind = NV.Target()
+    local ok, _, px, py = NV.Position()
+    if snap.state == "arrived" then return nil, nil, nil, "Arrived" end
+    if not (tx and ok) then steer.bearing = nil return nil, nil, nil, WORDS[snap.state] or "No route" end
+    local facing = NV.Readable(GetPlayerFacing())
+    if not facing then steer.bearing = nil return nil, nil, nil, "Facing unavailable" end
+    -- Steering looks ahead; the label still measures progress to the next route waypoint.
+    local d = kind == "route" and snap.toNext or math.sqrt((tx - px) ^ 2 + (ty - py) ^ 2)
+    local bearing = NV.Bearing(px, py, tx, ty)
+    if kind == "route" and steer.bearing then
+        local turn = (bearing - steer.bearing + math.pi) % (2 * math.pi) - math.pi
+        bearing = steer.bearing + turn * (1 - math.exp(-dt / TURN_TIME))
+    end
+    steer.bearing = kind == "route" and bearing or nil
+    return bearing - facing, kind, math.floor(d + 0.5)
+end
+
 local function Tick(elapsed)
     wait = wait + elapsed
     if wait < EVERY then return end
     local dt = wait
     wait = 0
-    if not (active and active:IsShown()) then return end
-    local snap = NV.Snapshot()
-    if active.destination ~= snap.dest or active.route ~= snap.route then
-        active.bearing = nil
-        active.destination, active.route = snap.dest, snap.route
-    end
-    local tx, ty, kind = NV.Target()
-    local ok, _, px, py = NV.Position()
-    if snap.state == "arrived" then return Show(active, nil, nil, nil, "Arrived") end
-    if not (tx and ok) then active.bearing = nil return Show(active, nil, nil, nil, WORDS[snap.state] or "No route") end
-    local facing = NV.Readable(GetPlayerFacing())
-    if not facing then active.bearing = nil return Show(active, nil, nil, nil, "Facing unavailable") end
-    -- Steering looks ahead; the label still measures progress to the next route waypoint.
-    local d = kind == "route" and snap.toNext or math.sqrt((tx - px) ^ 2 + (ty - py) ^ 2)
-    local bearing = NV.Bearing(px, py, tx, ty)
-    if kind == "route" and active.bearing then
-        local turn = (bearing - active.bearing + math.pi) % (2 * math.pi) - math.pi
-        bearing = active.bearing + turn * (1 - math.exp(-dt / TURN_TIME))
-    end
-    active.bearing = kind == "route" and bearing or nil
-    Show(active, bearing - facing, kind, math.floor(d + 0.5))
+    if next(hosts) and NA.Hosted() ~= wasHosted then NA.Changed() end   -- the databar was hidden or shown again
+    local shown = active and active:IsShown()
+    if not (shown or next(hosts)) then return end
+    local angle, kind, d, word = Steer(dt)
+    TurnHosts(angle, kind)
+    if shown then Show(active, angle, kind, d, word) end
 end
 
 local function Hide(h)
     if not h then return end
     h:Hide()
-    h.bearing, h.route, h.destination = nil, nil, nil
 end
 
 local function SetTicking(on)
@@ -174,12 +216,15 @@ end
 function NA.Refresh(frameObj)
     frameObj = frameObj or (R.NavFrame and R.NavFrame.Main())
     local attached = NP.Get("arrowAttached") and NP.Get("frame") and frameObj ~= nil
-    if not Wanted() then
+    local navigating = NV.Enabled() and NV.Active()
+    wasHosted = NA.Hosted()
+    if not navigating then steer.bearing, steer.route, steer.destination = nil, nil, nil end
+    if not Wanted() or wasHosted then
         Hide(own)
         Hide(inFrame)
         if frameObj then frameObj.arrowSlot = nil end
         active = nil
-        SetTicking(false)
+        SetTicking(navigating and next(hosts) ~= nil)
         return
     end
     if attached then
@@ -205,6 +250,25 @@ function NA.Refresh(frameObj)
     end
     wait = EVERY
     SetTicking(true)
+end
+
+-- The databar started or stopped showing navigation: the arrow and the frame make way, or come back.
+function NA.Changed()
+    NA.Refresh()
+    if R.NavFrame then R.NavFrame.Refresh() end
+end
+
+function NA.Host(texture)
+    if hosts[texture] then return end
+    hosts[texture] = true
+    wait = EVERY
+    NA.Changed()
+end
+
+function NA.Unhost(texture)
+    if not hosts[texture] then return end
+    hosts[texture] = nil
+    NA.Changed()
 end
 
 NV.Subscribe(function(event)

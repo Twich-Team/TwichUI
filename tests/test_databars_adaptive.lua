@@ -113,6 +113,14 @@ assert(not Read().metrics and Read().note:find("unavailable", 1, true))
 stop(); Advance(3)
 assert(not next(listeners) and not next(events) and not next(timers), "no controller or timer remains after hide")
 
+-- Navigation takes the centerpiece while it is open, unless a boss fight or an instance has it.
+assert(D.Adaptive.Resolve({}, { activity = "world" }, nil, { text = "x" }) == "navigation")
+assert(D.Adaptive.Resolve({}, { activity = "dungeon" }, nil, { text = "x" }) == "dungeon")
+assert(D.Adaptive.Resolve({ adaptiveNavigation = "off" }, { activity = "world" }, nil, { text = "x" }) == "world")
+local step = D.Adaptive.Preview(instance, "navigation").data
+assert(step.title == "Walk to the zeppelin tower" and step.navigation.arrow and step.action == "map"
+    and not step.text:find("yd", 1, true), "only the next step, no distance")
+
 local fallback = D.Adaptive.Preview(instance, "fallback")
 assert(fallback.data.title == "Home" and fallback.data.action == "details")
 local fixed = { provider = "adaptive_centerpiece", adaptiveMode = "fallback", adaptiveFallback = "text", text = "Home" }

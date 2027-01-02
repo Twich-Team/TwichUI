@@ -361,6 +361,7 @@ nav\Route.lua
 nav\Lifts.lua
 nav\Journey.lua
 nav\Nav.lua
+nav\Step.lua
 nav\Auto.lua
 nav\Travel.lua
 nav\Flight.lua

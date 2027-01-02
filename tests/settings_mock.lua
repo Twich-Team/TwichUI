@@ -108,7 +108,7 @@ function SettingsClient(opts)
     "qol/Duels.lua", "qol/QuickKeybind.lua", "qol/LootSparkles.lua", "qol/GroupFinderZones.lua", "qol/GatheringSparkles.lua", "qol/GatheringSparklesDisplay.lua", "qol/GuideWaypoint.lua", "markers/Markers.lua", "markers/Keys.lua", "markers/Bar.lua", "actionbars/Config.lua", "actionbars/Share.lua", "bindings/Config.lua", "bindings/Compile.lua", "bindings/Engine.lua", "bindings/Share.lua", "radial/Radial.lua",
     "pins/Pins.lua", "pins/Sync.lua", "pins/Look.lua", "pins/Map.lua", "pins/Minimap.lua", "pins/Editor.lua", "pins/Window.lua",
     "pins/BrokerMenu.lua", "pins/Broker.lua",
-    "nav/Prefs.lua", "nav/Data.lua", "nav/Route.lua", "nav/Journey.lua", "nav/Nav.lua", "nav/Travel.lua", "nav/Paint.lua", "nav/Frame.lua", "nav/Arrow.lua", "nav/MapTrail.lua", "nav/MinimapTrail.lua",
+    "nav/Prefs.lua", "nav/Data.lua", "nav/Route.lua", "nav/Journey.lua", "nav/Nav.lua", "nav/Step.lua", "nav/Travel.lua", "nav/Paint.lua", "nav/Frame.lua", "nav/Arrow.lua", "nav/MapTrail.lua", "nav/MinimapTrail.lua",
     "map/Prefs.lua", "map/Data.lua", "map/ViewMath.lua", "map/World.lua", "map/View.lua", "map/Art.lua", "map/Detail.lua", "map/Controls.lua", "map/Caves.lua", "map/Places.lua", "map/DungeonView.lua",
     "npcs/Kinds.lua", "npcs/Store.lua", "npcs/Prefs.lua", "npcs/Collect.lua", "npcs/Map.lua", "npcs/Share.lua", "npcs/Knowledge.lua",
     "guildloc/State.lua", "guildloc/Roster.lua", "guildloc/Comm.lua",
