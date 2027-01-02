@@ -61,8 +61,9 @@ NK.SECTIONS = {
     { id = "services", label = "Services" },
 }
 -- The painted artwork a kind wears (media/npcs/<name>-small.tga, cut by tools/make_npc_art.py from assets/npc-art-source.png).
--- A kind not listed keeps its plaque (media/textures/npc-<id>.tga). Dungeon and raid entrances have no painting yet and wear a plaque.
+-- A kind not listed keeps its plaque (media/textures/npc-<id>.tga). Dungeon and raid entrances wear the owner's portal paintings.
 NK.ART = {
+    dungeon = "dungeon-entrance", raid = "raid-entrance",
     classTrainer = "sword-and-shield", profTrainer = "hammer-and-chisel", petTrainer = "paw",
     banker = "coins", auctioneer = "gavel", flight = "wing", stable = "horse-head", guild = "tabard", spirit = "hooded-winged-figure",
     reagents = "reagent-pouch", ammo = "arrow-and-cartridge", repair = "hammer", trade = "cloth-bolts", food = "bread-and-tankard",

@@ -5,8 +5,8 @@ library only.
     python3 tools/fetch_dungeons.py [--out TwichUI_Places/Loot.lua] [--strict]
 
 Same key, license and fallback rule as tools/fetch_places.py: a failed or odd fetch leaves the shipped copy as it was.
-Kept: boss drops of Uncommon quality or better seen in Forever, trash drops of Rare or better, and Rare or better
-Classic rows Forever players have not seen yet. Grey and white drops are left out.
+Kept with names: boss drops of Uncommon quality or better seen in Forever, trash drops of Rare or better, and Rare or better
+Classic rows Forever players have not seen yet. Every other drop is listed by id only.
 """
 import argparse
 import os
@@ -24,13 +24,14 @@ def num(value, low, high):
 
 
 def drop(row, trash):
-    """(item id, name, quality, chance or None, kills; 0 marks a Classic figure), or None when not kept."""
-    ident, name, quality = row.get("itemId"), text(row.get("name"), 80), QUALITY.get(row.get("quality"))
-    if not (type(ident) is int and 0 < ident < 2 ** 31 and name and quality):
+    """(item id, name, quality or 0, chance or None, kills; 0 marks a Classic figure). Quality 0 marks a drop that is
+    only named by id: the addon uses it to keep (or move) an item its own reference already has, never to add one."""
+    ident, name, quality = row.get("itemId"), text(row.get("name"), 80), QUALITY.get(row.get("quality"), 0)
+    if not (type(ident) is int and 0 < ident < 2 ** 31 and name):
         return None
     seen = row.get("seenInForever") is True
     if quality < 3 and (trash or not seen):
-        return None
+        quality = 0
     if seen:
         chance, kills = num(row.get("dropChancePercent"), 0, 100), num(row.get("dropChanceKills"), 1, 10 ** 7)
         if chance is None or kills is None:
@@ -55,8 +56,9 @@ def instance(data):
         drops = [d for d in (drop(r, False) for r in boss.get("loot") or []) if d]
         encounter = boss.get("encounterId")
         out["bosses"].append({"name": text(boss.get("name"), 64), "encounter": encounter if type(encounter) is int else 0,
-                              "drops": drops})
-    out["trash"] = [d for d in (drop(r, True) for r in data.get("trashLoot") or []) if d]
+                              "drops": [d for d in drops if d[2]], "also": [d for d in drops if not d[2]]})
+    trash = [d for d in (drop(r, True) for r in data.get("trashLoot") or []) if d]
+    out["trash"], out["trashAlso"] = [d for d in trash if d[2]], [d for d in trash if not d[2]]
     return out if out["bosses"] else None
 
 
@@ -98,7 +100,7 @@ def render(data):
     lines = ["-- SPDX-License-Identifier: GPL-3.0-only",
              "-- Data from ForeverDB.net (https://foreverdb.net). Written by tools/fetch_dungeons.py; do not edit by hand.",
              f"-- Game build {data['build']}.",
-             "-- items: [id] = { name, quality }. A drop is an item id, or { id, chance in percent, kills counted }; kills 0 marks a",
+             "-- boss: { name, encounter id, drops, other item ids it drops }. items: [id] = { name, quality }. A drop is an item id, or { id, chance in percent, kills counted }; kills 0 marks a",
              "-- Classic figure Forever players have not confirmed. entrances: { instance id, map, x, y, name, dungeon or raid } in percent.",
              "if TwichUI then", "    TwichUI.ForeverLootData = { items = {"]
     lines += ["        [%d]={%s,%d}," % (i, lua_string(n), q) for i, (n, q) in sorted(items.items())]
@@ -107,9 +109,11 @@ def render(data):
         lines.append("        { id = %d, name = %s, raid = %s, bosses = {" %
                      (inst["id"], lua_string(inst["name"]), "true" if inst["raid"] else "false"))
         for b in inst["bosses"]:
-            lines.append("            { %s, %d, {%s} }," %
-                         (lua_string(b["name"]), b["encounter"], ",".join(map(drop_lua, b["drops"]))))
-        lines.append("        }, trash = {%s} }," % ",".join(map(drop_lua, inst["trash"])))
+            lines.append("            { %s, %d, {%s}, {%s} }," %
+                         (lua_string(b["name"]), b["encounter"], ",".join(map(drop_lua, b["drops"])),
+                          ",".join(str(d[0]) for d in b["also"])))
+        lines.append("        }, trash = {%s}, trashAlso = {%s} }," %
+                     (",".join(map(drop_lua, inst["trash"])), ",".join(str(d[0]) for d in inst["trashAlso"])))
     lines += ["    }, entrances = {"]
     for inst in data["instances"]:
         kind = "raid" if inst["raid"] else "dungeon"

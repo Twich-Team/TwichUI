@@ -25,6 +25,8 @@ R.MapPlaces = MPL
 
 local ICON = R.PATH .. [[media\textures\place-]]
 local GLOW = R.PATH .. [[media\textures\nav-dot]]
+-- dungeon and raid entrances wear the same portal paintings as the vendor map's
+local PORTAL = R.PATH .. [[media\npcs\]]
 local BASE = 20                        -- a marker's side on screen before the size choice
 local LEVEL_OVER_PINS = 3
 local SPOT_SECONDS = 3
@@ -33,13 +35,14 @@ local TRAVEL_YARDS = 1400              -- a ride's far end is shown with about t
 local GOLD = { 0.86, 0.69, 0.30 }
 
 local KINDS = {
-    dungeon = { icon = "dungeon", cat = "dungeons", noun = "Dungeon entrance", rank = 1, from = 2.2, label = 7 },
-    raid = { icon = "raid", cat = "dungeons", noun = "Raid entrance", rank = 1, from = 2.2, label = 7 },
+    dungeon = { icon = "dungeon", art = PORTAL .. "dungeon-entrance", cat = "dungeons", noun = "Dungeon entrance", rank = 1, from = 2.2, label = 7 },
+    raid = { icon = "raid", art = PORTAL .. "raid-entrance", cat = "dungeons", noun = "Raid entrance", rank = 1, from = 2.2, label = 7 },
     boat = { icon = "boat", cat = "travel", noun = "Boat dock", rank = 2, from = 2.2, label = 7 },
     zeppelin = { icon = "zeppelin", cat = "travel", noun = "Zeppelin tower", rank = 2, from = 2.2, label = 7 },
     cave = { icon = "cave", cat = "caves", noun = "Cave", rank = 3, from = 9, label = 18 },
 }
 MPL.KINDS = KINDS
+function MPL.Art(kind) return KINDS[kind].art or ICON .. KINDS[kind].icon end
 
 ---------------------------------------------------------------------------
 -- The places, from map/Data.lua (built the first time they are laid out)
@@ -170,8 +173,8 @@ end
 local function Dress(b, p)
     if b.place ~= p then
         b.place = p
-        b.icon:SetTexture(ICON .. KINDS[p.kind].icon)
-        b.hl:SetTexture(ICON .. KINDS[p.kind].icon)
+        b.icon:SetTexture(MPL.Art(p.kind))
+        b.hl:SetTexture(MPL.Art(p.kind))
         b.label:SetText(MPL.Name(p))
         local W, H = MW.Size()
         b.anchor:ClearAllPoints()

@@ -93,7 +93,7 @@ local function AllRows()
                 local row = { item = id, expected = src.expected or entry.name, instance = src.instance, boss = src.boss, bossName = src.bossName,
                     kind = src.kind, faction = src.faction, factionName = src.factionName, standing = src.standing, provenance = src.provenance,
                     quest = src.quest, questID = src.questID, dropType = src.dropType, sourceLabel = src.sourceLabel,
-                    observationBuild = src.observationBuild, sourceDetails = src.sourceDetails,
+                    observationBuild = src.observationBuild, sourceDetails = src.sourceDetails, chance = src.chance, kills = src.kills,
                     refSlot = entry.slot, refQuality = entry.quality, armor = entry.armor }
                 seen[key], rows[#rows + 1] = row, row
             end
@@ -258,6 +258,8 @@ function L.Search(filters)
             local an, bn = tonumber(ab:match(":(%d+)$")) or 99, tonumber(bb:match(":(%d+)$")) or 99
             if an ~= bn then return an < bn end
         end
+        local ac, bc = a.chance or -1, b.chance or -1   -- the likeliest drops first
+        if ac ~= bc then return ac > bc end
         local an, bn = a.info and a.info.name or a.expected or "", b.info and b.info.name or b.expected or ""
         if an ~= bn then return an < bn end
         if a.item ~= b.item then return a.item < b.item end

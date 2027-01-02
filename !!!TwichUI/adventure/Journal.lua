@@ -19,6 +19,8 @@ LR.PROVENANCE_TIP = {
     observed = "You saw this drop on Forever (recorded by this account).",
     communityobserved = "Reported by Forever players and published by Efficient Games.",
     historicalobserved = "Reported by Forever players on an earlier build. Current drops may differ.",
+    foreverdb = "Seen dropping in WoW: Forever by players of ForeverDB.net (https://foreverdb.net).",
+    foreverdbclassic = "Classic data from ForeverDB.net (https://foreverdb.net). Not seen in Forever yet.",
 }
 function LR.ProvenanceTip(row)
     local tip = LR.PROVENANCE_TIP[row.provenance] or LR.PROVENANCE_TIP.inherited
@@ -26,6 +28,10 @@ function LR.ProvenanceTip(row)
         tip = "AllTheThings lists this recipe in a pool shared by dungeon bosses. Look for individual boss records when available."
     end
     local details = row.sourceDetails
+    if row.chance then
+        tip = tip .. (row.kills == 0 and ("\nClassic drop chance: %g%%."):format(row.chance)
+            or ("\nDrop chance: %g%%, from %d %s."):format(row.chance, row.kills, row.kills == 1 and "kill" or "kills"))
+    end
     if row.provenance == "communityobserved" and details and details.observer then
         tip = "Recorded Forever drops published by " .. details.observer .. "."
     end
@@ -179,7 +185,12 @@ function LR.Paint(row, d, showSource, upgradeHint)
         row.provText:SetText("ID mismatch")
         row.provText:SetTextColor(unpack(UI.AMBER))
     else
-        row.provText:SetText(UI.PROVENANCE_SHORT[provenance] or "Reference")
+        local text = UI.PROVENANCE_SHORT[provenance] or "Reference"
+        -- under ten kills a percentage says little; the tooltip still has it
+        if d.chance and (d.kills == 0 or d.kills >= 10) then
+            text = (d.chance < 1 and "%.1f%%" or "%.0f%%"):format(d.chance) .. (d.kills == 0 and " Classic" or " drop")
+        end
+        row.provText:SetText(text)
         row.provText:SetTextColor(unpack(provenance == "observed" and UI.GREEN or UI.MUTED))
     end
     row.detail = LR.SourceText(d) .. "\n" .. row.icon.extra
@@ -264,7 +275,7 @@ end
 -- by the native journal or our exact map match, or the player's dungeon map while inside.
 local ART_W, ART_H, TILE = 1002, 668, 256
 -- Verified entrance zones. These IDs identify exterior maps.
-local APPROACH_MAP = { [3065] = 1455, [2999] = 1420, [2998] = 1437, [2959] = 1416,
+local APPROACH_MAP = { [34] = 1453, [3065] = 1455, [2999] = 1420, [2998] = 1437, [2959] = 1416,
     [2970] = 1434, [3039] = 2548, [2994] = 1445, [2974] = 1447, [3001] = 1449,
     [3052] = 2482, [2981] = 2482, [43] = 1413, [47] = 1413, [48] = 1440, [109] = 1435,
     [189] = 1420, [230] = 1428, [229] = 1428, [1229] = 1428, [329] = 1423 }
@@ -389,8 +400,17 @@ local function MapData(inst)
 end
 J.MapData = MapData
 
+-- ForeverDB's entrance for this instance on that map (or its first one), as map id and 0..1 coordinates.
+local function ForeverEntrance(inst, map)
+    local data = R.ForeverLootData
+    for _, row in ipairs(data and data.entrances or {}) do
+        if row[1] == inst.instance and (not map or row[2] == map) then return row[2], row[3] / 100, row[4] / 100 end
+    end
+end
+J.ForeverEntrance = ForeverEntrance
+
 function J.ApproachMap(inst)
-    local map = APPROACH_MAP[inst.id]
+    local map = APPROACH_MAP[inst.id] or ForeverEntrance(inst)
     local info = map and C_Map and ReadMap(C_Map.GetMapInfo, map)
     local name = type(info) == "table" and A.Ids.Plain(info.name)
     if type(name) == "string" and name ~= "" then return map, name end
@@ -401,7 +421,7 @@ local function MapCoordinate(value)
 end
 
 function J.ApproachPoint(inst, map)
-    if map == nil or map ~= APPROACH_MAP[inst.id] then return end
+    if map == nil or map ~= (APPROACH_MAP[inst.id] or ForeverEntrance(inst)) then return end
     local journal = C_EncounterJournal
     local instance = journal and ReadMap(journal.GetInstanceForGameMap, inst.instance)
     local entrances = journal and ReadMap(journal.GetDungeonEntrancesForMap, map)
@@ -427,6 +447,8 @@ function J.ApproachPoint(inst, map)
         end
     end
     if pointX then return pointX, pointY, "journal" end
+    local _, fx, fy = ForeverEntrance(inst, map)
+    if fx then return fx, fy, "foreverdb" end
     local reference = APPROACH_REFERENCE[inst.id]
     if reference and reference[1] == map then return reference[2], reference[3], "openmap" end
 
@@ -660,6 +682,7 @@ PaintMap = function(inst, fromPosition)
         local x, y, source = J.ApproachPoint(inst, map)
         if source then
             m.entrancePin.source = source
+            m.entrancePin.art:SetTexture(R.MapPlaces.Art(inst.kind == "raid" and "raid" or "dungeon"))
             m.entrancePin:SetAlpha(source == "openmap" and .82 or 1)
             m.entrancePin:ClearAllPoints()
             m.entrancePin:SetPoint("CENTER", m.page, "TOPLEFT", x * width, -y * height)
@@ -1084,6 +1107,8 @@ local function Build(host)
         end, "Boss")
         J.lootMine = UI.Segment(P, "Hide incompatible", 230, 0, 144, function() J.lootUsable = not J.lootUsable; J.lootMine:Select(J.lootUsable); J.Paint() end)
         J.lootCount = UI.Text(P, 13, false, UI.MUTED); J.lootCount:SetPoint("TOPRIGHT", -4, -6); J.lootCount:SetJustifyH("RIGHT"); J.lootCount:SetWidth(140)
+        local credit = UI.Text(P, 12, false, UI.MUTED); credit:SetPoint("TOPLEFT", 386, -7); credit:SetWidth(math.max(80, w - 536))
+        credit:SetText("Drops: ForeverDB.net")
         J.loot = UI.List(P, 0, 34, w, ph - 34, { rowHeight = 51,
             build = function(row) LR.Build(row, w - 14, true) end,
             paint = function(row, d) LR.Paint(row, d, true) end })
@@ -1337,7 +1362,8 @@ local function Build(host)
         local pin = CreateFrame("Frame", nil, J.map.page)
         pin:SetSize(42, 42); pin:EnableMouse(true); pin:Hide()
         local pinArt = pin:CreateTexture(nil, "OVERLAY")
-        pinArt:SetAllPoints(); pinArt:SetTexture(R.PATH .. [[media\textures\place-dungeon.tga]])
+        pinArt:SetAllPoints(); pinArt:SetTexture(R.MapPlaces.Art("dungeon"))
+        pin.art = pinArt
         UI.Tip(pin, function()
             if pin.source == "openmap" then return "Approximate approach" end
             return J.selected and J.selected.kind == "raid" and "Raid entrance" or "Dungeon entrance"
@@ -2171,6 +2197,10 @@ local function PaintOverview(inst)
     local entrance = inst.entrance or access or "Directions are unavailable in the reference."
     local where = inst.zone and (inst.zone .. "\n" .. entrance) or entrance
     if inst.entrance and access then where = where .. "\n" .. access end
+    local map, x, y2 = J.ForeverEntrance(inst)
+    local info = map and C_Map and C_Map.GetMapInfo and A.Ids.Plain(C_Map.GetMapInfo(map))
+    local zone = type(info) == "table" and A.Ids.Plain(info.name)
+    if type(zone) == "string" then where = where .. ("\nEntrance at %.0f, %.0f in %s."):format(x * 100, y2 * 100, zone) end
     y = PlaceText(J.entranceText, 0, 0, rightW, where, 34)
     J.entrance:SetHeight(y + 52)
 
@@ -2232,18 +2262,20 @@ local function PaintBosses(inst)
         end
     end
     local drops = A.Loot.Search({ instance = inst.id, boss = b.key })
-    local seen, recorded, earlier, mismatch, preview = 0, 0, 0, 0, {}
+    local seen, recorded, earlier, forever, mismatch, preview = 0, 0, 0, 0, 0, {}
     for _, drop in ipairs(drops) do
         if drop.provenance == "observed" then seen = seen + 1 end
         if drop.provenance == "communityobserved" then recorded = recorded + 1 end
         if drop.provenance == "historicalobserved" then earlier = earlier + 1 end
+        if drop.provenance == "foreverdb" then forever = forever + 1 end
         if drop.info.state == "mismatch" then mismatch = mismatch + 1
         else preview[#preview + 1] = drop end
     end
     local label = "Loot · " .. seen .. " seen by you"
     if recorded > 0 then label = label .. ", " .. recorded .. (recorded == 1 and " player record" or " player records") end
     if earlier > 0 then label = label .. ", " .. earlier .. (earlier == 1 and " earlier record" or " earlier records") end
-    label = label .. ", " .. (#drops - seen - recorded - earlier) .. " reference"
+    if forever > 0 then label = label .. ", " .. forever .. " on ForeverDB.net" end
+    label = label .. ", " .. (#drops - seen - recorded - earlier - forever) .. " reference"
     if mismatch > 0 then label = label .. " (" .. mismatch .. " ID mismatch)" end
     y = PlaceText(J.bossLootTitle, 0, y + 5, w, label) + 4
     for i, ic in ipairs(J.bossLoot) do

@@ -138,7 +138,7 @@ local function Build(host)
     painting:SetAlpha(.85)
     local art = hero:CreateTexture(nil, "ARTWORK", nil, 2); art:SetSize(62, 62); art:SetPoint("LEFT", 17, 0); UI.Icon(art, "loot", 62)
     local t = UI.Text(hero, 29, true); t:SetPoint("TOPLEFT", 93, -12); t:SetText("Loot Index")
-    t = UI.Text(hero, 14, false, UI.MUTED); t:SetPoint("TOPLEFT", 95, -52); t:SetText("Find equipment, quest rewards and items worth tracking.")
+    t = UI.Text(hero, 14, false, UI.MUTED); t:SetPoint("TOPLEFT", 95, -52); t:SetText("Find equipment, quest rewards and items worth tracking. Drop data: ForeverDB.net.")
 
     X.tiles = {}
     local tileW = math.floor((width - 5 * 8) / #MODES)

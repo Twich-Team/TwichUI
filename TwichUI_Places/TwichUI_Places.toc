@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: |cffC9A24ATwich|rUI Places
-## Notes: Vendor and trainer places from ForeverDB.net (https://foreverdb.net), GPL-3.0. Loaded only when the map first asks.
+## Notes: Vendor, trainer, dungeon loot and entrance data from ForeverDB.net (https://foreverdb.net), GPL-3.0. Loaded only when the map first asks.
 ## Author: twichie
 ## Version: 1.0.0
 ## RequiredDeps: !!!TwichUI
