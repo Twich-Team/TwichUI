@@ -9,8 +9,8 @@ V.Config = C
 
 C.DEFAULTS = {
     palette = "heartforge", width = 344, scale = 100, opacity = 100,
-    healthMaterial = "living_vitals", healthColor = "", healthText = "value", showIncoming = true,
-    powerMaterial = "refined_satin", manaColor = "", rageColor = "", energyColor = "", powerText = "value",
+    healthMaterial = "forged_pigment", healthColor = "", healthText = "value", showIncoming = true,
+    powerMaterial = "forged_pigment", manaColor = "", rageColor = "", energyColor = "", powerText = "value",
     abbreviate = false, font = "default", fontSize = 13, outline = "shadow", textAlign = "CENTER",
     showEmblem = true, emblemOpacity = 100, emblemSize = 100,
     showWard = true, wardOpacity = 100, showAbsorbTotal = true,
