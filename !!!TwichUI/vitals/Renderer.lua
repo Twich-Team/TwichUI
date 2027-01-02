@@ -408,6 +408,10 @@ function D.Cast(parent, theme)
     view.track = Texture(view, "BACKGROUND", Theme.Root .. [[StatusBars\charcoal_track.tga]])
     view.bar = Bar(view, view, 1, Materials.Path("gilded_enamel"))
     Mask(view.bar, geometry.cast.rail[4])
+    -- the end of the cast the connection can't reach in time: its range is the cast's whole length and its value the
+    -- lag, both handed to the client, which works out the width
+    view.lag = Bar(view, view, 2, Materials.Path("gilded_enamel"))
+    view.lag:Hide()
     local trim = Host(view, 4)
     view.left = Texture(trim, "ARTWORK", D.Path("spearpoint/left"))
     view.center = Texture(trim, "ARTWORK", D.Path("spearpoint/rail"))
@@ -424,7 +428,7 @@ function D.Cast(parent, theme)
     view.iconRim = Texture(view.readout, "OVERLAY", D.Path("spearpoint/socket-left"))
     KeepDressed(view, { spell = view.caption, timer = view.seconds })
     view.SetStyle, view.Update = Cast.SetStyle, Cast.Update
-    view.Tint, view.Begin, view.Finish = Cast.Tint, Cast.Begin, Cast.Finish
+    view.Tint, view.Begin, view.Finish, view.SetLag = Cast.Tint, Cast.Begin, Cast.Finish, Cast.SetLag
     return view
 end
 
@@ -445,6 +449,14 @@ function Cast:SetStyle(style)
         view.bar.material = material
     end
     Place(view.bar, view, railX, rail[2], railWidth, rail[4])
+    Place(view.lag, view, railX, rail[2], railWidth, rail[4])
+    if view.lag.material ~= material then
+        assert(view.lag:SetStatusBarTexture(material) ~= false, material)
+        view.lag.material = material
+    end
+    view.lag:SetStatusBarColor(unpack(style.colors.lag))
+    view.lag:SetAlpha(.8)
+    if style.showLag == false then view.lag:Hide() end
     -- the moving end is rounded as the health and power ends are; the client's timer moves the mask with the fill
     Round(view.bar, view.bar:GetStatusBarTexture())
     Place(view.left, view, 0, 0, spec.left, spec.height)
@@ -531,6 +543,19 @@ function Cast:SetStyle(style)
 end
 
 -- state: progress of maximum, name, seconds (text), interrupted, icon.
+-- total: the cast's length; lag: the part of it to mark, in the same unit. Either may be restricted and neither is
+-- looked at. A cast marks its end on the right, a draining channel on the left. nil takes the mark away.
+function Cast:SetLag(total, lag, channel)
+    local view = self
+    local on = view.style.showLag ~= false and type(total) == "number" and type(lag) == "number"
+    if on then
+        view.lag:SetReverseFill(not channel)
+        view.lag:SetMinMaxValues(0, total)
+        view.lag:SetValue(lag)
+    end
+    view.lag:SetShown(on)
+end
+
 function Cast:Update(state)
     local view = self
     local maximum = state.maximum or 100
@@ -540,6 +565,8 @@ function Cast:Update(state)
     view.caption:SetText(state.name or "")
     view.seconds:SetText(state.interrupted and "" or state.seconds or "")
     view.edgeHost:SetShown(view.style.castTip ~= "off" and not state.interrupted and Between(state.progress, maximum))
+    -- a sample's lag, as a part of the whole cast
+    view:SetLag(1, not state.interrupted and .12 or nil, state.channel)
     -- set even while hidden, so turning the icon on never shows an earlier spell
     view.icon:SetTexture(state.icon)
 end
@@ -561,6 +588,7 @@ end
 -- say which; "cancelled" and "done" leave the bar as it is to fade.
 function Cast:Finish(outcome, label)
     self.edgeHost:SetShown(false)
+    self.lag:Hide()
     if outcome == "cancelled" or outcome == "done" then return end
     self.bar:SetMinMaxValues(0, 1)
     self.bar:SetValue(1)

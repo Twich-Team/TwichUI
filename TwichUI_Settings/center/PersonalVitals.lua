@@ -22,7 +22,7 @@ local VALUES = {
     fullshield = { health = 5000, power = .75, absorb = 2450 },
     combined = { health = 2500, power = .65, incoming = 1100, absorb = 1400 },
     casting = { health = 3400, power = .75, cast = { progress = 54, name = "Greater Heal", seconds = "1.1", icon = HEAL } },
-    channel = { health = 3400, power = .6, cast = { progress = 38, name = "Mind Flay", seconds = "1.1", icon = DRAIN } },
+    channel = { health = 3400, power = .6, cast = { channel = true, progress = 38, name = "Mind Flay", seconds = "1.1", icon = DRAIN } },
     interrupted = { health = 3400, power = .6, cast = { progress = 46, name = "Interrupted", interrupted = true, icon = HEAL } },
 }
 
