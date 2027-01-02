@@ -563,7 +563,7 @@ its colors are paler than the client's.
 
 Still to do before release:
 
-- Incoming-heal notches against rounded health fills.
+- Incoming-heal notches: fixed in Assignment 05, not yet seen in game.
 - Live coverage of channels, interruptions, failures, pushback, reload mid-cast and combat.
 - Reload persistence of material choices, and Reduce Motion in game.
 - Asset manifest, expected-value lists, full suite, and an artwork compression review.
