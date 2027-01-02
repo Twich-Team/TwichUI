@@ -115,7 +115,7 @@ function A.Presentation(instance, mode, state, samples, run, transport)
         model.inlineSearch, model.glyph = true, true
     elseif mode == "dungeon" or mode == "raid" then
         if run and run.kind and run.kind ~= mode then run = nil end
-        model.title, model.icon, model.action = run and run.name or name or row[2], mode == "raid" and "forged_context_raid" or "forged_context_dungeon", "dungeon_run"
+        model.title, model.icon, model.action = run and run.name or name or row[2], mode == "raid" and "forged_context_raid" or "forged_context_dungeon", "dungeon_map"
         if run then
             model.metrics = {}
             local function Metric(icon, value)
@@ -142,7 +142,9 @@ function A.Presentation(instance, mode, state, samples, run, transport)
         else model.note = "Adventure Center has no tracked run here." end
     elseif mode == "encounter" then
         local encounter, clock = state.encounter, Data(samples.elapsed)
-        model.title, model.icon, model.action = encounter and encounter.name or "Boss encounter", "dungeon", "dungeon_run"
+        model.title, model.icon, model.action = encounter and encounter.name or "Boss encounter", "dungeon", "dungeon_map"
+        -- The renderer reads the health itself: the game hides the number from addons, so it never enters the model.
+        model.bossHealth = encounter ~= nil or nil
         if instance.adaptiveElapsed ~= "off" and encounter and encounter.started and clock then
             Add("Elapsed", Duration(clock.now - encounter.started))
         end
@@ -259,7 +261,9 @@ function A.Preview(instance, mode)
     local state = { activity = mode == "activity" and "battleground" or mode, encounter = mode == "encounter" and { name = "Taragaman the Hungerer", started = 72 } or nil }
     local run = (mode == "dungeon" or mode == "raid") and { name = mode == "raid" and "Molten Core" or "Ragefire Chasm",
         killed = 2, required = mode == "raid" and 10 or 4, deaths = "1", time = "17:32" } or nil
-    return { status = "ready", data = A.Presentation(instance, mode, state, samples, run, transport) }
+    local data = A.Presentation(instance, mode, state, samples, run, transport)
+    if data.bossHealth then data.healthSample = 64 end
+    return { status = "ready", data = data }
 end
 
 D.RegisterProvider("adaptive_centerpiece", { label = "Adaptive Centerpiece", category = "Information", observe = Watch,

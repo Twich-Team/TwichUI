@@ -710,7 +710,7 @@ function T.TickerActive() return ticker ~= nil end
 
 local function Values(run)
     return {
-        time = { UI.Duration(Runs.Elapsed(run)), "Elapsed time", "Time from first entry to the clear or last visit." },
+        time = { UI.Duration(Runs.Elapsed(run)), "Elapsed time", "Time from the first pull to the clear or last visit." },
         gold = { UI.Money(run.gold), "Gold looted", "Money looted in this run." },
         deaths = { tostring(run.deaths or 0), "Your deaths", "How many times you died during this run." },
         wish = { tostring(Runs.WishRemaining(run)), "Wishlist drops still possible", "Starred items whose boss you have not defeated yet." },
