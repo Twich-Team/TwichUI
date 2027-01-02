@@ -475,6 +475,15 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         elseif nextArt ~= art or style.iconSize ~= artSize or tint ~= artTint or finish ~= self.artFinish or self.geometry ~= rect then
             self.iconKey, self.iconVariant = C.PaintInstrumentIcon(ctx, frame, icon, nextArt, style.iconSize,
                 tint, nextArt and (nativeIcon or fallback), finish)
+            -- the painted city gate, beside the city's name, from the file nearest the pixels drawn
+            if nextArt == "forged_context_city" and instance.provider == "adaptive_centerpiece" and not tint then
+                local pixels = style.iconSize * Theme.PixelsPerUnit(frame)
+                local size = pixels * .85 <= 16 and "-tiny" or pixels * .85 <= 32 and "-small" or ""
+                icon:SetTexture(R.PATH .. [[media\textures\city-gate]] .. size)
+                icon:SetTexCoord(0, 1, 0, 1)
+                icon:Show()
+                self.iconKey, self.iconVariant = "city_gate", "authored"
+            end
             self.artFinish = finish
             art, artSize, artTint = nextArt, style.iconSize, tint
             self.hasArt = icon:IsShown()
