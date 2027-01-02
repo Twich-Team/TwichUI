@@ -888,6 +888,8 @@ function NMAP.ConfirmForget(e)
     end })
 end
 
+local function Glyph(name) return R.PATH .. [[media\npcs\menu-]] .. name end
+
 function NMAP.Menu(e, anchor)
     local OpenMenu = R.PinsWindow and R.PinsWindow.OpenMenu
     if not OpenMenu then return false end
@@ -895,25 +897,25 @@ function NMAP.Menu(e, anchor)
     local choices = {}
     local ST = R.NpcStock
     if ST and ST.IsMerchant(e) then
-        choices[#choices + 1] = { label = "Show items for sale", enabled = ST.HasStock(e),
+        choices[#choices + 1] = { label = "Show items for sale", icon = Glyph("vendor-stock"), enabled = ST.HasStock(e),
             why = "No stock has been noted for this merchant yet. It is noted when you open its window, or when someone sends it.",
             tip = "Lists what this merchant was seen to sell, with each item's own tooltip. Nothing is bought.",
             run = function() ST.Show(e) end }
     end
-    choices[#choices + 1] = { label = "Set waypoint", tip = "Sets the game's waypoint at this NPC. It replaces the waypoint you had.",
+    choices[#choices + 1] = { label = "Set waypoint", icon = Glyph("set-waypoint"), tip = "Sets the game's waypoint at this NPC. It replaces the waypoint you had.",
         run = function() NMAP.SetWaypoint(e) end }
     local PE = R.PinsEditor
-    choices[#choices + 1] = { label = "Pin this place", enabled = R:Enabled("partyPins") and PE ~= nil,
+    choices[#choices + 1] = { label = "Pin this place", icon = Glyph("pin-place"), enabled = R:Enabled("partyPins") and PE ~= nil,
         why = "Party pins is turned off.",
         tip = "Opens the new pin window here, named for the NPC. Nothing is made until you save it.",
         run = function() PE.OpenNew(e.m, e.x, e.y, false, e.n) end }
     if R.Nav and R.Nav.Enabled() then
-        choices[#choices + 1] = { label = "Navigate here",
+        choices[#choices + 1] = { label = "Navigate here", icon = Glyph("navigate-here"),
             tip = "Plans a route to this NPC and guides you along it (Navigation). It replaces any destination you had.",
             run = function() NMAP.NavigateTo(e) end }
     end
     if not e.builtin then   -- not in your list, so there is nothing to forget
-        choices[#choices + 1] = { label = "Forget this NPC", danger = true,
+        choices[#choices + 1] = { label = "Forget this NPC", icon = Glyph("forget-npc"), danger = true,
             tip = "Removes it from your list (asks first).", run = function() NMAP.ConfirmForget(e) end }
     end
     if not ShowMenu(e, anchor, choices) then OpenMenu(anchor, e.n, choices) end

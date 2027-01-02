@@ -127,7 +127,7 @@ Data Explorer's cleanup. Entry: `{ id, n (name), m (map), x, y (0..10000), tags,
   world map and the minimap. Pointing at it or clicking it lists everyone there with their own pictures (`C.MapCard`,
   eight rows, the wheel for more). The same card is a single pin's tooltip and its actions menu; choosing one opens its actions. Instance entrances head the list, then services and
   trainers, then vendors and moonwells. A place searched for always leads its spot.
-- A click opens the NPC's actions: **Set waypoint** (replaces yours; named after the NPC through WaypointUI when available,
+- A click opens the NPC's actions, each with the owner's icon (`media/npcs/menu-*`): **Set waypoint** (replaces yours; named after the NPC through WaypointUI when available,
   otherwise the game's own waypoint, which has no custom name; a missing, failing or refusing WaypointUI API falls back
   to the game), **Pin this place** (the new pin
   window; needs Party pins), **Navigate here** (while Navigation is on), **Forget this NPC**; a merchant also has
