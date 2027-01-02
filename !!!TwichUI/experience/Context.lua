@@ -121,21 +121,21 @@ local function Later(seconds)
     end)
 end
 
-local function OnCombat(event)
-    if event == "PLAYER_REGEN_DISABLED" then
-        leaving = leaving + 1
-        pending = (pending or 0) + 1
-        Read(facts, true)
+-- R:On passes a listener the event's arguments and not its name, and these two have none: one handler each.
+local function OnCombatStart()
+    leaving = leaving + 1
+    pending = (pending or 0) + 1
+    Read(facts, true)
+    Apply()
+end
+local function OnCombatEnd()
+    leaving = leaving + 1
+    local token = leaving
+    C_Timer.After(K.LEAVE_COMBAT, function()
+        if leaving ~= token or not listening then return end
+        Read(facts, false)
         Apply()
-    else
-        leaving = leaving + 1
-        local token = leaving
-        C_Timer.After(K.LEAVE_COMBAT, function()
-            if leaving ~= token or not listening then return end
-            Read(facts, false)
-            Apply()
-        end)
-    end
+    end)
 end
 local function OnTarget()
     facts.target = Plain(UnitExists("target")) and true or false
@@ -166,7 +166,7 @@ local function OnLeaving()
 end
 
 local EVENTS = {
-    PLAYER_REGEN_DISABLED = OnCombat, PLAYER_REGEN_ENABLED = OnCombat, PLAYER_TARGET_CHANGED = OnTarget,
+    PLAYER_REGEN_DISABLED = OnCombatStart, PLAYER_REGEN_ENABLED = OnCombatEnd, PLAYER_TARGET_CHANGED = OnTarget,
     PLAYER_UPDATE_RESTING = OnPlace, PLAYER_ENTERING_WORLD = OnWorld, ZONE_CHANGED_NEW_AREA = OnPlace,
     PLAYER_MOUNT_DISPLAY_CHANGED = OnPlace, GROUP_ROSTER_UPDATE = OnPlace, PLAYER_DEAD = OnPlace, PLAYER_ALIVE = OnPlace,
     PLAYER_UNGHOST = OnPlace, UPDATE_VEHICLE_ACTIONBAR = OnPlace, UPDATE_OVERRIDE_ACTIONBAR = OnPlace,
