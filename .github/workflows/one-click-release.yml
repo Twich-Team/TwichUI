@@ -120,6 +120,16 @@ jobs:
         run: |
           python3 -I tools/one_click_release.py notes \
             --meta "$RUNNER_TEMP/candidate/meta.json" --repo "$GITHUB_REPOSITORY"
+      # After every check has run on the committed copy. A failed or odd fetch keeps that copy (tools/fetch_places.py).
+      - name: Refresh ForeverDB places
+        env:
+          FOREVERDB_API_KEY: ${{ secrets.FOREVERDB_API_KEY }}
+        run: |
+          if [[ -z "$FOREVERDB_API_KEY" ]]; then
+            echo "::warning::No FOREVERDB_API_KEY secret; shipping the committed ForeverDB places."
+            exit 0
+          fi
+          python3 -I tools/fetch_places.py
       - name: Package the seven production addons (no uploads)
         uses: BigWigsMods/packager@e50a250f8705041e40f2fa1ddcb280a686d65aa0 # v2.6.1
         with:

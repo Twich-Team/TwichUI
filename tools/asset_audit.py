@@ -12,7 +12,7 @@ import argparse, collections, hashlib, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHIPPED = ["!!!TwichUI", "TwichUI_Settings", "TwichUI_Workshop", "TwichUI_Fishing",
-           "TwichUI_NavData", "TwichUI_Diagnostics"]
+           "TwichUI_NavData", "TwichUI_Diagnostics", "TwichUI_Places"]
 GAME = (".tga", ".blp", ".ogg", ".mp3", ".ttf", ".otf")
 SOURCE = (".png", ".jpg", ".jpeg", ".psd", ".svg", ".webp", ".xcf", ".kra", ".ai")
 SIZE_SUFFIX = re.compile(r"(-small|-tiny|-large|_((brass|neutral)_)?(16|20|24|32|40|48|64|128|256|512|1024))$")

@@ -151,7 +151,7 @@ function SR.Run(text, spot, limit)
         for _, w in ipairs(words) do
             if not row.hay:find(w, 1, true) then hit = false break end
         end
-        if hit then Consider(row) end
+        if hit then byText[row] = true Consider(row) end
     end
     local NI = R.NpcItems
     if NI then

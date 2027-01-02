@@ -48,4 +48,24 @@ Check(#B.Entries() == 2 and B.Entries()[2].tags.moonwell, "a noted spirit healer
 
 NP.Set("builtIn", false)
 Check(#B.Entries() == 0, "the choice turns them off")
+
+-- ForeverDB's rows (TwichUI_Places), in a second client: kinds from stock, else from the title; Classic-only is labelled
+local d = MakeClient("Other Hale", { "!!!TwichUI" })
+for _, f in ipairs({ "pins/Pins.lua", "npcs/Kinds.lua", "npcs/Store.lua", "npcs/Prefs.lua", "npcs/Places.lua", "npcs/BuiltIn.lua" }) do
+  local chunk = assert(loadfile(ROOT .. f)); setfenv(chunk, d); chunk("!!!TwichUI", {})
+end
+d.C_Map = c.C_Map
+d.C_Item = { GetItemInfoInstant = function(id) return id, "", "", "", 0, 5, 0 end }
+d.TwichUIDB = { modules = { npcMap = true } }
+d.TwichUI.NpcPlaces.moonwell = {}
+d.TwichUI.NpcPlaceData = { vendors = {
+  { 100, "Innkeeper Test", "Innkeeper", "A", 1429, 43.8, 65.8, true, {} },
+  { 101, "Stocked Test", "", "N", 1429, 10, 10, false, { 17020, 1000 } },
+}, trainers = { { 102, "Tailor Test", "", "H", 1453, 20, 20, true, "Tailoring" } } }
+local places = d.TwichUI.NpcBuiltIn.Entries()
+Check(#places == 3, "two vendors and a trainer")
+Check(places[1].tags.innkeeper and places[1].tags.food and places[1].f == "A" and places[1].x == 4380, "kinds from the title")
+Check(places[2].tags.reagents and places[2].s[1] == 17020 and places[2].classic, "kinds from the stock; Classic data is marked")
+Check(d.TwichUI.NpcBuiltIn.Price(places[2], 17020) == 1000, "its price")
+Check(places[3].tags.profTrainer and places[3].prof == "Tailoring", "a profession trainer")
 print("PASSED")

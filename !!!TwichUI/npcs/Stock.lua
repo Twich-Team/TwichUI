@@ -42,7 +42,7 @@ end
 function ST.HasStock(e) return type(e) == "table" and type(e.s) == "table" and #e.s > 0 end
 
 local function Listed(e)
-    for _, x in ipairs(NS.Entries()) do
+    for _, x in ipairs(R.NpcBuiltIn and R.NpcBuiltIn.With(NS.Entries()) or NS.Entries()) do
         if rawequal(x, e) then return true end
     end
     return false
@@ -72,7 +72,9 @@ local function NewRow(i)
     row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     row.name = L.Text(row, "body")
     row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
-    row.name:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+    row.price = L.Text(row, "small")
+    row.price:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+    row.name:SetPoint("RIGHT", row.price, "LEFT", -6, 0)
     row.name:SetWordWrap(false)
     L.Hover(row, K.text, 0.06)
     row:SetScript("OnEnter", Tip)
@@ -136,6 +138,8 @@ function ST.Render()
         row:SetPoint("RIGHT", f.content, "RIGHT", 0, 0)
         row.icon:SetTexture(NI.Icon(item.id) or "Interface\\Icons\\INV_Misc_QuestionMark")
         row.name:SetText(item.name or ("Item " .. item.id))
+        local price = R.NpcBuiltIn and R.NpcBuiltIn.Price(entry, item.id)
+        row.price:SetText(price and GetMoneyString and GetMoneyString(price) or "")
         local r, g, b = NI.Color(item.id)
         if item.name and r then row.name:SetTextColor(r, g, b) else L.Color(row.name, item.name and K.text or K.stone) end
         row:Show()
