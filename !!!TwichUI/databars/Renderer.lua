@@ -212,7 +212,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
     end
     local function ShowArrow(size, navigation)
         arrowOn = true
-        icon:SetTexture(R.PATH .. [[media\textures\nav-arrow-bronze]])
+        icon:SetTexture(R.PATH .. [[media\textures\nav-arrow-forged-small]])
         icon:SetTexCoord(0, 1, 0, 1)
         icon:SetSize(size, size)
         icon:Show()
@@ -321,7 +321,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         end
         local navigation = data and instance.provider == "adaptive_centerpiece" and data.navigation or nil
         if navigation and navigation.arrow then
-            rect.arrowStyle = rect.arrowStyle or setmetatable({ iconSize = math.max(12, math.min(18, rect.h - 4)), spacing = 5 },
+            rect.arrowStyle = rect.arrowStyle or setmetatable({ iconSize = math.max(12, math.min(24, rect.h - 4)), spacing = 5 },
                 { __index = rect.style })
             style = rect.arrowStyle
         end

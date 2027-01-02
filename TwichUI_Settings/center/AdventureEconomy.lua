@@ -499,7 +499,7 @@ local function NavigationSample(parent,width,height,w)
     f:SetFrameStrata(parent:GetFrameStrata());f:SetFrameLevel(parent:GetFrameLevel()+5)   -- it was drawing behind the window
     f:ClearAllPoints();f:SetPoint("TOP",parent,"TOP",0,-10)
     local arrow=parent:CreateTexture(nil,"ARTWORK")
-    arrow:SetTexture(R.PATH..[[media\textures\nav-arrow-bronze]])
+    arrow:SetTexture(R.PATH..[[media\textures\nav-arrow-forged]])
     local distance=U.Text(parent,"40 yd","body",(width-80)/2,140,80)
     distance:SetJustifyH("CENTER")
     local function RouteOnMap(y,mapH)
