@@ -46,6 +46,80 @@ Native("guild", "Open guild", "ToggleGuildFrame")
 Action("spellbook", "Spellbook", function()
     return PlayerSpellsUtil and type(PlayerSpellsUtil.ToggleSpellBookFrame) == "function"
 end, function() PlayerSpellsUtil.ToggleSpellBookFrame() end)
+-- Blizzard windows opened by an addon call run tainted and fail on secret values (the character
+-- window compares the player's health). The player's own click is handed to the game's button
+-- instead, through one secure cover laid over the hovered control. The character tabs have no
+-- clickable button, so reputation and currency open the character window.
+local openers = {
+    equipment = "CharacterMicroButton", reputation = "CharacterMicroButton", currency = "CharacterMicroButton",
+    spellbook = "SpellbookMicroButton", guild = "GuildMicroButton", friends = "QuickJoinToastButton",
+    calendar = "GameTimeFrame", map = function() return MinimapCluster and MinimapCluster.ZoneTextButton end,
+}
+function D.Opener(id)
+    local opener = openers[id]
+    if type(opener) == "function" then return opener() end
+    return opener and _G[opener]
+end
+local cover, held
+local function Locked() return InCombatLockdown and InCombatLockdown() end
+local function ScreenRect(frame)
+    local left, bottom, width, height = frame:GetRect()
+    if not left then return end
+    local k = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    return left * k, bottom * k, width * k, height * k
+end
+function D.Uncover()
+    if Locked() or not held then return end
+    local old = held
+    held = nil
+    cover:Hide()
+    if old.leave then old.leave() end
+end
+-- hooks: enter, leave, down, up and click(button), so the covered control behaves as itself.
+function D.Cover(owner, left, right, hooks)
+    if Locked() or not (left or right) then return end
+    local x, y, width, height = ScreenRect(owner)
+    if not x then return end
+    if not cover then
+        cover = CreateFrame("Button", "TwichUIDatabarOpener", UIParent, "SecureActionButtonTemplate")
+        cover:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        cover:SetAttribute("useOnKeyDown", false)
+        cover:SetScript("OnEnter", function() if held and held.enter then held.enter() end end)
+        cover:SetScript("OnLeave", D.Uncover)
+        cover:SetScript("OnMouseDown", function() if held and held.down then held.down() end end)
+        cover:SetScript("OnMouseUp", function() if held and held.up then held.up() end end)
+        cover:SetScript("PostClick", function(_, button)
+            if not (held and held.click) then return end
+            D.clickingCover = true
+            local ok, err = pcall(held.click, button)
+            D.clickingCover = nil
+            if not ok then geterrorhandler()(err) end
+        end)
+        -- A scrolled, moved or closed control must never leave its click behind.
+        cover:SetScript("OnUpdate", function()
+            if not held then return end
+            local nx, ny = ScreenRect(held.owner)
+            if not held.owner:IsVisible() or nx ~= held.x or ny ~= held.y then D.Uncover() end
+        end)
+        -- This event arrives before lockdown begins.
+        cover:RegisterEvent("PLAYER_REGEN_DISABLED")
+        cover:SetScript("OnEvent", function() held = nil; cover:Hide() end)
+        cover:Hide()
+    end
+    if held and held.owner ~= owner then D.Uncover() end
+    cover:SetAttribute("type1", left and "click" or nil)
+    cover:SetAttribute("clickbutton1", left)
+    cover:SetAttribute("type2", right and "click" or nil)
+    cover:SetAttribute("clickbutton2", right)
+    cover:SetFrameStrata(owner:GetFrameStrata())
+    cover:SetFrameLevel(owner:GetFrameLevel() + 10)
+    cover:ClearAllPoints()
+    cover:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
+    cover:SetSize(width, height)
+    held = { owner = owner, x = x, y = y, enter = hooks.enter, leave = hooks.leave, down = hooks.down,
+        up = hooks.up, click = hooks.click }
+    cover:Show()
+end
 Action("performance", "Open Observatory", function() return type(R.OpenPerformance) == "function" end,
     function() R.OpenPerformance() end)
 local function AdventureAvailable()

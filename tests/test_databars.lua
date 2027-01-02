@@ -1271,4 +1271,33 @@ do
     assert(plan.nodes[clock.id].y == 0 and plan.nodes[gold.id].y + plan.nodes[gold.id].h == 340)
 end
 
+-- Opening the character window from addon code fails on secret health, so the click is the player's own.
+do
+    local attributes, scripts, clicked = {}, {}, nil
+    local cover = { SetAttribute = function(_, k, v) attributes[k] = v end, SetScript = function(_, k, v) scripts[k] = v end,
+        RegisterForClicks = function() end, RegisterEvent = function() end, SetFrameStrata = function() end,
+        SetFrameLevel = function() end, ClearAllPoints = function() end, SetPoint = function() end, SetSize = function() end,
+        Show = function(self) self.shown = true end, Hide = function(self) self.shown = false end }
+    local saved = { CreateFrame, UIParent, CharacterMicroButton, InCombatLockdown }
+    CreateFrame = function(_, _, _, template) assert(template == "SecureActionButtonTemplate"); return cover end
+    UIParent = { GetEffectiveScale = function() return 1 end }
+    CharacterMicroButton = { name = "character" }
+    local combat = false
+    InCombatLockdown = function() return combat end
+    assert(D.Opener("equipment") == CharacterMicroButton and not D.Opener("details"))
+    local owner = { GetRect = function() return 1, 2, 3, 4 end, GetEffectiveScale = function() return 1 end,
+        GetFrameStrata = function() return "HIGH" end, GetFrameLevel = function() return 1 end,
+        IsVisible = function() return true end }
+    D.Cover(owner, D.Opener("equipment"), nil, { click = function(button) clicked = button end })
+    assert(cover.shown and attributes.type1 == "click" and attributes.clickbutton1 == CharacterMicroButton and not attributes.type2)
+    scripts.PostClick(cover, "LeftButton")
+    assert(clicked == "LeftButton" and not D.clickingCover)
+    scripts.OnEvent(cover, "PLAYER_REGEN_DISABLED")
+    assert(not cover.shown)
+    combat = true
+    D.Cover(owner, CharacterMicroButton, nil, {})
+    assert(not cover.shown, "no secure changes in combat")
+    CreateFrame, UIParent, CharacterMicroButton, InCombatLockdown = saved[1], saved[2], saved[3], saved[4]
+end
+
 print("PASSED: databar snapshots, event batching, safe reads, cleanup and stable layout IDs")

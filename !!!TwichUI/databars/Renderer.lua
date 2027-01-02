@@ -101,7 +101,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         if changed and cell.Pointer then cell:Pointer(cell.pointer) end
     end, 1)
     local extraStops, extraSamples = {}, {}
-    local secure, UpdateSecure, RefreshInteractions, OpenReadout, Invoke
+    local secure, UpdateSecure, RefreshInteractions, OpenReadout, Invoke, CoverRows, Click, Leave, Down, Up
     local citySearch, popoverConfig, AnimateSearch, navStop
     -- Boss health sits in its own text. The game hides the number from addons, so it goes straight from the API
     -- to the font string: never compared, joined or measured.
@@ -1032,6 +1032,27 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         end
         return tooltip:Open()
     end
+    -- Rows are pooled by the shared panel, so each hover reads the row's current action.
+    function CoverRows(parent)
+        if not (D.Opener and parent.GetChildren) then return end
+        for _, child in ipairs({ parent:GetChildren() }) do
+            local button = child.button
+            if button and not button.twichOpenerHook then
+                button.twichOpenerHook = true
+                button:HookScript("OnEnter", function()
+                    local target = not (review or capture or cell.samplePreview) and button:IsEnabled()
+                        and child.actionID and D.Opener(child.actionID)
+                    if not target then return end
+                    D.Cover(button, target, nil, {
+                        enter = function() if button.SetReadoutHover then button:SetReadoutHover(true) end end,
+                        leave = function() if button.SetReadoutHover then button:SetReadoutHover(false) end end,
+                        click = function(mouse) if mouse == "LeftButton" then button:Click() end end,
+                    })
+                end)
+            end
+            CoverRows(child)
+        end
+    end
     function OpenReadout()
         if Locked() or not CanInteract() then return false end
         local provider = cell.instance.provider
@@ -1054,7 +1075,9 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         end
         popoverConfig.width = width
         StartDetails()
-        return popover:Open(Readout(true))
+        local opened = popover:Open(Readout(true))
+        CoverRows(popover)
+        return opened
     end
     function RefreshInteractions()
         if Locked() then
@@ -1099,7 +1122,10 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         if action.secure then return end
         if not review and not capture and not cell.samplePreview then
             if not hasFeedback and R.Experience.Audio then R.Experience.Audio.Play("click") end
-            action.run(cell, button)
+            -- The secure cover has already opened the window; never open it from addon code.
+            if D.Opener and D.Opener(id) then
+                if not D.clickingCover and R.Print then R.Print("Click this with the mouse to open it.") end
+            else action.run(cell, button) end
         end
     end
     function cell:QuickAccess()
@@ -1134,29 +1160,38 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         menu:OpenMenu()
         return menu:IsMenuOpen()
     end
-    local function Click(_, button)
+    function Click(_, button)
         if Locked() or not CanInteract() then return end
         local id = D.ResolveClick(cell.instance, button, cell.sample)
         if id == "menu" then
             if Menu() and not review and R.Experience.Audio then R.Experience.Audio.Play("click") end
         else Invoke(id, false, button) end
     end
+    local function Opener(button)
+        local id = D.ResolveClick(cell.instance, button, cell.sample)
+        return id ~= "menu" and ActionEnabled(id) and D.Opener(id) or nil
+    end
     local function Enter()
         cell.over = true
         if contextChanged then contextChanged(cell) end
         if CanInteract() then Hover("hover"); Tooltip() end
+        -- A cell with a secure item button carries its own opener attributes.
+        if D.Opener and CanInteract() and not (review or capture or cell.samplePreview or secure and secure:IsShown()) then
+            D.Cover(frame, Opener("LeftButton"), Opener("RightButton"),
+                { enter = Enter, leave = Leave, down = Down, up = Up, click = function(b) Click(frame, b) end })
+        end
     end
-    local function Leave()
+    function Leave()
         cell.over = nil
         if contextChanged then contextChanged(cell) end
         if light then Hover("rest") end
         if tooltip then tooltip:Close() end
         if not popover or not popover:IsShown() then StopDetails() end
     end
-    local function Down()
+    function Down()
         if CanInteract() and Clickable() and not Locked() then Hover("pressed") end
     end
-    local function Up()
+    function Up()
         if state == "pressed" then Hover(frame:IsMouseOver() and "hover" or "rest") end
     end
     frame:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -1196,8 +1231,12 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
             secure:HookScript("OnMouseUp", Up)
         end
         if armed and armed > 0 then UnregisterStateDriver(secure, "visibility") end
-        secure:SetAttribute("type1", left and "item" or nil)
-        secure:SetAttribute("type2", right and "item" or nil)
+        local openLeft = nextArmed > 0 and not left and D.Opener and Opener("LeftButton") or nil
+        local openRight = nextArmed > 0 and not right and D.Opener and Opener("RightButton") or nil
+        secure:SetAttribute("type1", left and "item" or openLeft and "click" or nil)
+        secure:SetAttribute("type2", right and "item" or openRight and "click" or nil)
+        secure:SetAttribute("clickbutton1", openLeft)
+        secure:SetAttribute("clickbutton2", openRight)
         secure:SetAttribute("item", nextItem)
         armed, armedItem = nextArmed, nextItem
         if armed > 0 then RegisterStateDriver(secure, "visibility", "[combat] hide; show")
