@@ -66,3 +66,9 @@ Grom'gol (335 s, 333 s). Timing one full lap with a stopwatch settles each.
 - No progress art aboard, no manual route choice, no Rule Studio condition, no layer detection.
 - No offline test file yet, no live evidence, no Performance Observatory capture. Offline timing of one tick with one
   listener: about 12 µs near a dock, 2 µs far from one.
+
+## Icons
+
+Boat and zeppelin art is the owner's painted set (Jan 2), used by the countdown (Design Studio context glyphs, 32 and 64)
+and by the map's dock markers (`map/Places.lua`, the 64). Originals:
+`assets/originals/!!!TwichUI/media/design-v1/Gameplay/Databars/Supplemental/Glyphs/`.

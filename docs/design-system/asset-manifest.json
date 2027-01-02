@@ -1869,49 +1869,49 @@
         "file": "Gameplay/Databars/Supplemental/Glyphs/context_boat_gold_32.tga",
         "width": 32,
         "height": 32,
-        "sha256": "3e9de2528216c96fddf475fb02d282ffed17e2486b9171cb340f73621ae62d1a"
+        "sha256": "6f58f7274bf8b9a12f3993448badb039489d738e27f9ad1d0c78ab9f132df263"
       },
       "Gameplay/Databars/Supplemental/Glyphs/context_boat_gold": {
         "file": "Gameplay/Databars/Supplemental/Glyphs/context_boat_gold_64.tga",
         "width": 64,
         "height": 64,
-        "sha256": "16ceb4a34ab2622dc0b9f3cc5c89e373cdde95fb93ed54f7fedc229712c532d5"
+        "sha256": "befa52f8bb150bab051b23958ca88f3252b6ec1e14720b8d841236b280df265f"
       },
       "Gameplay/Databars/Supplemental/Glyphs/context_boat_neutral_32": {
         "file": "Gameplay/Databars/Supplemental/Glyphs/context_boat_neutral_32.tga",
         "width": 32,
         "height": 32,
-        "sha256": "1401b416a2ac99ffd4366b09165288fd456264a3fa6707e3ccd492c905577b11"
+        "sha256": "6669cf7e0a6f3a0679c82493cfc93e232ba7c505faa887115c78e578b1747707"
       },
       "Gameplay/Databars/Supplemental/Glyphs/context_boat_neutral": {
         "file": "Gameplay/Databars/Supplemental/Glyphs/context_boat_neutral_64.tga",
         "width": 64,
         "height": 64,
-        "sha256": "f6553273f1ceba2b88be5e3517ed8724b84219c3cb8728fd155d66bd170e241c"
+        "sha256": "f561046dad3cf2c3b9bb262ff7e4e3c5e5302a0681da8cd2894caec3699ccdc3"
       },
       "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_gold_32": {
         "file": "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_gold_32.tga",
         "width": 32,
         "height": 32,
-        "sha256": "df8a90b537fe29129ad252c7f1ac64642eae12ca29d104875b8afadb5d17c893"
+        "sha256": "3c4db7f39fe1d4593172951ea8d4c24ab0bbe43b53dc74680e4e734b06a00e78"
       },
       "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_gold": {
         "file": "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_gold_64.tga",
         "width": 64,
         "height": 64,
-        "sha256": "5ddd1682aa92d3afa0ab7d9f9c7c4e1a47e3239b4c0f46a1209fe2178febbea7"
+        "sha256": "c6e0d5b66b1b641cb781f8b1bb08e8de30434d1b191ba8ae95f009cd7baf80cc"
       },
       "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_neutral_32": {
         "file": "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_neutral_32.tga",
         "width": 32,
         "height": 32,
-        "sha256": "2270978acde3517d3309b52ef18cebc3cbe69f4e868494ff80fd47524fb36e45"
+        "sha256": "480dd57ea50323eab701ab767758ed5015c0b2c52b5d4c85eec8daf13ac787f1"
       },
       "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_neutral": {
         "file": "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_neutral_64.tga",
         "width": 64,
         "height": 64,
-        "sha256": "9cdb116935a6f7f7d569bef718eeeeb7a8a9e8e25610d9d146016930c560a4d9"
+        "sha256": "e294f866d223e3740b699b0e576683bc8298d5d84cca2bff6d571e1136671e2e"
       },
       "Gameplay/Databars/Supplemental/Glyphs/context_city_gold_32": {
         "file": "Gameplay/Databars/Supplemental/Glyphs/context_city_gold_32.tga",

@@ -7,8 +7,9 @@ Each is 32 x 32: a round badge (dark umber face, bronze ring, dark rim) with an 
 TwichUI's pins (a bevelled diamond) by shape, not color alone, and each kind apart from the others by its glyph:
 
   place-dungeon.tga   an arched doorway        place-raid.tga      a battlemented tower
-  place-cave.tga      a hill with a dark mouth place-boat.tga      a sailing ship
-  place-zeppelin.tga  a balloon and gondola
+  place-cave.tga      a hill with a dark mouth
+
+Boat and zeppelin markers are painted art shared with the data bar (assets/originals).
 
 And the stitched world map's edge masks (white, the fade in the alpha channel, 256 x 256, as the game's mask textures
 take them; shapes only, no art):
@@ -95,34 +96,8 @@ def cave(x, y):
     return None
 
 
-def boat(x, y):
-    hull = [(7, 19.5), (25, 19.5), (21.5, 24), (10.5, 24)]
-    sail = [(16.6, 7.5), (16.6, 18), (24, 18)]
-    jib = [(15.4, 9.5), (15.4, 18), (9.5, 18)]
-    if in_rect(x, y, 15.4, 7, 16.6, 19.5):
-        return (*IVORY, 1)
-    if inside_poly(x, y, hull):
-        return (*IVORY, 1)
-    if inside_poly(x, y, sail) or inside_poly(x, y, jib):
-        return (*mix(IVORY, BRONZE_HI, 0.25), 1)
-    return None
 
-
-def zeppelin(x, y):
-    e = ((x - 16) / 9.5) ** 2 + ((y - 13) / 5.2) ** 2
-    if e <= 1:
-        if abs(y - 13) < 0.6:
-            return (*mix(IVORY, BRONZE, 0.35), 1)       # a seam along the balloon
-        return (*IVORY, 1)
-    if inside_poly(x, y, [(24.5, 13), (27.5, 9.5), (27.5, 16.5)]):
-        return (*IVORY, 1)                              # the fins
-    if in_rect(x, y, 13, 20, 19, 23) or in_rect(x, y, 14.2, 17.5, 15, 20) or in_rect(x, y, 17, 17.5, 17.8, 20):
-        return (*mix(IVORY, BRONZE_HI, 0.3), 1)        # the gondola and its ropes
-    return None
-
-
-ICONS = (("place-dungeon", dungeon), ("place-raid", raid), ("place-cave", cave), ("place-boat", boat),
-         ("place-zeppelin", zeppelin))
+ICONS = (("place-dungeon", dungeon), ("place-raid", raid), ("place-cave", cave))
 
 
 def smooth(t):
