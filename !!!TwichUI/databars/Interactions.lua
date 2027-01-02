@@ -29,6 +29,9 @@ Settings("settings", "Open TwichUI Settings")
 Settings("designer", "Open Databar Designer", "databarDesigner")
 Settings("layout", "Layout Studio", "layoutStudio")
 Settings("navigation", "Open Navigation", "navigation")
+Settings("notification_settings", "Notification settings", "notificationCenter")
+Action("notifications", "Open notifications", function() return R.NotificationCenter ~= nil end,
+    function(cell) R.NotificationCenter.Toggle(cell.ctx, cell.frame) end)
 Native("bags", "Open bags", "ToggleAllBags")
 Native("equipment", "Open equipment", "ToggleCharacter", "PaperDollFrame")
 Native("reputation", "Open reputation", "ToggleCharacter", "ReputationFrame")
@@ -492,6 +495,13 @@ if D.providers.profession then Define("profession", { "profession", "details" })
 Define("friends", { "friends", "details" }, nil, nil, nil, "menu")
 Define("guild", { "guild", "details" }, nil, nil, nil, "menu")
 Define("mail", { "details" })
+if D.providers.notifications then
+    Define("notifications", { "notifications", "notification_settings", "details" }, function(_, data)
+        if data.count == 0 then return "Nothing is waiting for you." end
+        return data.count == 1 and "1 notification is waiting." or data.count .. " notifications are waiting."
+    end)
+    D.providers.notifications.interaction.right = "notification_settings"
+end
 if D.providers.map_pins then
     Define("map_pins", { "map_pins", "map_pins_settings", "details" })
     D.providers.map_pins.interaction.right = "map_pins_settings"

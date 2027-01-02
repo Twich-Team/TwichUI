@@ -313,19 +313,19 @@ K.Page({
 
 K.Page({
     key = "notificationCenter", name = "Notification Center", tab = "Notification Center", parent = "notifications", order = 22,
-    description = "A list of things waiting for you, opened from the Adaptive Centerpiece on your data bar.",
-    keywords = "notification center centerpiece list inbox dismiss profession cooldown ready training trainer alerts",
+    description = "A list of things waiting for you, opened from the Notifications instrument on a data bar.",
+    keywords = "notification center instrument data bar bell list inbox dismiss profession cooldown ready training trainer alerts",
     build = function()
         local function On() return R:Enabled("notificationCenter") end
-        K.Header("Notification Center", "When something is waiting, a button appears on the Adaptive Centerpiece. Click it to read, act on or dismiss each entry. Needs the centerpiece on a data bar.")
+        K.Header("Notification Center", "Add the Notifications instrument to a data bar in the Databar Designer. It shows how many things are waiting; click it to read, act on or dismiss each one.")
         local master = K.Toggle("notificationCenter", "Keep a list of notifications",
-            "Things that can wait are listed on the Adaptive Centerpiece until you dismiss them. No sound, and nothing pops up.")
+            "Things that can wait are listed until you dismiss them. No sound, and nothing pops up.")
         K.Header("What to list")
         K.Under(K.Toggle("notificationCenterCooldowns", "Profession cooldowns that are ready",
             "Lists a profession when a cooldown of yours, such as Mooncloth or a transmute, can be used again. TwichUI learns a cooldown after it has seen it running or you have opened that profession."), master, On)
         K.Under(K.Toggle("notificationCenterTraining", "New class training",
             "Lists training waiting at your class trainer, and removes it once you have learned it."), master, On)
         K.Button("Try it", "Add a sample notification", function() R.NotificationCenter.Sample() end,
-            "Puts a made-up entry in the list so you can see it on the centerpiece.")
+            "Puts a made-up entry in the list so you can see it on your data bar.")
     end,
 })

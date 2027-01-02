@@ -210,7 +210,7 @@ modules\WelcomeBack.lua
 modules\WelcomeAutomation.lua
 modules\Welcome.lua
 
-# Notification center: a list of things waiting for you, opened from the Adaptive Centerpiece
+# Notification center: a list of things waiting for you, opened from its data bar instrument
 modules\NotificationCenter.lua
 
 # New training at level-up (uses the arrival card's look; data from What's Training?, MIT)

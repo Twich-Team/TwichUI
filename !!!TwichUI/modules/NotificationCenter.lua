@@ -1,6 +1,6 @@
 -- TwichUI: notification center
--- A short list of things waiting for you, kept per character until you dismiss it, and opened from the
--- Adaptive Centerpiece. Unlike the cards (modules/Notify.lua), nothing here interrupts: an entry waits.
+-- A short list of things waiting for you, kept per character until you dismiss it, and opened from its
+-- data bar instrument (databars/Extras.lua). Unlike the cards (modules/Notify.lua), nothing here interrupts: an entry waits.
 --
 -- A notice is { key, kind, title, text, action, arg, icon }, plain saved values only; what its action does is
 -- looked up in ACTIONS below. Posting a key again replaces that entry. Dismissing remembers the key with a

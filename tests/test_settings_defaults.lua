@@ -34,7 +34,7 @@ for _, page in ipairs(K.list) do if page.def.host and page.parent then c.canvase
 -- pages sit directly under TwichUI, except the appearance and addon pages, each under the page it belongs to
 for _, page in ipairs(K.list) do
   local under = { ["Chronicle appearance"] = "Journey Chronicle", ["Databar Designer"] = "Data Bars", ["Databar Presets"] = "Data Bars",
-    ["Pin appearance"] = "Pins and Pings", ["Map pings"] = "Pins and Pings", ["Navigation appearance"] = "Navigation", ["Notification appearance"] = "Notifications", ["Stat weights"] = "Gear comparison", ["Refreshment shares"] = "Mage",
+    ["Pin appearance"] = "Pins and Pings", ["Map pings"] = "Pins and Pings", ["Navigation appearance"] = "Navigation", ["Notification appearance"] = "Notifications", ["Notification Center"] = "Notifications", ["Stat weights"] = "Gear comparison", ["Refreshment shares"] = "Mage",
     ["Restock items"] = "Vendor restocking", ["Target markers"] = "Markers", ["World markers"] = "Markers", ["Marker bar"] = "Markers",
     ["Class resource bar layout"] = "Class resource bars", ["Class resource bar appearance"] = "Class resource bars",
     ["Class resource bar effects"] = "Class resource bars", ["Known ammunition"] = "Foresight",
@@ -49,7 +49,7 @@ for key, default in pairs(defaults) do
   n = n + 1
   assert(default == R.DEFAULT_MODULES[key], key .. " default matches a new install")
 end
-assert(n == 92, "every module has a toggle but the retired foodDrinkUnlock: " .. n)
+assert(n == 96, "every module has a toggle but the retired foodDrinkUnlock: " .. n)
 assert(defaults.databars == false, "Data Bars is opt-in")
 assert(defaults.personalVitals == false, "the live Personal Vitals are opt-in")
 assert(defaults.executeRange == false, "execute range is opt-in")
@@ -317,7 +317,7 @@ assert(K.pages.executeRange.def.host and K.rowsById.executeRangeThreshold, "Exec
 
 -- The overview links to one page per feature, in this order; every setting
 -- is on exactly one page (registration above refuses a repeat).
-assert(table.concat(pageOrder, ",") == "Explore TwichUI,What's New,Layout Studio,Interface ownership,Action Bars,Personal Vitals,Key bindings,Radial menu,Data Bars,Databar Designer,Databar Presets,Chat cleaning,Tooltips,Map Toolbar,World map,World map places,Class Portrait Decorations,Return the Favor,Markers,Mage,Class resource bars,Class resource bar layout,Class resource bar appearance,Class resource bar effects,Action bar glows,Echoes of Faith,Auraweave — Target Aura Bars,Timeflow,Notifications,Notification appearance,Hazard alerts,Camping bar,Sleeping bag bar,Journey Chronicle,Chronicle appearance,Adventure Center,Dungeon Tracker appearance,Pins and Pings,Map pings,Pin appearance,Navigation,Vendors and trainers,Vendors and trainers: your list,Guild Locations,Cozy Sleeping Bag,RestedXP,Gear comparison,Vendor restocking,Gold Ledger,Quality of life,Food and drink,Addon skins,Profiles,Configuration sharing,Troubleshooting", table.concat(pageOrder, ","))
+assert(table.concat(pageOrder, ",") == "Explore TwichUI,What's New,Layout Studio,Interface ownership,Action Bars,Personal Vitals,Key bindings,Radial menu,Data Bars,Databar Designer,Databar Presets,Chat cleaning,Tooltips,Map Toolbar,World map,World map places,Class Portrait Decorations,Return the Favor,Markers,Mage,Class resource bars,Class resource bar layout,Class resource bar appearance,Class resource bar effects,Action bar glows,Echoes of Faith,Auraweave — Target Aura Bars,Timeflow,Notifications,Notification appearance,Notification Center,Hazard alerts,Camping bar,Sleeping bag bar,Journey Chronicle,Chronicle appearance,Adventure Center,Dungeon Tracker appearance,Pins and Pings,Map pings,Pin appearance,Navigation,Vendors and trainers,Vendors and trainers: your list,Guild Locations,Cozy Sleeping Bag,RestedXP,Gear comparison,Vendor restocking,Gold Ledger,Quality of life,Food and drink,Addon skins,Profiles,Configuration sharing,Troubleshooting", table.concat(pageOrder, ","))
 for variable, page in pairs({
   TWICHUI_media = "TwichUI", TWICHUI_quietLogin = "TwichUI", 
   TWICHUI_gearHints = "Gear comparison", TWICHUI_gearTree = "Gear comparison", TWICHUI_gearBagStyle = "Gear comparison",

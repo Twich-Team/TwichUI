@@ -22,6 +22,7 @@ local values = {
     watched_reputation = { name = "Argent Dawn", rank = "Friendly", amount = 2520, total = 6000 },
     hearthstone = { name = "Hearthstone", destination = "Razor Hill", remaining = 0 },
     friends = { amount = 4 }, guild = { amount = 12 }, mail = { pending = true },
+    notifications = { count = 3 },
     map_pins = { text = "5 pins, 2 party", icon = "mapPinsBroker", enabled = true, localCount = 3, party = 2, kept = 1, removed = 0 },
 }
 local samples = { dungeonAvailable = { name = "Ragefire Chasm", killed = 2, required = 8, time = "04:23" } }
@@ -39,6 +40,7 @@ local function Find(items, id)
 end
 
 local function Icon(provider)
+    if provider == "notifications" then return R.Icons.Path("notifications", 24) end
     local glyph = glyphs[provider]
     return glyph and R.DesignTheme.Asset("Gameplay/Databars/Refinement/Glyphs/" .. glyph .. "_gold_32")
         or R.Icons.Path("diagOperations", 24)

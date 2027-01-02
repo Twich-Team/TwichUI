@@ -235,13 +235,12 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         local kind, style = cell.rect.kind, cell.rect.style
         local extra = (cell.citySearch and not cell.inlineSearch and 20 or 0) + (healthReserve or 0)
             + (cell.stopShown and 20 or 0)
-        local lead = cell.notice and cell.notice:IsShown() and cell.notice:GetWidth() + 2 or 0
         if cell.rect.insetLeft then
-            return cell.rect.insetLeft + style.padding + lead, cell.rect.insetRight + style.padding + extra
+            return cell.rect.insetLeft + style.padding, cell.rect.insetRight + style.padding + extra
         end
         local caps = (kind == "bare" or kind == "rail") and 0
             or frame:GetHeight() * (kind == "ribbon" and .42 or .25)
-        return caps + style.padding + lead, caps + style.padding + extra
+        return caps + style.padding, caps + style.padding + extra
     end
     local function PositionContent(showIcon, showAlert, showProgress)
         local style = cell.paintStyle or cell.rect.style
@@ -305,6 +304,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         return false
     end
 
+    cell.ctx = ctx   -- for actions that open a shared panel of their own
     function cell:Paint()
         local instance, rect = self.instance, self.rect
         local presentation = self.awakening and self.awakening.outgoing
@@ -395,36 +395,6 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
                 citySearch:SetPoint("RIGHT", frame, "RIGHT", -rightPad - (self.stopShown and 20 or 0), 0)
             end
         end
-        -- the notification center's way in: on the centerpiece only while something is waiting
-        local center = instance.provider == "adaptive_centerpiece" and not review and not self.samplePreview
-            and R.NotificationCenter
-        if center and not self.listening then
-            self.listening = true
-            center.Listen(cell, function() if frame:IsVisible() then cell:Paint() end end)
-        end
-        local waiting = center and rect.w >= 90 and rect.h >= 16 and center.Count() > 0 or false
-        if waiting and not self.notice then
-            -- the bell alone, with no button plate behind it
-            local bell = C.Frame(ctx, "Button", frame)
-            bell:SetSize(16, 16)
-            bell:RegisterForClicks("LeftButtonUp")
-            local glyph = bell:CreateTexture(nil, "ARTWORK")
-            glyph:SetAllPoints()
-            glyph:SetTexture(R.Icons.Path("notifications", 16))
-            C.Tooltip(ctx, bell, { title = "Notifications", width = 200 })
-            bell:SetScript("OnClick", function() cell:CloseInteractions(); center.Toggle(ctx, bell) end)
-            self.notice = bell
-        end
-        if self.notice then
-            self.notice:SetShown(waiting and not self.inlineSearch)
-            self.notice:EnableMouse(self.pointer and not self.inputSuspended or false)
-            self.notice:ClearAllPoints()
-            local left = SearchInsets()
-            self.notice:SetPoint("LEFT", frame, "LEFT", left, 0)
-        end
-        local noticeShown = self.notice and self.notice:IsShown() or false
-        local noticeMoved = self.noticeShown ~= noticeShown
-        self.noticeShown = noticeShown
         local rawState = sample and sample.status == "ready" and D.Attention(instance, data)
         local display = rawState and instance.provider == "bags" and not instance.format and condensedBags
         local text, validity, nativeIcon = D.Present(display or instance, sample)
@@ -626,7 +596,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         end
         local reserved = self.healthReserve ~= healthReserve
         self.healthReserve = healthReserve
-        local changed = reserved or noticeMoved or stopMoved or self.geometry ~= rect or self.iconShown ~= iconShown or self.alertShown ~= alertShown
+        local changed = reserved or stopMoved or self.geometry ~= rect or self.iconShown ~= iconShown or self.alertShown ~= alertShown
             or self.wasIconAlone ~= self.iconAlone
             or self.hasProgress ~= hasProgress or self.positionedStyle ~= style
         self.positionedStyle = style
@@ -912,7 +882,6 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         self.pointer = enabled
         local interact = CanInteract()
         if citySearch then citySearch:EnableMouse(interact and not review and self.citySearch or false) end
-        if self.notice then self.notice:EnableMouse(enabled and not self.inputSuspended or false) end
         if navStop then navStop:EnableMouse(interact and not review and self.stopShown or false) end
         local click = interact and Clickable() == true or false
         local reveal = enabled and not self.inputSuspended and HoverPresence(self.presence)
@@ -1254,7 +1223,6 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         end
         if separator or instance.provider == "spacer" then
             value:Hide(); alert:Hide(); icon:Hide()
-            if self.notice then self.notice:Hide() end
             if navStop then navStop:Hide() end
             self.stopShown = nil
             if progress then progress:Hide() end

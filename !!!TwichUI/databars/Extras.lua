@@ -282,6 +282,21 @@ D.RegisterSource("map_pins", {
 D.RegisterProvider("map_pins", { source = "map_pins", label = "Map Pins", category = "Utilities",
     format = function(_, data) return data.text end })
 
+D.RegisterSource("notifications", {
+    world = true, provenance = "TwichUI Notification Center",
+    available = function() return R.NotificationCenter end,
+    read = function() return "ready", { count = R.NotificationCenter.Count() } end,
+    watch = function(_, changed)
+        local owner, center = {}, R.NotificationCenter
+        if not center then return end
+        center.Listen(owner, changed)
+        return function() center.Listen(owner, nil) end
+    end,
+})
+D.RegisterProvider("notifications", { source = "notifications", label = "Notifications", category = "Utilities",
+    icon = function() return R.Icons.Path("notifications", 24) end,
+    format = function(_, data) return tostring(data.count) end })
+
 D.RegisterSource("battleground_honor", {
     world = true, provenance = "C_PvP.GetScoreInfoByPlayerGuid",
     events = { UPDATE_BATTLEFIELD_SCORE = true, PLAYER_PVP_KILLS_CHANGED = true },
