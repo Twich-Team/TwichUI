@@ -29,6 +29,7 @@ local near = {}               -- { entry, kind } for the NPCs on the minimap's m
 local nearFor                 -- the minimap map `near` was made for (nil: stale)
 local relate = {}
 local slots = {}
+local groups = {}             -- this tick's spots, reused
 local wait = 0
 local view = {}
 local sizeW, sizeH = {}, {}
@@ -62,11 +63,12 @@ local function NewSlot()
     b.hl:SetAllPoints()
     b.hl:SetBlendMode("ADD")
     b.hl:SetAlpha(0.3)
-    b:SetScript("OnEnter", function(self) NMAP.Tooltip(self) end)
+    b:SetScript("OnEnter", function(self) if not (self.stack and NMAP.ShowStack(self)) then NMAP.Tooltip(self) end end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:SetScript("OnClick", function(self)
         if not self.entry then return end
         GameTooltip:Hide()
+        if self.stack and NMAP.ShowStack(self) then return end
         NMAP.Menu(self.entry, self)
     end)
     b:Hide()
@@ -102,6 +104,7 @@ local function HideSlot(b)
         b.on = false
         b:Hide()
         if GameTooltip:IsOwned(b) then GameTooltip:Hide() end
+        if NMAP.HideStack then NMAP.HideStack(b) end
     end
     b.px, b.py = nil, nil
 end
@@ -136,9 +139,10 @@ local function Collect(map)
     for _, e in ipairs(R.NpcBuiltIn.With(NS.Entries())) do
         if relate[e.m] then
             local kind = NMAP.ShownKind(e, mine)
-            if kind then near[#near + 1] = { e = e, kind = kind } end
+            if kind then near[#near + 1] = { entry = e, kind = kind } end
         end
     end
+    table.sort(near, NMAP.Before)   -- so the first of a spot is the one that leads it
     for _, b in ipairs(slots) do b.entry = nil; HideSlot(b) end
 end
 
@@ -208,10 +212,12 @@ local function Step()
     local perYard = halfWidth / radius
     local limit = halfWidth - INSET
     local sin, cos = math.sin(facing), math.cos(facing)
+    -- who stands where: places whose markers would cover each other share one
     local shown = 0
+    local close = Size() * Size()
     for i = 1, #near do
-        if shown >= MAX_SHOWN then break end
-        local e, kind = near[i].e, near[i].kind
+        local row = near[i]
+        local e = row.entry
         local width, height = WorldSize(e.m)
         local ux, uy = PlayerOn(e.m)
         if width and ux then
@@ -224,17 +230,34 @@ local function Step()
             end
             local px, py = sx * perYard, sy * perYard
             if px * px + py * py <= limit * limit then
-                shown = shown + 1
-                local b = slots[shown]
-                if not b then
-                    b = NewSlot()
-                    slots[shown] = b
+                local group
+                for g = 1, shown do
+                    local q = groups[g]
+                    if (px - q.px) ^ 2 + (py - q.py) ^ 2 < close then group = q break end
                 end
-                if b.entry ~= e then b.px, b.py = nil, nil end
-                Dress(b, e, kind)
-                Place(b, px, py)
+                if not group and shown < MAX_SHOWN then
+                    shown = shown + 1
+                    group = groups[shown]
+                    if not group then group = {}; groups[shown] = group end
+                    wipe(group)
+                    group.px, group.py = px, py
+                end
+                if group then group[#group + 1] = row end
             end
         end
+    end
+    for i = 1, shown do
+        local group = groups[i]
+        local e, kind = group[1].entry, group[1].kind
+        local b = slots[i]
+        if not b then
+            b = NewSlot()
+            slots[i] = b
+        end
+        if b.entry ~= e then b.px, b.py = nil, nil end
+        Dress(b, e, kind)
+        NMAP.DressStack(b, group, Size())
+        Place(b, group.px, group.py)
     end
     for i = shown + 1, #slots do
         slots[i].entry = nil
@@ -296,7 +319,7 @@ R:On("PLAYER_LOGIN", MM.Refresh)
 function MM.State()
     local out = {}
     for i, b in ipairs(slots) do
-        if b.on then out[#out + 1] = { id = b.entry and b.entry.id, x = b.px, y = b.py, size = b.size, backdrop = b.backKey } end
+        if b.on then out[#out + 1] = { id = b.entry and b.entry.id, count = b.stack and #b.stack or 1, x = b.px, y = b.py, size = b.size, backdrop = b.backKey } end
     end
     return out
 end
