@@ -1865,29 +1865,77 @@
         "height": 64,
         "sha256": "37d2f8fc7c08eedbe9e822ea806db300430fd5f52655cd367942b3aa1b81d640"
       },
+      "Gameplay/Databars/Supplemental/Glyphs/context_boat_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_boat_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "09761e0bb67d6788f7c0f93c1fd4741844b94b3c718e18881ff929c57e64087c"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_boat_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_boat_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "4351d48629c47eacdcfe9169b34dfcaaff9a9eafe3e3ff33f8fc433fc49aa7a3"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_boat_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_boat_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "980cc8820967d5e80dccd12bb37b24b3698845b965cae4a3eee1cb81b1e5c005"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_boat_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_boat_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "ab910db6b53d8b0736eda1c19a57aadeed5dbfcd16ec72ee8680a93740f6ef2e"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_gold_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_gold_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "79d98f654483ef4ed45eb20c300eef6408feb4b70fc4a3090ca3b83a967f1d10"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_gold": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_gold_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "26ad742706c960bc7ad74c4edc22339d3917bbe565d6211e83e1d215a8ccafe8"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_neutral_32": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_neutral_32.tga",
+        "width": 32,
+        "height": 32,
+        "sha256": "7dafd0b516411f48e240824314ec540b4859214b4a8664fb8b7269a52b25e8a5"
+      },
+      "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_neutral": {
+        "file": "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_neutral_64.tga",
+        "width": 64,
+        "height": 64,
+        "sha256": "df506e95c0a04741c00ee5f185e26fcdecf2f6b7fb59ef742e15661b96950b32"
+      },
       "Gameplay/Databars/Supplemental/Glyphs/context_city_gold_32": {
         "file": "Gameplay/Databars/Supplemental/Glyphs/context_city_gold_32.tga",
         "width": 32,
         "height": 32,
-        "sha256": "5f1cea201c4ac339e90f3bdd7cdcdfb0b6ed224d8d3b59d35cc28d6c7d08055b"
+        "sha256": "4bda3d6a8ca185b52c229167d42ec5a2bf200718997fd8993a1edf3d31722e41"
       },
       "Gameplay/Databars/Supplemental/Glyphs/context_city_gold": {
         "file": "Gameplay/Databars/Supplemental/Glyphs/context_city_gold_64.tga",
         "width": 64,
         "height": 64,
-        "sha256": "4235a05b911f72092088193f204b224bde119f01dd3cb49734bc8167756279c0"
+        "sha256": "8587ec507c90307b6b5e0a9441418396905df86569255e5e37c84621f19693c1"
       },
       "Gameplay/Databars/Supplemental/Glyphs/context_city_neutral_32": {
         "file": "Gameplay/Databars/Supplemental/Glyphs/context_city_neutral_32.tga",
         "width": 32,
         "height": 32,
-        "sha256": "b4771965b399fed23e1b9db9af06be21b419015be9eed4407750683ea2bdd0a2"
+        "sha256": "2658dda0f66236f97d41b4da9c241c103958ab4d67a20de38bab05eeaf07bd71"
       },
       "Gameplay/Databars/Supplemental/Glyphs/context_city_neutral": {
         "file": "Gameplay/Databars/Supplemental/Glyphs/context_city_neutral_64.tga",
         "width": 64,
         "height": 64,
-        "sha256": "a3a9c2abdbb71fd84613877f843585b72e30cc353957ed62ecb1e33940e5c8a4"
+        "sha256": "625cbb7c850fabe2dae3b65d82ae96ed972b7e30bc792dbd818046f10b0a78bf"
       },
       "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_gold_32": {
         "file": "Gameplay/Databars/Supplemental/Glyphs/context_dungeon_gold_32.tga",
