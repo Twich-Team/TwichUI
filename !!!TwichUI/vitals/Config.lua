@@ -19,6 +19,7 @@ C.DEFAULTS = {
     x = 0, y = -175, castX = 0, castY = -222,
     healColor = "", healOpacity = 85, wardFilled = 100, castOwnOpacity = false, castOpacity = 100, castTip = "off",
     textColor = "", smoothHealth = false, smoothPower = false, showLag = true, lagColor = "", showEcho = true, showLastStand = true,
+    echoDelay = "balanced",
 }
 C.LIMITS = {
     width = { 300, 410 }, scale = { 60, 150 }, opacity = { 30, 100 }, fontSize = { 11, 16 }, emblemOpacity = { 20, 100 },
@@ -34,6 +35,9 @@ C.CHOICES = {
     outline = { { "shadow", "Shadow" }, { "outline", "Outline" }, { "thick", "Thick outline" }, { "none", "None" } },
     textAlign = { { "LEFT", "Left" }, { "CENTER", "Middle" }, { "RIGHT", "Right" } },
 }
+-- With smooth health on, the recent damage trail reads health again this long after it changed, in seconds.
+C.ECHO_SECONDS = { quick = .08, balanced = .13, lingering = .28 }
+C.CHOICES.echoDelay = { { "quick", "Quick" }, { "balanced", "Balanced" }, { "lingering", "Lingering" } }
 C.CHOICES.castTip = { { "off", "Clean edge" }, { "subtle", "Restrained accent" } }
 
 -- The five readouts. Each property of one is its own key, and "" or 0 means inherit: from the shared Values

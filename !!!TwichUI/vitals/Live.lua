@@ -51,7 +51,7 @@ local stats = { starts = 0, stops = 0, events = 0, draws = 0, styles = 0, health
     combatPower = 0, restrictedHealth = 0, restrictedPower = 0, unavailableHealth = 0, unavailablePower = 0,
     refused = 0, faults = 0, tokens = {},
     prediction = 0, healEvents = 0, absorbEvents = 0, combatPrediction = 0, restrictedPrediction = 0,
-    unavailablePrediction = 0, echoEased = 0, critical = 0, restrictedCritical = 0, unavailableCritical = 0 }
+    unavailablePrediction = 0, echoEased = 0, echoLate = 0, critical = 0, restrictedCritical = 0, unavailableCritical = 0 }
 
 function L.Running() return running end
 function L.Frames() return host, view end
@@ -84,14 +84,56 @@ end
 local function Still() return R.Experience ~= nil and R.Experience.Get("reducedMotion") == true end
 local function Smooth(wanted) return wanted == true and not Still() end
 
+-- A delayed second look, for the trail behind smooth health. One timer at most: asking again while it waits changes
+-- nothing, so a run of hits cannot keep putting it off. fire takes no reading from before; it makes its own.
+function L.NewTrail(fire)
+    local trail, due = {}, nil
+    local function Fire()
+        -- a timer left over from before a Cancel is early or unwanted: the newer one is still coming
+        if not due or GetTime() < due - .005 then return end
+        due = nil
+        fire()
+    end
+    function trail:Arm(seconds)
+        if due then return end
+        due = GetTime() + seconds
+        C_Timer.After(seconds, Fire)
+    end
+    function trail:Cancel() due = nil end
+    function trail:Waiting() return due ~= nil end
+    return trail
+end
+
+local later = {}
+local function Late()
+    if not running or demo or not style or not style.showEcho or Still() then return end
+    U.Health(UNIT, later)
+    if later.ok then
+        view:SetEcho(later.value, later.max, true)
+        stats.echoEased = stats.echoEased + 1
+        stats.echoLate = stats.echoLate + 1
+    else
+        view:SetEcho(nil)
+        echoed = nil
+    end
+    later.value, later.max = nil, nil
+end
+local trail = L.NewTrail(function() local ok, err = pcall(Late); if not ok then stats.faults = stats.faults + 1; R.Fault("vitals.echo", err) end end)
+
 -- The echo is a moving trail, so reduced motion takes it away; the low health warning holds still and stays.
+-- With smooth health the two fills would ease together and hide the trail, so the echo reads again a moment later.
 local function Effects()
     if health.ok and not Still() then
-        local ease = echoed == true
-        view:SetEcho(health.value, health.max, ease)
-        if ease and style.showEcho then stats.echoEased = stats.echoEased + 1 end
+        if echoed and style.smoothHealth and style.showEcho then
+            trail:Arm(V.Config.ECHO_SECONDS[style.echoDelay] or V.Config.ECHO_SECONDS.balanced)
+        else
+            trail:Cancel()
+            view:SetEcho(health.value, health.max, echoed == true)
+            if echoed and style.showEcho then stats.echoEased = stats.echoEased + 1 end
+        end
         echoed = true
     else
+        trail:Cancel()
         view:SetEcho(nil)
         echoed = nil
     end
@@ -170,6 +212,7 @@ end
 local function Style()
     stats.styles = stats.styles + 1
     echoed = nil
+    trail:Cancel()
     style = V.Style(theme)
     local _, class = UnitClass(UNIT)
     local known = false
@@ -225,7 +268,7 @@ local function OnEvent(_, event)
     stats.events = stats.events + 1
     if HEARD[event] then stats[HEARD[event]] = stats[HEARD[event]] + 1 end
     if event == "UNIT_HEAL_ABSORB_AMOUNT_CHANGED" or HEARD[event] then Mark("prediction") return end
-    if SNAP[event] then echoed = nil end
+    if SNAP[event] then echoed = nil; trail:Cancel() end
     local marks = UNIT_EVENTS[event] or GLOBAL_EVENTS[event]
     if marks then Mark(unpack(marks)) end
 end
@@ -267,6 +310,7 @@ end
 local function Stop()
     running = false
     drawnHealth, drawnPower, echoed = nil, nil, nil
+    trail:Cancel()
     stats.stops = stats.stops + 1
     listener:UnregisterAllEvents()
     listener:SetScript("OnEvent", nil)
@@ -292,6 +336,7 @@ function L.Demo(sample)
     if not running then return false end
     if dirty.style then L.Draw() end
     demo, echoed = sample, nil
+    trail:Cancel()
     if not sample then Mark("health", "prediction") return true end
     view:SetEcho(sample.echo or sample.health, sample.max)
     view:SetCritical(sample.critical and 1 or nil)

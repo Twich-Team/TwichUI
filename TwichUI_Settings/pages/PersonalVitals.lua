@@ -162,7 +162,10 @@ local function Build()
     Row("health", "healColor", "Incoming heal tint", "color")
     Row("health", "healOpacity", "Incoming heal opacity (%)", "slider")
     Row("health", "showEcho", "Show recent damage", "check",
-        "Vital Echo: health just lost fades down behind the bar. Not seen while health moves smoothly or with Reduce motion on.")
+        "Vital Echo: health just lost fades down behind the bar, with or without smooth health (Behavior tab). Reduce motion turns it off.")
+    local delay = Row("health", "echoDelay", "Recent damage delay", nil,
+        "How long the trail waits before following your smooth health bar. Shown while smooth health is on.")
+    if delay then delay:AddShownPredicate(function() return C().Get("showEcho") and C().Get("smoothHealth") end) end
     Row("health", "showLastStand", "Warn at low health", "check",
         "Last Stand: the class emblem's socket heats at a fifth of your health and below.")
 
@@ -223,7 +226,7 @@ local function Build()
     local cast = K.Toggle("personalCast", "Show your cast bar on screen",
         "Shows your live casts and channels in this design, with or without health and power. The game's own cast bar stays as it is.")
     if cast then Page.objects[cast.id] = "behaviour" end
-    Row("behaviour", "smoothHealth", "Smooth health movement", "check", "On screen, the health bar glides to its new amount instead of jumping. The numbers change at once. Reduce motion holds it still.")
+    Row("behaviour", "smoothHealth", "Smooth health movement", "check", "On screen, the health bar glides to its new amount instead of jumping. The numbers change at once. Recent damage then waits a moment before following; set the wait under Health. Reduce motion holds it still.")
     Row("behaviour", "smoothPower", "Smooth power movement", "check", "On screen, the power bar glides to its new amount instead of jumping. The numbers change at once. Reduce motion holds it still.")
     local motion = K.Proxy(Id("reducedMotion"), K.BOOL, "Reduce motion (all of TwichUI)", false,
         function() return R.Experience ~= nil and R.Experience.Get("reducedMotion") == true end,

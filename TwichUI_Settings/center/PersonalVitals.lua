@@ -54,7 +54,9 @@ S.Register("personalVitals", function(w)
         local power = math.floor(values.power * powerMax + .5)
         local absorb = values.absorb or 0
         vitals:Update({ health = values.health, healthMax = HEALTH, power = power, powerMax = powerMax,
-            incoming = values.incoming, absorb = absorb, rim = values.rim, echo = values.echo,
+            incoming = values.incoming, absorb = absorb, rim = values.rim,
+            -- Reduce motion takes the trail away on screen, so the sample has none either
+            echo = not (R.Experience and R.Experience.Get("reducedMotion")) and values.echo or nil,
             healthText = V.Format(values.health, HEALTH, style.healthText, style.text.health.abbreviate),
             powerText = V.Format(power, powerMax, style.powerText, style.text.power.abbreviate),
             absorbText = absorb > 0 and style.showWard and style.showAbsorbTotal

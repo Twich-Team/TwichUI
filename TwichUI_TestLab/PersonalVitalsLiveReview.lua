@@ -73,13 +73,19 @@ end
 
 local function Quiet(t, name)
     local L, D = Instrument(), R.PersonalVitals.Renderer
+    -- collected before and after, so what stays is told apart from what was only passing through
+    local function Collect() if collectgarbage then collectgarbage("collect") end end
+    Collect()
     local before, applied, memory = L.Stats(), D.applied, Memory()
     t:Wait(3)
     local after, used = L.Stats(), Memory()
+    Collect()
+    local kept = Memory()
     t:Fact(name .. ".events.in.3s", after.events - before.events)
     t:Fact(name .. ".draws.in.3s", after.draws - before.draws)
     t:Fact(name .. ".layouts.in.3s", D.applied - applied)
     if memory and used then t:Fact(name .. ".addon-memory.kb.in.3s", ("%.1f"):format(used - memory)) end
+    if memory and kept then t:Fact(name .. ".addon-memory.kb.retained", ("%.1f"):format(kept - memory)) end
     return after.draws - before.draws
 end
 
@@ -558,7 +564,7 @@ end
 -- What the client itself does with the echo: its drawn width after a loss and after a gain, with the health placed at
 -- once and then with smooth health, on one made-up fill whose numbers may be read.
 local function EchoMotion(t)
-    local D = R.PersonalVitals.Renderer
+    local D, L, seconds = R.PersonalVitals.Renderer, Instrument(), R.PersonalVitals.Config.ECHO_SECONDS
     local view
     Sheet("stand-motion", 400, 100, function(panel)
         view = D.Vitals(panel, theme)
@@ -567,33 +573,63 @@ local function EchoMotion(t)
         panel.view = view
     end)
     view = sheets["stand-motion"].view
-    local function Place(value) view:SetHealth(value, 5000); view:SetEcho(value, 5000) end
-    for _, case in ipairs({ { "loss", 4000, 1000, false }, { "gain", 1000, 4000, false },
-        { "loss.smooth-health", 4000, 1000, true }, { "gain.smooth-health", 1000, 4000, true } }) do
-        Place(case[2])
-        t:Wait(.5)
-        view:SetHealth(case[3], 5000, case[4])
-        view:SetEcho(case[3], 5000, true)
-        local widths, ahead, started = {}, 0, GetTime()
-        local settled
-        for i = 1, 24 do
-            local echo = view.echo:GetStatusBarTexture():GetWidth() or -1
-            local health = view.health:GetStatusBarTexture():GetWidth() or -1
-            widths[i] = ("%.0f"):format(echo)
-            ahead = math.max(ahead, echo - health)
-            if not settled and math.abs(echo - health) < 1 then settled = GetTime() - started end
-            t:Wait(.03)
-        end
-        t:Fact("echo." .. case[1] .. ".widths", table.concat(widths, " "))
-        t:Fact("echo." .. case[1] .. ".most-ahead-of-health", ("%.1f"):format(ahead))
-        t:Fact("echo." .. case[1] .. ".seconds-to-meet-health", settled and ("%.2f"):format(settled) or "not within the sample")
+    -- a made-up health the trail reads again when its timer fires, as the live one reads the client's
+    local now = 4000
+    local trail = L.NewTrail(function() view:SetEcho(now, 5000, true) end)
+    local function Place(value)
+        now = value
+        trail:Cancel()
+        view:SetHealth(value, 5000)
+        view:SetEcho(value, 5000)
     end
-    -- a picture part way down
-    Shot(t, "echo-part-way", function()
+    local function Width(bar) return bar:GetStatusBarTexture():GetWidth() or -1 end
+    -- hits: { seconds after the start, new health }. delay nil: the echo eases at once, as with smooth health off.
+    local cases = {
+        { "sharp.loss", false, nil, { { 0, 1000 } } },
+        { "smooth.no-delay", true, nil, { { 0, 1000 } } },
+        { "smooth.quick", true, seconds.quick, { { 0, 1000 } } },
+        { "smooth.balanced", true, seconds.balanced, { { 0, 1000 } } },
+        { "smooth.lingering", true, seconds.lingering, { { 0, 1000 } } },
+        { "smooth.four-hits", true, seconds.balanced, { { 0, 3200 }, { .08, 2400 }, { .16, 1700 }, { .24, 1000 } } },
+        { "smooth.hit-then-heal", true, seconds.balanced, { { 0, 1500 }, { .05, 3500 }, { .3, 2000 } } },
+        { "smooth.gain", true, seconds.balanced, { { 0, 4800 } } },
+    }
+    for _, case in ipairs(cases) do
+        local name, smooth, delay, hits = case[1], case[2], case[3], case[4]
         Place(4000)
-        view:SetHealth(1000, 5000)
-        view:SetEcho(1000, 5000, true)
-    end, function() return sheets["stand-motion"]:IsShown() end, .06)
+        t:Wait(.6)
+        local healthFrom, echoFrom = Width(view.health), Width(view.echo)
+        local samples, ahead, settled, moved = {}, 0, nil, false
+        local started, nextHit = GetTime(), 1
+        for _ = 1, 60 do
+            local at = GetTime() - started
+            while hits[nextHit] and at >= hits[nextHit][1] do
+                now = hits[nextHit][2]
+                view:SetHealth(now, 5000, smooth)
+                if delay then trail:Arm(delay) else view:SetEcho(now, 5000, true) end
+                nextHit = nextHit + 1
+            end
+            local echo, health = Width(view.echo), Width(view.health)
+            samples[#samples + 1] = ("%.0f:%.0f/%.0f"):format(at * 1000, health, echo)
+            ahead = math.max(ahead, echo - health)
+            -- nothing has settled until the change has been drawn and every hit is in
+            moved = moved or math.abs(health - healthFrom) >= 1 or math.abs(echo - echoFrom) >= 1
+            if moved and not hits[nextHit] and not trail:Waiting() and math.abs(echo - health) < 1 then
+                settled = settled or at
+            else
+                settled = nil
+            end
+            if settled and at - settled > .1 then break end
+            t:Wait(.02)
+        end
+        trail:Cancel()
+        -- ms:health/echo in pixels, four to a line so the report keeps them whole
+        for i = 1, #samples, 4 do
+            t:Fact(("echo.%s.%02d"):format(name, (i + 3) / 4), table.concat(samples, " ", i, math.min(i + 3, #samples)))
+        end
+        t:Fact("echo." .. name .. ".most-ahead-of-health", ("%.1f"):format(ahead))
+        t:Fact("echo." .. name .. ".seconds-to-meet-health", settled and ("%.2f"):format(settled) or "not within the sample")
+    end
 end
 
 local function StandObserved(t)

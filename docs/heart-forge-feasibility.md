@@ -604,7 +604,9 @@ whose range is the cast duration's total, so nothing is divided in Lua. Settings
 ## Assignment 06: Vital Echo and Last Stand (built, awaiting native capture)
 
 - Vital Echo: a status bar under the health takes the same reading, eased with `ExponentialEaseOut`. Lua never keeps or
-  compares a reading. There is one easing curve and no hold; with smooth health on, both ease alike and no trail shows.
+  compares a reading. The client has one easing curve. With smooth health on, the echo reads health afresh a moment
+  after it changes (Quick .08 s, Balanced .13 s, Lingering .28 s; one timer at most, so hits cannot keep postponing it),
+  which gives the trail its hold without storing a reading. With smooth health off it eases at once, as before.
   Snapped (no trail) on maximum health changes, world entry, death, revival, restriction changes and restyle. Off under
   Reduce motion.
 - Last Stand: `UnitHealthPercent("player", false, curve)` into `SetAlpha` on two socket textures (full at 20% and
