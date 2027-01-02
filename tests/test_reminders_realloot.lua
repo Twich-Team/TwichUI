@@ -37,6 +37,24 @@ now = 1000; LT.Killed(12, 1); inside = false
 Check(not LT.Pending(), "leaving the dungeon ends it")
 Check(LT.IsReal("You receive currency: |cff0070dd|Hcurrency:1|h[Tarnished Undermine Real]|h|r x1."), "chat line matches")
 Check(not LT.IsReal("Gold"), "other currency doesn't")
+-- seeing the Real in the loot window is not collecting it; receiving it is, once
+inside, now = true, 2000
+local told = 0
+LT.Listen("test", function() told = told + 1 end)
+Check(LT.Killed(20, 1, "Boss A") and LT.Notice().boss == "Boss A" and not LT.Notice().available, "a kill alone is only a check")
+slot = "Tarnished Undermine Real"
+local function Event(event, ...) for _, r in pairs({ event }) do c.FireEvent(r, ...) end end
+Event("LOOT_OPENED")
+Check(LT.Notice().available, "a seen slot is available")
+Event("LOOT_CLOSED")
+Check(LT.Pending() and c.TwichUIDB.ui.realLoot.done[20] == nil, "closing without looting keeps it")
+Check(LT.Killed(21, 1, "Boss B") and LT.Notice().boss == "Boss A", "a later kill does not consume the seen one")
+Event("LOOT_OPENED"); Event("LOOT_SLOT_CLEARED", 1)
+Check(c.TwichUIDB.ui.realLoot.done[20] == nil and LT.Pending(), "two bosses and no way to tell which: neither is remembered")
+now = now + 10
+Event("CHAT_MSG_CURRENCY", "You receive currency: [Tarnished Undermine Real] x1.")
+Check(c.TwichUIDB.ui.realLoot.done[21] == nil or c.TwichUIDB.ui.realLoot.done[20] == nil, "never both")
+Check(told > 0, "listeners are told")
 if failures > 0 then error(failures .. " failure(s)") end
 print("realloot ok")
 print("PASSED")

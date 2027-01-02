@@ -143,6 +143,62 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         end
     end
 
+    -- The Undermine Real coin: it turns once, rests face up, and turns again. Without motion (or the sheet) it is the
+    -- still face; without either picture the words stand alone.
+    local coinFrame, coinOn
+    local function CoinSpec(id)
+        local X = R.Experience
+        return X and X.Assets and X.Assets.Get(id)
+    end
+    local function CoinFrame(spec, index)
+        if index == coinFrame then return end
+        coinFrame = index
+        icon:SetTexCoord(R.Experience.Assets.Coords(spec.sheet, index))
+    end
+    local function CoinStill()
+        local spec = CoinSpec("undermineRealStill")
+        coinFrame = nil
+        if not spec or icon:SetTexture(R.Experience.Assets.Path(spec)) == false then return false end
+        icon:SetTexCoord(0, 1, 0, 1)
+        return true
+    end
+    local function StopCoin()
+        local motion = R.Experience and R.Experience.Motion
+        if motion then motion.Cancel(icon, "real-coin") end
+    end
+    local function ClearCoin()
+        if not coinOn then return false end
+        coinOn, coinFrame = nil, nil
+        StopCoin()
+        icon:SetTexture(nil)
+        icon:SetTexCoord(0, 1, 0, 1)
+        icon:SetVertexColor(1, 1, 1, 1)
+        return true
+    end
+    local function ShowCoin(size)
+        local X = R.Experience
+        coinOn = true
+        icon:SetSize(size, size)
+        icon:SetVertexColor(1, 1, 1, 1)
+        if icon.SetBlendMode then icon:SetBlendMode("BLEND") end
+        icon:Show()
+        local sheet = CoinSpec("undermineRealTurn")
+        if X and X.Motion and sheet and not X.Reduced() and frame:IsVisible() then
+            if X.Motion.Running(icon, "real-coin") then return true end
+            coinFrame = nil
+            if icon:SetTexture(X.Assets.Path(sheet)) ~= false then
+                CoinFrame(sheet, 0)
+                if X.Motion.Play(icon, "real-coin", { from = 0, to = 1, duration = 4, loop = true, ease = "linear",
+                    rank = X.Motion.RANK.decorative, apply = function(_, p)
+                        if X.Reduced() then StopCoin(); CoinStill(); return end
+                        CoinFrame(sheet, p < 1 / 3 and math.floor(p * 96) or 0)
+                    end }) then return true end
+            end
+        end
+        StopCoin()
+        return CoinStill()
+    end
+
     local function SearchInsets()
         local rect = cell.rect
         local caps = 0
@@ -233,6 +289,10 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         if data and data.glyph and instance.provider == "adaptive_centerpiece" and not style.authoredIcon then
             rect.glyphStyle = rect.glyphStyle or setmetatable({ iconSize = 14, spacing = 3 }, { __index = style })
             style = rect.glyphStyle
+        end
+        if data and data.coin and instance.provider == "adaptive_centerpiece" and not style.authoredIcon then
+            rect.coinStyle = rect.coinStyle or setmetatable({ iconSize = 16, spacing = 3 }, { __index = rect.style })
+            style = rect.coinStyle
         end
         self.paintStyle = style
         local search = R.NpcSearchBar
@@ -329,7 +389,13 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
             elseif data.total and data.total > 0 and data.amount then percent = 100 * data.amount / data.total end
         end
         local tint = style.iconColor or style.iconTint
-        if nextArt ~= art or style.iconSize ~= artSize or tint ~= artTint or finish ~= self.artFinish or self.geometry ~= rect then
+        local coin = data and data.coin and nextArt and nextArt ~= "off" and instance.provider == "adaptive_centerpiece"
+        if not coin and ClearCoin() then art = false end   -- a reused texture starts clean
+        if coin then
+            -- the coin takes the painted glyph's place; if neither picture loads the words stand alone
+            self.hasArt = ShowCoin(style.iconSize)
+            self.iconKey, self.iconVariant, art = "undermine_real", "authored", false
+        elseif nextArt ~= art or style.iconSize ~= artSize or tint ~= artTint or finish ~= self.artFinish or self.geometry ~= rect then
             self.iconKey, self.iconVariant = C.PaintInstrumentIcon(ctx, frame, icon, nextArt, style.iconSize,
                 tint, nextArt and (nativeIcon or fallback), finish)
             self.artFinish = finish
@@ -449,7 +515,8 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         self.healthReserve = healthReserve
         local changed = reserved or self.geometry ~= rect or self.iconShown ~= iconShown or self.alertShown ~= alertShown
             or self.wasIconAlone ~= self.iconAlone
-            or self.hasProgress ~= hasProgress
+            or self.hasProgress ~= hasProgress or self.positionedStyle ~= style
+        self.positionedStyle = style
         if self.progressHasLabel ~= showText then self.progressHasLabel, changed = showText, true end
         if (iconShown or alertShown) and showText and not hasProgress then
             local free = math.max(0, budget - (iconShown and iconWidth or 0) - C.TextWidth(value))
