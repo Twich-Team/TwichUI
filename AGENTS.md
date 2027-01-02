@@ -61,6 +61,7 @@ roadmap or a handoff is not permission to build anything.
 | WoW API, secret values, combat | [Forever API](docs/forever-api.md) |
 | Components, pickers, lifecycle, sharing, tests to copy | [recipes](docs/recipes/README.md) |
 | Test tiers, groups, live review | [testing](docs/testing.md) |
+| Native capture evidence, packaged automatically on the owner's drive | [evidence watcher](docs/evidence-watcher.md) |
 | Releases | [RELEASING.md](RELEASING.md) |
 | Branches and PRs | [git workflow](docs/git-workflow.md) |
 
