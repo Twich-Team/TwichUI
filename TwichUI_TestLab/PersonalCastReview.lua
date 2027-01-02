@@ -47,8 +47,10 @@ local function Duration(seconds, through)
     duration:SetTimeFromStart(GetTime() - seconds * through, seconds)
     return duration
 end
-local function Demo(mode, through, seconds, name)
-    Cast().Demo(mode, name or (mode == "channel" and "Mind Flay" or SPELL), ICON, Duration(seconds or 30, through))
+local OTHER, DRAIN = 135907, 136208   -- Flash Heal's and Mind Flay's pictures
+local function Demo(mode, through, seconds, name, icon)
+    Cast().Demo(mode, name or (mode == "channel" and "Mind Flay" or SPELL), icon or (mode == "channel" and DRAIN or ICON),
+        Duration(seconds or 30, through))
 end
 local function View() local _, view = Cast().Frames(); return view end
 local function Host() local host = Cast().Frames(); return host end
@@ -77,6 +79,16 @@ local function Native(t)
         if mode == "cast" then t:Check(last > first, "a cast fills")
         else t:Check(last < first, "a channel drains") end
     end
+    -- the picture is always the current spell's: one cast after another, and after an interruption
+    local seen = {}
+    local function Picture() seen[#seen + 1] = tostring(View().icon:GetTexture()) end
+    Demo("cast", .2, 30); Picture()
+    Demo("channel", .2, 30); Picture()
+    Cast().DemoEnd("interrupted")
+    Demo("cast", .2, 30, "Flash Heal", OTHER); Picture()
+    t:Fact("demo.icons", table.concat(seen, " "))
+    t:Check(seen[1] == tostring(ICON) and seen[2] == tostring(DRAIN) and seen[3] == tostring(OTHER),
+        "each cast shows its own picture")
     -- an ending takes the bar off the client's timer and holds it full
     Demo("cast", .2, 3)
     t:Wait(.2)
@@ -148,7 +160,7 @@ local function Sample(panel, x, y, extra, state)
     local style = R.PersonalVitals.Style(theme)
     for key, value in pairs(extra) do style[key] = value end
     view:SetStyle(style)
-    state.icon = ICON
+    if state.icon == nil then state.icon = ICON elseif state.icon == false then state.icon = nil end
     view:Update(state)
     return view
 end
@@ -168,6 +180,26 @@ local function Apertures()
             Sample(panel, x, 326, { castWidth = width }, { progress = 65, name = SPELL, seconds = "1.2" })
             Sample(panel, x, 368, { castWidth = width, castTip = "subtle" },
                 { progress = 35, name = SPELL, seconds = "1.9" })
+        end
+    end)
+end
+
+-- The socket at every width: the fill beside it from empty to full, a long name, an interruption and no picture.
+local function Sockets()
+    Sheet("sockets", 1000, 360, function(panel, Label)
+        Light(panel, 250, 96)
+        for column, width in ipairs(WIDTHS) do
+            local x = COLUMN[column]
+            local on = { castWidth = width, showCastIcon = true }
+            Label(width .. " wide", x, 10)
+            for i, percent in ipairs({ 0, 1, 50, 99, 100 }) do
+                local y = 30 + (i - 1) * 40
+                if column == 1 then Label(percent .. "%", 16, y + 6) end
+                Sample(panel, x, y, on, { progress = percent, name = "", seconds = "" })
+            end
+            Sample(panel, x, 230, on, { progress = 100, interrupted = true, name = INTERRUPTED or "Interrupted" })
+            Sample(panel, x, 262, on, { progress = 45, name = "Prayer of Healing", seconds = "1.3" })
+            Sample(panel, x, 300, on, { progress = 80, name = SPELL, seconds = "0.6", icon = false })
         end
     end)
 end
@@ -213,10 +245,11 @@ local function Screens(t)
     end
     Fresh()
     C.Notify()
-    for _, through in ipairs({ .01, .12, .5, .88, .99 }) do
+    -- 04A: the spearpoint housing, icon off
+    for _, through in ipairs({ .01, .5, .99 }) do
         Shot(t, ("demo-cast-%02d"):format(through * 100), function() Demo("cast", through, 600) end, Shown)
     end
-    for _, through in ipairs({ .12, .5, .88 }) do
+    for _, through in ipairs({ .12, .88 }) do
         Shot(t, ("demo-channel-%02d"):format(through * 100), function() Demo("channel", through, 600) end, Shown)
     end
     for _, outcome in ipairs({ "success", "interrupted" }) do
@@ -226,14 +259,29 @@ local function Screens(t)
         Shot(t, "demo-width-" .. width, function() C.Set("castWidth", width); Demo("cast", .5) end, Shown)
     end
     Fresh()
-    Shot(t, "demo-long-name-icon", function()
-        C.Set("showCastIcon", true); Demo("cast", .5, 30, "Prayer of Healing of the Very Long Name")
-    end, Shown)
-    Fresh()
     Shot(t, "demo-accent", function() C.Set("castTip", "subtle"); Demo("cast", .5) end, Shown)
-    Fresh()
+    -- 04B: the spell socket
+    local function Socket() Fresh(); C.Set("showCastIcon", true) end
+    for _, width in ipairs({ 212, 256, 322 }) do
+        Shot(t, "demo-icon-width-" .. width, function() Socket(); C.Set("castWidth", width); Demo("cast", .5) end, Shown)
+    end
+    Shot(t, "demo-icon-nearly-empty", function() Socket(); Demo("cast", .01, 600) end, Shown)
+    Shot(t, "demo-icon-full", function() Demo("cast", .55); L.DemoEnd("success", 2) end, Shown)
+    Shot(t, "demo-icon-long-name", function() Demo("cast", .5, 30, "Prayer of Healing of the Very Long Name") end, Shown)
+    Shot(t, "demo-icon-no-timer", function()
+        C.Set("showCastTime", false); Demo("cast", .5, 30, "Prayer of Healing of the Very Long Name")
+    end, Shown)
+    Shot(t, "demo-icon-next-spell", function()
+        Socket(); Demo("cast", .5); Demo("cast", .3, 30, "Flash Heal", OTHER)
+    end, Shown)
+    Shot(t, "demo-icon-turned-on-mid-cast", function()
+        Fresh(); Demo("channel", .7, 600); C.Set("showCastIcon", true)
+    end, function() return Shown() and View().icon:IsShown() end)
+    Shot(t, "demo-icon-recast-after-interrupt", function()
+        Demo("cast", .7); L.DemoEnd("interrupted"); Demo("cast", .1, 30, "Flash Heal", OTHER)
+    end, Shown)
     for _, scale in ipairs({ 60, 150 }) do
-        Shot(t, "demo-scale-" .. scale, function() C.Set("castScale", scale); Demo("cast", .65) end, Shown)
+        Shot(t, "demo-icon-scale-" .. scale, function() Socket(); C.Set("castScale", scale); Demo("cast", .65) end, Shown)
     end
     Fresh()
     L.DemoEnd("cancelled")
@@ -242,12 +290,16 @@ local function Screens(t)
         if vitals then vitals.Hold(true) end
         Arrangements()
     end, function() return sheets.arrangements:IsShown() end)
+    Shot(t, "sheet-sockets", Sockets, function() return sheets.sockets:IsShown() end)
     HideSheets()
     if vitals then vitals.Hold(false) end
     Shot(t, "settings-preview-casting", function()
         R:OpenSettings("personalVitals")
         S = R.SettingsCenter
         S.ReviewState("vitalsScene", "casting")
+    end)
+    Shot(t, "settings-preview-icon", function()
+        C.Set("showCastIcon", true); S.ReviewState("vitalsScene", "casting")
     end)
     Shot(t, "settings-closed", function() S.Close() end)
 end
