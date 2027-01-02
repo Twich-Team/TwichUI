@@ -109,6 +109,7 @@ local TIP = { lines = {} }
 c.GameTooltip = setmetatable({}, { __index = function(_, k)
   if k == "SetText" then return function(_, t) TIP.text = t; TIP.lines = {} end end
   if k == "AddLine" then return function(_, t) TIP.lines[#TIP.lines + 1] = t end end
+  if k == "AddDoubleLine" then return function(_, l, r) TIP.lines[#TIP.lines + 1] = l .. " | " .. r end end
   return function() end
 end })
 local function tipHas(p) for _, l in ipairs(TIP.lines) do if l:find(p) then return true end end return false end
@@ -1052,6 +1053,20 @@ do
   assert(#opened == 0 and lastNotice():find("Already in your pins"), "never twice")
   Fire(markers()["dungeon:36"], "OnEnter")
   assert(tipHas("Click to see its map") and tipHas("Right%-click"), "tooltips say what a click does")
+  -- a dock says when its ride calls, and never makes a time up
+  Fire(markers()["dock:3"], "OnEnter")
+  assert(tipHas(" to .- | Time not known"), "no timing, no countdown")
+  local before, row = R.Wayfarer, { phase = "near", seconds = 161.6, approx = true, source = "unconfirmed" }
+  R.Wayfarer = { Schedule = { Next = function(_, i) return i % 2 + 1 end },
+    At = function() return row end,
+    routes = { { kind = "boat", stops = { { name = "Midway", instance = 0, n = -1800, w = 2800 },
+      { name = "Northtown", instance = 0, n = -1500, w = -2000 } } } } }
+  Fire(markers()["dock:3"], "OnEnter")
+  assert(tipHas("Boat to Northtown.- | Arrives in ~2:41") and tipHas("Unconfirmed"), "an estimate is marked")
+  row = { phase = "boarding", seconds = 19, source = "departure" }
+  Fire(markers()["dock:3"], "OnEnter")
+  assert(tipHas("| Departs in 0:19") and not tipHas("Unconfirmed"), "docked: when it leaves")
+  R.Wayfarer = before
   print("10 places ok")
 end
 

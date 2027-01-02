@@ -72,3 +72,9 @@ Grom'gol (335 s, 333 s). Timing one full lap with a stopwatch settles each.
 Boat and zeppelin art is the owner's painted set (Jan 2), used by the countdown (Design Studio context glyphs, 32 and 64)
 and by the map's dock markers (`map/Places.lua`, the 64). Originals:
 `assets/originals/!!!TwichUI/media/design-v1/Gameplay/Databars/Supplemental/Glyphs/`.
+
+## Map tooltips
+
+Hovering a dock marker lists each ride that calls there and when it next arrives, or departs if docked (`MPL.Rides`,
+`W.At`), counting down while hovered. Estimates carry `~`, second-hand times name their source, and a ride with no
+usable timing says "Time not known". Not seen in game.

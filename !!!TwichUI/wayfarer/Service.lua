@@ -3,6 +3,7 @@
 -- along a route's own departure path. Nothing is sent to anyone.
 --
 --   W.Listen(owner, fn, options) / W.Forget(owner)   fn(state or nil) once a second while something is listening
+--   W.At(route, index)   the same row for any stop, wherever the player is (seconds = nil when not known)
 --   W.State(options)   { phase = "aboard"|"near"|"boarding", route, kind, destination, seconds, approx,
 --                        confidence, warning, alternates = { { destination, seconds, phase } } } or nil
 --   options: distance (yards, default 75), warning (seconds, 0 for none), provider (false to ignore add-ons),
@@ -225,6 +226,14 @@ local function Stop(route, index, now, options)
         row.approx = confidence ~= "fresh"
     end
     return row
+end
+
+-- One stop's next call, for places that show a dock the player is not at (the map). Add-on timings are left
+-- out only when every listening data bar has turned them off.
+function W.At(route, index, now)
+    local provider = next(listeners) == nil
+    for _, entry in pairs(listeners) do provider = provider or entry.options.provider ~= false end
+    return Stop(route, index, now or W.Now(), { provider = provider })
 end
 
 -- The dock the player is at: kept until they leave it, or another one is clearly closer.

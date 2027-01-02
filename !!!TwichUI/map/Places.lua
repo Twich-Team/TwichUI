@@ -167,8 +167,22 @@ local function NewMarker()
         if MV.WasDrag(self) then return end
         Click(self, button)
     end)
-    b:SetScript("OnEnter", function(self) Tooltip(self) end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local waited = 0
+    local function Tick(self, elapsed)
+        waited = waited + elapsed
+        if waited < 1 then return end
+        waited = 0
+        if GameTooltip:IsOwned(self) then Tooltip(self) else self:SetScript("OnUpdate", nil) end
+    end
+    b:SetScript("OnEnter", function(self)
+        waited = 0
+        Tooltip(self)
+        if self.place and self.place.dock then self:SetScript("OnUpdate", Tick) end
+    end)
+    b:SetScript("OnLeave", function(self)
+        self:SetScript("OnUpdate", nil)
+        GameTooltip:Hide()
+    end)
     return b
 end
 
@@ -293,6 +307,74 @@ local function Destination(dest)
 end
 MPL.Destination = Destination
 
+-- Which dock each stop of a timed route is at (the nearest one on its continent).
+local function DockOf(stop)
+    local best, near
+    for id, d in pairs(R.MapExploreData.docks) do
+        if d[3] == stop.instance then
+            local off = (d[4] - stop.n) ^ 2 + (d[5] - stop.w) ^ 2
+            if off <= 200 ^ 2 and (not near or off < near) then best, near = id, off end
+        end
+    end
+    return best
+end
+
+-- The rides that call at a dock: { to = town, dock, kind, row = Wayfarer's timing or nil }. The timed routes first, in
+-- their own order, then any ride the game lists that no route times.
+function MPL.Rides(p)
+    local W, out, seen = R.Wayfarer, {}, {}
+    for _, route in ipairs(W and W.routes or {}) do
+        for index, stop in ipairs(route.stops) do
+            if DockOf(stop) == p.dock then
+                -- the other calls in order: Menethil's boat goes to Southshore and then Auberdine
+                local names, first, after = {}, nil, W.Schedule.Next(route, index)
+                while after ~= index do
+                    local dock = DockOf(route.stops[after])
+                    if dock then seen[dock] = true end
+                    names[#names + 1], first = route.stops[after].name, first or dock
+                    after = W.Schedule.Next(route, after)
+                end
+                out[#out + 1] = { to = table.concat(names, ", then "), dock = first, kind = route.kind,
+                    row = W.At(route, index) }
+            end
+        end
+    end
+    for _, dest in ipairs(p.dests) do
+        if not seen[dest.to.dock] then out[#out + 1] = { to = dest.to.town, dock = dest.to.dock, kind = dest.kind } end
+    end
+    return out
+end
+
+local HEARD = { guild = "From your guild", voyager = "From a Voyager user",
+    unconfirmed = "Unconfirmed, from Voyager players" }
+
+-- "Arrives in ~2:41", and where a second-hand time came from
+local function When(row)
+    if not (row and row.seconds) then return "Time not known" end
+    local whole = math.max(0, math.floor(row.seconds))
+    return ("%s in %s%d:%02d"):format(row.phase == "boarding" and "Departs" or "Arrives", row.approx and "~" or "",
+        math.floor(whole / 60), whole % 60), HEARD[row.source]
+end
+
+local function RideLines(p)
+    local untimed
+    for _, ride in ipairs(MPL.Rides(p)) do
+        local map
+        for _, dest in ipairs(p.dests) do
+            if dest.to.dock == ride.dock then map = Destination(dest).mapName end
+        end
+        local where = map and map ~= ride.to and (" (" .. map .. ")") or ""
+        local kind = ride.kind == "boat" and "Boat" or ride.kind == "airship" and "Airship" or "Zeppelin"
+        local when, heard = When(ride.row)
+        local known = ride.row and ride.row.seconds
+        untimed = untimed or not known
+        GameTooltip:AddDoubleLine(("%s to %s%s"):format(kind, ride.to, where), when, 1, 1, 1,
+            known and GOLD[1] or 0.62, known and GOLD[2] or 0.58, known and GOLD[3] or 0.51)
+        if heard then GameTooltip:AddLine(heard, 0.62, 0.58, 0.51) end
+    end
+    if untimed then GameTooltip:AddLine("Ride a route once to start timing it.", 0.62, 0.58, 0.51, true) end
+end
+
 function Tooltip(b)
     local p = b.place
     if not p then return end
@@ -315,11 +397,7 @@ function Tooltip(b)
         GameTooltip:AddLine("Click to look inside (or zoom in on it)", GOLD[1], GOLD[2], GOLD[3])
         GameTooltip:AddLine("Marked at the middle of the cave's map, not at its entrance.", 0.62, 0.58, 0.51, true)
     else
-        for _, dest in ipairs(p.dests) do
-            local to = Destination(dest)
-            local where = to.mapName and to.mapName ~= to.town and (" (" .. to.mapName .. ")") or ""
-            GameTooltip:AddLine(("%s to %s%s"):format(dest.kind == "zeppelin" and "Zeppelin" or "Boat", to.town, where), 1, 1, 1)
-        end
+        RideLines(p)
         GameTooltip:AddLine(#p.dests == 1 and "Click to go to the other end" or "Click to choose an end to go to", GOLD[1], GOLD[2], GOLD[3])
         GameTooltip:AddLine("From the game's own routes. Whether you can board isn't checked.", 0.62, 0.58, 0.51, true)
     end
