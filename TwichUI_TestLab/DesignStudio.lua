@@ -179,7 +179,7 @@ function builders.Containers(p)
         sample:SetSize(math.max(240, math.min(w, p:GetWidth())), h); sample:Show();reveal()
         if after then
             local y=100+h+26; after:ClearAllPoints(); after:SetPoint("TOPLEFT",p,"TOPLEFT",0,-y); after:SetWidth(p:GetWidth()); review.panelY=y
-            review.compositionY=y+385; composition:ClearAllPoints(); composition:SetPoint("TOPLEFT",p,"TOPLEFT",0,-review.compositionY); composition:SetWidth(p:GetWidth())
+            review.compositionY=y+525; composition:ClearAllPoints(); composition:SetPoint("TOPLEFT",p,"TOPLEFT",0,-review.compositionY); composition:SetWidth(p:GetWidth())
             if p:GetHeight()~=review.compositionY+760 then p:SetHeight(review.compositionY+760) end
         end
         ctx:Refresh()
@@ -189,7 +189,7 @@ function builders.Containers(p)
     Button(p, "Wide", 112, 60, 104, function() Resize(640, 235) end)
     Button(p, "Tall", 224, 60, 104, function() Resize(380, 390) end)
     p:HookScript("OnSizeChanged", function() Resize(math.min(sample:GetWidth(), p:GetWidth()), sample:GetHeight()) end)
-    after=C.Frame(ctx,"Frame",p); after:SetHeight(380)
+    after=C.Frame(ctx,"Frame",p); after:SetHeight(520)
     Heading(after, "Panel, tooltip and popover", 0)
     local panel = At(C.Panel(ctx, after, false, "charcoal_leather"), after, 0, 42); panel:SetSize(320, 90)
     At(Text(panel, "A quiet secondary surface", "sectionTitle"), panel, 12, 12)
@@ -200,6 +200,21 @@ function builders.Containers(p)
     pop=C.Popover(ctx,trigger,{title="Confirm a mock action?",text="This is an isolated gallery sample.",actionLabel="Confirm",width=310})
     review.tip,review.pop=tip,pop
     p:HookScript("OnHide", function() tip:Hide(); pop:Hide() end)
+    -- the map pins' card in its three uses, on the instruments' surface
+    Heading(after, "Map pin card", 236)
+    local function Card(x, spec, choose)
+        local card=C.MapCard(ctx,after,choose); At(card,after,x,270); card:SetCard(spec); card:Show(); return card
+    end
+    review.mapCards={
+        Card(0,{title="Morley Bates",icon=133971,detail="Fungus Vendor",notes={"Sells food and drink"},footer="Click for actions"}),
+        Card(280,{items={{icon=136241,title="Arthur Moore",detail="Leatherworking trainer"},
+            {icon=134366,title="Killian Hagey",detail="Skinning trainer"}}},function() end),
+        Card(560,{title="Salazar Bloch",icon=133744,detail="Book Dealer",actions={
+            {label="Show items for sale",icon=R.PATH..[[media\npcs\menu-vendor-stock]]},
+            {label="Set waypoint",icon=R.PATH..[[media\npcs\menu-set-waypoint]]},
+            {label="Pin this place",icon=R.PATH..[[media\npcs\menu-pin-place]],enabled=false},
+            {label="Forget this NPC",icon=R.PATH..[[media\npcs\menu-forget-npc]],danger=true}}}),
+    }
     composition=C.Frame(ctx,"Frame",p); composition:SetHeight(760)
     Heading(composition,"Auction House composition",0)
     local auction=C.Panel(ctx,composition,true); At(auction,composition,0,42); auction:SetPoint("TOPRIGHT",composition,"TOPRIGHT",0,-42); auction:SetHeight(314)

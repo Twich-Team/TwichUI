@@ -33,6 +33,7 @@ Constructors receive `(context,parent,...)`. Sizes use logical units. Consumers 
 | HeaderSurface, HeaderFeedback, SortIndicator | Continuous flat table material with SetOffset; authored 10×8 chevron, six-unit text gap, shared tint and ascending/descending texture coordinates. Numeric labels remain right aligned. |
 | DataState | Explicit loading/empty/error presentation with shared ring, title, supporting text and optional retry callback. SetState; no text-based state detection. |
 | ListMarker | Forged Bookmark membership independent of normal/hover/pressed/focused/disabled state. SetListed, SetMarkerVisible, SetFocused, Rest. Selects original 16/32/64 raster by physical size; no membership writes. |
+| StackCount, MapCard | `design/MapStack.lua`, map pins. StackCount draws the stack marker and its count. MapCard is a pin's tooltip, stack list and action menu on the instrument surface: `SetCard({title, icon, detail, items, notes, footer, actions})`. Sample on Design Studio's Containers page. Awaiting owner visual approval. |
 | Modal | Parent-window scrim plus opaque shared Floating shell. Open, Dismiss, Close; explicit caller actions, Escape dismisses, Enter does not confirm. Inherits at least the parent stratum, with a native-warning accommodation. |
 | Input | Width, text, changed callback, validator. Callback receives text, validity and user-edit flag. |
 | Check | Checkbox/switch value and changed callback. Native enabled state. |

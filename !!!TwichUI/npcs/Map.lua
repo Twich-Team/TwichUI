@@ -348,6 +348,11 @@ local function Item(m)
     return { entry = m.entry, icon = NK.Icon(m.entry, m.kind), title = m.entry.n, detail = Detail(m.entry, m.kind) }
 end
 
+local function Heading(e, kind)
+    local item = Item({ entry = e, kind = kind })
+    return { title = item.title, icon = item.icon, detail = item.detail }
+end
+
 local function HideHover()
     if hoverTicker then hoverTicker:Cancel(); hoverTicker = nil end
     hoverOwner = nil
@@ -381,23 +386,28 @@ local function ShowStack(b)
         hover:SetFrameStrata("TOOLTIP")
         NMAP.stackList = hover
     end
-    local items, notes = {}, nil
+    local card
     if b.stack then
-        for i, m in ipairs(b.stack) do items[i] = Item(m) end
+        card = { items = {} }
+        for i, m in ipairs(b.stack) do card.items[i] = Item(m) end
     else
         local e = b.entry
         local kind = ShownKind(e) or NK.Primary(e.tags)
         if not kind then return false end
-        items[1] = Item({ entry = e, kind = kind })
-        notes = {}
-        for _, line in ipairs(NMAP.KindLines(e)) do notes[#notes + 1] = line end
-        notes[#notes + 1] = NMAP.Provenance(e)
-        if R.Pins then notes[#notes + 1] = R.Pins.Describe({ map = e.m, x = e.x, y = e.y }) end
-        notes[#notes + 1] = "Click for actions"
+        card = Heading(e, kind)
+        card.notes = {}
+        for _, line in ipairs(NMAP.KindLines(e)) do card.notes[#card.notes + 1] = line end
+        -- where the data came from is credited in the settings, the search list and the stock window, not on every pin
+        if e.builtin ~= "foreverdb" then
+            card.notes[#card.notes + 1] = NMAP.Provenance(e)
+        elseif e.classic then
+            card.notes[#card.notes + 1] = "Classic data, not seen in Forever"
+        end
+        card.footer = "Click for actions"
     end
     hoverOwner = b
     GameTooltip:Hide()
-    hover:SetCard({ items = items, notes = notes })
+    hover:SetCard(card)
     C.PlaceFloating(hover, b, "right", 2)
     hover:Show()
     -- it stays while the pointer is on the pin or the card, and goes a moment after it leaves both
@@ -428,7 +438,9 @@ local function ShowMenu(e, anchor, choices)
     HideHover()
     menu:Hide()
     menuOwner = anchor
-    menu:SetCard({ items = { Item({ entry = e, kind = kind }) }, actions = choices })
+    local card = Heading(e, kind)
+    card.actions = choices
+    menu:SetCard(card)
     C.PlaceFloating(menu, anchor, "right", 2)
     menu:Show()
     return true
