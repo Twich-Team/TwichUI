@@ -8,7 +8,8 @@ margin of about 3 %. Dungeon route and tank arrows draw this one.
 
 Navigation's own arrow (the centerpiece step and the frame) is nav-arrow-forged.tga (128 px), -small (64) and -tiny (32),
 from assets/originals/.../nav-arrow-forged.png: already clean, so
-only scaled and framed with room to turn (content 80 % of the canvas, as the delivered texture was). The RestedXP skin's arrow is a different file (arrow-bronze.tga) and is not touched.
+only scaled and framed with room to turn (content 80 % of the canvas, as the delivered texture was). The centerpiece's Stop navigation X is nav-stop-gold (64, 32 and 16 px) from nav-stop-gold.png beside that master,
+with the artist's own padding. The RestedXP skin's arrow is a different file (arrow-bronze.tga) and is not touched.
 
     python3 tools/make_nav_arrow_art.py [--src assets/nav-arrow-source.png] [--out '!!!TwichUI/media/textures'] [--check]
 """
@@ -25,6 +26,8 @@ SIDE, FILL = 128, 120    # canvas side, content's longer side
 FORGED = os.path.join("assets", "originals", "!!!TwichUI", "media", "textures", "nav-arrow-forged.png")
 FORGED_OUT = (("nav-arrow-forged.tga", 128), ("nav-arrow-forged-small.tga", 64), ("nav-arrow-forged-tiny.tga", 32))
 FORGED_FILL = 0.8        # room for the corners as the texture turns
+STOP = os.path.join("assets", "originals", "!!!TwichUI", "media", "textures", "nav-stop-gold.png")
+STOP_OUT = (("nav-stop-gold.tga", 64), ("nav-stop-gold-small.tga", 32), ("nav-stop-gold-tiny.tga", 16))
 
 
 def main():
@@ -59,6 +62,14 @@ def main():
     for name, side in FORGED_OUT:
         canvas, (ow, oh) = SI.place(pixels, c, side * FORGED_FILL / max(c[2] - c[0], c[3] - c[1]), side)
         print("%s %d px: content %dx%d" % (name, side, ow, oh))
+        if not args.check:
+            SI.write_tga(os.path.join(args.out, name), canvas, side)
+    w, h, pixels, has_alpha = read_png(os.path.join(root, STOP))
+    if not has_alpha or w != h:
+        raise SystemExit("%s: expected a square picture with an alpha channel" % STOP)
+    for name, side in STOP_OUT:
+        canvas, _size = SI.place(pixels, (0, 0, w, h), side / float(w), side)
+        print("%s %d px" % (name, side))
         if not args.check:
             SI.write_tga(os.path.join(args.out, name), canvas, side)
     return 0

@@ -21,22 +21,29 @@ R.NavArrow = NA
 
 local TEXTURE = R.PATH .. [[media\textures\nav-arrow-forged]]
 local SIZES = { { 32, "-tiny" }, { 64, "-small" } }   -- else the 128
+local STOP = R.PATH .. [[media\textures\nav-stop-gold]]
+local STOP_SIZES = { { 16, "-tiny" }, { 32, "-small" } }   -- else the 64
 local SIZE = 40
 local EVERY = 1 / 30
 local TURN_TIME = 0.12       -- seconds: ease route-bearing changes, while facing stays immediate
 local STONE = { 0.62, 0.60, 0.56 }
 
 -- The file for an arrow `units` wide on `region`: the smallest that is not stretched by more than about a sixth.
-function NA.Texture(region, units)
+local function Sized(base, sizes, region, units)
     local scale = region and region.GetEffectiveScale and region:GetEffectiveScale()
     local _, height
     if GetPhysicalScreenSize then _, height = GetPhysicalScreenSize() end
     local pixels = units * (scale or 1) * (height or 768) / 768
-    for _, size in ipairs(SIZES) do
-        if pixels * 0.85 <= size[1] then return TEXTURE .. size[2] end
+    for _, size in ipairs(sizes) do
+        if pixels * 0.85 <= size[1] then return base .. size[2] end
     end
-    return TEXTURE
+    return base
 end
+
+function NA.Texture(region, units) return Sized(TEXTURE, SIZES, region, units) end
+
+-- The Stop navigation X the centerpiece shows.
+function NA.StopTexture(region, units) return Sized(STOP, STOP_SIZES, region, units) end
 
 local function NewArrow(parent, name)
     local h = CreateFrame("Frame", name, parent)

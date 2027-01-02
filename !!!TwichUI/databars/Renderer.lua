@@ -102,7 +102,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
     end, 1)
     local extraStops, extraSamples = {}, {}
     local secure, UpdateSecure, RefreshInteractions, OpenReadout, Invoke
-    local citySearch, popoverConfig, AnimateSearch
+    local citySearch, popoverConfig, AnimateSearch, navStop
     -- Boss health sits in its own text. The game hides the number from addons, so it goes straight from the API
     -- to the font string: never compared, joined or measured.
     local health, formatHealth, healthTicker, healthReserve
@@ -234,6 +234,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
     local function Inset()
         local kind, style = cell.rect.kind, cell.rect.style
         local extra = (cell.citySearch and not cell.inlineSearch and 20 or 0) + (healthReserve or 0)
+            + (cell.stopShown and 20 or 0)
         if cell.rect.insetLeft then
             return cell.rect.insetLeft + style.padding, cell.rect.insetRight + style.padding + extra
         end
@@ -325,6 +326,45 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
             style = rect.arrowStyle
         end
         self.paintStyle = style
+        -- a bare X at the right while there is navigation to stop: no backing, the art alone
+        local stoppable = navigation ~= nil and rect.w >= 90 and rect.h >= 16
+        if stoppable and not navStop then
+            navStop = C.Frame(ctx, "Button", frame)
+            navStop:SetSize(20, 20)
+            navStop:RegisterForClicks("LeftButtonUp")
+            local glyph = navStop:CreateTexture(nil, "ARTWORK")
+            glyph:SetSize(13, 13)
+            glyph:SetPoint("CENTER")
+            navStop.glyph = glyph
+            local function Shade(level) glyph:SetVertexColor(level, level, level, 1) end
+            navStop:SetScript("OnEnter", function(button)
+                Shade(1)
+                GameTooltip:SetOwner(button, "ANCHOR_BOTTOM")
+                GameTooltip:SetText("Stop navigation")
+                GameTooltip:Show()
+            end)
+            navStop:SetScript("OnLeave", function() Shade(.85); GameTooltip:Hide() end)
+            navStop:SetScript("OnMouseDown", function() Shade(.65) end)
+            navStop:SetScript("OnMouseUp", function(button) Shade(button:IsMouseOver() and 1 or .85) end)
+            navStop:SetScript("OnClick", function()
+                GameTooltip:Hide()
+                if R.Nav then R.Nav.Stop("stopped") end
+            end)
+            Shade(.85)
+        end
+        local stopMoved = (self.stopShown or false) ~= stoppable
+        self.stopShown = stoppable
+        if navStop then
+            navStop:SetShown(stoppable)
+            navStop:EnableMouse(stoppable and not review and self.pointer and not self.inputSuspended or false)
+            if stoppable then
+                navStop.glyph:SetTexture(R.NavArrow and R.NavArrow.StopTexture(frame, 13)
+                    or R.PATH .. [[media\textures\nav-stop-gold-tiny]])
+                local _, right = SearchInsets()
+                navStop:ClearAllPoints()
+                navStop:SetPoint("RIGHT", frame, "RIGHT", -right, 0)
+            end
+        end
         local search = R.NpcSearchBar
         local leftPad, rightPad = 0, 0
         if instance.provider == "adaptive_centerpiece" then leftPad, rightPad = SearchInsets() end
@@ -554,7 +594,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         end
         local reserved = self.healthReserve ~= healthReserve
         self.healthReserve = healthReserve
-        local changed = reserved or self.geometry ~= rect or self.iconShown ~= iconShown or self.alertShown ~= alertShown
+        local changed = reserved or stopMoved or self.geometry ~= rect or self.iconShown ~= iconShown or self.alertShown ~= alertShown
             or self.wasIconAlone ~= self.iconAlone
             or self.hasProgress ~= hasProgress or self.positionedStyle ~= style
         self.positionedStyle = style
@@ -582,6 +622,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         value:SetAlpha(opacity)
         icon:SetAlpha(opacity)
         if citySearch then citySearch:SetAlpha(opacity) end
+        if navStop then navStop:SetAlpha(opacity) end
     end
     function AnimateSearch(owner, apply)
         local X = R.Experience
@@ -839,6 +880,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         self.pointer = enabled
         local interact = CanInteract()
         if citySearch then citySearch:EnableMouse(interact and not review and self.citySearch or false) end
+        if navStop then navStop:EnableMouse(interact and not review and self.stopShown or false) end
         local click = interact and Clickable() == true or false
         local reveal = enabled and not self.inputSuspended and HoverPresence(self.presence)
         local motion = reveal == true or interact and (click or self.instance.tooltip ~= "off") or false
@@ -1179,6 +1221,8 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         end
         if separator or instance.provider == "spacer" then
             value:Hide(); alert:Hide(); icon:Hide()
+            if navStop then navStop:Hide() end
+            self.stopShown = nil
             if progress then progress:Hide() end
             art, artSize, self.hasArt = nil, nil, false
             if statusLight then statusLight("dormant", true); faceState = nil end
