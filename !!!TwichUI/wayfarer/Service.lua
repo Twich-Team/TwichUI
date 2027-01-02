@@ -73,9 +73,12 @@ end
 
 -- A guildmate's sighting. It fills a gap or freshens old news; it never displaces the player's own recent ride
 -- (other layers may run differently) unless it is clearly newer, and it never clears other routes.
-function W.Heard(route, anchor, seen, now, source)
+-- A stranger's report (weak) is only taken when nothing usable is known.
+function W.Heard(route, anchor, seen, now, source, weak)
     local old = W.Saved(route)
     if old then
+        local known = S.Confidence(route, old, now)
+        if weak and known ~= "unknown" and known ~= "uncertain" then return end
         if seen <= old.seen then return end
         local mine = old.source ~= "guild" and old.source ~= "voyager" and S.Confidence(route, old, now) == "fresh"
         if mine and seen - old.seen < 600 then return end
