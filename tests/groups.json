@@ -163,6 +163,12 @@
     "dependencies": [],
     "simulators": [{"script": "smoke"}]
   },
+  "wayfarer": {
+    "tests": ["test_wayfarer.lua"],
+    "syntax": ["!!!TwichUI/wayfarer/*.lua"],
+    "dependencies": [],
+    "simulators": []
+  },
   "bindings": {
     "tests": ["test_bindings.lua"],
     "syntax": ["!!!TwichUI/bindings/*.lua", "!!!TwichUI/radial/*.lua", "TwichUI_Settings/center/Bindings.lua", "TwichUI_Settings/center/Radial.lua"],

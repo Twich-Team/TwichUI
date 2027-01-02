@@ -32,7 +32,8 @@ local function Distance(n, w, n2, w2) return math.sqrt((n - n2) ^ 2 + (w - w2) ^
 local function Store()
     if type(TwichUIDB) ~= "table" then return {} end
     if type(TwichUIDB.wayfarer) ~= "table" then TwichUIDB.wayfarer = {} end
-    local realm = GetRealmName and Plain(GetRealmName()) or "unknown"
+    local realm = GetRealmName and Plain(GetRealmName())
+    if type(realm) ~= "string" or realm == "" then realm = "unknown" end -- Forever can give an empty name
     if type(TwichUIDB.wayfarer[realm]) ~= "table" then TwichUIDB.wayfarer[realm] = {} end
     return TwichUIDB.wayfarer[realm]
 end
@@ -60,6 +61,9 @@ end
 function W.Observe(route, anchor, source, now)
     now = now or W.Now()
     local store, old = Store(), W.Saved(route)
+    -- two sightings that disagree within a few minutes cannot both be right, and no restart is that quick: keep the first
+    if old and old.source ~= "guild" and old.source ~= "voyager" and now - old.seen < 180
+        and S.Disagrees(route, anchor, old.anchor) then return end
     local confidence = old and S.Confidence(route, old, now)
     if (confidence == "fresh" or confidence == "estimated") and S.Disagrees(route, anchor, old.anchor) then wipe(store) end
     store[route.id] = { anchor = anchor, seen = now, source = source }
@@ -108,10 +112,10 @@ local function Read()
     local n, w, instance = Position()
     if not n then return end
     local speed = GetUnitSpeed and Plain(GetUnitSpeed("player"))
-    local other = UnitOnTaxi and Plain(UnitOnTaxi("player")) or IsSwimming and Plain(IsSwimming())
-        or IsFalling and Plain(IsFalling())
+    local afloat = UnitOnTaxi and Plain(UnitOnTaxi("player")) or IsSwimming and Plain(IsSwimming())
+    local other = afloat or IsFalling and Plain(IsFalling())
     return { n = n, w = w, instance = instance, at = W.Now(), speed = type(speed) == "number" and speed or nil,
-        other = other and true or false }
+        other = other and true or false, afloat = afloat and true or false }
 end
 
 local function NearestStop(route, sample, reach)
@@ -129,17 +133,21 @@ end
 local function Match(sample)
     local elapsed = sample.at - candidate.at
     if elapsed < 11 then return end
+    local dn, dw = sample.n - candidate.n, sample.w - candidate.w
+    local moved = Distance(0, 0, dn, dw)
     local best, second, route, index, t
     for _, option in ipairs(W.routes) do
-        local i = NearestStop(option, candidate, W.DOCK)
-        if i then
-            local err, at = S.Fit(option.stops[i], sample.n - candidate.n, sample.w - candidate.w, elapsed)
+        local i, from = NearestStop(option, candidate, W.DOCK)
+        local stop = i and option.stops[i]
+        -- a departure starts at the dock and leaves it: a transport coming in ends up nearer, not farther
+        if stop and moved >= 45 and Distance(sample.n, sample.w, stop.n, stop.w) >= from + 30 then
+            local err, at = S.Fit(stop, dn, dw, elapsed)
             if err and (not best or err < best) then second, best, route, index, t = best, err, option, i, at
             elseif err and (not second or err < second) then second = err end
         end
     end
     -- the two tram cars run side by side, so their paths agree: the starting dock settles it
-    if best and best <= 30 and (not second or second - best >= 15 or route.kind == "tram") then
+    if best and best <= math.min(30, moved * .35) and (not second or second - best >= 15 or route.kind == "tram") then
         local departed = sample.at - t
         W.Observe(route, departed - route.stops[index].depart, "departure", sample.at)
         ride = { route = route, from = index, to = S.Next(route, index), departed = departed }
@@ -172,7 +180,8 @@ function W.Sample(sample)
         local eta = ride.departed + S.Ride(ride.route, ride.from)
         local near = sample.instance == to.instance and Distance(sample.n, sample.w, to.n, to.w) <= 90
         if sample.instance ~= from.instance and sample.instance ~= to.instance then EndRide()
-        elseif sample.other or sample.at > eta + 90 then EndRide()
+        -- a jump on deck is not leaving the ship: only a flight path or the water is
+        elseif sample.afloat or sample.at > eta + 90 then EndRide()
         elseif near and still and sample.at - still >= 5 and sample.at >= eta - 25 then
             W.Observe(ride.route, still - to.arrive, "arrival", sample.at)
             EndRide()
@@ -332,7 +341,8 @@ local function Watch(on)
         ticker = C_Timer.NewTicker(1, function() if not loading then W.Tick() end end)
     else
         ticker:Cancel()
-        ticker, here, last, ride, candidate, still, skipped = nil, nil, nil, nil, nil, nil, nil
+        -- the journey is kept: a data bar rebuilt after a loading screen listens again at once, and it expires itself
+        ticker, here, last, candidate, still, skipped = nil, nil, nil, nil, nil, nil
     end
 end
 
