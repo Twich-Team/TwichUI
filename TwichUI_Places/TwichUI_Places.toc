@@ -10,3 +10,4 @@
 ## Category: Interface Enhancements
 
 Data.lua
+Loot.lua
