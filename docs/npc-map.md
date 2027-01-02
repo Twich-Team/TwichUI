@@ -142,8 +142,9 @@ became known (seen by you, or reported), then its items, each with its icon, its
 tooltip on hover. Shift-click links the item in your chat box (the game's usual item click, `HandleModifiedItemClick`). A filter
 box narrows a long list. Items are sorted by name; one the client hasn't met yet shows as "Item 1234" and is asked for from the
 game, a few at a time (once each per session), and the list settles as names arrive. It shows what was seen the **last time the
-merchant's window was open**, not a promise: a merchant's stock can differ by level, reputation or season. No prices, no purchases,
-nothing is sent. It closes with Esc, when the merchant leaves the list, and when the feature goes off.
+merchant's window was open**, not a promise: a merchant's stock can differ by level, reputation or season. Prices show where ForeverDB lists
+them; nothing is bought or sent. It is built from the Design Studio's window, input, scroll, row and coin parts, as is
+the map's filter menu (which follows those parts' type sizes, not the pins' text size choice). It closes with Esc, when the merchant leaves the list, and when the feature goes off.
 
 ## Sharing
 

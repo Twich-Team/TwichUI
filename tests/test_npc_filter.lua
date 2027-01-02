@@ -28,6 +28,9 @@ local function Obj()
     if k == "SetEnabled" then return function(s, v) s.enabled = v and true or false end end
     if k == "IsEnabled" then return function(s) return s.enabled ~= false end end
     if k == "HasFocus" or k == "IsMouseOver" or k == "IsTruncated" then return function() return false end end
+    if k == "GetEffectiveScale" then return function() return 1 end end
+    if k == "GetThumbTexture" then return function(sl) sl.thumb = sl.thumb or sl:CreateTexture(); return sl.thumb end end
+    if k == "GetVerticalScroll" or k == "GetValue" then return function(sl) return sl.value or 0 end end
     if k == "GetStringWidth" then return function() return 60 end end
     if k == "GetStringHeight" then return function() return 12 end end
     if k == "GetFrameLevel" then return function() return 5 end end
@@ -86,6 +89,8 @@ c.CreateFrame = function(kind, name, parent, template)
     rawset(t, "SetTexture", function(s, p) s.tex = p end)
     rawset(t, "SetAlpha", function(s, v) s.alpha = v end)
     rawset(t, "SetSize", function(s, w, h) s.width, s.height = w, h end)
+    rawset(t, "GetWidth", function(s) return s.width or 24 end)
+    rawset(t, "GetHeight", function(s) return s.height or 24 end)
     return t
   end)
   if kind == "EditBox" then
@@ -233,7 +238,7 @@ end
 local function closeMap() WMF.shown = false; for p in pairs(WMF.providers) do p:OnHide() end end
 local function handlers() local n = 0 for _ in pairs(WMF.clicks) do n = n + 1 end return n end
 
-for _, f in ipairs({ "chronicle/Style.lua", "FrameLook.lua", "modules/Borders.lua", "modules/MenuStyle.lua", "modules/SpellMenu.lua", "modules/Media.lua",
+for _, f in ipairs({ "chronicle/Style.lua", "Look.lua", "FrameLook.lua", "modules/Borders.lua", "design/Tokens.lua", "design/Theme.lua", "design/Components.lua", "design/Production.lua",  "modules/MenuStyle.lua", "modules/SpellMenu.lua", "modules/Media.lua",
   "pins/Pins.lua", "pins/Sync.lua", "pins/Look.lua", "pins/Sound.lua", "pins/Map.lua", "pins/Ping.lua", "pins/Pulse.lua", "pins/PingMap.lua",
   "pins/MapTools.lua", "npcs/Kinds.lua", "npcs/Store.lua", "npcs/Prefs.lua", "npcs/Places.lua", "npcs/BuiltIn.lua", "npcs/Collect.lua", "npcs/Map.lua", "npcs/Share.lua",
   "npcs/Knowledge.lua", "npcs/Search.lua", "npcs/SearchBar.lua", "npcs/FilterMenu.lua" }) do
@@ -273,7 +278,7 @@ local function menu() return c.TwichUINpcFilter end
 local function entry(id) for _, e in ipairs(NS.Entries()) do if e.id == id then return e end end end
 local function markerFor(e) for i = 1, NMAP.Used() do local b = NMAP.Marker(i); if b.entry == e then return b end end end
 local function click(id) local row = FM.Row(id); assert(row, "a row for " .. id); row.scripts.OnClick(row) end
-local function checked(id) return FM.Row(id).mark.shown end
+local function checked(id) return FM.Row(id):GetValue() end
 local function drawnNames()
   local out = {}
   for i = 1, NMAP.Used() do out[#out + 1] = NMAP.Marker(i).entry.n end
@@ -368,7 +373,7 @@ do
   for _, kind in ipairs(R.NpcKinds.LIST) do
     n = n + 1
     local row = FM.Row(kind.id)
-    assert(row and row.label.text == kind.label and row.icon.tex == kind.icon, kind.id .. ": its name and its icon")
+    assert(row and row.text.text:find(kind.label, 1, true) and row.icon.tex == kind.icon, kind.id .. ": its name and its icon")
     assert(checked(kind.id) == NP.Shown(kind.id), kind.id .. ": checked as saved")
   end
   assert(n == 21 and FM.Snapshot().kinds == 21, "all twenty-one")
@@ -410,7 +415,7 @@ do
     "only the kinds that were touched are written")
   -- a click on the checkbox or the name is the row's click: one script, one row
   local row = FM.Row("repair")
-  assert(row.scripts.OnClick and row.edge and row.label, "the whole row is the target")
+  assert(row.scripts.OnClick and row.text, "the whole row is the target")
   -- the markers of other kinds are the same ones (not redrawn differently)
   assert(markerFor(entry(3)).icon.tex == R.NpcKinds.BY_ID.repair.icon)
   tidy()
