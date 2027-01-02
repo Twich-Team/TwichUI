@@ -185,6 +185,7 @@ end
 -- The instrument
 ---------------------------------------------------------------------------
 local Vitals = {}
+local BRIDGE = 4   -- units: the rounded end's corner and a little over
 
 function D.Vitals(parent, theme)
     local spec = geometry.vitals
@@ -193,17 +194,22 @@ function D.Vitals(parent, theme)
     for _, key in ipairs({ "health", "power" }) do
         view.well[key] = Texture(view, "BACKGROUND", D.Path("tempered/well"))
         view.window[key] = Clip(view, 1)
-        view[key] = Bar(view.window[key], view, 2, Materials.Path("living_vitals"))
+        view[key] = Bar(view.window[key], view, 3, Materials.Path("living_vitals"))
         Mask(view[key])
     end
-    -- A strong crystal under the fill, which only shows over the empty well, and a faint neutral facet over it, so the
-    -- health color stays its own. Draw order does the split, so it follows any fill shape and nothing reads a value.
+    -- Layers of the health track, bottom up: well, the strong crystal (only shows where nothing covers the well), the
+    -- heal's bridge, health, the pending heal, and a faint neutral facet of the crystal over both, so a shield reads
+    -- over them and their colors stay their own. Draw order does the split, so nothing reads a value.
     view.wardUnder = Bar(view.window.health, view, 1, D.Path("effects/wardglass"))
-    view.wardOver = Bar(view.window.health, view, 4, D.Path("effects/wardglass"))
+    view.wardOver = Bar(view.window.health, view, 6, D.Path("effects/wardglass"))
     view.wardUnder:SetReverseFill(true)
     view.wardOver:SetReverseFill(true)
     view.healWindow = Clip(view, 5)
     view.heal = Bar(view.healWindow, view, 5, D.Path("effects/healing"))
+    Mask(view.heal)
+    -- Under the health fill's rounded end, so a pending heal begins in its corners instead of leaving notches. It
+    -- runs from 0 to 1: full for any heal at all and empty for none, without the amount ever being looked at.
+    view.healBridge = Bar(view.window.health, view, 2, D.Path("effects/healing"))
 
     local trim = Host(view, 7)
     view.left = Texture(trim, "ARTWORK", D.Path("tempered/left"))
@@ -214,7 +220,9 @@ function D.Vitals(parent, theme)
     view.sigil = Texture(face, "ARTWORK", D.SigilPath("PRIEST"), 1)
     view.rim = Texture(face, "ARTWORK", D.Path("effects/last-stand"), 2)
     view.rim:Hide()
-    view.gem = Texture(face, "ARTWORK", D.Path("tempered/ward-inlay"), 1)
+    -- the shield diamond's light is a 0 to 1 bar for the same reason: any shield at all fills it
+    view.gem = Bar(face, view, 9, D.Path("tempered/ward-inlay"))
+    view.gem:SetMinMaxValues(0, 1)
     view.gem:Hide()
 
     view.readout = Host(view, 10)
@@ -224,6 +232,7 @@ function D.Vitals(parent, theme)
     KeepDressed(view, { health = view.healthText, power = view.powerText, absorb = view.absorb })
     view.SetStyle, view.Update = Vitals.SetStyle, Vitals.Update
     view.SetHealth, view.SetPower, view.SetPowerRole = Vitals.SetHealth, Vitals.SetPower, Vitals.SetPowerRole
+    view.SetPrediction = Vitals.SetPrediction
     return view
 end
 
@@ -275,6 +284,13 @@ function Vitals:SetStyle(style)
     view.heal:SetAlpha((style.healOpacity or 85) / 100)
     Glide(assert(view.heal:GetStatusBarTexture()))
     view.heal:SetShown(style.showIncoming ~= false)
+    Round(view.heal, view.heal:GetStatusBarTexture())
+    view.healBridge:ClearAllPoints()
+    view.healBridge:SetPoint("TOPRIGHT", fill, "TOPRIGHT")
+    view.healBridge:SetSize(BRIDGE, health[4])
+    view.healBridge:SetStatusBarColor(unpack(colors.heal))
+    view.healBridge:SetAlpha((style.healOpacity or 85) / 100)
+    view.healBridge:SetShown(style.showIncoming ~= false)
 
     Place(view.left, view, 0, 0, spec.left, spec.height)
     Place(view.right, view, width - spec.right, 0, spec.right, spec.height)
@@ -335,6 +351,30 @@ function Vitals:SetPowerRole(role)
     self.power:SetStatusBarColor(unpack(color))
 end
 
+-- The pending heal and the shield, from amounts that go to the client as given (they may be restricted): maximum
+-- health, the incoming heal and shield as the client clamped them, and the shield's whole total for the words. nil
+-- clears. Nothing is compared or added here.
+function Vitals:SetPrediction(maximum, incoming, absorb, total)
+    local view = self
+    if not (type(maximum) == "number" and type(incoming) == "number" and type(absorb) == "number") then
+        maximum, incoming, absorb, total = 1, 0, 0, nil
+    end
+    Set(view.heal, maximum, incoming)
+    view.healBridge:SetMinMaxValues(0, 1)
+    view.healBridge:SetValue(incoming)
+    Set(view.wardUnder, maximum, absorb)
+    Set(view.wardOver, maximum, absorb)
+    view.gem:SetValue(absorb)
+    view.gem:SetShown(view.style.showWard ~= false)
+    local words = ""
+    local truncate = C_StringUtil and C_StringUtil.TruncateWhenZero
+    if truncate and type(total) == "number" and view.style.showWard ~= false and view.style.showAbsorbTotal ~= false then
+        local ok, made = pcall(truncate, total)
+        if ok then words = made end
+    end
+    view.absorb:SetText(words)
+end
+
 -- The whole instrument from plain sample amounts: health, healthMax, power, powerMax, incoming, absorb, healthText,
 -- powerText, absorbText, rim. It compares the shield amount, so a live frame never calls it: Live.lua uses SetHealth
 -- and SetPower, and writes the words through Unit.lua.
@@ -342,10 +382,10 @@ function Vitals:Update(state)
     local view = self
     view:SetHealth(state.health, state.healthMax)
     view:SetPower(state.power, state.powerMax)
-    Set(view.heal, state.healthMax, state.incoming or 0)
-    local absorb = state.absorb or 0
-    Set(view.wardUnder, state.healthMax, absorb)
-    Set(view.wardOver, state.healthMax, absorb)
+    -- as the client clamps them: a heal to the missing health, a shield to maximum health
+    local missing = (state.healthMax or 0) - (state.health or 0)
+    local absorb = math.min(state.absorb or 0, state.healthMax or 0)
+    view:SetPrediction(state.healthMax, math.max(0, math.min(state.incoming or 0, missing)), absorb)
     view.gem:SetShown(absorb > 0 and view.style.showWard ~= false)
     view.healthText:SetText(state.healthText or "")
     view.powerText:SetText(state.powerText or "")
@@ -452,6 +492,16 @@ function Cast:SetStyle(style)
     if align == "LEFT" then x = left + nameX
     elseif align == "RIGHT" then x = left + wide + math.abs(nameX) + nameX
     else x = left + wide / 2 + math.abs(nameX) + nameX end
+    -- inside the bar, no offset may carry the name over the icon or the timer
+    if place == "inside" then
+        local lo = railX + 2
+        local hi = timed and spec.seconds + delta + math.min(0, timer and timer.x or 0) - 20 or railX + railWidth - 2
+        local a = align == "LEFT" and x or align == "RIGHT" and x - wide or x - wide / 2
+        local b = math.min(a + wide, hi)
+        a = math.max(a, lo)
+        wide = b - a
+        x = align == "LEFT" and a or align == "RIGHT" and b or a + wide / 2
+    end
     view.caption:ClearAllPoints()
     if place == "above" then
         view.caption:SetPoint(align == "CENTER" and "BOTTOM" or "BOTTOM" .. align, view, "TOPLEFT", x, 1 + nameY)

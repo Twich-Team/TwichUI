@@ -1,3 +1,5 @@
+-- /tui dev heartforge review capture ward is the same run for incoming heals and Wardglass: made-up amounts on sheets
+-- and, through Live.Demo, on the real frame, beside the counts of what the client really reported while playing.
 -- One command for the live Personal Vitals: /tui dev heartforge review capture live. It reads the counts kept while the
 -- player played (never a reading), times the live instrument's own work, and takes pictures of it: as it is, at other
 -- widths and looks on a throwaway design, hidden, with Settings open, and on review sheets of made-up amounts. The player's design and switch are not
@@ -12,7 +14,8 @@ local SUITE = "personal-vitals-live"
 local RUN = "personalVitalsLiveRun"
 R.PersonalVitals.Config.Discard(RUN)
 
-local capturing, observed, owner
+local WARD = "personal-vitals-ward"
+local capturing, observed, owner, ward
 local function Config() return R.PersonalVitals.Config end
 local function Instrument() return R.PersonalVitalsLive end
 
@@ -161,7 +164,135 @@ local function Sample(panel, x, y, percent, extra, more)
     view:Update({ health = health, healthMax = maximum, power = power, powerMax = maximum, incoming = more.incoming,
         absorb = more.absorb, rim = more.rim,
         healthText = V.Format(health, maximum, "value"), powerText = V.Format(power, maximum, "value"),
-        absorbText = more.absorb and (more.absorb .. " absorb") or "" })
+        absorbText = more.absorb and style.showWard and style.showAbsorbTotal and tostring(more.absorb) or "" })
+    return view
+end
+
+---------------------------------------------------------------------------
+-- Incoming heals and Wardglass
+---------------------------------------------------------------------------
+local STATES = {
+    { "Full health, unprotected", 100 }, { "Partial health, unprotected", 55 },
+    { "Small incoming heal", 55, { incoming = 300 } }, { "Large incoming heal", 30, { incoming = 2600 } },
+    { "Overhealing (stops at the end)", 85, { incoming = 2500 } }, { "Small shield", 55, { absorb = 400 } },
+    { "Large shield", 30, { absorb = 2600 } }, { "Shield at full health", 100, { absorb = 1500 } },
+    { "Shield larger than maximum health", 70, { absorb = 8000 } },
+    { "Heal and shield together", 40, { incoming = 1200, absorb = 1500 } },
+    { "Shield removed", 55, { absorb = 1500 }, removed = true }, { "Very low health, healing", 4, { incoming = 3000 } },
+}
+local function Colors(heal)
+    local colors = {}
+    for key, value in pairs(Style().colors) do colors[key] = value end
+    colors.heal = heal
+    return colors
+end
+
+local function Combined()
+    Sheet("ward-states", 800, 540, function(panel, Label)
+        Label("Made-up amounts, drawn by the live renderer at gameplay size", 20, 10)
+        for i, state in ipairs(STATES) do
+            local column, row = (i - 1) % 2, math.floor((i - 1) / 2)
+            Label(state[1], 20 + column * 390, 32 + row * 84)
+            local view = Sample(panel, 20 + column * 390, 50 + row * 84, state[2], nil, state[3])
+            if state.removed then view:SetPrediction(5000, 0, 0) end
+        end
+    end)
+end
+
+local function Custom()
+    local function Both() return { incoming = 1000, absorb = 1500 } end
+    local rows = {
+        { "Your own heal color, full opacity", { colors = Colors({ .25, .65, .95 }), healOpacity = 100 } },
+        { "Faintest heal", { healOpacity = 30 } },
+        { "Strongest Wardglass", { wardOpacity = 150, wardFilled = 200 } },
+        { "Faintest Wardglass", { wardOpacity = 40, wardFilled = 0 } },
+        { "Shield total off", { showAbsorbTotal = false } }, { "Wardglass off", { showWard = false } },
+        { "Incoming healing off", { showIncoming = false } }, { "Both on, as shipped", {} },
+    }
+    Sheet("ward-custom", 800, 372, function(panel, Label)
+        Label("Made-up amounts: the same heal and shield under different settings", 20, 10)
+        for i, row in ipairs(rows) do
+            local column, line = (i - 1) % 2, math.floor((i - 1) / 2)
+            Label(row[1], 20 + column * 390, 32 + line * 84)
+            Sample(panel, 20 + column * 390, 50 + line * 84, 40, row[2], Both())
+        end
+    end)
+end
+
+local function Junctions()
+    local rows = { { "Heal from the rounded end", 45, { incoming = 1400 } },
+        { "Shield in the empty well", 45, { absorb = 1800 } },
+        { "Heal and shield", 40, { incoming = 1200, absorb = 3500 } },
+        { "Shield over full health", 100, { absorb = 2000 } } }
+    local scale = 2.5
+    Sheet("ward-junctions", 900, 720, function(panel, Label)
+        Label("Enlarged 2.5 times. Made-up amounts", 20, 10)
+        for i, row in ipairs(rows) do
+            local y = 30 + (i - 1) * 170
+            Label(row[1], 20, y)
+            local view = Sample(panel, 0, 0, row[2], nil, row[3])
+            view:SetScale(scale)
+            view:ClearAllPoints()
+            view:SetPoint("TOPLEFT", 20 / scale, -(y + 20) / scale)
+        end
+    end)
+end
+
+-- Where the pending heal starts while health eases, against where the health fill ends.
+local function Follow(t)
+    local D = R.PersonalVitals.Renderer
+    local view
+    Sheet("ward-motion", 400, 100, function(panel)
+        view = D.Vitals(panel, theme)
+        view:SetPoint("TOPLEFT", 20, -20)
+        view:SetStyle(Style())
+        panel.view = view
+    end)
+    view = sheets["ward-motion"].view
+    local fill, heal = view.health:GetStatusBarTexture(), view.heal:GetStatusBarTexture()
+    view:SetHealth(80, 100)
+    view:SetPrediction(100, 15, 0)
+    t:Wait(.5)
+    view:SetHealth(30, 100, true)
+    local apart = 0
+    for _ = 1, 12 do
+        local a, b = fill:GetRight(), heal:GetLeft()
+        if a and b then apart = math.max(apart, math.abs(a - b)) end
+        t:Wait(.03)
+    end
+    t:Fact("motion.heal-from-health-end.apart", ("%.2f"):format(apart))
+end
+
+local function WardScreens(t)
+    local S, L = R.SettingsCenter, Instrument()
+    local function Host() return (L.Frames()) end
+    local function Shown() return L.Running() and Host():IsShown() end
+    local function Open(name) return function() return sheets[name] and sheets[name]:IsShown() end end
+    Shot(t, "playing", function() if S and S.IsShown() then S.Close() end end, Shown)
+    t:Fact("mask.refused", R.PersonalVitals.Renderer.maskRefused and "yes: square moving ends" or "no")
+    -- the real frame, in the player's design, with made-up amounts
+    local demos = { { "unprotected", 2750 }, { "small-heal", 2750, 300 }, { "large-heal", 1500, 2600 },
+        { "shield", 2750, 0, 1200 }, { "full-health-shield", 5000, 0, 1500 }, { "heal-and-shield", 2000, 1200, 1500 },
+        { "shield-gone", 2000 } }
+    for _, d in ipairs(demos) do
+        Shot(t, "made-up-on-your-frame-" .. d[1], function()
+            L.Demo({ health = d[2], max = 5000, incoming = d[3], absorb = d[4] })
+        end, Shown)
+    end
+    L.Demo(nil)
+    Shot(t, "sheet-states", Combined, Open("ward-states"))
+    Shot(t, "sheet-junctions", Junctions, Open("ward-junctions"))
+    Shot(t, "sheet-settings-variants", Custom, Open("ward-custom"))
+    Follow(t)
+    HideSheets()
+    local first = true
+    for _, scene in ipairs({ "overheal", "fullshield", "shield", "combined" }) do
+        Shot(t, "settings-preview-" .. scene, function()
+            if first then R:OpenSettings("personalVitals"); S, first = R.SettingsCenter, false end
+            S.ReviewState("vitalsScene", scene)
+        end, Shown)
+    end
+    Shot(t, "settings-closed", function() S.Close() end, Shown)
 end
 
 local SWEEP = { 0, 1, 25, 50, 75, 99, 99.5, 100 }
@@ -329,6 +460,25 @@ local function Screens(t)
     Shot(t, "settings-closed", function() S.Close() end, Shown)
 end
 
+-- What the client really reported while the player played: counts only, never an amount.
+local function WardObserved(t)
+    local s = observed
+    for _, key in ipairs({ "events", "healEvents", "absorbEvents", "prediction", "combatPrediction",
+        "restrictedPrediction", "unavailablePrediction", "faults" }) do
+        t:Fact("played." .. key, s[key] or 0)
+    end
+    t:Check(s.faults == 0, "no fault while playing")
+    t:Check((s.prediction or 0) > 0 and (s.unavailablePrediction or 0) == 0,
+        "the client's calculator answered every time it was asked")
+end
+
+local function WardCost(t)
+    t:Check(Measure(t, "prediction", 100, "prediction") == 0, "a prediction update lays nothing out")
+    t:Check(Measure(t, "health", 100, "health") == 0, "a health update lays nothing out")
+    t:Check(Measure(t, "burst", 100, "burst") == 0, "a burst lays nothing out")
+    Quiet(t, "idle")
+end
+
 local function Finish(t)
     local C = Config()
     C.Use()
@@ -340,7 +490,7 @@ local function Finish(t)
 end
 
 local function Run(t, step)
-    if capturing ~= SUITE then t:Skip("Start with /tui dev heartforge review capture live.") end
+    if capturing ~= (ward and WARD or SUITE) then t:Skip("Start with /tui dev heartforge review capture live or ward.") end
     if step == 1 then
         local width, height = GetPhysicalScreenSize()
         t:Fact("physical.width", width)
@@ -349,18 +499,22 @@ local function Run(t, step)
         t:Fact("runtime", table.concat({ GetBuildInfo() }, "/", 1, 2))
         local meta = C_AddOns and C_AddOns.GetAddOnMetadata
         t:Fact("x-build", meta and meta("!!!TwichUI", "X-Build") or "unknown")
-        Observed(t)
-    elseif step == 2 then Cost(t)
-    elseif step == 3 then Screens(t)
+        if ward then WardObserved(t) else Observed(t) end
+    elseif step == 2 then
+        if ward then WardCost(t) else Cost(t) end
+    elseif step == 3 then
+        if ward then WardScreens(t) else Screens(t) end
     else Finish(t) end
 end
 
-local function Start()
+local function Start(asWard)
     if TL.Runner.Active() then return false end
-    if not Shots.Begin("PERSONAL VITALS LIVE") then return false end
+    ward = asWard == true
+    local suite = ward and WARD or SUITE
+    if not Shots.Begin(ward and "PERSONAL VITALS WARD" or "PERSONAL VITALS LIVE") then return false end
     -- the counts as play left them, before the capture adds its own
     observed = Instrument().Stats()
-    capturing, number = SUITE, 0
+    capturing, number = suite, 0
     owner = Print(Config().Peek())
     Config().Discard(RUN)
     -- runs however the capture ends: back to the player's design and an instrument that follows the switch
@@ -370,6 +524,7 @@ local function Start()
         HideSheets()
         Config().Use()
         Config().Discard(RUN)
+        Instrument().Demo(nil)
         Instrument().Hold(false)
         Config().Notify()
         if Print(Config().Peek()) ~= owner then R.Print("Personal Vitals: your design differs from before the capture.") end
@@ -377,12 +532,12 @@ local function Start()
         local result = Shots.End()
         if summary then Shots.Finish(summary, result) end
     end
-    local ok = TL.Runner.Start(TL.Select({ [SUITE] = true }), { cats = { SUITE }, onDone = Done })
+    local ok = TL.Runner.Start(TL.Select({ [suite] = true }), { cats = { suite }, onDone = Done })
     if not ok then Done() end
     return ok
 end
 
-function Review.Capture()
+function Review.Capture(asWard)
     if TL.Runner.Active() or InCombatLockdown() then
         R.Print("The live Personal Vitals capture needs an idle Test Lab outside combat.")
         return
@@ -391,15 +546,18 @@ function Review.Capture()
         R.Print("Turn on Settings, Personal Vitals, Behavior, \"Show health and power on screen\" first.")
         return
     end
-    if not Shots.Request(Start) then R.Print("The live Personal Vitals capture needs an idle Test Lab outside combat.") end
+    if not Shots.Request(function() return Start(asWard) end) then R.Print("The live Personal Vitals capture needs an idle Test Lab outside combat.") end
 end
 
 TL.Category { id = SUITE, label = "Personal Vitals live", optin = true }
-for step, name in ipairs({ "played", "cost", "screens", "owner" }) do
-    TL.Case { id = SUITE .. "." .. step .. "." .. name, cat = SUITE, class = "owned", budget = 60,
-        run = function(t) Run(t, step) end }
+TL.Category { id = WARD, label = "Personal Vitals heals and shields", optin = true }
+for _, suite in ipairs({ SUITE, WARD }) do
+    for step, name in ipairs({ "played", "cost", "screens", "owner" }) do
+        TL.Case { id = suite .. "." .. step .. "." .. name, cat = suite, class = "owned", budget = 60,
+            run = function(t) Run(t, step) end }
+    end
 end
 Review.Start = Start   -- for the simulator, which runs it without pictures
 -- and for drawing one sheet on its own
-Review.Sheets = { widths = Widths, emblems = Emblems, states = States, hide = HideSheets,
+Review.Sheets = { wardStates = Combined, junctions = Junctions, wardCustom = Custom, widths = Widths, emblems = Emblems, states = States, hide = HideSheets,
     sweep = function() Sweep("sweep", false) end, bright = function() Sweep("sweep-bright", true) end }

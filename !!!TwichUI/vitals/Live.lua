@@ -26,6 +26,8 @@ local UNIT_EVENTS = {
     UNIT_HEALTH = { "health" }, UNIT_MAXHEALTH = { "health" },
     UNIT_POWER_FREQUENT = { "power" }, UNIT_MAXPOWER = { "power" }, UNIT_DISPLAYPOWER = { "kind", "power" },
 }
+-- heard only while the design shows a pending heal or a shield
+local PREDICTION_EVENTS = { "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_ABSORB_AMOUNT_CHANGED" }
 local GLOBAL_EVENTS = {
     PLAYER_ENTERING_WORLD = { "style" }, PLAYER_LEVEL_UP = { "health", "power" },
     PLAYER_DEAD = { "health", "power" }, PLAYER_ALIVE = { "health", "power" }, PLAYER_UNGHOST = { "health", "power" },
@@ -36,13 +38,16 @@ local GLOBAL_EVENTS = {
 
 local host, view, theme, listener, driver, style
 local running, held = false, false
-local dirty, health, power = {}, {}, {}
+local dirty, health, power, prediction = {}, {}, {}, {}
+local calculator, predicting, demo
 -- What each fill last drew, so easing only runs between two readings of the same thing: never in from nothing, and
 -- never from one kind of power to another. nil: the next reading is placed at once.
 local drawnHealth, drawnPower = nil, nil
 local stats = { starts = 0, stops = 0, events = 0, draws = 0, styles = 0, health = 0, power = 0, combatHealth = 0,
     combatPower = 0, restrictedHealth = 0, restrictedPower = 0, unavailableHealth = 0, unavailablePower = 0,
-    refused = 0, faults = 0, tokens = {} }
+    refused = 0, faults = 0, tokens = {},
+    prediction = 0, healEvents = 0, absorbEvents = 0, combatPrediction = 0, restrictedPrediction = 0,
+    unavailablePrediction = 0 }
 
 function L.Running() return running end
 function L.Frames() return host, view end
@@ -93,6 +98,26 @@ local function Power()
     if not U.Write(view.powerText, power, style.powerText, style.text.power.abbreviate) then stats.refused = stats.refused + 1 end
 end
 
+local function Prediction()
+    U.Prediction(UNIT, calculator, prediction)
+    Count(prediction, "prediction", "combatPrediction", "restrictedPrediction", "unavailablePrediction")
+    view:SetPrediction(prediction.max, prediction.incoming, prediction.absorb, prediction.total)
+    prediction.max, prediction.incoming, prediction.absorb, prediction.total = nil, nil, nil, nil
+end
+
+-- Hears the prediction events and asks the calculator only while the design shows something from them.
+local function Listen(want)
+    if want and calculator == nil then calculator = U.NewCalculator() or false end
+    want = want and calculator and true or false
+    if want == predicting then return end
+    predicting = want
+    for _, event in ipairs(PREDICTION_EVENTS) do
+        if want then pcall(listener.RegisterUnitEvent, listener, event, UNIT)
+        else listener:UnregisterEvent(event) end
+    end
+    if not want then view:SetPrediction(nil) end
+end
+
 -- The color of the power the client reports: the design's own for mana, rage and energy, the class resource color
 -- for any other.
 local function PowerRole()
@@ -129,6 +154,7 @@ local function Style()
     host:SetSize(style.width, D.geometry.vitals.height)
     host:ClearAllPoints()
     host:SetPoint("CENTER", UIParent, "CENTER", style.x / scale, style.y / scale)
+    Listen(style.showIncoming or style.showWard)
 end
 
 local faulted = {}
@@ -147,12 +173,16 @@ function L.Draw()
     driver:Hide()
     if not running then return end
     stats.draws = stats.draws + 1
-    local restyle, kind, h, p = dirty.style, dirty.kind, dirty.health, dirty.power
-    dirty.style, dirty.kind, dirty.health, dirty.power = nil, nil, nil, nil
+    local restyle, kind, h, p, heal = dirty.style, dirty.kind, dirty.health, dirty.power, dirty.prediction
+    dirty.style, dirty.kind, dirty.health, dirty.power, dirty.prediction = nil, nil, nil, nil, nil
     if restyle or not style then Step("vitals.style", Style); h, p = true, true
     elseif kind then Step("vitals.kind", Kind) end
     if not style then return end
+    -- a demonstration stands until it is ended: no reading draws over it
+    if demo then h, heal = nil, nil
+    elseif h then heal = true end
     if h then Step("vitals.health", Health) end
+    if heal and predicting then Step("vitals.prediction", Prediction) end
     if p then Step("vitals.power", Power) end
 end
 
@@ -162,8 +192,11 @@ function L.Redraw(what)
     L.Draw()
 end
 
+local HEARD = { UNIT_HEAL_PREDICTION = "healEvents", UNIT_ABSORB_AMOUNT_CHANGED = "absorbEvents" }
 local function OnEvent(_, event)
     stats.events = stats.events + 1
+    if HEARD[event] then stats[HEARD[event]] = stats[HEARD[event]] + 1 end
+    if event == "UNIT_HEAL_ABSORB_AMOUNT_CHANGED" or HEARD[event] then Mark("prediction") return end
     local marks = UNIT_EVENTS[event] or GLOBAL_EVENTS[event]
     if marks then Mark(unpack(marks)) end
 end
@@ -209,7 +242,9 @@ local function Stop()
     listener:UnregisterAllEvents()
     listener:SetScript("OnEvent", nil)
     driver:Hide()
-    dirty.style, dirty.kind, dirty.health, dirty.power = nil, nil, nil, nil
+    predicting, demo = nil, nil
+    view:SetPrediction(nil)
+    dirty.style, dirty.kind, dirty.health, dirty.power, dirty.prediction = nil, nil, nil, nil, nil
     host:Hide()
     -- nothing stale is left for the next start to flash
     view:SetHealth(nil, nil)
@@ -217,6 +252,19 @@ local function Stop()
     view.healthText:SetText("")
     view.powerText:SetText("")
     style = nil
+end
+
+-- For a review only: made-up health, heal and shield on the real frame, through the same calls the client's readings
+-- take, with the amounts already clamped as the calculator would. nil ends it and the readings draw again.
+function L.Demo(sample)
+    if not running then return false end
+    if dirty.style then L.Draw() end
+    demo = sample
+    if not sample then Mark("health", "prediction") return true end
+    view:SetHealth(sample.health, sample.max)
+    view.healthText:SetText(V.Format(sample.health, sample.max, style.healthText, style.text.health.abbreviate))
+    view:SetPrediction(sample.max, sample.incoming or 0, sample.absorb or 0, sample.total or sample.absorb or 0)
+    return true
 end
 
 function L.Refresh()

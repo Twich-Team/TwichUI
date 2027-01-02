@@ -6,6 +6,7 @@
 --
 --   U.Health(unit, state) -> state          state: value, max, ok, restricted
 --   U.Power(unit, state)  -> state          also powerType and token
+--   U.NewCalculator(), U.Prediction(unit, calculator, state) -> state   incoming heal and shield
 --   U.Write(fontString, state, format, abbreviate)   the numbers, in the player's format where the client allows it
 local R = TwichUI
 local V = R.PersonalVitals
@@ -43,6 +44,39 @@ function U.Power(unit, state)
     state.powerType, state.token = powerType, token
     if not powerType then state.ok, state.restricted, state.value, state.max = false, false, nil, nil; return state end
     return Judge(state, UnitPower(unit, powerType), UnitPowerMax(unit, powerType))
+end
+
+-- The pending heal and shield come from the client's calculator, which does the clamping: a heal to the missing
+-- health, a shield to maximum health so one on a full bar still shows. One calculator is made once per frame that
+-- wants them and reused. nil where the client has none.
+function U.NewCalculator()
+    if not (CreateUnitHealPredictionCalculator and UnitGetDetailedHealPrediction) then return nil end
+    local ok, made = pcall(function()
+        local calc = CreateUnitHealPredictionCalculator()
+        calc:SetDamageAbsorbClampMode(Enum.UnitDamageAbsorbClampMode.MaximumHealth)
+        calc:SetIncomingHealClampMode(Enum.UnitIncomingHealClampMode.MissingHealth)
+        calc:SetIncomingHealOverflowPercent(1)
+        return calc
+    end)
+    return ok and made or nil
+end
+
+local function Read(unit, calc, state)
+    UnitGetDetailedHealPrediction(unit, "player", calc)
+    state.max = calc:GetMaximumHealth()
+    state.incoming = calc:GetIncomingHeals()
+    state.absorb = calc:GetDamageAbsorbs()
+    state.total = calc:GetTotalDamageAbsorbs()
+end
+
+-- state: max, incoming, absorb, total, ok, restricted. Every amount may be restricted.
+function U.Prediction(unit, calc, state)
+    state.max, state.incoming, state.absorb, state.total = nil, nil, nil, nil
+    local ok = calc ~= nil and pcall(Read, unit, calc, state)
+    ok = ok and type(state.max) == "number" and type(state.incoming) == "number" and type(state.absorb) == "number"
+    state.ok = ok == true
+    state.restricted = ok and (Secret(state.incoming) or Secret(state.absorb)) or false
+    return state
 end
 
 -- 0 to 100 from the client's own fraction, keeping the design's rule that only empty reads 0% and only full reads 100%.

@@ -632,6 +632,7 @@ function HF.Command(arg)
         if a ~= "capture" then return Review.Show(a) end
         if b == "vitals" then return R.TestLab.PersonalVitalsReview.Capture() end
         if b == "live" then return R.TestLab.PersonalVitalsLiveReview.Capture() end
+        if b == "ward" then return R.TestLab.PersonalVitalsLiveReview.Capture(true) end
         if b == "cast" then return R.TestLab.PersonalCastReview.Capture() end
         if run then return R.Print("Stop the live Heart Forge probe before capturing the material fixtures.") end
         Review.Capture(b)
