@@ -87,6 +87,9 @@ end
 -- Slant a region's near or far horizontal side left. Health leans at the top and power at the bottom, following the
 -- diamond. The client applies it to the drawn quad, so a fill keeps its exact width on every row and empty stays empty.
 local function Shear(region, key, lean)
+    -- A slanted edge that moves must not be rounded to whole pixels corner by corner: it breaks into steps.
+    if region.SetSnapToPixelGrid then region:SetSnapToPixelGrid(false) end
+    if region.SetTexelSnappingBias then region:SetTexelSnappingBias(0) end
     if not region.SetVertexOffset then return false end
     local left, right = 1, 3
     if key == "power" then left, right = 2, 4 end
@@ -316,31 +319,33 @@ function Vitals:SetStyle(style)
     view.absorb:SetPoint("BOTTOMRIGHT", view, "TOPRIGHT", -2 + (total and total.x or 0), -3 + (total and total.y or 0))
 end
 
-local function Set(bar, maximum, value)
+-- smooth: the client eases the fill to the new value itself, which it can do for a restricted amount too.
+local function Set(bar, maximum, value, smooth)
     bar:SetMinMaxValues(0, maximum)
-    bar:SetValue(value)
+    local ease = smooth and rawget(_G, "Enum") and Enum.StatusBarInterpolation
+    if ease and ease.ExponentialEaseOut then bar:SetValue(value, ease.ExponentialEaseOut) else bar:SetValue(value) end
 end
 
 -- One fill and its grain, from amounts that go to the client as given (they may be restricted). Without a reading
 -- (nil) the fill is hidden, so nothing old is shown as current. type() is safe on a restricted value.
-local function Fill(view, key, value, maximum)
+local function Fill(view, key, value, maximum, smooth)
     local ok = type(value) == "number" and type(maximum) == "number"
     if ok then
-        Set(view[key], maximum, value)
-        Set(view.grain[key], maximum, value)
+        Set(view[key], maximum, value, smooth)
+        Set(view.grain[key], maximum, value, smooth)
     end
     view[key]:SetShown(ok)
     view.grain[key]:SetShown(ok)
     return ok
 end
 
-function Vitals:SetHealth(value, maximum)
-    local ok = Fill(self, "health", value, maximum)
+function Vitals:SetHealth(value, maximum, smooth)
+    local ok = Fill(self, "health", value, maximum, smooth)
     self.edgeMarked = ok and Between(value, maximum)
     self.edgeWindow:SetShown(self.edgeMarked)
 end
 
-function Vitals:SetPower(value, maximum) Fill(self, "power", value, maximum) end
+function Vitals:SetPower(value, maximum, smooth) Fill(self, "power", value, maximum, smooth) end
 
 -- The power bar's color, for a power type that changed, without laying anything out again.
 function Vitals:SetPowerRole(role)

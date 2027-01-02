@@ -37,6 +37,9 @@ local GLOBAL_EVENTS = {
 local host, view, theme, listener, driver, style
 local running, held = false, false
 local dirty, health, power = {}, {}, {}
+-- What each fill last drew, so easing only runs between two readings of the same thing: never in from nothing, and
+-- never from one kind of power to another. nil: the next reading is placed at once.
+local drawnHealth, drawnPower = nil, nil
 local stats = { starts = 0, stops = 0, events = 0, draws = 0, styles = 0, health = 0, power = 0, combatHealth = 0,
     combatPower = 0, restrictedHealth = 0, restrictedPower = 0, unavailableHealth = 0, unavailablePower = 0,
     refused = 0, faults = 0, tokens = {} }
@@ -68,10 +71,16 @@ local function Count(state, drawn, fought, restricted, unavailable)
     if not state.ok then stats[unavailable] = stats[unavailable] + 1 end
 end
 
+-- TwichUI's shared "Reduce motion" holds the fills still whatever the design asks.
+local function Smooth(wanted)
+    return wanted == true and not (R.Experience and R.Experience.Get("reducedMotion") == true)
+end
+
 local function Health()
     U.Health(UNIT, health)
     Count(health, "health", "combatHealth", "restrictedHealth", "unavailableHealth")
-    view:SetHealth(health.value, health.max)
+    view:SetHealth(health.value, health.max, drawnHealth == true and Smooth(style.smoothHealth))
+    drawnHealth = health.ok or nil
     if not U.Write(view.healthText, health, style.healthText, style.text.health.abbreviate) then stats.refused = stats.refused + 1 end
 end
 
@@ -79,7 +88,8 @@ local function Power()
     U.Power(UNIT, power)
     Count(power, "power", "combatPower", "restrictedPower", "unavailablePower")
     if power.token then stats.tokens[power.token] = (stats.tokens[power.token] or 0) + 1 end
-    view:SetPower(power.value, power.max)
+    view:SetPower(power.value, power.max, drawnPower == power.powerType and Smooth(style.smoothPower))
+    drawnPower = power.ok and power.powerType or nil
     if not U.Write(view.powerText, power, style.powerText, style.text.power.abbreviate) then stats.refused = stats.refused + 1 end
 end
 
@@ -194,6 +204,7 @@ end
 
 local function Stop()
     running = false
+    drawnHealth, drawnPower = nil, nil
     stats.stops = stats.stops + 1
     listener:UnregisterAllEvents()
     listener:SetScript("OnEvent", nil)

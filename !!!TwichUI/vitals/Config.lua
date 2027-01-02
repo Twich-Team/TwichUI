@@ -18,7 +18,7 @@ C.DEFAULTS = {
     interruptColor = "", showCastName = true, showCastTime = true, showCastIcon = false,
     x = 0, y = -175, castX = 0, castY = -215,
     healColor = "", healOpacity = 85, wardFilled = 100, castOwnOpacity = false, castOpacity = 100, castTip = "subtle",
-    textColor = "",
+    textColor = "", smoothHealth = false, smoothPower = false,
 }
 C.LIMITS = {
     width = { 300, 410 }, scale = { 60, 150 }, opacity = { 30, 100 }, fontSize = { 11, 16 }, emblemOpacity = { 20, 100 },

@@ -209,6 +209,8 @@ local function Build()
     local live = K.Toggle("personalVitals", "Show health and power on screen",
         "Shows your live health and power in this design, beside the game's own frames, which stay as they are.")
     if live then Page.objects[live.id] = "behaviour" end
+    Row("behaviour", "smoothHealth", "Smooth health movement", "check", "On screen, the health bar glides to its new amount instead of jumping. The numbers change at once. Reduce motion holds it still.")
+    Row("behaviour", "smoothPower", "Smooth power movement", "check", "On screen, the power bar glides to its new amount instead of jumping. The numbers change at once. Reduce motion holds it still.")
     local motion = K.Proxy(Id("reducedMotion"), K.BOOL, "Reduce motion (all of TwichUI)", false,
         function() return R.Experience ~= nil and R.Experience.Get("reducedMotion") == true end,
         function(value) if R.Experience then R.Experience.Set("reducedMotion", value) end end)
