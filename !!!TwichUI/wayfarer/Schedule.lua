@@ -28,8 +28,9 @@ function S.Confidence(route, observation, now)
     if not observation then return "unknown" end
     local age = math.max(0, now - observation.seen)
     if age >= S.EXPIRY then return "unknown" end
-    local provider = observation.source == "provider"
-    local err = (provider and 8 or 2) + age / route.period * (route.drift or 1)
+    local source = observation.source -- the last three are second hand
+    local provider = source == "provider" or source == "guild" or source == "voyager"
+    local err = (source == "provider" and 8 or source == "voyager" and 5 or provider and 3 or 2) + age / route.period * (route.drift or 1)
     if age < S.FRESH_AGE and err <= 5 and not provider then return "fresh", err end
     if age < S.FRESH_AGE and err <= 12 then return "synced", err end
     if age < S.MAX_ESTIMATE_AGE and err <= 20 then return "estimated", err end

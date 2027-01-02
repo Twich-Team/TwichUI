@@ -13,7 +13,8 @@ A.contexts = {
 }
 A.display = { { "adaptiveSubzone", "Subzone" }, { "adaptiveCoordinates", "Coordinates" },
     { "adaptiveProgress", "Boss progress" }, { "adaptiveElapsed", "Elapsed time" }, { "adaptiveDeaths", "Deaths" }, { "adaptiveTransit", "Transport countdown" },
-    { "adaptiveTransitMarker", "Estimate marker (~)" }, { "adaptiveTransitProvider", "Voyager add-on timings" } }
+    { "adaptiveTransitMarker", "Estimate marker (~)" }, { "adaptiveTransitProvider", "Voyager add-on timings" },
+    { "adaptiveTransitGuild", "Share timings with guild" } }
 A.distances = { near = 40, normal = 75, far = 150 }
 A.modes, A.fallbacks = { auto = true, fallback = true }, { zone = true, local_clock = true, money = true, text = true }
 local contexts = {}
@@ -94,7 +95,9 @@ function A.Presentation(instance, mode, state, samples, run, transport)
                     .. (other.approx and "~" or "") .. Duration(other.seconds) or "timing unknown"
                 model.rows[#model.rows + 1] = { label = other.destination, value = when }
             end
-            model.note = SOURCES[transport.confidence]
+            local heard = transport.source == "guild" and "From your guild"
+                or transport.source == "voyager" and "From a Voyager user"
+            model.note = transport.confidence ~= "uncertain" and heard or SOURCES[transport.confidence]
         else
             model.title, model.icon, model.glyph = "No transport nearby", "forged_context_boat", true
         end
@@ -231,7 +234,7 @@ local function Watch(instance, deliver)
             if appeared and contextState then Changed(contextState) else Publish() end
         end, { distance = A.distances[instance.adaptiveTransitDistance or "normal"],
             warning = instance.adaptiveTransitWarning == "off" and -1 or tonumber(instance.adaptiveTransitWarning) or 30,
-            provider = instance.adaptiveTransitProvider ~= "off" })
+            provider = instance.adaptiveTransitProvider ~= "off", guild = instance.adaptiveTransitGuild ~= "off" })
     end
     subscribing = nil
     return function()

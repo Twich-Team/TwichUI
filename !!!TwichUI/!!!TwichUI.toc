@@ -176,6 +176,8 @@ wayfarer\Schedule.lua
 wayfarer\Routes.lua
 wayfarer\Provider.lua
 wayfarer\Service.lua
+wayfarer\Guild.lua
+wayfarer\Voyager.lua
 databars\Adaptive.lua
 databars\Interactions.lua
 databars\Config.lua

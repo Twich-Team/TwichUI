@@ -5,7 +5,8 @@
 --   W.Listen(owner, fn, options) / W.Forget(owner)   fn(state or nil) once a second while something is listening
 --   W.State(options)   { phase = "aboard"|"near"|"boarding", route, kind, destination, seconds, approx,
 --                        confidence, warning, alternates = { { destination, seconds, phase } } } or nil
---   options: distance (yards, default 75), warning (seconds, 0 for none), provider (false to ignore add-ons)
+--   options: distance (yards, default 75), warning (seconds, 0 for none), provider (false to ignore add-ons),
+--            guild (false to neither share with nor hear the guild)
 local R = TwichUI
 local W = R.Wayfarer
 local S = W.Schedule
@@ -36,7 +37,7 @@ local function Store()
     return TwichUIDB.wayfarer[realm]
 end
 
-local function Saved(route)
+function W.Saved(route)
     local row = Store()[route.id]
     if type(row) == "table" and type(row.anchor) == "number" and type(row.seen) == "number"
         and type(row.source) == "string" then return row end
@@ -58,16 +59,29 @@ end
 -- has restarted and every other loop on this realm has moved too.
 function W.Observe(route, anchor, source, now)
     now = now or W.Now()
-    local store, old = Store(), Saved(route)
+    local store, old = Store(), W.Saved(route)
     local confidence = old and S.Confidence(route, old, now)
     if (confidence == "fresh" or confidence == "estimated") and S.Disagrees(route, anchor, old.anchor) then wipe(store) end
     store[route.id] = { anchor = anchor, seen = now, source = source }
     Log(route, anchor, source, now)
+    if W.Guild then W.Guild.Share(route) end
+end
+
+-- A guildmate's sighting. It fills a gap or freshens old news; it never displaces the player's own recent ride
+-- (other layers may run differently) unless it is clearly newer, and it never clears other routes.
+function W.Heard(route, anchor, seen, now, source)
+    local old = W.Saved(route)
+    if old then
+        if seen <= old.seen then return end
+        local mine = old.source ~= "guild" and old.source ~= "voyager" and S.Confidence(route, old, now) == "fresh"
+        if mine and seen - old.seen < 600 then return end
+    end
+    Store()[route.id] = { anchor = anchor, seen = seen, source = source or "guild" }
 end
 
 -- The best timing for one stop: our own sighting, or an add-on's when ours is weak or missing.
 function W.Timing(route, index, now, provider)
-    local own = Saved(route)
+    local own = W.Saved(route)
     local confidence = S.Confidence(route, own, now)
     if confidence ~= "fresh" and provider ~= false and W.Provider then
         local other = W.Provider.Observation(route, index, now)
@@ -189,6 +203,7 @@ local function Stop(route, index, now, options)
     local observation, confidence = W.Timing(route, index, now, options.provider)
     local row = { route = route.id, kind = route.kind, destination = route.stops[S.Next(route, index)].name,
         origin = route.stops[index].name, confidence = confidence, phase = "near", stop = index }
+    row.source = observation and observation.source
     if confidence == "fresh" or confidence == "synced" or confidence == "estimated" then
         local docked, arrive, depart = S.Status(route, index, observation.anchor, now)
         row.phase, row.seconds = docked and "boarding" or "near", docked and depart or arrive
@@ -244,6 +259,17 @@ function W.State(options, selected)
     return state
 end
 
+-- guild sharing runs while any listener wants it
+local function ShareSetting()
+    local guild, voyager = false, false
+    for _, entry in pairs(listeners) do
+        guild = guild or entry.options.guild ~= false
+        voyager = voyager or entry.options.provider ~= false
+    end
+    if W.Guild then W.Guild.Enable(guild) end
+    if W.Voyager then W.Voyager.Enable(voyager) end
+end
+
 local function Deliver(owner, entry)
     local state = W.State(entry.options, entry.selected)
     entry.selected = state and state.key
@@ -290,7 +316,11 @@ local function OnShout(message, sender)
 end
 -- A loading screen on the way over the sea keeps the journey; only the last position is stale.
 local function OnLeaving() loading, last, candidate, still = true, nil, nil, nil end
-local function OnEntering() loading, last, skipped = false, nil, false end
+-- entering the world is also when the guild can first be asked
+local function OnEntering()
+    loading, last, skipped = false, nil, false
+    ShareSetting()
+end
 
 local EVENTS = { CHAT_MSG_MONSTER_SAY = OnShout, CHAT_MSG_MONSTER_YELL = OnShout, PLAYER_LEAVING_WORLD = OnLeaving,
     PLAYER_ENTERING_WORLD = OnEntering }
@@ -309,12 +339,14 @@ end
 function W.Listen(owner, fn, options)
     listeners[owner] = { fn = fn, options = options or {} }
     Watch(true)
+    ShareSetting()
     local sample = Read()
     if sample then W.Sample(sample) end
     Deliver(owner, listeners[owner])
 end
 function W.Forget(owner)
     listeners[owner] = nil
+    ShareSetting()
     if not next(listeners) then Watch(false) end
 end
 function W.Reset() ride, candidate, still, here, last, skipped, base, loading = nil, nil, nil, nil, nil, nil, nil, nil end
