@@ -112,7 +112,7 @@ end
 -- The kind an entry shows as now, or nil when it is hidden. mine: your side (NS.MyFaction), read here when left out; a
 -- pass over the whole list reads it once and hands it in.
 local function ShownKind(e, mine)
-    if not e.own and not NP.Get("reports") then return nil end
+    if not e.own and not e.builtin and not NP.Get("reports") then return nil end
     if mine == nil then mine = NS.MyFaction() end
     if not NS.Usable(e, mine) then return nil end
     local all = NP.Get("trainerClass") == "all"
@@ -218,7 +218,7 @@ local function Dress(b, e, kind)
         b.hl:SetTexture(kind.icon)
     end
     NMAP.Backdrop(b, kind.icon)
-    local reported = not e.own
+    local reported = not e.own and not e.builtin
     local alpha = reported and NP.Get("reportAlpha") / 100 or 1
     if b.reported ~= reported or b.targetAlpha ~= alpha then
         b.reported, b.targetAlpha = reported, alpha
@@ -356,7 +356,7 @@ end
 
 -- Whether an entry is still in the list (the same table: an update changes it in place, a deletion drops it).
 local function Listed(e)
-    for _, x in ipairs(NS.Entries()) do
+    for _, x in ipairs(R.NpcBuiltIn.With(NS.Entries())) do
         if rawequal(x, e) then return true end
     end
     return false
@@ -400,7 +400,7 @@ local function Candidates(viewed, stitched)
     local list, n = candidates or {}, 0
     local relevant, listed = Relevant(viewed), false
     local at = {}
-    for _, e in ipairs(NS.Entries()) do
+    for _, e in ipairs(R.NpcBuiltIn.With(NS.Entries())) do
         local picked = reveal ~= nil and rawequal(e, reveal)
         if picked then listed = true end
         if relevant(e.m) then
@@ -640,6 +640,7 @@ local function When(at)
 end
 
 function NMAP.Provenance(e)
+    if e.builtin then return "From QuestieDB; not seen by you" end
     if e.own then
         local text = (e.seen or 1) > 1 and ("Seen by you, %d visits"):format(e.seen) or "Seen by you"
         local when = When(e.at)
@@ -725,8 +726,10 @@ function NMAP.Menu(e, anchor)
                 if not ok and why then Notice(why) end
             end }
     end
-    choices[#choices + 1] = { label = "Forget this NPC", danger = true,
-        tip = "Removes it from your list (asks first).", run = function() NMAP.ConfirmForget(e) end }
+    if not e.builtin then   -- not in your list, so there is nothing to forget
+        choices[#choices + 1] = { label = "Forget this NPC", danger = true,
+            tip = "Removes it from your list (asks first).", run = function() NMAP.ConfirmForget(e) end }
+    end
     OpenMenu(anchor, e.n, choices)
     return true
 end

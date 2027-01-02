@@ -13,6 +13,7 @@ kind apart from the others by its glyph (npcs/Kinds.lua names them; the file is 
   profTrainer a hammer                petTrainer   a paw                innkeeper   a house
   banker     a chest                  auctioneer   a gavel              flight      a wing
   stable     a horseshoe              guild        a banner             spirit      an ankh
+  moonwell   a crescent over a pool
 
 Drawn at 8x and box-filtered with premultiplied alpha by tools/make_nav_textures.py's helpers, written as the same
 uncompressed 32-bit bottom-left-origin TGA the other media/textures files are. --preview also writes PNGs to look at.
@@ -254,6 +255,16 @@ def guild(x, y):
     return None
 
 
+def moonwell(x, y):
+    if ring(x, y, 20, 10.5, 0, 3.6) and not circle(x, y, 22, 9.5, 3.0):
+        return I                                         # the crescent
+    if ((x - 16) / 9) ** 2 + ((y - 20) / 4.6) ** 2 <= 1:
+        if ((x - 16) / 6.6) ** 2 + ((y - 19.6) / 2.8) ** 2 <= 1:
+            return SOFT                                  # the water
+        return I                                         # the well's rim
+    return None
+
+
 def spirit(x, y):
     if ring(x, y, 16, 11, 2.4, 4.4):
         return I                                         # the loop
@@ -265,7 +276,7 @@ def spirit(x, y):
 ICONS = (("reagents", reagents), ("ammo", ammo), ("repair", repair), ("trade", trade), ("food", food),
          ("recipes", recipes), ("bags", bags), ("vendor", vendor), ("classTrainer", class_trainer),
          ("profTrainer", prof_trainer), ("petTrainer", pet_trainer), ("innkeeper", innkeeper), ("banker", banker),
-         ("auctioneer", auctioneer), ("flight", flight), ("stable", stable), ("guild", guild), ("spirit", spirit))
+         ("auctioneer", auctioneer), ("flight", flight), ("stable", stable), ("guild", guild), ("spirit", spirit), ("moonwell", moonwell))
 
 
 def main():

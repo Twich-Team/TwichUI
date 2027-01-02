@@ -144,10 +144,17 @@ function SR.Run(text, spot, limit)
         byText[row] = true
         Consider(row)
     end
+    local words = {}
+    for w in q:lower():gmatch("%S+") do words[#words + 1] = w end
+    for _, row in ipairs(R.NpcBuiltIn.Rows()) do
+        local hit = true
+        for _, w in ipairs(words) do
+            if not row.hay:find(w, 1, true) then hit = false break end
+        end
+        if hit then Consider(row) end
+    end
     local NI = R.NpcItems
     if NI then
-        local words = {}
-        for w in q:lower():gmatch("%S+") do words[#words + 1] = w end
         for row, ids in pairs(NI.Find(words)) do
             if not byText[row] then Consider(row, ids) end
         end

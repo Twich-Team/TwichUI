@@ -28,6 +28,17 @@ you theirs when they choose.
 
 `Enum` values are used when the client has them, the documented numbers otherwise.
 
+## Built-in places (spirit healers and moonwells)
+
+`npcs/BuiltIn.lua`. Only when the **QuestieDB** addon is installed (it comes with Questie), read at runtime through its public
+API (`GetLibQuestieDB`, contract 6). TwichUI ships none of it: QuestieDB's licensing is unsettled (its `LICENSE.md` says to
+treat it as all rights reserved when in doubt, with some contributors agreeing to GPLv3) and its API document advises against
+bundling a copy. Spirit healers are creature 6491; moonwells are the object ids in `B.MOONWELLS`. Shown on the map, minimap and
+NPC search with the `builtIn` choice (on) and the kind's own choice (**Spirit healers** is off by default, **Moonwells** on).
+Never saved, shared, listed in World Knowledge or forgettable. The client itself can't supply graveyards while alive
+(`C_DeathInfo.GetGraveyardsForMap`, reported by third parties, not checked by us). **Not checked in game**: the places, and
+QuestieDB's Forever data was largely converted from Classic Era coordinates.
+
 ## Kinds
 
 `npcs/Kinds.lua` decides, from what was seen only (never a name, a title or what someone said). One NPC can be several.
@@ -36,7 +47,7 @@ you theirs when they choose.
 |---|---|
 | Vendors | reagent vendors (sold any Reagent-class item), ammunition (Projectile), repairs, trade supplies (Tradegoods), food and drink (Consumable / Fooddrink); recipes, bags and quivers, other merchants (none of the above): off |
 | Trainers | class trainers (General trainer type, recorded for the class of the character who saw it), profession trainers (Tradeskills, with the profession's name), pet trainers |
-| Services | innkeepers, bankers, auctioneers; flight masters, stable masters, guild masters, spirit healers: off |
+| Services | innkeepers, bankers, auctioneers, moonwells (built-in only); flight masters, stable masters, guild masters, spirit healers: off |
 
 The marker wears the icon of its first **shown** kind in a fixed order (trainers, then services, then vendors), so an
 innkeeper who also sells food shows as an innkeeper unless innkeepers are hidden.

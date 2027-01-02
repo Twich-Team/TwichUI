@@ -251,7 +251,7 @@ c.C_PartyInfo = { CanInvite = function() return true end, InviteUnit = function(
 c.GameTooltip.GetOwner = function() return TIP.owner end
 for _, f in ipairs({ "chronicle/Style.lua", "FrameLook.lua", "modules/Borders.lua", "modules/MenuStyle.lua", "modules/SpellMenu.lua", "modules/Media.lua",
   "pins/Pins.lua", "pins/Sync.lua", "pins/Look.lua", "pins/Sound.lua", "pins/Map.lua", "pins/Ping.lua", "pins/Pulse.lua", "pins/PingMap.lua",
-  "pins/MapTools.lua", "npcs/Kinds.lua", "npcs/Store.lua", "npcs/Prefs.lua", "npcs/Collect.lua", "npcs/Map.lua", "npcs/Share.lua",
+  "pins/MapTools.lua", "npcs/Kinds.lua", "npcs/Store.lua", "npcs/Prefs.lua", "npcs/BuiltIn.lua", "npcs/Collect.lua", "npcs/Map.lua", "npcs/Share.lua",
   "npcs/Knowledge.lua", "npcs/Search.lua", "npcs/SearchBar.lua", "guildloc/State.lua", "guildloc/Roster.lua", "guildloc/Comm.lua",
   "guildloc/Map.lua", "SettingsBroker.lua" }) do
   local chunk = assert(loadfile(ROOT .. f)); setfenv(chunk, c); chunk("!!!TwichUI", {})

@@ -81,7 +81,7 @@ local function Dress(b, e, kind)
         b.hl:SetTexture(kind.icon)
     end
     NMAP.Backdrop(b, kind.icon)
-    local reported = not e.own
+    local reported = not e.own and not e.builtin
     local alpha = reported and NP.Get("reportAlpha") / 100 or 1
     if b.reported ~= reported or b.alpha ~= alpha then
         b.reported, b.alpha = reported, alpha
@@ -131,7 +131,7 @@ local function Collect(map)
     wipe(near)
     Relate(map)
     local mine = NS.MyFaction()
-    for _, e in ipairs(NS.Entries()) do
+    for _, e in ipairs(R.NpcBuiltIn.With(NS.Entries())) do
         if relate[e.m] then
             local kind = NMAP.ShownKind(e, mine)
             if kind then near[#near + 1] = { e = e, kind = kind } end
