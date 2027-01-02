@@ -307,8 +307,9 @@ local function MergeDropObservations(have, rows, observer)
 end
 
 -- ForeverDB.net (TwichUI_Places/Loot.lua, GPL-3.0) is the source of truth for what bosses and trash drop. Its rows replace
--- the reference's. A reference item ForeverDB lists somewhere else in the instance leaves the place the reference gave it;
--- one it does not list in the instance at all stays, marked as reference, so nothing leaves the journal or a wishlist.
+-- the reference's. Where ForeverDB has loot for a boss (or for an instance's trash), a reference item it does not list there
+-- is left out (the owner's choice). Where it has none, the reference stays. What is left out is remembered, so a wishlisted
+-- item can still be shown in the wishlist (C.Unlisted).
 local function DropID(d) if type(d) == "table" then return d[1], d[2], d[3] end return d end
 local function MergeForever(have, data)
     for _, entry in ipairs(data and data.instances or {}) do
@@ -332,7 +333,7 @@ local function MergeForever(have, data)
                 local boss = index and owner.bosses[index]
                 return boss and (boss.aliasOf or boss)
             end
-            local listed, places, trash, rows = {}, {}, {}, {}   -- item ids, [boss] = { [id] = drop }, trash, new rows
+            local places, trash, rows = {}, {}, {}   -- [boss] = { [id] = drop }, [id] = trash drop, new rows
             for _, raw in ipairs(entry.bosses) do
                 local owner, index = Find(raw[1], raw[2])
                 if #raw[3] > 0 or #raw[4] > 0 then
@@ -355,11 +356,6 @@ local function MergeForever(have, data)
                 for _, d in ipairs(list or {}) do trash[DropID(d)] = d end
             end
             for _, d in ipairs(entry.trash or {}) do rows[#rows + 1] = { inst, nil, d } end
-            for _, new in ipairs(rows) do   -- only a drop that gets a row here is somewhere an old one can move to
-                local id = DropID(new[3])
-                if data.items[id] then listed[id] = true end
-            end
-
             local function Apply(row, d, dropType)
                 local _, chance, kills = DropID(d)
                 row.provenance, row.dropType = kills == 0 and "foreverdbclassic" or "foreverdb", dropType
@@ -368,24 +364,30 @@ local function MergeForever(have, data)
                 if row.sourceLabel then row.sourceLabel = nil end
                 if row.observationBuild then row.observationBuild = nil end
             end
+            local hasTrash, hasBoss = next(trash) ~= nil, next(places) ~= nil
             local kept = {}   -- [boss or "trash"] = { [id] = row }
             for _, owner in ipairs(owners) do
                 local loot = {}
                 for _, row in ipairs(owner.loot or {}) do
                     local id, boss = row[1], Canonical(owner, row[3])
                     local here
-                    if boss then here = places[boss] and places[boss][id]
-                    elseif row.dropType == "trash" then here = trash[id] end
-                    local moved = not here and listed[id] and (boss and places[boss] or not boss)
+                    if boss then here = places[boss] and places[boss][id] else here = trash[id] end
                     local key = boss or "trash"
                     kept[key] = kept[key] or {}
+                    local covered
+                    if boss then covered = places[boss] ~= nil
+                    elseif row.dropType == "trash" then covered = hasTrash
+                    else covered = hasBoss end   -- shared, treasure and the like: ForeverDB places them on a boss or trash
                     if here then
                         if not kept[key][id] then
                             Apply(row, here, boss and "boss" or "trash")
                             kept[key][id], loot[#loot + 1] = row, row
                         end
-                    elseif not moved then
+                    elseif not covered then
                         loot[#loot + 1] = row
+                    else
+                        owner.unlisted = owner.unlisted or {}
+                        owner.unlisted[#owner.unlisted + 1] = row
                     end
                 end
                 owner.loot = loot
@@ -499,7 +501,7 @@ end
 C.Merge = Merge
 
 -- Built once, on first use.
-local byID, byName, items, current, built
+local byID, byName, items, current, unlisted, built
 local AVAILABILITY_LABEL = {
     available = "Available on Forever", announced = "Announced · unreleased",
     unconfirmed = "Availability unconfirmed", unsupported = "Unsupported on Forever",
@@ -531,7 +533,7 @@ local function Build()
     built = true
     if not R.ForeverLootData and C_AddOns and C_AddOns.LoadAddOn then pcall(C_AddOns.LoadAddOn, "TwichUI_Places") end
     Merge()
-    byID, byName, items, current = {}, {}, {}, {}
+    byID, byName, items, current, unlisted = {}, {}, {}, {}, {}
     local availability = AvailabilityIndex()
     for _, inst in ipairs(C.INSTANCES) do
         inst.instance = inst.instance or inst.id
@@ -592,6 +594,14 @@ local function Build()
             end
             table.insert(item.sources, source)
         end
+        for _, drop in ipairs(inst.unlisted or {}) do
+            local boss = slots[drop[3]]
+            if boss and boss.aliasOf then boss = boss.aliasOf end
+            unlisted[drop[1]] = unlisted[drop[1]] or { id = drop[1], name = drop[2], slot = drop.slot, quality = drop.quality,
+                armor = drop.armor, source = { kind = inst.kind, instance = inst.id, boss = boss and boss.key,
+                    bossName = boss and boss.name, provenance = drop.provenance or "inherited", dropType = drop.dropType,
+                    expected = drop[2] } }
+        end
         for _, key in ipairs(inst.keys or {}) do
             if key.item then
                 items[key.item] = items[key.item] or { id = key.item, name = key.name, sources = {} }
@@ -626,6 +636,8 @@ local function Build()
     end
 end
 
+-- An item the journal no longer lists because ForeverDB does not: { id, name, ..., source }, or nil.
+function C.Unlisted(id) Build(); return not items[id] and unlisted[id] or nil end
 function C.Instance(id) Build(); return byID[id] end
 -- The instance the client is in, by ID first; a name only fills in for an ID this reference does not hold.
 -- Upper Blackrock Spire shares Lower's instance ID: the tracker decides between them by the bosses it sees.

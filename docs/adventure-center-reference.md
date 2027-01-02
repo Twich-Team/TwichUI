@@ -2,7 +2,7 @@
 
 **ForeverDB loot (January 2027).** `TwichUI_Places/Loot.lua` (GPL-3.0, written by `tools/fetch_dungeons.py`) is the source of
 truth for boss and trash drops, their chances and entrance positions. `Content.lua` (`MergeForever`) lays it over the reference:
-items ForeverDB lists replace or move the reference rows; items it does not list in an instance stay, marked as reference.
+where ForeverDB has loot for a boss or for trash, reference items it does not list there are hidden (the owner's choice); wishlisted ones still show in the wishlist.
 
 ## Release authority and provenance
 

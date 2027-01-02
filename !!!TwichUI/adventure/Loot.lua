@@ -224,7 +224,24 @@ function L.Search(filters)
     local text = type(filters.text) == "string" and filters.text:lower() or ""
     local out = {}
     local get = filters.browse and Items.Browse or Items.Get
-    for _, row in ipairs(AllRows()) do
+    local rows = AllRows()
+    if filters.wished and Content.Unlisted then
+        -- wished items the journal no longer lists stay in the wishlist, where they can be unstarred
+        local have
+        for _, id in ipairs(L.Wishlist()) do
+            local entry = Content.Unlisted(id)
+            if entry then
+                if not have then
+                    have = {}
+                    local copy = {}
+                    for i, row in ipairs(rows) do copy[i], have[row.item] = row, true end
+                    rows = copy
+                end
+                if not have[id] then rows[#rows + 1] = setmetatable({ item = id, source = entry.source, entry = entry }, ROW) end
+            end
+        end
+    end
+    for _, row in ipairs(rows) do
         local ok = true
         local inst = row.instance and Content.Instance(row.instance)
         if not filters.instance and not filters.wished and ArchivedSource(row, inst) then ok = false end
