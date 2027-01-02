@@ -83,6 +83,17 @@ local function SourceKey(id, source)
     return table.concat({ id, source.kind or "", source.instance or "", source.faction or "", source.boss or "",
         source.questID or source.quest or "", source.dropType or "", source.sourceLabel or "" }, "|")
 end
+-- An index row reads through to its source and item rather than copying them: there are thousands. What is set on a
+-- row (the client's answer, an observation) stays on the row.
+local FROM_ENTRY = { refSlot = "slot", refQuality = "quality", armor = "armor" }
+local ROW = { __index = function(row, key)
+    local source, entry = rawget(row, "source"), rawget(row, "entry")
+    if not source then return nil end
+    if key == "expected" then return source.expected or entry.name end
+    local field = FROM_ENTRY[key]
+    if field then return entry[field] end
+    return source[key]
+end }
 local function AllRows()
     if rowsCache and rowsVersion == L.version then return rowsCache end
     local rows, seen = {}, {}
@@ -90,11 +101,7 @@ local function AllRows()
         for _, src in ipairs(entry.sources) do
             local key = SourceKey(id, src)
             if not seen[key] then
-                local row = { item = id, expected = src.expected or entry.name, instance = src.instance, boss = src.boss, bossName = src.bossName,
-                    kind = src.kind, faction = src.faction, factionName = src.factionName, standing = src.standing, provenance = src.provenance,
-                    quest = src.quest, questID = src.questID, dropType = src.dropType, sourceLabel = src.sourceLabel,
-                    observationBuild = src.observationBuild, sourceDetails = src.sourceDetails, chance = src.chance, kills = src.kills,
-                    refSlot = entry.slot, refQuality = entry.quality, armor = entry.armor }
+                local row = setmetatable({ item = id, source = src, entry = entry }, ROW)
                 seen[key], rows[#rows + 1] = row, row
             end
         end
@@ -217,7 +224,24 @@ function L.Search(filters)
     local text = type(filters.text) == "string" and filters.text:lower() or ""
     local out = {}
     local get = filters.browse and Items.Browse or Items.Get
-    for _, row in ipairs(AllRows()) do
+    local rows = AllRows()
+    if filters.wished and Content.Unlisted then
+        -- wished items the journal no longer lists stay in the wishlist, where they can be unstarred
+        local have
+        for _, id in ipairs(L.Wishlist()) do
+            local entry = Content.Unlisted(id)
+            if entry then
+                if not have then
+                    have = {}
+                    local copy = {}
+                    for i, row in ipairs(rows) do copy[i], have[row.item] = row, true end
+                    rows = copy
+                end
+                if not have[id] then rows[#rows + 1] = setmetatable({ item = id, source = entry.source, entry = entry }, ROW) end
+            end
+        end
+    end
+    for _, row in ipairs(rows) do
         local ok = true
         local inst = row.instance and Content.Instance(row.instance)
         if not filters.instance and not filters.wished and ArchivedSource(row, inst) then ok = false end

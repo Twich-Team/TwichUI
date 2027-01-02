@@ -19,8 +19,8 @@ local _, before = Load(nil)
 local keys = {}
 for key, boss in pairs(before.bossByKey) do keys[key] = boss.name end
 
--- 14148 stays and gets a chance; 14150 moves to Bazzalan; 14145 is not listed; 999 is new; a new boss is appended
-local _, inst = Load({ items = { [14148] = { "Cavedweller Bracers", 2 }, [14150] = { "Robe of Evocation", 2 }, [999] = { "New Ring", 3 } },
+-- 14148 stays and gets a chance; 14150 moves to Bazzalan; 14145 is on a boss ForeverDB has nothing for; 999 is new
+local C, inst = Load({ items = { [14148] = { "Cavedweller Bracers", 2 }, [14150] = { "Robe of Evocation", 2 }, [999] = { "New Ring", 3 } },
   instances = { { id = 389, trash = {}, trashAlso = {}, bosses = {
     { "Taragaman the Hungerer", 0, { { 14148, 40, 50 }, { 999, 5, 0 } }, {} },
     { "Bazzalan", 0, { 14150 }, {} },
@@ -30,7 +30,9 @@ local bracers = Find(inst, 14148)
 assert(#bracers == 1 and bracers[1].provenance == "foreverdb" and bracers[1].chance == 40 and bracers[1].kills == 50)
 local robe = Find(inst, 14150)
 assert(#robe == 1 and BossName(inst, robe[1]) == "Bazzalan", "moved to where ForeverDB has it")
-assert(#Find(inst, 14145) == 1 and Find(inst, 14145)[1].provenance == nil, "a drop ForeverDB lacks stays, as reference")
+assert(#Find(inst, 14149) == 0, "a drop ForeverDB does not list for a boss it has loot for is left out")
+assert(C.Unlisted(14149).name == "Subterranean Cape" and C.Unlisted(14149).source.bossName, "remembered for the wishlist")
+assert(not C.Unlisted(14148))
 assert(#Find(inst, 14151) == 1, "named by id only: kept")
 assert(#Find(inst, 999) == 2, "one row for each boss that drops it")
 local classic
