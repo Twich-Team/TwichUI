@@ -526,6 +526,8 @@ assert(table.concat(MM.KindLines({ tags = { classTrainer = true, food = true }, 
 assert(MM.KindLines({ tags = { profTrainer = true }, prof = "Alchemy" })[1] == "Profession trainer (Alchemy)")
 assert(MM.Provenance({ own = true, seen = 3, at = 0 }):find("3 visits", 1, true))
 assert(MM.Provenance({ rep = 2 }):find("not seen by you", 1, true))
+assert(MM.Note({ builtin = "foreverdb" }) == nil, "no ForeverDB line on tooltips")
+assert(MM.Note({ builtin = "foreverdb", classic = true }) == "Classic data, not seen in Forever")
 
 ---------------------------------------------------------------------------
 -- 6. Diagnostics: counts and codes, never names

@@ -43,11 +43,14 @@ built-in places below fill in what you haven't visited.
   The search finds built-in places by name, area or category, singular or plural ("moonwells", "raid").
 - **ForeverDB.net vendors and profession trainers** (`TwichUI_Places/`, a separate load-on-demand addon under **GPL-3.0**;
   the rest of TwichUI keeps its license). Vendors carry their stock and prices; a Classic-data-only vendor is labelled. A
-  vendor's kinds come from its stock, else its title. The credit and link show in the setting, marker tooltip, stock window
-  and search rows, as ForeverDB's terms require. An NPC you noted (or were sent) replaces the built-in one near it. No class
+  vendor's kinds come from its stock, else its title. The credit and link show in the setting and the stock
+  window, as ForeverDB's terms require. An NPC you noted (or were sent) replaces the built-in one near it. No class
   trainers, spirit healers or moonwells there (checked 2027-01-02). `tools/fetch_places.py` writes `Data.lua`; the one-click
   release refreshes it with the `FOREVERDB_API_KEY` repository secret and otherwise ships the committed copy. The key's use
   on foreverdb.net must allow bundling, which the script checks. Coordinates are **not checked in game** by us.
+- **Event NPCs and code titles** are handled at every fetch. A vendor is left out when it is Darkmoon Faire faction, has a
+  Hallow's End title, or sells a Winter Veil or Lunar Festival signature item (`EVENT_GOODS`). ForeverDB has no event field,
+  so a new event needs its own mark. A title that is not words (`B!4`, `?33C@`) is blanked and the NPC stays.
 - **Wowhead is not used**: its terms (corp.fanbyte.com/legal/terms) forbid data mining and use of its materials without
   permission.
 - **QuestieDB** (optional, only when installed, public API contract 6): spirit healers (creature 6491) and extra moonwells.

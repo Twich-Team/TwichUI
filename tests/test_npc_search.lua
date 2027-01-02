@@ -510,7 +510,7 @@ do
   edit():SetFocus()
   assert(SB.Open() and box():IsShown() and #rowsShown() == 0, "focusing an empty field shows the hint, not the list")
   local hint = false
-  for _, fs in ipairs(FSLIST) do if fs.text:find("Only NPCs in your list are searched", 1, true) then hint = true end end
+  for _, fs in ipairs(FSLIST) do if fs.text:find("a place like moonwell", 1, true) then hint = true end end
   assert(hint, "the hint says what it is for")
   assert(SB.Snapshot().rows == 0, "no result row exists until there is a result to put in one")
   -- typing waits for the pause
@@ -548,7 +548,10 @@ end
 -- 8. Keys and the mouse
 ---------------------------------------------------------------------------
 do
+  edit().scripts.OnEnter(edit())
+  assert(TIP.owner == edit(), "the field explains itself")
   edit():SetFocus(); typeInto("brother joseph"); FlushTimers()
+  assert(TIP.owner ~= edit(), "and gets out of the way of the results")
   local rows = rowsShown()
   assert(#rows == 4 and rows[1].on.shown and not rows[2].on.shown, "the first row is chosen at first")
   key("DOWN"); assert(rows[2].on.shown and not rows[1].on.shown, "Down moves on")
