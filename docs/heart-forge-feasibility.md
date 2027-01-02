@@ -551,3 +551,25 @@ its colors are paler than the client's.
   eased or not, with restricted amounts too. No width is read. A client that refuses the mask keeps the square end.
 - The straight boundary lines are gone. The replaced R3.1 slices are in `assets/archive/vitals-r31/`; the socket, center
   slice and gem that the R3 Test Lab control still draws moved to the Test Lab's media.
+
+## Assignment 04: live cast and channel bar
+
+- `vitals/CastUnit.lua` reads the client, `vitals/CastFlow.lua` decides how a cast ended, `vitals/LiveCast.lua` owns the
+  frame and switch (`personalCast`, off by default). `Renderer.lua` draws it.
+- The client's duration object drives the fill (`SetTimerDuration`) and the time text (a duration text binding).
+  `castBarID`, which is never restricted, keeps a late event from clearing a newer cast.
+- "Interrupted" is shown only when the client names who did it. A finished and a broken-off channel look the same.
+- Evidence: `/tui dev heartforge review capture cast`. Its casts are demonstrations; only its `played.*` counts are live.
+
+Still to do before release:
+
+- Incoming-heal notches against rounded health fills.
+- Live coverage of channels, interruptions, failures, pushback, reload mid-cast and combat.
+- Reload persistence of material choices, and Reduce Motion in game.
+- Asset manifest, expected-value lists, full suite, and an artwork compression review.
+
+## Assignment 04A: Spearpoint cast housing
+
+- The owner's chosen three-piece housing replaces the R3.1 cast slices, which moved to the Test Lab's media. Art is in
+  `!!!TwichUI/media/vitals/spearpoint/`, master and exporter in `assets/originals/vitals/spearpoint/`.
+- The cast fill's moving end uses the health and power mask at 384x12. The live bar is at HIGH strata.

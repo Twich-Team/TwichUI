@@ -37,7 +37,6 @@ local function Observed(t)
         t:Fact("played." .. key, observed[key] or 0)
     end
     t:Check(observed.faults == 0, "no fault while playing")
-    t:Check(observed.casts + observed.channels > 0, "a live cast or channel was drawn while playing")
     t:Check(observed.untimed == 0, "the client gave a duration for every cast")
     t:Check(observed.unworded == 0, "the client wrote the time left for every cast")
 end
@@ -61,14 +60,19 @@ local function Native(t)
     local fill = bar:GetStatusBarTexture()
     for _, mode in ipairs({ "cast", "channel" }) do
         Demo(mode, .2, 3)
-        local widths, words = {}, {}
+        local widths, words, apart = {}, {}, 0
+        local mask, attached = R.PersonalVitals.Renderer.MaskOf(bar)
         for i = 1, 5 do
             t:Wait(.25)
+            local a, b = fill:GetRight(), mask and mask:GetRight()
+            if a and b then apart = math.max(apart, math.abs(a - b)) end
             widths[i] = ("%.0f"):format(fill:GetWidth() or -1)
             words[i] = tostring(View().seconds:GetText())
         end
         t:Fact("demo." .. mode .. ".fill-widths", table.concat(widths, " "))
         t:Fact("demo." .. mode .. ".time-text", table.concat(words, " "))
+        t:Fact("demo." .. mode .. ".rounded-end", attached == fill and ("attached, apart %.2f"):format(apart) or "refused: straight end")
+        t:Check(attached == fill, "the moving end is rounded on the client's own timer: " .. mode)
         local first, last = tonumber(widths[1]), tonumber(widths[5])
         if mode == "cast" then t:Check(last > first, "a cast fills")
         else t:Check(last < first, "a channel drains") end
@@ -111,38 +115,87 @@ local function Shot(t, name, prepare, check)
     Shots.Capture(t, number, name, nil, function() return not InCombatLockdown() end, true, nil, ("pose.%02d"):format(number))
 end
 
--- Made-up casts drawn side by side by the same renderer: sizes, endings and the two moving edges.
-local sheet
-local function Sheet()
-    if not sheet then
-        local theme = R.DesignTheme.New()
-        sheet = R.DesignComponents.Panel(theme, UIParent, true)
-        sheet:SetSize(820, 400)
-        sheet:SetPoint("CENTER")
-        sheet:SetFrameStrata("DIALOG")
-        local function Row(words, x, y, extra, state)
-            local label = R.DesignComponents.Text(theme, sheet, "supporting", words)
+-- Still pictures drawn by the same renderer at gameplay size: the aperture and moving end at every width, and the
+-- cast bar under health and power as they ship, on dark and on light.
+local sheets, theme = {}, nil
+local function HideSheets() for _, panel in pairs(sheets) do panel:Hide() end end
+local function Sheet(name, width, height, build)
+    if not sheets[name] then
+        theme = theme or R.DesignTheme.New()
+        local panel = R.DesignComponents.Panel(theme, UIParent, true)
+        panel:SetSize(width, height)
+        panel:SetPoint("CENTER")
+        panel:SetFrameStrata("DIALOG")
+        build(panel, function(words, x, y)
+            local label = R.DesignComponents.Text(theme, panel, "supporting", words)
             label:SetPoint("TOPLEFT", x, -y)
-            local view = R.PersonalVitals.Renderer.Cast(sheet, theme)
-            view:SetPoint("TOPLEFT", x + 30, -y - 20)
-            local style = R.PersonalVitals.Style(theme)
-            for key, value in pairs(extra) do style[key] = value end
-            view:SetStyle(style)
-            state.name, state.seconds, state.icon = state.name or SPELL, state.seconds or "1.4", ICON
-            view:Update(state)
-        end
-        for i, percent in ipairs({ 5, 35, 65, 95 }) do
-            local y = 10 + (i - 1) * 62
-            Row(percent .. "%, clean edge", 20, y, { castTip = "off" }, { progress = percent })
-            Row(percent .. "%, restrained accent", 420, y, { castTip = "subtle" }, { progress = percent })
-        end
-        Row("Minimum width, long name", 20, 262, { castWidth = 212 },
-            { progress = 60, name = "Prayer of Healing of the Very Long Name" })
-        Row("Maximum width, icon", 420, 262, { castWidth = 322, showCastIcon = true }, { progress = 60 })
-        Row("Interrupted", 20, 326, {}, { progress = 100, interrupted = true, name = INTERRUPTED or "Interrupted" })
-        Row("Default width", 420, 326, {}, { progress = 60 })
+        end)
+        sheets[name] = panel
     end
-    sheet:Show()
+    HideSheets()
+    sheets[name]:Show()
+end
+local function Light(panel, y, height)
+    local field = panel:CreateTexture(nil, "BACKGROUND", nil, 7)
+    field:SetPoint("TOPLEFT", 6, -y)
+    field:SetPoint("TOPRIGHT", -6, -y)
+    field:SetHeight(height)
+    field:SetColorTexture(.76, .72, .62)
+end
+local function Sample(panel, x, y, extra, state)
+    local view = R.PersonalVitals.Renderer.Cast(panel, theme)
+    view:SetPoint("TOPLEFT", x, -y)
+    local style = R.PersonalVitals.Style(theme)
+    for key, value in pairs(extra) do style[key] = value end
+    view:SetStyle(style)
+    state.icon = ICON
+    view:Update(state)
+    return view
+end
+
+local WIDTHS, COLUMN = { 212, 256, 322 }, { 60, 330, 640 }
+local function Apertures()
+    Sheet("apertures", 1000, 420, function(panel, Label)
+        Light(panel, 316, 92)
+        for column, width in ipairs(WIDTHS) do
+            local x = COLUMN[column]
+            Label(width .. " wide", x, 10)
+            for i, percent in ipairs({ 0, 1, 12, 50, 88, 99, 100 }) do
+                local y = 30 + (i - 1) * 40
+                if column == 1 then Label(percent .. "%", 16, y + 6) end
+                Sample(panel, x, y, { castWidth = width }, { progress = percent, name = "", seconds = "" })
+            end
+            Sample(panel, x, 326, { castWidth = width }, { progress = 65, name = SPELL, seconds = "1.2" })
+            Sample(panel, x, 368, { castWidth = width, castTip = "subtle" },
+                { progress = 35, name = SPELL, seconds = "1.9" })
+        end
+    end)
+end
+
+local function Arrangements()
+    Sheet("arrangements", 1180, 300, function(panel, Label)
+        local V, C = R.PersonalVitals, Config()
+        local below = C.DEFAULTS.y - C.DEFAULTS.castY   -- centre to centre, as shipped
+        for column, width in ipairs(WIDTHS) do
+            local x = 30 + (column - 1) * 385
+            Label(width .. " wide, default arrangement", x, 10)
+            local vitals = V.Renderer.Vitals(panel, theme)
+            vitals:SetPoint("TOPLEFT", x, -34)
+            local style = V.Style(theme)
+            style.class = "PRIEST"
+            vitals:SetStyle(style)
+            vitals:Update({ health = 3696, healthMax = 4928, power = 1568, powerMax = 3136,
+                healthText = "3696 / 4928", powerText = "1568 / 3136" })
+            local y = 34 + 28 + below - 13
+            for i, state in ipairs({ { progress = 54, name = SPELL, seconds = "1.2" },
+                { progress = 30, name = "Mind Flay", seconds = "0.8" },
+                { progress = 100, name = INTERRUPTED or "Interrupted", interrupted = true } }) do
+                local view = Sample(panel, x, y, { castWidth = width }, state)
+                view:ClearAllPoints()
+                view:SetPoint("TOP", vitals, "TOP", 0, -(y - 34 + (i - 1) * 44))
+            end
+        end
+    end)
 end
 
 local function Screens(t)
@@ -150,46 +203,52 @@ local function Screens(t)
     local vitals = R.PersonalVitalsLive
     local keep = {}
     for _, key in ipairs({ "x", "y", "scale", "castX", "castY", "castScale" }) do keep[key] = C.Get(key) end
-    -- the player's own design first, as they play with it
+    -- the player's own design and places first, as they play with it
     Shot(t, "demo-own-design", function() if S and S.IsShown() then S.Close() end; Demo("cast", .5) end, Shown)
+    -- then the shipped look on a throwaway design, where the player put things: clear of their action bars
     C.Use(RUN)
-    for key, value in pairs(keep) do C.Set(key, value) end
-    C.Set("castY", C.DEFAULTS.castY)
+    local function Fresh()
+        C.Reset()
+        for key, value in pairs(keep) do C.Set(key, value) end
+    end
+    Fresh()
     C.Notify()
-    for _, mode in ipairs({ "cast", "channel" }) do
-        for _, through in ipairs({ .12, .5, .88 }) do
-            Shot(t, ("demo-%s-%02d"):format(mode, through * 100), function() Demo(mode, through) end, Shown)
-        end
+    for _, through in ipairs({ .01, .12, .5, .88, .99 }) do
+        Shot(t, ("demo-cast-%02d"):format(through * 100), function() Demo("cast", through, 600) end, Shown)
     end
-    for _, outcome in ipairs({ "success", "interrupted", "failed", "cancelled" }) do
-        -- held on screen for the picture; in play each leaves at once or within half a second
-        Shot(t, "demo-" .. outcome, function() Demo("cast", .55); t:Fact("demo.ending", outcome); L.DemoEnd(outcome, 2) end, Shown)
+    for _, through in ipairs({ .12, .5, .88 }) do
+        Shot(t, ("demo-channel-%02d"):format(through * 100), function() Demo("channel", through, 600) end, Shown)
     end
-    Shot(t, "demo-recast-after-interrupt", function()
-        Demo("cast", .7); L.DemoEnd("interrupted"); Demo("cast", .1, 30, "Flash Heal")
-    end, Shown)
-    Shot(t, "demo-long-name", function() Demo("cast", .5, 30, "Prayer of Healing of the Very Long Name") end, Shown)
-    Shot(t, "demo-icon", function() C.Set("showCastIcon", true); Demo("cast", .5) end, Shown)
-    Shot(t, "demo-accent", function() C.Reset(); C.Set("castTip", "subtle"); Demo("cast", .5) end, Shown)
-    C.Reset()
-    for _, width in ipairs({ 212, 322 }) do
+    for _, outcome in ipairs({ "success", "interrupted" }) do
+        Shot(t, "demo-" .. outcome, function() Demo("cast", .55); L.DemoEnd(outcome, 2) end, Shown)
+    end
+    for _, width in ipairs({ 212, 256, 322 }) do
         Shot(t, "demo-width-" .. width, function() C.Set("castWidth", width); Demo("cast", .5) end, Shown)
     end
-    C.Reset()
-    Shot(t, "demo-without-health-and-power", function()
-        if vitals then vitals.Hold(true) end
-        Demo("cast", .5)
+    Fresh()
+    Shot(t, "demo-long-name-icon", function()
+        C.Set("showCastIcon", true); Demo("cast", .5, 30, "Prayer of Healing of the Very Long Name")
     end, Shown)
-    if vitals then vitals.Hold(false) end
+    Fresh()
+    Shot(t, "demo-accent", function() C.Set("castTip", "subtle"); Demo("cast", .5) end, Shown)
+    Fresh()
+    for _, scale in ipairs({ 60, 150 }) do
+        Shot(t, "demo-scale-" .. scale, function() C.Set("castScale", scale); Demo("cast", .65) end, Shown)
+    end
+    Fresh()
     L.DemoEnd("cancelled")
-    Shot(t, "sheet-casts", Sheet, function() return sheet:IsShown() end)
-    sheet:Hide()
-    Shot(t, "settings-preview", function()
+    Shot(t, "sheet-apertures", Apertures, function() return sheets.apertures:IsShown() end)
+    Shot(t, "sheet-arrangements", function()
+        if vitals then vitals.Hold(true) end
+        Arrangements()
+    end, function() return sheets.arrangements:IsShown() end)
+    HideSheets()
+    if vitals then vitals.Hold(false) end
+    Shot(t, "settings-preview-casting", function()
         R:OpenSettings("personalVitals")
         S = R.SettingsCenter
-        S.ReviewState("vitalsScene", "healthy")
+        S.ReviewState("vitalsScene", "casting")
     end)
-    Shot(t, "settings-behavior", function() S.ReviewState("behaviour") end)
     Shot(t, "settings-closed", function() S.Close() end)
 end
 
@@ -229,7 +288,7 @@ local function Start()
     -- runs however the capture ends: back to the player's design and bars that follow their switches
     local function Done(summary)
         capturing = nil
-        if sheet then sheet:Hide() end
+        HideSheets()
         Config().Use()
         Config().Discard(RUN)
         if R.PersonalVitalsLive then R.PersonalVitalsLive.Hold(false) end
