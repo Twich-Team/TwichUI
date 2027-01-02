@@ -530,7 +530,7 @@ its colors are paler than the client's.
 - The renderer's method is `SetStyle`, which keeps the Test Lab inside its safety scan.
 - Known: each step of a slider drag is its own undo step, in every page built on the shared editor.
 
-## Assignment 03: live Personal Vitals
+## Assignment 03: live Personal Vitals (housing since replaced, see 03A)
 
 - `!!!TwichUI/vitals/Unit.lua` reads the player's health and primary power and writes their text. Restricted values
   are only handed to native widgets and formatters. `vitals/Live.lua` owns the frame, the events and the switch.
@@ -539,3 +539,13 @@ its colors are paler than the client's.
 - Evidence: turn it on, play, then `/tui dev heartforge review capture live` out of combat. It records counts (never a
   reading), costs and pictures, and leaves the player's design and switch as they were.
 - Not built: live cast and channel, heal prediction, absorbs, motion, secure clicks, other unit frames.
+
+## Assignment 03A: Tempered Bronze
+
+- The owner's chosen housing replaces the slanted R3.1 fills: two rectangular tracks with the same left edge and width.
+  Art is in `!!!TwichUI/media/vitals/tempered/`, layers and master in `assets/originals/vitals/tempered/`. The TGA files
+  ship as supplied; compress them once the owner accepts the look in game (they are listed in `tools/art_baseline.txt`).
+- The moving end is rounded by a fixed 384x16 mask anchored to each fill texture's right edge, so the client moves it,
+  eased or not, with restricted amounts too. No width is read. A client that refuses the mask keeps the square end.
+- The straight boundary lines are gone. The replaced R3.1 slices are in `assets/archive/vitals-r31/`; the socket, center
+  slice and gem that the R3 Test Lab control still draws moved to the Test Lab's media.

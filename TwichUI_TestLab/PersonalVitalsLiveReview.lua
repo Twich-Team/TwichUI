@@ -1,6 +1,6 @@
 -- One command for the live Personal Vitals: /tui dev heartforge review capture live. It reads the counts kept while the
 -- player played (never a reading), times the live instrument's own work, and takes pictures of it: as it is, at other
--- widths and looks on a throwaway design, hidden, and with Settings open. The player's design and switch are not
+-- widths and looks on a throwaway design, hidden, with Settings open, and on review sheets of made-up amounts. The player's design and switch are not
 -- written: looks use a throwaway design held in memory, and hiding it is a hold held in memory.
 local R = TwichUI
 local TL = R.TestLab
@@ -112,6 +112,150 @@ local function Shot(t, name, prepare, check)
     Shots.Capture(t, number, name, nil, function() return not InCombatLockdown() end, true, nil, ("pose.%02d"):format(number))
 end
 
+---------------------------------------------------------------------------
+-- Sheets of made-up amounts, drawn by the same renderer: what can't be arranged by playing
+---------------------------------------------------------------------------
+local sheets, theme = {}, nil
+local function HideSheets() for _, panel in pairs(sheets) do panel:Hide() end end
+
+local function Sheet(name, width, height, build, bright)
+    if not sheets[name] then
+        theme = theme or R.DesignTheme.New()
+        local panel = R.DesignComponents.Panel(theme, UIParent, true)
+        panel:SetSize(width, height)
+        panel:SetPoint("CENTER")
+        panel:SetFrameStrata("DIALOG")
+        if bright then
+            -- a pale field behind the art, where a seam or a square corner shows
+            local field = panel:CreateTexture(nil, "BACKGROUND", nil, 7)
+            field:SetPoint("TOPLEFT", 6, -6)
+            field:SetPoint("BOTTOMRIGHT", -6, 6)
+            field:SetColorTexture(.76, .72, .62)
+        end
+        build(panel, function(words, x, y)
+            local label = R.DesignComponents.Text(theme, panel, "supporting", words)
+            label:SetPoint("TOPLEFT", x, -y)
+        end)
+        sheets[name] = panel
+    end
+    HideSheets()
+    sheets[name]:Show()
+end
+
+local function Style(extra)
+    local style = R.PersonalVitals.Style(theme)
+    style.class = "PRIEST"
+    for key, value in pairs(extra or {}) do style[key] = value end
+    return style
+end
+
+local function Sample(panel, x, y, percent, extra, more)
+    local V = R.PersonalVitals
+    local view = V.Renderer.Vitals(panel, theme)
+    view:SetPoint("TOPLEFT", x, -y)
+    local style = Style(extra)
+    view:SetStyle(style)
+    more = more or {}
+    local maximum = more.maximum or 5000
+    local health, power = maximum * percent / 100, maximum * (more.power or percent) / 100
+    view:Update({ health = health, healthMax = maximum, power = power, powerMax = maximum, incoming = more.incoming,
+        absorb = more.absorb, rim = more.rim,
+        healthText = V.Format(health, maximum, "value"), powerText = V.Format(power, maximum, "value"),
+        absorbText = more.absorb and (more.absorb .. " absorb") or "" })
+end
+
+local SWEEP = { 0, 1, 25, 50, 75, 99, 99.5, 100 }
+local function Sweep(name, bright)
+    Sheet(name, 800, 380, function(panel, Label)
+        Label(R.PersonalVitals.Renderer.round and "Rounded moving end" or "Comparison: mask off (square moving end)", 20, 10)
+        for i, percent in ipairs(SWEEP) do
+            local column, row = (i - 1) % 2, math.floor((i - 1) / 2)
+            Label(percent .. "%", 20 + column * 390, 36 + row * 84)
+            Sample(panel, 20 + column * 390, 52 + row * 84, percent)
+        end
+    end, bright)
+end
+
+local function Widths()
+    Sheet("widths", 460, 300, function(panel, Label)
+        for i, width in ipairs({ 300, 344, 410 }) do
+            local y = 10 + (i - 1) * 94
+            Label(width .. " wide, long values", 20, y)
+            Sample(panel, 20, y + 20, 75, { width = width }, { maximum = 98765, power = 50 })
+        end
+    end)
+end
+
+local function Emblems()
+    Sheet("emblems", 1140, 380, function(panel, Label)
+        local D = R.PersonalVitals.Renderer
+        for i, class in ipairs(D.CLASSES) do
+            local column, row = (i - 1) % 3, math.floor((i - 1) / 3)
+            Label(class, 20 + column * 372, 10 + row * 84)
+            Sample(panel, 20 + column * 372, 28 + row * 84, 70, { class = class, powerRole = D.PowerRole(class) })
+        end
+        Label("Emblem 70%", 20, 262)
+        Sample(panel, 20, 280, 70, { emblemSize = 70 })
+        Label("Emblem 100%", 392, 262)
+        Sample(panel, 392, 280, 70, { emblemSize = 100 })
+        Label("Emblem hidden", 764, 262)
+        Sample(panel, 764, 280, 70, { showEmblem = false })
+    end)
+end
+
+local function States()
+    Sheet("states", 800, 320, function(panel, Label)
+        local rows = {
+            { "Shield", 70, nil, { absorb = 1500 } }, { "Incoming heal", 45, nil, { incoming = 1200 } },
+            { "Last Stand rim", 18, nil, { rim = true } },
+            { "Text moved", 60, { healthX = -24, powerX = 24, healthY = 2, powerY = -2 } },
+            { "Other materials", 60, { healthMaterial = "gilded_enamel", powerMaterial = "living_vitals" } },
+            { "Text left and right", 60, { healthAlign = "LEFT", powerAlign = "RIGHT" } },
+        }
+        for i, row in ipairs(rows) do
+            local column, line = (i - 1) % 2, math.floor((i - 1) / 2)
+            Label(row[1], 20 + column * 390, 10 + line * 100)
+            local extra = {}
+            for key, value in pairs(row[3] or {}) do extra[key] = value end
+            if row[3] then
+                local style = Style(row[3])
+                extra.text = R.PersonalVitals.TextStyles(style)
+            end
+            Sample(panel, 20 + column * 390, 38 + line * 100, row[2], extra, row[4])
+        end
+    end)
+end
+
+-- The moving end, frame by frame, on one made-up fill: how wide the client draws it after one jump, and how far the
+-- mask's edge is from the fill's.
+local function Motion(t)
+    local D = R.PersonalVitals.Renderer
+    local view
+    Sheet("motion", 400, 100, function(panel)
+        view = D.Vitals(panel, theme)
+        view:SetPoint("TOPLEFT", 20, -20)
+        view:SetStyle(Style())
+        panel.view = view
+    end)
+    view = sheets.motion.view
+    local fill, mask = view.health:GetStatusBarTexture(), D.MaskOf(view.health)
+    for _, case in ipairs({ { "smooth.down", 100, 25, true }, { "smooth.up", 25, 100, true },
+        { "instant.down", 100, 25, false }, { "instant.up", 25, 100, false } }) do
+        view:SetHealth(case[2], 100)
+        t:Wait(.5)
+        view:SetHealth(case[3], 100, case[4])
+        local widths, apart = {}, 0
+        for i = 1, 12 do
+            widths[i] = ("%.0f"):format(fill:GetWidth() or -1)
+            local a, b = fill:GetRight(), mask and mask:GetRight()
+            if a and b then apart = math.max(apart, math.abs(a - b)) end
+            t:Wait(.03)
+        end
+        t:Fact("motion." .. case[1] .. ".widths", table.concat(widths, " "))
+        t:Fact("motion." .. case[1] .. ".mask-apart", ("%.2f"):format(apart))
+    end
+end
+
 local function Screens(t)
     local S, C, L = R.SettingsCenter, Config(), Instrument()
     local function Host() return (L.Frames()) end
@@ -119,20 +263,29 @@ local function Screens(t)
     local function Shown() return L.Running() and Host():IsShown() end
     -- the player's own design first, as they play with it
     Shot(t, "playing", function() if S and S.IsShown() then S.Close() end end, Shown)
+    t:Fact("mask.refused", R.PersonalVitals.Renderer.maskRefused and "yes: square moving ends" or "no")
     -- from here on, looks go on a throwaway design that starts as a copy of nothing: the shipped look, in the same place
     local x, y, scale = C.Get("x"), C.Get("y"), C.Get("scale")
     C.Use(RUN)
     C.Set("x", x); C.Set("y", y); C.Set("scale", scale)
-    local function Width(width) return function() C.Set("width", width); C.Notify() end end
-    local function Is(width) return function() return Shown() and math.abs(View():GetWidth() - width) < .5 end end
-    Shot(t, "width-default", Width(344), Is(344))
-    Shot(t, "width-narrow", Width(300), Is(300))
-    Shot(t, "width-wide", Width(410), Is(410))
+    Shot(t, "default-design", function() C.Notify() end, Shown)
     Shot(t, "custom-look", function()
-        C.Set("width", 344); C.Set("opacity", 70); C.Set("healthMaterial", "gilded_enamel"); C.Set("powerMaterial", "living_vitals")
-        C.Set("manaColor", "FF8A5BD6"); C.Set("textColor", "FFFFD98A"); C.Set("healthSize", 16); C.Set("healthX", -24)
+        C.Set("width", 410); C.Set("healthMaterial", "gilded_enamel"); C.Set("powerMaterial", "living_vitals")
+        C.Set("manaColor", "FF8A5BD6"); C.Set("healthSize", 16); C.Set("healthX", -24)
     end, Shown)
-    Shot(t, "formats", function() C.Reset(); C.Set("healthText", "percent"); C.Set("powerText", "both"); C.Set("abbreviate", true) end, Shown)
+    C.Reset()
+    local function Open(name) return function() return sheets[name] and sheets[name]:IsShown() end end
+    Shot(t, "sheet-widths", Widths, Open("widths"))
+    Shot(t, "sheet-fill-sweep", function() Sweep("sweep", false) end, Open("sweep"))
+    Shot(t, "sheet-fill-sweep-bright", function() Sweep("sweep-bright", true) end, Open("sweep-bright"))
+    local D = R.PersonalVitals.Renderer
+    D.round = false
+    Shot(t, "sheet-fill-sweep-mask-off", function() Sweep("sweep-square", false) end, Open("sweep-square"))
+    D.round = true
+    Shot(t, "sheet-emblems", Emblems, Open("emblems"))
+    Shot(t, "sheet-states", States, Open("states"))
+    Motion(t)
+    HideSheets()
     Shot(t, "switched-off", function() C.Reset(); L.Hold(true) end, function() return not Host():IsShown() end)
     Shot(t, "switched-on", function() L.Hold(false) end, Shown)
     Shot(t, "settings-preview-shield", function()
@@ -187,6 +340,8 @@ local function Start()
     -- runs however the capture ends: back to the player's design and an instrument that follows the switch
     local function Done(summary)
         capturing = nil
+        R.PersonalVitals.Renderer.round = true
+        HideSheets()
         Config().Use()
         Config().Discard(RUN)
         Instrument().Hold(false)
@@ -219,3 +374,6 @@ for step, name in ipairs({ "played", "cost", "screens", "owner" }) do
         run = function(t) Run(t, step) end }
 end
 Review.Start = Start   -- for the simulator, which runs it without pictures
+-- and for drawing one sheet on its own
+Review.Sheets = { widths = Widths, emblems = Emblems, states = States, hide = HideSheets,
+    sweep = function() Sweep("sweep", false) end, bright = function() Sweep("sweep-bright", true) end }

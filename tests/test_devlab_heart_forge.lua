@@ -290,16 +290,19 @@ for _, result in pairs(viewFactory.CheckR3Assets()) do
     assert(result == "assigned")
     r3Assets = r3Assets + 1
 end
-assert(r3Assets == 29, "23 shipped textures and 6 kept by the control")
+assert(r3Assets == 33, "24 shipped textures and 9 kept by the control")
 for _, page in ipairs({ "r3", "r3-endpoints", "r3-widths", "r3-sigils", "r3-casting", "r3-states", "r3-gameplay", "v2", "hide" }) do
     command("review " .. page)
 end
 assert(binds == 2 and R.Experience.Motion.Count() == 0, "the R3 review creates no binding or animation")
--- The core renderer: fills lean along the diamond and keep their values, and an update builds nothing new.
+-- The core renderer: two rectangular tracks with rounded moving ends that keep their values, and an update builds nothing new.
 local vitals = R.PersonalVitals
 local D = vitals.Renderer
 do
     methods.SetVertexOffset = function(self, vertex, x) self.lean = self.lean or {}; self.lean[vertex] = x end
+    methods.CreateMaskTexture = function() return Frame("texture") end
+    methods.AddMaskTexture = function(self, mask) self.mask = mask end
+    methods.RemoveMaskTexture = function(self) self.mask = nil end
     local theme = R.DesignTheme.New()
     local view, cast = D.Vitals(env.UIParent, theme), D.Cast(env.UIParent, theme)
     local function Style(extra) return R.TestLab.HeartForgeR31.Style(theme, 3, extra) end
@@ -309,13 +312,21 @@ do
         healthText = "50 / 5000" }
     view:Update(state)
     cast:Update({ progress = 54, name = "Greater Heal", seconds = "1.1 s" })
-    local health, power = view.health:GetStatusBarTexture(), view.power:GetStatusBarTexture()
-    -- Each fill leans along the diamond, both ends by the same amount, so its width on every row is the value's.
-    assert(health.lean[1] == -18 and health.lean[3] == -18 and not health.lean[2])
-    assert(power.lean[2] == -16 and power.lean[4] == -16 and not power.lean[1])
-    assert(math.abs(view.health.width - 238.4) < .001 and view.health.point[4] == 59.5)
+    -- One shared rectangular track: same left edge and width, nothing slanted.
+    for _, bar in ipairs({ view.health, view.power, view.grain.health, view.grain.power }) do
+        local fill, mask = bar:GetStatusBarTexture(), D.MaskOf(bar)
+        assert(bar.width == 199 and bar.point[4] == 64 and not fill.lean)
+        -- the moving end's mask keeps its size and rides the fill's own right edge, so no width is ever read
+        assert(mask and fill.mask == mask and mask.width == 384 and mask.height == 16 and mask.point[2] == fill
+            and mask.point[1] == "RIGHT")
+    end
+    assert(view.health.point[5] == -11 and view.power.point[5] == -29)
+    -- the comparison without rounding takes the masks off and puts them back
+    D.round = false; view:SetStyle(Style({ width = 300 }))
+    assert(not view.health:GetStatusBarTexture().mask)
+    D.round = true; view:SetStyle(Style({ width = 300 }))
+    assert(view.health:GetStatusBarTexture().mask == D.MaskOf(view.health))
     assert(view.health.value == 50 and view.grain.health.value == 50 and view.heal.value == 750)
-    assert(view.edge.point[2] == health and view.edgeStrong.point[2] == health)
     assert(view.wardOver.value == 1900 and view.wardUnder.value == 1900 and view.wardOver.width == view.health.width)
     assert(view.gem.visible and cast.bar.value == 54 and cast.bar.width == 190)
     assert(cast.edge[1].point[2] == cast.bar:GetStatusBarTexture())
@@ -327,8 +338,8 @@ do
         cast:Update({ progress = 10, name = "Mind Flay", interrupted = true })
     end
     assert(D.created == built, "changing class, style or values builds no new region")
-    assert(view.sigil and view.width == 344 and view.health.width == 282.4)
-    assert(#D.assets == 23, "the shipped kit")
+    assert(view.sigil and view.width == 344 and view.health.width == 243)
+    assert(#D.assets == 24, "the shipped kit")
     for _, asset in ipairs(D.assets) do
         local file = io.open(REPO .. "!!!TwichUI/media/vitals/" .. asset[1] .. ".tga", "rb")
         assert(file, "shipped texture " .. asset[1])

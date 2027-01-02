@@ -1,4 +1,4 @@
--- The Personal Vitals instrument and its cast bar (the approved Heart Forge R3.1 design). Regions are built once and
+-- The Personal Vitals instrument (the Tempered Bronze housing) and its cast bar (Heart Forge R3.1). Regions are built once and
 -- updated in place. SetStyle(style) lays out and paints; Update(state) moves the values. Native status bars own every fill.
 -- No live data, events, motion or secure frames are here: Settings, the Test Lab and Live.lua draw through this.
 local R = TwichUI
@@ -12,13 +12,13 @@ D.CLASSES = CLASSES
 local POWER = { WARRIOR = "rage", ROGUE = "energy" }
 function D.PowerRole(class) return POWER[class] or "mana" end
 
--- Top-left logical units. A wider instrument adds the difference to the center slice and its rails. Each fill is a
--- parallelogram that starts along the socket diamond's edge: lean is how far the far side of the rail sits left of the
--- near one, and from and to bound what is drawn.
+-- Top-left logical units. A wider instrument adds the difference to the center slice and both tracks. The two tracks are
+-- plain rectangles that share their left edge and width; the housing's windows round their fixed corners, and a mask
+-- rounds the moving end of each fill.
 D.geometry = {
-    vitals = { width = 344, height = 56, left = 72, right = 24, socket = { 11.5, 3.5, 49, 49 }, from = 40, to = 332,
-        health = { 59.5, 9, 282.4, 18, lean = 18 }, power = { 58.5, 30, 282.4, 16, lean = 16 },
-        label = 195, textLeft = 68, textRight = 30, gem = { 325.4, 21.4, 13.2, 13.2 }, widths = { 300, 344, 410 } },
+    vitals = { width = 344, height = 56, left = 80, right = 48, socket = { 16, 4, 48, 48 }, from = 64, to = 307,
+        health = { 64, 11, 243, 16 }, power = { 64, 29, 243, 16 }, rim = { 12, 0, 56, 56 }, mask = { 384, 16 },
+        label = 185.5, textLeft = 71, textRight = 44, gem = { 309.5, 20, 16, 16 }, widths = { 300, 344, 410 } },
     cast = { width = 256, height = 26, left = 26, right = 26, rail = { 11, 7, 234, 12 }, widths = { 212, 256, 322 },
         seconds = 219, gap = 5, icon = 22 },
 }
@@ -26,11 +26,11 @@ local geometry = D.geometry
 
 local root = [[Interface\AddOns\!!!TwichUI\media\vitals\]]
 local assets = {
-    { "housing/vitals-left-fit", 256, 128 }, { "housing/vitals-center", 512, 128 },
-    { "housing/vitals-right-fit", 128, 128 }, { "housing/cast-left", 128, 128 }, { "housing/cast-center", 512, 128 },
-    { "housing/cast-right", 128, 128 }, { "housing/socket", 128, 128 },
+    { "tempered/left", 256, 256 }, { "tempered/rail", 1024, 256 }, { "tempered/right", 256, 256 },
+    { "tempered/well", 1024, 64 }, { "tempered/fill-end", 1024, 64 }, { "tempered/ward-inlay", 128, 128 },
+    { "housing/cast-left", 128, 128 }, { "housing/cast-center", 512, 128 }, { "housing/cast-right", 128, 128 },
     { "effects/health-grain", 512, 32 }, { "effects/power-grain", 512, 32 }, { "effects/cast-grain", 512, 32 },
-    { "effects/healing", 512, 32 }, { "effects/wardglass", 512, 32 }, { "effects/ward-gem", 64, 64 },
+    { "effects/healing", 512, 32 }, { "effects/wardglass", 512, 32 },
     { "effects/last-stand", 128, 128 },
 }
 for _, class in ipairs(CLASSES) do
@@ -84,18 +84,39 @@ local function Bar(parent, view, level, file)
     return bar
 end
 
--- Slant a region's near or far horizontal side left. Health leans at the top and power at the bottom, following the
--- diamond. The client applies it to the drawn quad, so a fill keeps its exact width on every row and empty stays empty.
-local function Shear(region, key, lean)
-    -- A slanted edge that moves must not be rounded to whole pixels corner by corner: it breaks into steps.
+-- A fill that moves must not be rounded to whole pixels as it goes: it would step.
+local function Glide(region)
     if region.SetSnapToPixelGrid then region:SetSnapToPixelGrid(false) end
     if region.SetTexelSnappingBias then region:SetTexelSnappingBias(0) end
-    if not region.SetVertexOffset then return false end
-    local left, right = 1, 3
-    if key == "power" then left, right = 2, 4 end
-    region:SetVertexOffset(left, -lean, 0)
-    region:SetVertexOffset(right, -lean, 0)
-    return true
+end
+
+-- The rounded moving end: a fixed-size mask whose right edge is anchored to the fill's own right edge, so the client
+-- moves it with the fill (also while it eases, and for a restricted amount) and nothing here reads a width. A client
+-- that won't take the mask keeps the square end. D.round = false is the review's comparison without it.
+D.round = true
+local masks, rounded = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })   -- by bar
+function D.MaskOf(bar) return masks[bar], rounded[bar] end
+local function Round(bar, fill)
+    local attached = D.round and fill or nil
+    local mask, had = masks[bar], rounded[bar]
+    if had == attached then return end
+    if had then pcall(had.RemoveMaskTexture, had, mask) end
+    rounded[bar] = nil
+    if not attached or not mask then return end
+    mask:ClearAllPoints()
+    mask:SetPoint("RIGHT", fill, "RIGHT")
+    if pcall(fill.AddMaskTexture, fill, mask) then rounded[bar] = fill else D.maskRefused = true end
+end
+
+local function Mask(bar)
+    if not bar.CreateMaskTexture then D.maskRefused = true; return end
+    local ok, mask = pcall(bar.CreateMaskTexture, bar)
+    if not ok or not mask then D.maskRefused = true; return end
+    local size = geometry.vitals.mask
+    mask:SetTexture(D.Path("tempered/fill-end"), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetSize(size[1], size[2])
+    Glide(mask)
+    masks[bar] = Count(mask)
 end
 
 -- A line of exactly so many screen pixels in the frame's units.
@@ -150,7 +171,7 @@ local function View(parent, theme, height, width)
     return view
 end
 
--- Whether a boundary is worth marking: not at empty or full, where the housing's own cap says it. A value the client
+-- Whether the cast's tip is worth marking: not at empty or full, where the housing's own cap says it. A value the client
 -- restricts is never compared; its boundary stays drawn.
 local function Between(value, maximum)
     if issecretvalue and (issecretvalue(value) or issecretvalue(maximum)) then return true end
@@ -166,12 +187,14 @@ local Vitals = {}
 function D.Vitals(parent, theme)
     local spec = geometry.vitals
     local view = View(parent, theme, spec.height, spec.width)
-    view.track, view.window = {}, {}
+    view.well, view.window = {}, {}
     for _, key in ipairs({ "health", "power" }) do
-        view.track[key] = Texture(view, "BACKGROUND", Theme.Root .. [[StatusBars\charcoal_track.tga]])
+        view.well[key] = Texture(view, "BACKGROUND", D.Path("tempered/well"))
         view.window[key] = Clip(view, 1)
         view[key] = Bar(view.window[key], view, 2, Materials.Path("living_vitals"))
         view.grain[key] = Bar(view.window[key], view, 3, D.Path("effects/" .. key .. "-grain"))
+        Mask(view[key])
+        Mask(view.grain[key])
     end
     -- A strong crystal under the fill, which only shows over the empty well, and a faint neutral facet over it, so the
     -- health color stays its own. Draw order does the split, so it follows any fill shape and nothing reads a value.
@@ -181,25 +204,17 @@ function D.Vitals(parent, theme)
     view.wardOver:SetReverseFill(true)
     view.healWindow = Clip(view, 5)
     view.heal = Bar(view.healWindow, view, 5, D.Path("effects/healing"))
-    -- The health boundary: a fine warm line, strengthened only inside the crystal's own rectangle.
-    view.edgeWindow = Clip(view, 6)
-    view.edge = Texture(view.edgeWindow, "OVERLAY")
-    view.edgeShown = Count(CreateFrame("Frame", nil, view.edgeWindow))
-    view.edgeShown:SetClipsChildren(true)
-    view.edgeShown:SetFrameLevel(view:GetFrameLevel() + 6)
-    view.edgeStrong = Texture(view.edgeShown, "OVERLAY")
 
     local trim = Host(view, 7)
-    view.left = Texture(trim, "ARTWORK", D.Path("housing/vitals-left-fit"))
-    view.center = Texture(trim, "ARTWORK", D.Path("housing/vitals-center"))
-    view.right = Texture(trim, "ARTWORK", D.Path("housing/vitals-right-fit"))
+    view.left = Texture(trim, "ARTWORK", D.Path("tempered/left"))
+    view.center = Texture(trim, "ARTWORK", D.Path("tempered/rail"))
+    view.right = Texture(trim, "ARTWORK", D.Path("tempered/right"))
 
     local face = Host(view, 8)
-    view.socket = Texture(face, "ARTWORK", D.Path("housing/socket"))
     view.sigil = Texture(face, "ARTWORK", D.SigilPath("PRIEST"), 1)
     view.rim = Texture(face, "ARTWORK", D.Path("effects/last-stand"), 2)
     view.rim:Hide()
-    view.gem = Texture(face, "ARTWORK", D.Path("effects/ward-gem"), 1)
+    view.gem = Texture(face, "ARTWORK", D.Path("tempered/ward-inlay"), 1)
     view.gem:Hide()
 
     view.readout = Host(view, 10)
@@ -212,7 +227,7 @@ function D.Vitals(parent, theme)
     return view
 end
 
--- style: V.Style(theme), plus class and powerRole (what the client reports, live) and for review fixtures edgeStyle ("adaptive", "fine" or "strong") and sigil (a file).
+-- style: V.Style(theme), plus class and powerRole (what the client reports, live) and for review fixtures sigil (a file).
 function Vitals:SetStyle(style)
     local spec, view = geometry.vitals, self
     D.applied = D.applied + 1
@@ -226,64 +241,41 @@ function Vitals:SetStyle(style)
     local bars = width - (spec.width - spec.to) - spec.from   -- the drawn span of a rail
     for _, key in ipairs({ "health", "power" }) do
         local rail = spec[key]
-        Place(view.track[key], view, spec.from, rail[2], bars, rail[4])
-        Place(view.window[key], view, spec.from, rail[2], bars, rail[4])
-        local function Fit(bar)
-            Place(bar, view, rail[1], rail[2], rail[3] + delta, rail[4])
-            Shear(assert(bar:GetStatusBarTexture()), key, rail.lean)
-        end
+        Place(view.well[key], view, rail[1], rail[2], bars, rail[4])
+        Place(view.window[key], view, rail[1], rail[2], bars, rail[4])
         local material = Materials.Path(style[key .. "Material"])
         if view[key].material ~= material then
             assert(view[key]:SetStatusBarTexture(material) ~= false, material)
             view[key].material = material
         end
         view[key]:SetStatusBarColor(unpack(colors[key == "health" and "health" or role]))
-        Fit(view[key])
-        Fit(view.grain[key])
+        for _, bar in ipairs({ view[key], view.grain[key] }) do
+            Place(bar, view, rail[1], rail[2], bars, rail[4])
+            local fill = assert(bar:GetStatusBarTexture())
+            Glide(fill)
+            Round(bar, fill)
+        end
     end
     local health = spec.health
     local fill = assert(view.health:GetStatusBarTexture())
     local function Crystal(bar, alpha)
-        Place(bar, view, health[1], health[2], health[3] + delta, health[4])
+        Place(bar, view, health[1], health[2], bars, health[4])
         bar:SetAlpha(math.min(1, alpha * (style.wardOpacity or 100) / 100))
-        Shear(assert(bar:GetStatusBarTexture()), "health", health.lean)
+        Glide(assert(bar:GetStatusBarTexture()))
         bar:SetShown(style.showWard ~= false)
     end
     Crystal(view.wardUnder, .85)
     Crystal(view.wardOver, .14 * (style.wardFilled or 100) / 100)
     view.wardOver:GetStatusBarTexture():SetDesaturated(true)
 
-    Place(view.healWindow, view, spec.from, health[2], bars, health[4])
+    Place(view.healWindow, view, health[1], health[2], bars, health[4])
     view.heal:ClearAllPoints()
     view.heal:SetPoint("TOPLEFT", fill, "TOPRIGHT")
-    view.heal:SetSize(health[3] + delta, health[4])
+    view.heal:SetSize(bars, health[4])
     view.heal:SetStatusBarColor(unpack(colors.heal))
     view.heal:SetAlpha((style.healOpacity or 85) / 100)
-    Shear(assert(view.heal:GetStatusBarTexture()), "health", health.lean)
+    Glide(assert(view.heal:GetStatusBarTexture()))
     view.heal:SetShown(style.showIncoming ~= false)
-
-    Place(view.edgeWindow, view, spec.from, health[2], bars, health[4])
-    local edgeStyle = style.edgeStyle or "adaptive"
-    local ivory = { view.theme:Color("bodyText") }
-    local function Line(line, pixels, color, alpha)
-        line:SetColorTexture(color[1], color[2], color[3])
-        line:SetAlpha(alpha)
-        line:SetWidth(Pixels(pixels))
-        line:ClearAllPoints()
-        line:SetPoint("TOPRIGHT", fill, "TOPRIGHT")
-        line:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
-        Shear(line, "health", health.lean)
-    end
-    -- Partly clear, so the sliver of fill at 1% still shows through the fine line.
-    if edgeStyle == "strong" then Line(view.edge, 2, ivory, 1)
-    else Line(view.edge, 1, colors.edge, .6) end
-    local crystal = assert(view.wardOver:GetStatusBarTexture())
-    view.edgeShown:ClearAllPoints()
-    view.edgeShown:SetPoint("TOPLEFT", crystal, "TOPLEFT", -health.lean, 0)
-    view.edgeShown:SetPoint("BOTTOMRIGHT", crystal, "BOTTOMRIGHT")
-    Line(view.edgeStrong, 2, ivory, 1)
-    view.edgeShown:SetShown(edgeStyle == "adaptive" and style.showWard ~= false)
-    view.edgeWindow:SetShown(view.edgeMarked ~= false)
 
     Place(view.left, view, 0, 0, spec.left, spec.height)
     Place(view.right, view, width - spec.right, 0, spec.right, spec.height)
@@ -291,9 +283,8 @@ function Vitals:SetStyle(style)
     view.center:SetPoint("TOPLEFT", view.left, "TOPRIGHT")
     view.center:SetPoint("BOTTOMRIGHT", view.right, "BOTTOMLEFT")
 
-    local s = spec.socket
-    Place(view.socket, view, s[1], s[2], s[3], s[4])
-    Place(view.rim, view, s[1], s[2], s[3], s[4])
+    local s, rim = spec.socket, spec.rim
+    Place(view.rim, view, rim[1], rim[2], rim[3], rim[4])
     local size = (style.emblemSize or 100) / 100
     local inset = s[3] * (1 - size) / 2
     Place(view.sigil, view, s[1] + inset, s[2] + inset, s[3] * size, s[4] * size)
@@ -339,11 +330,7 @@ local function Fill(view, key, value, maximum, smooth)
     return ok
 end
 
-function Vitals:SetHealth(value, maximum, smooth)
-    local ok = Fill(self, "health", value, maximum, smooth)
-    self.edgeMarked = ok and Between(value, maximum)
-    self.edgeWindow:SetShown(self.edgeMarked)
-end
+function Vitals:SetHealth(value, maximum, smooth) Fill(self, "health", value, maximum, smooth) end
 
 function Vitals:SetPower(value, maximum, smooth) Fill(self, "power", value, maximum, smooth) end
 

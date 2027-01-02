@@ -83,3 +83,9 @@ TwichUI_Fishing/media/logo.tga
 TwichUI_Fishing/media/toast-treasure.tga
 TwichUI_Fishing/media/toast.tga
 TwichUI_Settings/media/center/grain.tga
+!!!TwichUI/media/vitals/housing/cast-center.tga
+!!!TwichUI/media/vitals/tempered/fill-end.tga
+!!!TwichUI/media/vitals/tempered/left.tga
+!!!TwichUI/media/vitals/tempered/rail.tga
+!!!TwichUI/media/vitals/tempered/right.tga
+!!!TwichUI/media/vitals/tempered/well.tga
