@@ -210,6 +210,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
     local function Inset()
         local kind, style = cell.rect.kind, cell.rect.style
         local extra = (cell.citySearch and not cell.inlineSearch and 20 or 0) + (healthReserve or 0)
+            + (cell.notice and cell.notice:IsShown() and cell.notice:GetWidth() + 2 or 0)
         if cell.rect.insetLeft then
             return cell.rect.insetLeft + style.padding, cell.rect.insetRight + style.padding + extra
         end
@@ -323,6 +324,29 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
                 citySearch:SetPoint("RIGHT", frame, "RIGHT", -rightPad, 0)
             end
         end
+        -- the notification center's way in: on the centerpiece only while something is waiting
+        local center = instance.provider == "adaptive_centerpiece" and not review and not self.samplePreview
+            and R.NotificationCenter
+        if center and not self.listening then
+            self.listening = true
+            center.Listen(cell, function() if frame:IsVisible() then cell:Paint() end end)
+        end
+        local waiting = center and rect.w >= 90 and rect.h >= 16 and center.Count() > 0 or false
+        if waiting and not self.notice then
+            local size = math.max(16, math.min(22, rect.h - 4))
+            self.notice = C.IconButton(ctx, frame, size, R.Icons.Path("notifications", size), "Notifications",
+                function() cell:CloseInteractions(); center.Toggle(ctx, self.notice) end)
+        end
+        if self.notice then
+            self.notice:SetShown(waiting and not self.inlineSearch)
+            self.notice:EnableMouse(self.pointer and not self.inputSuspended or false)
+            self.notice:ClearAllPoints()
+            local _, right = SearchInsets()
+            self.notice:SetPoint("RIGHT", frame, "RIGHT", -right - (city and not self.inlineSearch and 20 or 0), 0)
+        end
+        local noticeShown = self.notice and self.notice:IsShown() or false
+        local noticeMoved = self.noticeShown ~= noticeShown
+        self.noticeShown = noticeShown
         local rawState = sample and sample.status == "ready" and D.Attention(instance, data)
         local display = rawState and instance.provider == "bags" and not instance.format and condensedBags
         local text, validity, nativeIcon = D.Present(display or instance, sample)
@@ -513,7 +537,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         end
         local reserved = self.healthReserve ~= healthReserve
         self.healthReserve = healthReserve
-        local changed = reserved or self.geometry ~= rect or self.iconShown ~= iconShown or self.alertShown ~= alertShown
+        local changed = reserved or noticeMoved or self.geometry ~= rect or self.iconShown ~= iconShown or self.alertShown ~= alertShown
             or self.wasIconAlone ~= self.iconAlone
             or self.hasProgress ~= hasProgress or self.positionedStyle ~= style
         self.positionedStyle = style
@@ -798,6 +822,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         self.pointer = enabled
         local interact = CanInteract()
         if citySearch then citySearch:EnableMouse(interact and not review and self.citySearch or false) end
+        if self.notice then self.notice:EnableMouse(enabled and not self.inputSuspended or false) end
         local click = interact and Clickable() == true or false
         local reveal = enabled and not self.inputSuspended and HoverPresence(self.presence)
         local motion = reveal == true or interact and (click or self.instance.tooltip ~= "off") or false
@@ -1138,6 +1163,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         end
         if separator or instance.provider == "spacer" then
             value:Hide(); alert:Hide(); icon:Hide()
+            if self.notice then self.notice:Hide() end
             if progress then progress:Hide() end
             art, artSize, self.hasArt = nil, nil, false
             if statusLight then statusLight("dormant", true); faceState = nil end
