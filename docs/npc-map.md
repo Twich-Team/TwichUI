@@ -28,16 +28,24 @@ you theirs when they choose.
 
 `Enum` values are used when the client has them, the documented numbers otherwise.
 
-## Built-in places (spirit healers and moonwells)
+## Built-in places (moonwells and spirit healers)
 
-`npcs/BuiltIn.lua`. Only when the **QuestieDB** addon is installed (it comes with Questie), read at runtime through its public
-API (`GetLibQuestieDB`, contract 6). TwichUI ships none of it: QuestieDB's licensing is unsettled (its `LICENSE.md` says to
-treat it as all rights reserved when in doubt, with some contributors agreeing to GPLv3) and its API document advises against
-bundling a copy. Spirit healers are creature 6491; moonwells are the object ids in `B.MOONWELLS`. Shown on the map, minimap and
-NPC search with the `builtIn` choice (on) and the kind's own choice (**Spirit healers** is off by default, **Moonwells** on).
-Never saved, shared, listed in World Knowledge or forgettable. The client itself can't supply graveyards while alive
-(`C_DeathInfo.GetGraveyardsForMap`, reported by third parties, not checked by us). **Not checked in game**: the places, and
-QuestieDB's Forever data was largely converted from Classic Era coordinates.
+`npcs/BuiltIn.lua`, shown on the map, minimap and NPC search with the `builtIn` choice (on) and the kind's own choice
+(**Moonwells** on, **Spirit healers** off by default). Never saved, shared, listed in World Knowledge or forgettable.
+
+- **TwichUI's moonwells** (`npcs/Places.lua`, 15): looked up by hand on 2027-01-02 from Method's Forever Mooncloth guide and
+  Warcraft Wiki (CC BY-SA 4.0), with two single older wiki quest pages for Teldrassil. Two sources agree on the place and
+  coordinates for Auberdine, both Ashenvale wells at 53.6/46.1 and 59.2/59.9, Twilight Grove and two in Nighthaven;
+  Stormwind, Darnassus, Stonetalon Peak and Nijel's Point have coordinates from Method only (the wiki names them); the
+  rest rest on one source. Left out, coordinates unsure or only database-derived: Dolanaar, Feathermoon, Thalanaar,
+  Dire Maul, Felwood's corrupted wells.
+- **Wowhead is not used**: its terms (corp.fanbyte.com/legal/terms) forbid data mining and use of its materials without
+  permission.
+- **QuestieDB** (optional, only when installed, public API contract 6): spirit healers (creature 6491) and extra moonwells.
+  TwichUI ships none of it; its licensing is unsettled and its authors advise against bundling.
+- **Graveyards from the game**: `C_DeathInfo.GetGraveyardsForMap` exists, but third parties report it returns nothing on
+  Forever, alive or dead. Not checked by us.
+- **Nothing here is checked in game.**
 
 ## Kinds
 

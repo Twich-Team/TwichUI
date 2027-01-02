@@ -640,7 +640,7 @@ local function When(at)
 end
 
 function NMAP.Provenance(e)
-    if e.builtin then return "From QuestieDB; not seen by you" end
+    if e.builtin then return e.builtin == "questie" and "From QuestieDB; not seen by you" or "Built into TwichUI; not checked in game" end
     if e.own then
         local text = (e.seen or 1) > 1 and ("Seen by you, %d visits"):format(e.seen) or "Seen by you"
         local when = When(e.at)

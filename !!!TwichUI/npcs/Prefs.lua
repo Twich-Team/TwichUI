@@ -4,7 +4,7 @@
 --   show.<kind>    which kinds of NPC the world map shows (npcs/Kinds.lua's list; each kind's own default)
 --   trainerClass   "mine": class trainers for your class only; "all": every class's
 --   reports        show what other players sent you (dimmed), not only what you saw yourself
---   builtIn        also show spirit healers and moonwells read from QuestieDB, when it is installed (npcs/BuiltIn.lua; on)
+--   builtIn        also show TwichUI's moonwells, and QuestieDB's spirit healers and moonwells when it is installed (npcs/BuiltIn.lua; on)
 --   reportAlpha    how opaque the NPCs others sent you are, in percent (60; 100 draws them like your own, in colour)
 --   backdrop       behind each marker, to read it over busy map art: "none" (the default), "shadow" (a dark copy of the
 --                  icon's shape, offset down and right) or "plate" (a dark square)

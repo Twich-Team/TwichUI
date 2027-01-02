@@ -49,7 +49,7 @@ NK.LIST = {
     { id = "vendor", code = "vd", section = "vendors", rank = 18, on = false, label = "Other merchants", noun = "Merchant",
         tip = "Merchants that sold none of the kinds above when you visited." },
     { id = "moonwell", code = "mw", section = "services", rank = 12, on = true, label = "Moonwells", noun = "Moonwell",
-        tip = "Where Mooncloth and other moonwell crafting is done. Moonwells aren't NPCs, so they are shown only when the QuestieDB addon is installed." },
+        tip = "Where Mooncloth and other moonwell crafting is done. TwichUI's own list, not yet checked in game; QuestieDB adds any it lacks when installed." },
 }
 NK.SECTIONS = {
     { id = "vendors", label = "Vendors" },
