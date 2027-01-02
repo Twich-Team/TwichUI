@@ -622,7 +622,6 @@ local function Audit(t)
             local rows = { power = vitals.power }
             if token == "MANA" then
                 rows.health, rows.cast = vitals.health, cast.bar
-                rows["cast-grain"] = cast.grain.bar
             end
             for name, bar in pairs(rows) do
                 local ok, value = pcall(V.R3Audit, bar)

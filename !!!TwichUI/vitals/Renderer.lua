@@ -29,7 +29,6 @@ local assets = {
     { "tempered/left", 128, 128 }, { "tempered/rail", 512, 128 }, { "tempered/right", 128, 128 },
     { "tempered/well", 512, 32 }, { "tempered/fill-end", 512, 32 }, { "tempered/ward-inlay", 32, 32 },
     { "housing/cast-left", 128, 128 }, { "housing/cast-center", 512, 128 }, { "housing/cast-right", 128, 128 },
-    { "effects/cast-grain", 512, 32 },
     { "effects/healing", 512, 32 }, { "effects/wardglass", 512, 32 },
     { "effects/last-stand", 128, 128 },
 }
@@ -358,7 +357,8 @@ local Cast = {}
 -- { top of the piece below the rail's top, its height, screen pixels wide, alpha }: a short accent on the rail's upper
 -- and lower bevel, outside the rail's middle (half a unit at most inside it), so nothing crosses the name, the timer
 -- or the interrupted word.
-local TIPS = { { -1, 1.5, 1, .85 }, { 11.5, 1.5, 1, .85 } }
+-- the restrained accent sits on the bottom bevel only, clear of the spell name and timer
+local TIPS = { { 11.5, 1.5, 1, .7 } }
 D.TIPS = TIPS
 
 function D.Cast(parent, theme)
@@ -366,7 +366,6 @@ function D.Cast(parent, theme)
     local view = View(parent, theme, spec.height, spec.width)
     view.track = Texture(view, "BACKGROUND", Theme.Root .. [[StatusBars\charcoal_track.tga]])
     view.bar = Bar(view, view, 1, Materials.Path("gilded_enamel"))
-    view.grain.bar = Bar(view, view, 2, D.Path("effects/cast-grain"))
     local trim = Host(view, 4)
     view.left = Texture(trim, "ARTWORK", D.Path("housing/cast-left"))
     view.center = Texture(trim, "ARTWORK", D.Path("housing/cast-center"))
@@ -381,6 +380,7 @@ function D.Cast(parent, theme)
     view.iconRim = Texture(view.readout, "OVERLAY", Theme.Asset("Gameplay/icon_socket_antique_brass"))
     KeepDressed(view, { spell = view.caption, timer = view.seconds })
     view.SetStyle, view.Update = Cast.SetStyle, Cast.Update
+    view.Tint, view.Begin, view.Finish = Cast.Tint, Cast.Begin, Cast.Finish
     return view
 end
 
@@ -399,7 +399,6 @@ function Cast:SetStyle(style)
         view.bar.material = material
     end
     Place(view.bar, view, rail[1], rail[2], rail[3] + delta, rail[4])
-    Place(view.grain.bar, view, rail[1], rail[2], rail[3] + delta, rail[4])
     Place(view.left, view, 0, 0, spec.left, spec.height)
     Place(view.right, view, width - spec.right, 0, spec.right, spec.height)
     view.center:ClearAllPoints()
@@ -447,13 +446,41 @@ end
 function Cast:Update(state)
     local view = self
     local maximum = state.maximum or 100
-    for _, bar in ipairs({ view.bar, view.grain.bar }) do
-        bar:SetMinMaxValues(0, maximum)
-        bar:SetValue(state.progress)
-    end
+    view.bar:SetMinMaxValues(0, maximum)
+    view.bar:SetValue(state.progress)
     view.bar:SetStatusBarColor(unpack(view.style.colors[state.interrupted and "interrupted" or "cast"]))
     view.caption:SetText(state.name or "")
     view.seconds:SetText(state.interrupted and "" or state.seconds or "")
     view.edgeHost:SetShown(view.style.castTip ~= "off" and not state.interrupted and Between(state.progress, maximum))
     if view.style.showCastIcon then view.icon:SetTexture(state.icon) end
 end
+
+-- The live bar (LiveCast.lua): the client drives the fill and the time, and the name and icon may be restricted, so
+-- they are handed straight on and nothing here is compared or worked out from them.
+function Cast:Tint()
+    self.bar:SetStatusBarColor(unpack(self.style.colors.cast))
+    self.edgeHost:SetShown(self.style.castTip ~= "off")
+end
+
+function Cast:Begin(name, icon)
+    self:Tint()
+    self.caption:SetText(type(name) == "nil" and "" or name)
+    if self.style.showCastIcon then self.icon:SetTexture(icon) end
+end
+
+-- outcome: "success" fills and lifts the color once; "interrupted" and "failed" fill in the interrupted color and
+-- say which; "cancelled" and "done" leave the bar as it is to fade.
+function Cast:Finish(outcome, label)
+    self.edgeHost:SetShown(false)
+    if outcome == "cancelled" or outcome == "done" then return end
+    self.bar:SetMinMaxValues(0, 1)
+    self.bar:SetValue(1)
+    if outcome == "success" then
+        local c = self.style.colors.cast
+        self.bar:SetStatusBarColor(c[1] + (1 - c[1]) * .3, c[2] + (1 - c[2]) * .3, c[3] + (1 - c[3]) * .3)
+    else
+        self.bar:SetStatusBarColor(unpack(self.style.colors.interrupted))
+        self.caption:SetText(label or "")
+    end
+end
+

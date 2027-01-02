@@ -144,7 +144,7 @@ local function TextRows(text)
 end
 
 local function Build()
-    K.Header("Personal Vitals", "Your health, resource and cast bar. Health and power can be shown on screen from the Behavior tab.")
+    K.Header("Personal Vitals", "Your health, resource and cast bar. Each can be shown on screen from the Behavior tab.")
 
     Row("whole", "palette", "Colors", nil, "Heart Forge's own colors, or the ones your theme and class resource settings use. A color you pick for one bar stays with either.")
     Row("whole", "width", "Width", "slider")
@@ -184,7 +184,7 @@ local function Build()
     Row("cast", "castOwnOpacity", "Own opacity for the cast bar", "check", "Off: the cast bar follows the whole design's opacity.")
     local opacity = Row("cast", "castOpacity", "Cast bar opacity (%)", "slider")
     if opacity then opacity:AddShownPredicate(function() return C().Get("castOwnOpacity") end) end
-    Row("cast", "castTip", "Progress tip")
+    Row("cast", "castTip", "Moving edge")
     Row("cast", "castWidth", "Cast bar width", "slider")
     Row("cast", "castScale", "Cast bar scale (%)", "slider")
     Row("cast", "castMaterial", "Cast texture", "material")
@@ -209,6 +209,9 @@ local function Build()
     local live = K.Toggle("personalVitals", "Show health and power on screen",
         "Shows your live health and power in this design, beside the game's own frames, which stay as they are.")
     if live then Page.objects[live.id] = "behaviour" end
+    local cast = K.Toggle("personalCast", "Show your cast bar on screen",
+        "Shows your live casts and channels in this design, with or without health and power. The game's own cast bar stays as it is.")
+    if cast then Page.objects[cast.id] = "behaviour" end
     Row("behaviour", "smoothHealth", "Smooth health movement", "check", "On screen, the health bar glides to its new amount instead of jumping. The numbers change at once. Reduce motion holds it still.")
     Row("behaviour", "smoothPower", "Smooth power movement", "check", "On screen, the power bar glides to its new amount instead of jumping. The numbers change at once. Reduce motion holds it still.")
     local motion = K.Proxy(Id("reducedMotion"), K.BOOL, "Reduce motion (all of TwichUI)", false,
@@ -216,9 +219,9 @@ local function Build()
         function(value) if R.Experience then R.Experience.Set("reducedMotion", value) end end)
     local quiet = K.Checkbox(motion, "TwichUI's shared setting: it applies everywhere.")
     if quiet then Page.objects[quiet.id] = "behaviour" end
-    local pending = K.Status("Cast bar", function() return "Preview only" end,
-        "Your cast bar stays the game's own, as do your player frame and any shield or incoming heal display. Move health and power in Layout Studio once they are on screen.")
-    if pending then Page.objects[pending.id] = "behaviour" end
+    local beside = K.Status("Beside the game's frames", function() return "Nothing is replaced" end,
+        "Your player frame and cast bar from the game stay as they are. Move these in Layout Studio once they are on screen.")
+    if beside then Page.objects[beside.id] = "behaviour" end
 end
 
 K.Page({

@@ -51,6 +51,7 @@ local DEFAULT_MODULES = {
     partyDeath = true,       -- a card when another player in your party dies
     partyDeathSound = true,  -- ... with a lament (LAMENT.mp3), once
     personalVitals = false,  -- Personal Vitals: your health and power on screen, beside the game's frames (opt-in; vitals/)
+    personalCast = false,    -- Personal Vitals: your cast bar on screen, beside the game's own (opt-in; vitals/)
     actionBars = false,      -- Action bars: TwichUI's own, in place of the game's or EllesmereUI's (opt-in through Interface ownership; same slots and keys; actionbars/)
     databars = false,        -- Optional Forged Instruments HUD, alongside native panels.
     foodDrink = false,       -- Food and Drink buttons: you click, they eat or drink the best food or drink in your bags (opt-in)

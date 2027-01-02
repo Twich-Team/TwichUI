@@ -86,4 +86,5 @@ HeartForgePlayback.lua
 HeartForgeReview.lua
 PersonalVitalsReview.lua
 PersonalVitalsLiveReview.lua
+PersonalCastReview.lua
 HeartForge.lua
