@@ -1212,6 +1212,8 @@ local function Build(w)
         manual[#manual + 1], priority[#priority + 1] = entry, entry
         examples[#examples + 1] = { mode[1], "Sample · " .. mode[2] }
     end
+    examples[#examples + 1] = { "real", "Sample · Check for Undermine Real" }
+    examples[#examples + 1] = { "real_found", "Sample · Undermine Real available" }
     local previewField = stack:Field("Preview scenario", Here(Adaptive), function(holder)
         return C.Dropdown(ctx, holder, stack.width, Options(examples), "inherit", function(value)
             adaptivePreview = value ~= "inherit" and value or nil

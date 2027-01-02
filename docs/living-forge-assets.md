@@ -15,6 +15,8 @@ invisible); `BLEND` pictures cover what is behind them.
 | `ring` | candidate (`media\living-forge\ring.tga`) | a thin ring with a soft outer edge and an empty middle | 128 x 128 | the effect | ADD | none | ready.flare, ready.sparks, ability, orb |
 | `smoke` | candidate (`media\living-forge\smoke.tga`) | a soft puff of steam or smoke, no hard edges | 128 x 128 | the effect | BLEND | none | ready.mist |
 | `coin` | candidate (`media\living-forge\coin.tga`) | a gold coin making one full turn | 8 frames of 64 x 64 (512 x 64) | its own colors | BLEND | 8 x 1, 8 frames | coins |
+| `undermineRealStill` | candidate (`media\living-forge\UndermineReal_Static.tga`) |  |  | its own colors | BLEND | none | nothing yet |
+| `undermineRealTurn` | candidate (`media\living-forge\UndermineReal_Spin.tga`) |  |  | its own colors | BLEND | 8 x 4, 32 frames | nothing yet |
 | `orb` | candidate (`media\living-forge\orb.tga`) | a bright orb with structure inside, for travelling energy | 128 x 128 | the effect | ADD | none | orb |
 | `databars.awakening.kindle_point` | candidate (`media\design-v1\Gameplay\Databars\Supplemental\Awakening\kindle_point.tga`) |  |  | the effect | ADD | none | databars.awakening |
 | `databars.awakening.rim_sweep_gradient` | candidate (`media\design-v1\Gameplay\Databars\Supplemental\Awakening\rim_sweep_gradient.tga`) |  |  | the effect | ADD | none | databars.awakening |

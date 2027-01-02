@@ -90,7 +90,7 @@ for key in pairs(tokens.assets) do
     local f = assert(io.open(path, "rb"), path); local h = f:read(18); f:close()
     Same(h:byte(3), 2, "TGA uncompressed truecolor"); Same(h:byte(17), 32, "TGA 32 bit")
 end
-Same(count, 844, "registered Quiet Forged artwork including denomination coins")
+Same(count, 852, "registered Quiet Forged artwork including denomination coins")
 do
     local ctx = D.New()
     local keycap = C.Keycap(ctx, c.UIParent, 96, 30)
@@ -923,7 +923,11 @@ do
     fight.data.healthSample = nil
     view:SetReviewBar(savedStudy, { [node.id] = fight })
     c.UnitExists, c.UnitHealthPercent, c.CurveConstants = saved[1], saved[2], saved[3]
+    -- The Undermine Real coin takes the icon's place, and the next reading gets an ordinary icon back.
+    view:SetReviewBar(savedStudy, { [node.id] = databars.Adaptive.Preview(node, "real_found") })
+    Same(view:Find(node.id):ReviewDetails().glyph.key, "undermine_real")
     view:SetReviewBar(savedStudy, { [node.id] = world })
+    assert(view:Find(node.id):ReviewDetails().glyph.key ~= "undermine_real")
     local instrument = databars.Config.Normalize({bars={{arrangement="floating",height=36,presentation="instrument",
         instances={{provider="durability",id="instrument-12",width=154}}}}}).bars[1]
     view:SetBar(instrument)

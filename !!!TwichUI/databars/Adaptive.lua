@@ -14,7 +14,8 @@ A.contexts = {
 A.display = { { "adaptiveSubzone", "Subzone" }, { "adaptiveCoordinates", "Coordinates" },
     { "adaptiveProgress", "Boss progress" }, { "adaptiveElapsed", "Elapsed time" }, { "adaptiveDeaths", "Deaths" }, { "adaptiveTransit", "Transport countdown" },
     { "adaptiveTransitMarker", "Estimate marker (~)" }, { "adaptiveTransitProvider", "Voyager add-on timings" },
-    { "adaptiveTransitGuild", "Share timings with guild" } }
+    { "adaptiveTransitGuild", "Share timings with guild" }, { "adaptiveReal", "Undermine Real reminder" } }
+A.REAL_GRACE = 0.8   -- time for autoloot to take it before anything is said
 A.distances = { near = 40, normal = 75, far = 150 }
 A.modes, A.fallbacks = { auto = true, fallback = true }, { zone = true, local_clock = true, money = true, text = true }
 local contexts = {}
@@ -174,16 +175,43 @@ function A.Presentation(instance, mode, state, samples, run, transport)
     return model
 end
 
+-- The reminder that stands in for the dungeon's readings for a while. The run keeps being tracked underneath.
+function A.Reminder(model, notice)
+    model.title = notice.available and "Undermine Real Available" or "Check for Undermine Real"
+    model.text, model.short = model.title, notice.available and "Real Available" or "Check for Real"
+    model.compact = model.short
+    model.coin, model.icon = true, "coins"
+    model.metrics, model.note = nil, nil
+    model.rows = { { label = "Currency", value = "Tarnished Undermine Real" } }
+    if notice.boss then model.rows[2] = { label = "Boss", value = notice.boss } end
+    return model
+end
+
+-- Only a dungeon centerpiece following the context on its own may show it.
+local function WantsReal(instance)
+    return instance.adaptiveReal ~= "off" and instance.adaptiveDungeon ~= "off"
+        and not contexts[instance.adaptiveMode] and instance.adaptiveMode ~= "fallback"
+end
+
 local function Watch(instance, deliver)
     local context = R.Experience.Context
     local owner, state, mode = {}, {}, nil
     local stops, samples, run, stopRun = {}, {}, nil, nil
     local updating, last, current, subscribing = nil, nil, nil, true
     local transport, phase, contextState
+    local loot = WantsReal(instance) and R.ReminderLoot
+    local grace, stopped
     local function Publish()
-        if updating or not mode then return end
+        if stopped or updating or not mode then return end
         local model = A.Presentation(instance, mode, state, samples, run, transport)
-        local identity = table.concat({ model.context, model.text, model.note or "", tostring(model.emphasis) }, "\n")
+        local notice = loot and mode == "dungeon" and state.activity == "dungeon" and loot.Notice()
+        if notice and not state.combat and not state.encounter then
+            local wait = notice.at + A.REAL_GRACE - GetTime()
+            if wait <= 0 then A.Reminder(model, notice)
+            elseif not grace then grace = C_Timer.NewTimer(wait, function() grace = nil; Publish() end) end
+        end
+        local identity = table.concat({ model.context, model.text, model.note or "", tostring(model.emphasis),
+            model.coin and model.rows[2] and model.rows[2].value or "" }, "\n")
         if last ~= identity then
             last, current = identity, { status = "ready", data = model }
             if not subscribing then deliver(current) end
@@ -239,8 +267,16 @@ local function Watch(instance, deliver)
             warning = instance.adaptiveTransitWarning == "off" and -1 or tonumber(instance.adaptiveTransitWarning) or 30,
             provider = instance.adaptiveTransitProvider ~= "off", guild = instance.adaptiveTransitGuild ~= "off" })
     end
+    if loot then
+        loot.Listen(owner, Publish)
+        -- a kill from before this centerpiece was shown (the bar was rebuilt)
+        Publish()
+    end
     subscribing = nil
     return function()
+        stopped = true
+        if grace then grace:Cancel(); grace = nil end
+        if loot then loot.Forget(owner) end
         if wayfarer and wayfarer.Forget then wayfarer.Forget(owner) end
         if observeContext then context.Forget(owner) end
         for _, stop in pairs(stops) do stop() end
@@ -249,6 +285,12 @@ local function Watch(instance, deliver)
 end
 
 function A.Preview(instance, mode)
+    -- samples of the reminder: made up here, never read from or written to the character's own record
+    if mode == "real" or mode == "real_found" then
+        local sample = A.Preview(instance, "dungeon")
+        A.Reminder(sample.data, { available = mode == "real_found", boss = "Taragaman the Hungerer" })
+        return sample
+    end
     local samples = { zone = { status = "ready", data = { zone = "Durotar", subzone = "Valley of Trials" } },
         coordinates = { status = "ready", data = { x = .425, y = .382 } }, elapsed = { status = "ready", data = { now = 144 } },
         money = { status = "ready", data = { copper = 2483612 } },

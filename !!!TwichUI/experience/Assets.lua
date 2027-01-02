@@ -73,6 +73,10 @@ S.Define("smoke", { file = ART .. "smoke.tga", width = 128, height = 128, blend 
 S.Define("coin", { file = ART .. "coin.tga", width = 512, height = 64, blend = "BLEND", tint = false,
     sheet = { columns = 8, rows = 1, fps = 16 },
     status = "candidate", size = "8 frames of 64 x 64 (512 x 64)", want = "a gold coin making one full turn" })
+S.Define("undermineRealStill", { file = ART .. "UndermineReal_Static.tga", width = 64, height = 64, blend = "BLEND",
+    tint = false, status = "candidate" })
+S.Define("undermineRealTurn", { file = ART .. "UndermineReal_Spin.tga", width = 512, height = 256, blend = "BLEND",
+    tint = false, status = "candidate", sheet = { columns = 8, rows = 4, frames = 32, fps = 24 } })
 S.Define("orb", { file = ART .. "orb.tga", width = 128, height = 128, blend = "ADD", tint = true,
     status = "candidate", size = "128 x 128", want = "a bright orb with structure inside, for travelling energy" })
 

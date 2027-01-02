@@ -127,6 +127,28 @@ for _, mode in ipairs({ "world", "city", "dungeon", "raid", "encounter", "activi
     local plan = D.Layout.Plan(bar, 1920, D.Layout.Height(bar), style, 1, 1920, "top")
     assert(plan.nodes[instance.id].w == 365 and D.Present(instance, sample) == sample.data.text)
 end
+do   -- the Undermine Real reminder stands in for the dungeon readings, then gives them back
+    local notice, tell
+    R.ReminderLoot = { Listen = function(_, fn) tell = fn end, Forget = function() tell = nil end,
+        Notice = function() return notice end }
+    place, combat, resting = "party", false, false
+    run = { name = "Ragefire Chasm", kind = "dungeon", killed = 3, required = 4, time = "14:00", deaths = "0" }
+    local seen
+    local stopReal, first = D.Subscribe(instance, function(sample) seen = sample.data end)
+    seen = seen or first and first.data
+    Advance(1)
+    notice = { available = false, at = now, boss = "Taragaman" }; tell()
+    assert(not seen.coin, "nothing is said within the grace period")
+    Advance(1)
+    assert(seen.coin and seen.text == "Check for Undermine Real" and seen.compact == "Check for Real" and not seen.metrics)
+    notice = { available = true, at = notice.at }; tell()
+    assert(seen.text == "Undermine Real Available")
+    notice = nil; tell()
+    assert(not seen.coin and seen.text:find("3/4", 1, true))
+    stopReal()
+    assert(not tell and not D.Adaptive.Preview(instance, "fallback").data.coin)
+    assert(D.Adaptive.Preview(instance, "real_found").data.coin)
+end
 D.ActionInfo("gold").run()
 assert(opened == "workshop ledger")
 R.WorkshopLauncher.Enabled = function() return false end
