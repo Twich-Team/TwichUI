@@ -49,7 +49,8 @@ function V.Receive(prefix, wire, channel, sender)
     for code, start, age in data:gmatch("(%w+):(%d+):(%d+):%x+") do
         local known = ROUTES[code]
         start, age = tonumber(start), tonumber(age)
-        if known and age <= V.MAX_AGE and math.abs(start - now) <= 7 * 86400 then
+        -- their loop start is usually server time modulo their lap (a small number), sometimes a full server time
+        if known and age <= V.MAX_AGE and start <= now + known[3] then
             for _, route in ipairs(W.routes) do
                 if route.id == known[1] then
                     -- the arrival nearest the sighting, so a difference in lap times has no laps to add up over
