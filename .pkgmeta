@@ -17,6 +17,7 @@ move-folders:
   !!!TwichUI/TwichUI_Diagnostics: TwichUI_Diagnostics
   !!!TwichUI/TwichUI_Workshop: TwichUI_Workshop
   !!!TwichUI/TwichUI_Fishing: TwichUI_Fishing
+  !!!TwichUI/TwichUI_Places: TwichUI_Places
 
 enable-nolib-creation: no
 

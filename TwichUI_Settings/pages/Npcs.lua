@@ -42,7 +42,7 @@ K.Page({
         local reset = {}
         local Check = Checker(reset)
 
-        Header("Vendors and trainers", "When you deal with an NPC (buy from it, train, use its bank, inn, auction house, stable or flight master), TwichUI notes what it offered and where you stood, and shows it on your world map. Only NPCs you have dealt with yourself, or that another TwichUI user sent you, are known: nothing is downloaded or guessed.")
+        Header("Vendors and trainers", "When you deal with an NPC (buy from it, train, use its bank, inn, auction house, stable or flight master), TwichUI notes what it offered and where you stood, and shows it on your world map. Your list holds the NPCs you dealt with and those other TwichUI users sent you; built-in places (below) show the rest. The game downloads nothing.")
         npcToggle = Toggle("npcMap", "Note vendors, trainers and services",
             "Notes each NPC you deal with: its name, what it offered (a merchant by the kinds of item it sold and whether it repairs, a trainer by the client's own trainer type, a service by the window it opened) and where you stood, which is within a few yards of it. Its marker then shows on your world map on its zone and the maps inside it.\n\nIt only reads: it never buys, trains or opens anything for you. Inside dungeons and raids nothing is noted.\n\nOff: nothing is noted, the markers leave the map and lists others are sending you are ignored. Your list is kept for when you turn it on again.")
         Under(K.Status("Your list", Counts, nil, "How many NPCs you have noted yourself, and how many came from other TwichUI users and haven't been seen by you yet."), npcToggle, On)
@@ -73,7 +73,7 @@ K.Page({
         Under(Check("npcMapReports", "reports", "Show NPCs others sent you",
             "NPCs another TwichUI user sent you that you haven't dealt with yourself, drawn dimmed and grey (the opacity is set below). Once you deal with one yourself it is yours like any other."), npcToggle, On)
         Under(Check("npcMapBuiltIn", "builtIn", "Built-in spirit healers and moonwells",
-            "Shows places you haven't visited: moonwells from TwichUI's own list (not yet checked in game), and, if you have the QuestieDB addon (it comes with Questie), its spirit healers too. The Moonwells and Spirit healers kinds above must also be on. They are never added to your list or shared."), npcToggle, On)
+            "Shows places you haven't visited: vendors (with what they sell) and profession trainers from ForeverDB.net (https://foreverdb.net), moonwells from TwichUI's own list (not yet checked in game), and, with the QuestieDB addon (it comes with Questie), spirit healers. Each kind above must also be on. They are never added to your list or shared."), npcToggle, On)
         local backdrop = Proxy("npcMapBackdrop", K.STRING, "Behind the markers", NP.DEFAULTS.backdrop,
             function() return NP.Get("backdrop") end, function(value) NP.Set("backdrop", value) end)
         if backdrop then reset[#reset + 1] = { setting = backdrop, default = NP.DEFAULTS.backdrop } end

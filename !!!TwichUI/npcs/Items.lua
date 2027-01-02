@@ -207,9 +207,10 @@ local idx   -- { src = the list's entries, by = { [item id] = { entry, ... } }, 
 
 local function Index()
     local entries = NS.Entries()
-    if idx and idx.src == entries then return idx end
-    idx = { src = entries, by = {}, ids = {} }
-    for _, e in ipairs(entries) do
+    local extra = R.NpcBuiltIn.Entries()
+    if idx and idx.src == entries and idx.extra == extra then return idx end
+    idx = { src = entries, extra = extra, by = {}, ids = {} }
+    for _, e in ipairs(R.NpcBuiltIn.With(entries)) do
         if e.s then
             for _, id in ipairs(e.s) do
                 local list = idx.by[id]
@@ -258,7 +259,7 @@ function NI.Find(words)
             end
             if any then
                 for _, e in ipairs(ix.by[id]) do
-                    local row = KN.Row(e)
+                    local row = KN.Row(e) or R.NpcBuiltIn.Row(e)
                     local ok = row ~= nil
                     for i = 1, ok and n or 0 do
                         if not row.hay:find(lacks[i], 1, true) then ok = false break end

@@ -7,8 +7,8 @@ game yet**: everything below is source-verified and covered by offline tests wit
 
 When you deal with an NPC (buy from it, train, use its bank, inn, auction house, stable or flight master), TwichUI notes
 what it offered and where you stood, and the world map shows it by the kinds you choose: reagent vendors, ammunition,
-class trainers and so on. Nothing is downloaded or guessed. Your list grows as you play, and other TwichUI users can send
-you theirs when they choose.
+class trainers and so on. The game downloads nothing. Your list grows as you play, other TwichUI users can send you theirs when they choose, and the
+built-in places below fill in what you haven't visited.
 
 ## Where the facts come from
 
@@ -39,6 +39,13 @@ you theirs when they choose.
   Stormwind, Darnassus, Stonetalon Peak and Nijel's Point have coordinates from Method only (the wiki names them); the
   rest rest on one source. Left out, coordinates unsure or only database-derived: Dolanaar, Feathermoon, Thalanaar,
   Dire Maul, Felwood's corrupted wells.
+- **ForeverDB.net vendors and profession trainers** (`TwichUI_Places/`, a separate load-on-demand addon under **GPL-3.0**;
+  the rest of TwichUI keeps its license). Vendors carry their stock and prices; a Classic-data-only vendor is labelled. A
+  vendor's kinds come from its stock, else its title. The credit and link show in the setting, marker tooltip, stock window
+  and search rows, as ForeverDB's terms require. An NPC you noted (or were sent) replaces the built-in one near it. No class
+  trainers, spirit healers or moonwells there (checked 2027-01-02). `tools/fetch_places.py` writes `Data.lua`; the one-click
+  release refreshes it with the `FOREVERDB_API_KEY` repository secret and otherwise ships the committed copy. The key's use
+  on foreverdb.net must allow bundling, which the script checks. Coordinates are **not checked in game** by us.
 - **Wowhead is not used**: its terms (corp.fanbyte.com/legal/terms) forbid data mining and use of its materials without
   permission.
 - **QuestieDB** (optional, only when installed, public API contract 6): spirit healers (creature 6491) and extra moonwells.

@@ -28,13 +28,13 @@ import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-CORE, SETTINGS, NAVDATA, DIAGNOSTICS, WORKSHOP, FISHING = (
+CORE, SETTINGS, NAVDATA, DIAGNOSTICS, WORKSHOP, FISHING, PLACES = (
     "!!!TwichUI", "TwichUI_Settings", "TwichUI_NavData", "TwichUI_Diagnostics",
-    "TwichUI_Workshop", "TwichUI_Fishing")
-ADDONS = (CORE, SETTINGS, NAVDATA, DIAGNOSTICS, WORKSHOP, FISHING)
+    "TwichUI_Workshop", "TwichUI_Fishing", "TwichUI_Places")
+ADDONS = (CORE, SETTINGS, NAVDATA, DIAGNOSTICS, WORKSHOP, FISHING, PLACES)
 # each needs CORE and loads only when asked for (the settings window, the first route, /tui perf,
 # the Workshop, /tui fish or a bound fishing key)
-LOAD_ON_DEMAND = (SETTINGS, NAVDATA, DIAGNOSTICS, WORKSHOP, FISHING)
+LOAD_ON_DEMAND = (SETTINGS, NAVDATA, DIAGNOSTICS, WORKSHOP, FISHING, PLACES)
 # what each of them requires, when it is more than the core (none does today)
 REQUIRED_DEPS = {}
 TOCS = {a: f"{a}/{a}.toc" for a in ADDONS}

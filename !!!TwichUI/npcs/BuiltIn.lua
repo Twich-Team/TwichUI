@@ -2,6 +2,9 @@
 -- Two sources, neither saved, shared or shown in World Knowledge; entries have the saved list's shape plus
 -- builtin = "twichui" or "questie", and are read only.
 --   TwichUI's own moonwells (npcs/Places.lua), there for everyone.
+--   Vendors and profession trainers from ForeverDB.net, in the TwichUI_Places addon (GPL-3.0, loaded on demand; its
+--     Data.lua is the only place that data lives). A vendor's kinds come from what it sells when that is shipped, and
+--     otherwise from the title under its name.
 --   The QuestieDB addon, only when the player has it installed, through its public API (GetLibQuestieDB): spirit healers
 --     (the spawns of creature 6491) and any moonwell TwichUI's list doesn't have. None of its data is part of TwichUI.
 --     Its places are keyed by area id; its own area-to-map table is read as text (never run as code).
@@ -42,10 +45,63 @@ local function Add(out, source, id, name, kind, map, px, py)
     out[#out + 1] = { id = id, n = name, m = map, x = x, y = y, tags = { [kind] = true }, builtin = source }
 end
 
+-- What a vendor's title says it sells, for data without stock.
+local TITLES = {
+    { "reagent", "reagents" }, { "ammunition", "ammo" }, { "arrow", "ammo" }, { "bowyer", "ammo" }, { "gunsmith", "ammo" },
+    { "trade supplies", "trade" }, { "trade goods", "trade" }, { "supplies", "trade" }, { "innkeeper", "food" },
+    { "food", "food" }, { "drink", "food" }, { "baker", "food" }, { "butcher", "food" }, { "bartender", "food" },
+    { "cheese", "food" }, { "fruit", "food" }, { "bag", "bags" }, { "recipe", "recipes" },
+}
+local function VendorTags(title, items)
+    local tags = {}
+    for _, id in ipairs(items or {}) do
+        local _, _, _, _, _, class, sub = C_Item.GetItemInfoInstant(id)
+        local kind = class and NK.ItemKind(class, sub)
+        if kind then tags[kind] = true end
+    end
+    local low = title:lower()
+    if not next(tags) then
+        for _, t in ipairs(TITLES) do
+            if low:find(t[1], 1, true) then tags[t[2]] = true break end
+        end
+        if not next(tags) then tags.vendor = true end
+    end
+    if low:find("innkeeper", 1, true) then tags.innkeeper = true end
+    return tags
+end
+
+-- The ForeverDB rows, when TwichUI_Places is there and turned on.
+local function ForeverDB(out)
+    if not R.NpcPlaceData and C_AddOns and C_AddOns.LoadAddOn then pcall(C_AddOns.LoadAddOn, "TwichUI_Places") end
+    local data = R.NpcPlaceData
+    if not data then return end
+    local function One(row, tags)
+        local id, name, title, side, map = row[1], NS.CleanName(row[2]), NS.CleanTitle(row[3]), row[4], row[5]
+        local x, y = math.floor(row[6] * 100 + 0.5), math.floor(row[7] * 100 + 0.5)
+        if not (NS.ValidId(id) and name and NS.ValidMap(map) and NS.ValidCoord(x) and NS.ValidCoord(y)) then return end
+        local e = { id = id, n = name, m = map, x = x, y = y, tags = tags, t = title, f = NS.FACTIONS[side] and side or nil,
+            builtin = "foreverdb", classic = row[8] == false or nil }
+        out[#out + 1] = e
+        return e
+    end
+    for _, row in ipairs(data.vendors) do
+        local ids = {}
+        for i = 1, #row[9], 2 do ids[#ids + 1] = row[9][i] end   -- item id, price, item id, price, ...
+        local items = NS.CleanItems(ids)
+        local e = One(row, VendorTags(row[3], items))
+        if e then e.s, e.prices = items, row[9] end
+    end
+    for _, row in ipairs(data.trainers) do
+        local e = One(row, { profTrainer = true })
+        if e then e.prof = NS.CleanProfession(row[9]) end
+    end
+end
+
 local function Own()
     if own then return own end
     local out = {}
     for _, p in ipairs(R.NpcPlaces.moonwell) do Add(out, "twichui", 0, "Moonwell", "moonwell", p[1], p[2], p[3]) end
+    ForeverDB(out)
     if #out > 0 then own = out end   -- the client may not answer for its maps yet
     return out
 end
@@ -112,16 +168,27 @@ function B.With(list)
     return out
 end
 
+-- The price in copper the data gives for an item at a built-in vendor, or nil.
+function B.Price(e, id)
+    local p = e.builtin and e.prices
+    for i = 1, p and #p or 0, 2 do
+        if p[i] == id then return p[i + 1] > 0 and p[i + 1] or nil end
+    end
+end
+
+function B.Row(e) return B.Rows().byEntry[e] end
+
 -- The built-in places as the NPC search's rows (npcs/Knowledge.lua's shape).
 function B.Rows()
     local entries = B.Entries()
     if rows and rows.of == entries then return rows end
-    rows = { of = entries }
+    rows = { of = entries, byEntry = {} }
     for _, e in ipairs(entries) do
         local zone = R.NpcKnowledge.ZoneName(e.m)
         local role = NK.Describe(e.tags)
         rows[#rows + 1] = { e = e, lname = e.n:lower(), zone = zone, lzone = zone:lower(), role = role, more = 0,
-            hay = (e.n .. " " .. zone .. " " .. role):lower() }
+            hay = (e.n .. " " .. zone .. " " .. role .. " " .. (e.t or "")):lower() }
+        rows.byEntry[e] = rows[#rows]
     end
     return rows
 end

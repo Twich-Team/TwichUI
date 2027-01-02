@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: |cffC9A24ATwich|rUI Places
+## Notes: Vendor and trainer places from ForeverDB.net (https://foreverdb.net), GPL-3.0. Loaded only when the map first asks.
+## Author: twichie
+## Version: 1.0.0
+## RequiredDeps: !!!TwichUI
+## LoadOnDemand: 1
+## IconTexture: Interface\AddOns\!!!TwichUI\media\icon
+## X-License: GPL-3.0; data from ForeverDB.net; see LICENSE and README.md
+## Category: Interface Enhancements
+
+Data.lua

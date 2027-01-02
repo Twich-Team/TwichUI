@@ -506,6 +506,7 @@ function SB.Show()
             else
                 local role = r.more > 0 and ("%s +%d"):format(r.role, r.more) or r.role
                 if r.items then role = SB.ItemsText(r) end
+                if r.e.builtin == "foreverdb" then role = role .. " \194\183 ForeverDB.net" end
                 row.meta:SetText(r.coords and ("%s \194\183 %s (%s)"):format(role, r.zone, r.place) or ("%s \194\183 %s"):format(role, r.zone))
             end
             if row.state then
