@@ -63,6 +63,7 @@ end
 --   quick              { [object] = { { rowId, caption }, ... } }  sliders that also sit in the context bar
 --   toolTitles         { [tool] = title }  renames a formatting tool where its rows are something narrower
 --   align              { [object] = rowId }  a LEFT/CENTER/RIGHT dropdown row shown as alignment buttons in the bar
+--   alignSnaps         { [object] = rowId }  an offset set back to 0, in the same undo step, by an alignment button
 --   objectName(key)    names an object ("background" may be renamed here)
 --   whole              the composition's name on its tab and button ("Whole bar")
 --   shared             words under a selected part that has nothing of its own
@@ -516,8 +517,16 @@ function S.VisualEditor(w, spec)
                 local value = choice[1] or choice.value
                 values[tostring(value):upper()] = value
             end
+            -- the buttons name their sides "Left", "Center" and "Right"; the saved values are capitals
+            local snap = spec.alignSnaps and K.rowsById[spec.alignSnaps[object]]
             local control = V.AlignButtons(w, w, 98, function(side)
-                if row:Enabled() and values[side] ~= nil then Write(row:GetSetting(), values[side]) end
+                local value = values[side:upper()]
+                if not row:Enabled() or value == nil then return end
+                Act(function()
+                    row:GetSetting():SetValue(value)
+                    -- a side means that side: the sideways nudge starts again from it
+                    if snap then snap:GetSetting():SetValue(0) end
+                end)
             end)
             control:SetSize(98, 30)
             w.focus[row.id] = control
@@ -525,7 +534,8 @@ function S.VisualEditor(w, spec)
                 shown = function() return ObjectOf(selected) == object and row:Shown() == true end,
                 paint = function()
                     control:SetEnabled(row:Enabled() and true or false)
-                    control:SetValue(tostring(row:GetSetting():GetValue()):upper())
+                    local value = tostring(row:GetSetting():GetValue())
+                    control:SetValue(value:sub(1, 1):upper() .. value:sub(2):lower())
                 end })
         end
     end
