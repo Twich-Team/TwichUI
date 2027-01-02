@@ -87,7 +87,7 @@ Unreferenced candidates: 56; kept but unsure: 5. Missing literal references: 0. 
 | `!!!TwichUI/media/living-interface/shared` | 5 | 0.3 MB |
 | `!!!TwichUI/media/design-v1/Gameplay/Databars/Supplemental/Awakening` | 5 | 0.3 MB |
 | `!!!TwichUI/media/design-v1/Settings/effect-library` | 8 | 0.3 MB |
-| `!!!TwichUI/media/vitals/effects` | 1 | 0.1 MB |
+| `!!!TwichUI/media/vitals/effects` | 3 | 0.2 MB |
 | `!!!TwichUI/media/vitals/veilglass` | 3 | 0.2 MB |
 | `!!!TwichUI/media/living-interface/underlay` | 4 | 0.3 MB |
 | `!!!TwichUI/media/design-v1/Currency` | 9 | 0.3 MB |

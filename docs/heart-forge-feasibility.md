@@ -601,3 +601,15 @@ Still to do before release:
 The end of each cast (the left end of a channel) is marked by the world latency from `GetNetStats`, a second status bar
 whose range is the cast duration's total, so nothing is divided in Lua. Settings: Show your lag, Lag color.
 
+## Assignment 06: Vital Echo and Last Stand (built, awaiting native capture)
+
+- Vital Echo: a status bar under the health takes the same reading, eased with `ExponentialEaseOut`. Lua never keeps or
+  compares a reading. There is one easing curve and no hold; with smooth health on, both ease alike and no trail shows.
+  Snapped (no trail) on maximum health changes, world entry, death, revival, restriction changes and restyle. Off under
+  Reduce motion.
+- Last Stand: `UnitHealthPercent("player", false, curve)` into `SetAlpha` on two socket textures (full at 20% and
+  below, gone above 25%). Hidden when dead or a ghost. No entry swell: Lua cannot know when the threshold is crossed.
+- Health track layers, bottom up: well, echo, Wardglass, heal bridge, health, heal, Wardglass rim. `effects/last-stand`
+  moved to the Test Lab's R3 control.
+- Capture: `/tui dev heartforge review capture stand`.
+

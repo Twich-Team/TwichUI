@@ -161,6 +161,10 @@ local function Build()
     Row("health", "showIncoming", "Show incoming healing", "check")
     Row("health", "healColor", "Incoming heal tint", "color")
     Row("health", "healOpacity", "Incoming heal opacity (%)", "slider")
+    Row("health", "showEcho", "Show recent damage", "check",
+        "Vital Echo: health just lost fades down behind the bar. Not seen while health moves smoothly or with Reduce motion on.")
+    Row("health", "showLastStand", "Warn at low health", "check",
+        "Last Stand: the class emblem's socket heats at a fifth of your health and below.")
 
     Row("power", "powerMaterial", "Power texture", "material")
     Row("power", "manaColor", "Mana color", "color")

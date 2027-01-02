@@ -6,6 +6,7 @@
 --
 --   U.Health(unit, state) -> state          state: value, max, ok, restricted
 --   U.Power(unit, state)  -> state          also powerType and token
+--   U.Critical(unit)      -> alpha, restricted   how lit the low health warning is, or nil
 --   U.NewCalculator(), U.Prediction(unit, calculator, state) -> state   incoming heal and shield
 --   U.Write(fontString, state, format, abbreviate)   the numbers, in the player's format where the client allows it
 local R = TwichUI
@@ -95,6 +96,28 @@ local function Curve()
         end
     end
     return curve or nil
+end
+
+-- Last Stand: fully lit at a fifth of health and below, gone above a quarter. The client evaluates the curve
+-- against the health it may not show us and hands back only the light level, which goes straight to a texture.
+local STAND = { { 0, 1 }, { .2, 1 }, { .25, 0 }, { 1, 0 } }
+local stand
+function U.Critical(unit)
+    if stand == nil then
+        stand = false
+        if C_CurveUtil and C_CurveUtil.CreateCurve then
+            local ok, made = pcall(function()
+                local c = C_CurveUtil.CreateCurve()
+                for _, point in ipairs(STAND) do c:AddPoint(point[1], point[2]) end
+                return c
+            end)
+            if ok and made then stand = made end
+        end
+    end
+    if not stand or not UnitHealthPercent then return nil end
+    local ok, alpha = pcall(UnitHealthPercent, unit, false, stand)
+    if ok and type(alpha) == "number" then return alpha, Secret(alpha) end
+    return nil
 end
 
 -- The percentage of a restricted reading: itself restricted, so only for a formatter. nil where the client has none.

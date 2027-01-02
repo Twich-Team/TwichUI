@@ -1,5 +1,7 @@
 -- /tui dev heartforge review capture ward is the same run for incoming heals and Wardglass: made-up amounts on sheets
 -- and, through Live.Demo, on the real frame, beside the counts of what the client really reported while playing.
+-- capture stand is the same again for Vital Echo and Last Stand: the art package's samples, the crowded case with the
+-- cast bar, and the client's own easing of the echo measured on made-up amounts.
 -- One command for the live Personal Vitals: /tui dev heartforge review capture live. It reads the counts kept while the
 -- player played (never a reading), times the live instrument's own work, and takes pictures of it: as it is, at other
 -- widths and looks on a throwaway design, hidden, with Settings open, and on review sheets of made-up amounts. The player's design and switch are not
@@ -14,8 +16,9 @@ local SUITE = "personal-vitals-live"
 local RUN = "personalVitalsLiveRun"
 R.PersonalVitals.Config.Discard(RUN)
 
-local WARD = "personal-vitals-ward"
-local capturing, observed, owner, ward
+local WARD, STAND = "personal-vitals-ward", "personal-vitals-stand"
+local SUITES = { live = SUITE, ward = WARD, stand = STAND }
+local capturing, observed, owner, mode
 local function Config() return R.PersonalVitals.Config end
 local function Instrument() return R.PersonalVitalsLive end
 
@@ -106,10 +109,10 @@ local function Cost(t)
 end
 
 local number = 0
-local function Shot(t, name, prepare, check)
+local function Shot(t, name, prepare, check, wait)
     local ran, message = pcall(prepare)
     if not ran then t:Fact("error." .. name, tostring(message)) end
-    t:Wait(.4)
+    t:Wait(wait or .4)
     t:Check(ran and (not check or check() == true), "screen shows what it should: " .. name)
     number = number + 1
     Shots.Capture(t, number, name, nil, function() return not InCombatLockdown() end, true, nil, ("pose.%02d"):format(number))
@@ -162,7 +165,7 @@ local function Sample(panel, x, y, percent, extra, more)
     local maximum = more.maximum or 5000
     local health, power = maximum * percent / 100, maximum * (more.power or percent) / 100
     view:Update({ health = health, healthMax = maximum, power = power, powerMax = maximum, incoming = more.incoming,
-        absorb = more.absorb, rim = more.rim,
+        absorb = more.absorb, rim = more.rim, echo = more.echo,
         healthText = V.Format(health, maximum, "value"), powerText = V.Format(power, maximum, "value"),
         absorbText = more.absorb and style.showWard and style.showAbsorbTotal and tostring(more.absorb) or "" })
     return view
@@ -500,6 +503,158 @@ local function WardCost(t)
     Quiet(t, "idle")
 end
 
+---------------------------------------------------------------------------
+-- Vital Echo and Last Stand
+---------------------------------------------------------------------------
+-- The art package's samples, of 5,000: name, health percent, then the echo's endpoint, heal, shield and warning.
+local SEQUENCE = {
+    { "Before damage", 50, { echo = 2500, absorb = 1000 } },
+    { "Damage taken", 20, { echo = 2500, absorb = 1000, rim = true } },
+    { "Incoming heal", 20, { echo = 2500, incoming = 1000, absorb = 1000, rim = true } },
+    { "Heal landed and settled", 40, { echo = 2000, absorb = 1000 } },
+    { "Shield crossing the echo", 30, { echo = 4500, absorb = 2000 } },
+    { "Heal larger than the whole trail", 20, { echo = 2500, incoming = 2500, absorb = 1000, rim = true } },
+    { "Reduce motion: warning, no trail", 20, { absorb = 1000, rim = true } },
+    { "A second hit before the first has faded", 10, { echo = 2500, absorb = 1000, rim = true } },
+}
+local function Sequence()
+    Sheet("stand-sequence", 800, 372, function(panel, Label)
+        Label("Made-up amounts, drawn by the live renderer at gameplay size", 20, 10)
+        for i, row in ipairs(SEQUENCE) do
+            local column, line = (i - 1) % 2, math.floor((i - 1) / 2)
+            Label(row[1], 20 + column * 390, 32 + line * 84)
+            Sample(panel, 20 + column * 390, 50 + line * 84, row[2], nil, row[3])
+        end
+    end)
+end
+
+local function Sockets()
+    Sheet("stand-sockets", 1160, 380, function(panel, Label)
+        local D = R.PersonalVitals.Renderer
+        local more = SEQUENCE[3][3]
+        for i, class in ipairs(D.CLASSES) do
+            local column, row = (i - 1) % 3, math.floor((i - 1) / 3)
+            Label(class, 20 + column * 372, 10 + row * 84)
+            Sample(panel, 20 + column * 372, 28 + row * 84, 20, { class = class, powerRole = D.PowerRole(class) }, more)
+        end
+        Label("Emblem 70%", 20, 262)
+        Sample(panel, 20, 280, 20, { emblemSize = 70 }, more)
+        Label("Emblem hidden", 392, 262)
+        Sample(panel, 392, 280, 20, { showEmblem = false }, more)
+        Label("Both effects off", 764, 262)
+        Sample(panel, 764, 280, 20, { showEcho = false, showLastStand = false }, more)
+    end)
+end
+
+local function StandWidths()
+    Sheet("stand-widths", 460, 300, function(panel, Label)
+        for i, width in ipairs({ 300, 344, 410 }) do
+            Label(width .. " wide", 20, 10 + (i - 1) * 94)
+            Sample(panel, 20, 30 + (i - 1) * 94, 20, { width = width }, SEQUENCE[3][3])
+        end
+    end)
+end
+
+-- What the client itself does with the echo: its drawn width after a loss and after a gain, with the health placed at
+-- once and then with smooth health, on one made-up fill whose numbers may be read.
+local function EchoMotion(t)
+    local D = R.PersonalVitals.Renderer
+    local view
+    Sheet("stand-motion", 400, 100, function(panel)
+        view = D.Vitals(panel, theme)
+        view:SetPoint("TOPLEFT", 20, -20)
+        view:SetStyle(Style())
+        panel.view = view
+    end)
+    view = sheets["stand-motion"].view
+    local function Place(value) view:SetHealth(value, 5000); view:SetEcho(value, 5000) end
+    for _, case in ipairs({ { "loss", 4000, 1000, false }, { "gain", 1000, 4000, false },
+        { "loss.smooth-health", 4000, 1000, true }, { "gain.smooth-health", 1000, 4000, true } }) do
+        Place(case[2])
+        t:Wait(.5)
+        view:SetHealth(case[3], 5000, case[4])
+        view:SetEcho(case[3], 5000, true)
+        local widths, ahead, started = {}, 0, GetTime()
+        local settled
+        for i = 1, 24 do
+            local echo = view.echo:GetStatusBarTexture():GetWidth() or -1
+            local health = view.health:GetStatusBarTexture():GetWidth() or -1
+            widths[i] = ("%.0f"):format(echo)
+            ahead = math.max(ahead, echo - health)
+            if not settled and math.abs(echo - health) < 1 then settled = GetTime() - started end
+            t:Wait(.03)
+        end
+        t:Fact("echo." .. case[1] .. ".widths", table.concat(widths, " "))
+        t:Fact("echo." .. case[1] .. ".most-ahead-of-health", ("%.1f"):format(ahead))
+        t:Fact("echo." .. case[1] .. ".seconds-to-meet-health", settled and ("%.2f"):format(settled) or "not within the sample")
+    end
+    -- a picture part way down
+    Shot(t, "echo-part-way", function()
+        Place(4000)
+        view:SetHealth(1000, 5000)
+        view:SetEcho(1000, 5000, true)
+    end, function() return sheets["stand-motion"]:IsShown() end, .06)
+end
+
+local function StandObserved(t)
+    local s = observed
+    for _, key in ipairs({ "events", "health", "combatHealth", "echoEased", "critical", "restrictedCritical",
+        "unavailableCritical", "faults" }) do
+        t:Fact("played." .. key, s[key] or 0)
+    end
+    t:Check(s.faults == 0, "no fault while playing")
+    t:Check((s.critical or 0) > 0 and (s.unavailableCritical or 0) == 0, "the client gave the warning's light level")
+    t:Fact("setting.smooth-health", Config().Get("smoothHealth") and "on" or "off")
+    t:Fact("setting.reduced-motion", (R.Experience and R.Experience.Get("reducedMotion") == true) and "on" or "off")
+end
+
+local function StandCost(t)
+    t:Check(Measure(t, "health", 100, "health") == 0, "a health update lays nothing out")
+    t:Check(Measure(t, "burst", 100, "burst") == 0, "a burst lays nothing out")
+    Quiet(t, "idle")
+end
+
+local function StandScreens(t)
+    local S, L, Cast = R.SettingsCenter, Instrument(), R.PersonalCastLive
+    local function Host() return (L.Frames()) end
+    local function Shown() return L.Running() and Host():IsShown() end
+    local function Open(name) return function() return sheets[name] and sheets[name]:IsShown() end end
+    local function Demo(health, echo, incoming, critical)
+        L.Demo({ health = health, max = 5000, echo = echo, incoming = incoming, absorb = 1000, critical = critical })
+    end
+    Shot(t, "playing", function() if S and S.IsShown() then S.Close() end end, Shown)
+    Shot(t, "made-up-on-your-frame-1-before", function() Demo(2500, 2500) end, Shown)
+    Shot(t, "made-up-on-your-frame-2-damage", function() Demo(1000, 2500, nil, true) end, Shown)
+    Shot(t, "made-up-on-your-frame-3-incoming-heal", function() Demo(1000, 2500, 1000, true) end, Shown)
+    Shot(t, "made-up-on-your-frame-4-landed", function() Demo(2000, 2000) end, Shown)
+    -- everything at once: shield, heal, warning, and a long spell with its picture, time and lag mark
+    if Cast and Cast.Running() then
+        Shot(t, "made-up-crowded", function()
+            Demo(1000, 2500, 1000, true)
+            local duration = C_DurationUtil.CreateDuration()
+            duration:SetTimeFromStart(GetTime() - 1, 30)
+            Cast.Demo("cast", "Prayer of Healing Rank Four", 135943, duration)
+        end, Shown)
+        Cast.DemoEnd("cancelled", 0)
+    else
+        t:Fact("crowded", "not pictured: the cast bar is off")
+    end
+    L.Demo(nil)
+    Shot(t, "sheet-sequence", Sequence, Open("stand-sequence"))
+    Shot(t, "sheet-sockets", Sockets, Open("stand-sockets"))
+    Shot(t, "sheet-widths", StandWidths, Open("stand-widths"))
+    EchoMotion(t)
+    HideSheets()
+    local first = true
+    for _, scene in ipairs({ "damage", "recovering" }) do
+        Shot(t, "settings-preview-" .. scene, function()
+            if first then R:OpenSettings("personalVitals"); S, first = R.SettingsCenter, false end
+            S.ReviewState("vitalsScene", scene)
+        end, Shown)
+    end
+    Shot(t, "settings-closed", function() S.Close() end, Shown)
+end
+
 local function Finish(t)
     local C = Config()
     C.Use()
@@ -511,7 +666,7 @@ local function Finish(t)
 end
 
 local function Run(t, step)
-    if capturing ~= (ward and WARD or SUITE) then t:Skip("Start with /tui dev heartforge review capture live or ward.") end
+    if capturing ~= SUITES[mode] then t:Skip("Start with /tui dev heartforge review capture live, ward or stand.") end
     if step == 1 then
         local width, height = GetPhysicalScreenSize()
         t:Fact("physical.width", width)
@@ -520,19 +675,19 @@ local function Run(t, step)
         t:Fact("runtime", table.concat({ GetBuildInfo() }, "/", 1, 2))
         local meta = C_AddOns and C_AddOns.GetAddOnMetadata
         t:Fact("x-build", meta and meta("!!!TwichUI", "X-Build") or "unknown")
-        if ward then WardObserved(t) else Observed(t) end
+        if mode == "ward" then WardObserved(t) elseif mode == "stand" then StandObserved(t) else Observed(t) end
     elseif step == 2 then
-        if ward then WardCost(t) else Cost(t) end
+        if mode == "ward" then WardCost(t) elseif mode == "stand" then StandCost(t) else Cost(t) end
     elseif step == 3 then
-        if ward then WardScreens(t) else Screens(t) end
+        if mode == "ward" then WardScreens(t) elseif mode == "stand" then StandScreens(t) else Screens(t) end
     else Finish(t) end
 end
 
-local function Start(asWard)
+local function Start(which)
     if TL.Runner.Active() then return false end
-    ward = asWard == true
-    local suite = ward and WARD or SUITE
-    if not Shots.Begin(ward and "PERSONAL VITALS WARD" or "PERSONAL VITALS LIVE") then return false end
+    mode = SUITES[which] and which or "live"
+    local suite = SUITES[mode]
+    if not Shots.Begin("PERSONAL VITALS " .. mode:upper()) then return false end
     -- the counts as play left them, before the capture adds its own
     observed = Instrument().Stats()
     capturing, number = suite, 0
@@ -558,7 +713,7 @@ local function Start(asWard)
     return ok
 end
 
-function Review.Capture(asWard)
+function Review.Capture(which)
     if TL.Runner.Active() or InCombatLockdown() then
         R.Print("The live Personal Vitals capture needs an idle Test Lab outside combat.")
         return
@@ -567,12 +722,13 @@ function Review.Capture(asWard)
         R.Print("Turn on Settings, Personal Vitals, Behavior, \"Show health and power on screen\" first.")
         return
     end
-    if not Shots.Request(function() return Start(asWard) end) then R.Print("The live Personal Vitals capture needs an idle Test Lab outside combat.") end
+    if not Shots.Request(function() return Start(which) end) then R.Print("The live Personal Vitals capture needs an idle Test Lab outside combat.") end
 end
 
 TL.Category { id = SUITE, label = "Personal Vitals live", optin = true }
 TL.Category { id = WARD, label = "Personal Vitals heals and shields", optin = true }
-for _, suite in ipairs({ SUITE, WARD }) do
+TL.Category { id = STAND, label = "Personal Vitals echo and last stand", optin = true }
+for _, suite in ipairs({ SUITE, WARD, STAND }) do
     for step, name in ipairs({ "played", "cost", "screens", "owner" }) do
         TL.Case { id = suite .. "." .. step .. "." .. name, cat = suite, class = "owned", budget = 60,
             run = function(t) Run(t, step) end }
@@ -580,5 +736,5 @@ for _, suite in ipairs({ SUITE, WARD }) do
 end
 Review.Start = Start   -- for the simulator, which runs it without pictures
 -- and for drawing one sheet on its own
-Review.Sheets = { wardWidths = Widths3, wardStates = Combined, junctions = Junctions, wardCustom = Custom, widths = Widths, emblems = Emblems, states = States, hide = HideSheets,
+Review.Sheets = { standSequence = Sequence, standSockets = Sockets, standWidths = StandWidths, wardWidths = Widths3, wardStates = Combined, junctions = Junctions, wardCustom = Custom, widths = Widths, emblems = Emblems, states = States, hide = HideSheets,
     sweep = function() Sweep("sweep", false) end, bright = function() Sweep("sweep-bright", true) end }
