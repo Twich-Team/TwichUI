@@ -42,6 +42,18 @@ local function Saved(route)
         and type(row.source) == "string" then return row end
 end
 
+-- Where in its loop each sighting put a route, kept across restarts (last 100). If the same route keeps the same
+-- phase before and after a server restart, loops are tied to the server clock and timings could be shown at login.
+-- Read from saved variables by hand; nothing in the game uses it.
+local function Log(route, anchor, source, now)
+    if type(TwichUIDB) ~= "table" then return end
+    if type(TwichUIDB.wayfarerLog) ~= "table" then TwichUIDB.wayfarerLog = {} end
+    local log = TwichUIDB.wayfarerLog
+    log[#log + 1] = ("%s %s %d %.1f %s"):format(GetRealmName and Plain(GetRealmName()) or "unknown", route.id, now,
+        anchor % route.period, source)
+    while #log > 100 do table.remove(log, 1) end
+end
+
 -- A new sighting replaces the old one. If it contradicts a sighting that should still have been good, the server
 -- has restarted and every other loop on this realm has moved too.
 function W.Observe(route, anchor, source, now)
@@ -50,6 +62,7 @@ function W.Observe(route, anchor, source, now)
     local confidence = old and S.Confidence(route, old, now)
     if (confidence == "fresh" or confidence == "estimated") and S.Disagrees(route, anchor, old.anchor) then wipe(store) end
     store[route.id] = { anchor = anchor, seen = now, source = source }
+    Log(route, anchor, source, now)
 end
 
 -- The best timing for one stop: our own sighting, or an add-on's when ours is weak or missing.
