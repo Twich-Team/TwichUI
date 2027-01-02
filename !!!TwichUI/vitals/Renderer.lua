@@ -461,6 +461,8 @@ function Cast:SetStyle(style)
         view.caption:SetPoint(align, view, "TOPLEFT", x, nameY - spec.height / 2)
     end
     view.caption:SetJustifyH(align)
+    -- the client keeps the old alignment of words it has already laid out until the width changes
+    view.caption:SetWidth(0)
     view.caption:SetWidth(wide)
     -- the region's left edge, width and place, for the canvas
     view.nameBox = { x = align == "LEFT" and x or align == "RIGHT" and x - wide or x - wide / 2, w = wide, place = place }
