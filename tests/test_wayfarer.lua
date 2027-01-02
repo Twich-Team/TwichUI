@@ -1,4 +1,5 @@
 -- Wayfarer ride detection, from the first live ride (Undercity to Orgrimmar).
+local ROOT = arg and arg[0] and (arg[0]:match("^(.*)[/\\]") or ".") .. "/../!!!TwichUI/" or "../!!!TwichUI/"
 local now, pos, speed, falling = 1000, { 0, 0, 0, 0 }, 0, false
 TwichUI = { On = function() end, Off = function() end, Fault = function(_, e) error(e) end }
 TwichUIDB = {}
@@ -13,7 +14,7 @@ function IsInInstance() return false, "none" end
 local tick
 C_Timer = { NewTicker = function(_, fn) tick = fn; return { Cancel = function() end } end }
 wipe = function(t) for k in pairs(t) do t[k] = nil end end
-for _, f in ipairs({ "Schedule", "Routes", "Provider", "Service" }) do dofile("!!!TwichUI/wayfarer/" .. f .. ".lua") end
+for _, f in ipairs({ "Schedule", "Routes", "Provider", "Service" }) do dofile(ROOT .. "wayfarer/" .. f .. ".lua") end
 local W = TwichUI.Wayfarer
 local route = W.routes[1]
 local org, uc = route.stops[1], route.stops[2]
