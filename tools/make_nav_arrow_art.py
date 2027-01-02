@@ -4,7 +4,11 @@ assets/nav-arrow-source.png, standard library only like the other make_*.py tool
 
 The source (1254 x 1254, 8-bit RGBA) is one arrowhead on transparency. Cleaned by shape as the other tools do
 (make_settings_icons.clean_icon), cut to its content and scaled into a square canvas by its longer side, centred, with a
-margin of about 3 %. The RestedXP skin's arrow is a different file (arrow-bronze.tga) and is not touched.
+margin of about 3 %. Dungeon route and tank arrows draw this one.
+
+Navigation's own arrow (the centerpiece step and the frame) is nav-arrow-forged.tga (128 px, frame and floating arrow)
+and nav-arrow-forged-small.tga (64 px, centerpiece), from assets/originals/.../nav-arrow-forged.png: already clean, so
+only scaled and framed with room to turn (content 80 % of the canvas, as the delivered texture was). The RestedXP skin's arrow is a different file (arrow-bronze.tga) and is not touched.
 
     python3 tools/make_nav_arrow_art.py [--src assets/nav-arrow-source.png] [--out '!!!TwichUI/media/textures'] [--check]
 """
@@ -18,6 +22,9 @@ import make_settings_icons as SI  # noqa: E402
 
 MIN_AREA = 20000
 SIDE, FILL = 128, 120    # canvas side, content's longer side
+FORGED = os.path.join("assets", "originals", "!!!TwichUI", "media", "textures", "nav-arrow-forged.png")
+FORGED_OUT = (("nav-arrow-forged.tga", 128), ("nav-arrow-forged-small.tga", 64))
+FORGED_FILL = 0.8        # room for the corners as the texture turns
 
 
 def main():
@@ -45,6 +52,15 @@ def main():
     if not args.check:
         os.makedirs(args.out, exist_ok=True)
         SI.write_tga(os.path.join(args.out, "nav-arrow-bronze.tga"), canvas, SIDE)
+    w, h, pixels, has_alpha = read_png(os.path.join(root, FORGED))
+    if not has_alpha:
+        raise SystemExit("%s: no alpha channel" % FORGED)
+    c, _area = SI.content_and_area(pixels, w, h)
+    for name, side in FORGED_OUT:
+        canvas, (ow, oh) = SI.place(pixels, c, side * FORGED_FILL / max(c[2] - c[0], c[3] - c[1]), side)
+        print("%s %d px: content %dx%d" % (name, side, ow, oh))
+        if not args.check:
+            SI.write_tga(os.path.join(args.out, name), canvas, side)
     return 0
 
 
