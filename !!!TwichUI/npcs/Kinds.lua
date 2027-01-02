@@ -62,7 +62,7 @@ NK.ART = {
     classTrainer = "sword-and-shield", profTrainer = "hammer-and-chisel", petTrainer = "paw",
     banker = "coins", auctioneer = "gavel", flight = "wing", stable = "horse-head", guild = "tabard", spirit = "hooded-winged-figure",
     reagents = "reagent-pouch", ammo = "arrow-and-cartridge", repair = "hammer", trade = "cloth-bolts", food = "bread-and-tankard",
-    recipes = "sealed-scroll", bags = "leather-backpack", vendor = "balance-scales", innkeeper = "inscribed-stone",
+    recipes = "sealed-scroll", bags = "leather-backpack", vendor = "balance-scales", innkeeper = "inscribed-stone", moonwell = "moonwell",
 }
 NK.BY_ID, NK.BY_CODE = {}, {}
 for _, k in ipairs(NK.LIST) do

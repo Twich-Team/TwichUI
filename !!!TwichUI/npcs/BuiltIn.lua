@@ -100,7 +100,13 @@ end
 local function Own()
     if own then return own end
     local out = {}
-    for _, p in ipairs(R.NpcPlaces.moonwell) do Add(out, "twichui", 0, "Moonwell", "moonwell", p[1], p[2], p[3]) end
+    for _, p in ipairs(R.NpcPlaces.moonwell) do
+        local unsure = p[4] == "unconfirmed"
+        local name = (p[5] or "Moonwell") .. (unsure and " (unconfirmed)" or "")
+        local before = #out
+        Add(out, "twichui", 0, name, "moonwell", p[1], p[2], p[3])
+        if unsure and #out > before then out[#out].unconfirmed = true end
+    end
     ForeverDB(out)
     if #out > 0 then own = out end   -- the client may not answer for its maps yet
     return out

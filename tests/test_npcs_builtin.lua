@@ -19,7 +19,10 @@ Load({ "pins/Pins.lua", "npcs/Kinds.lua", "npcs/Store.lua", "npcs/Prefs.lua", "n
 c.TwichUIDB = { modules = { npcMap = true } }
 local B, NS, NP = c.TwichUI.NpcBuiltIn, c.TwichUI.NpcStore, c.TwichUI.NpcPrefs
 -- TwichUI's own list, cut to one well so the counts below are plain
-Check(#c.TwichUI.NpcPlaces.moonwell == 15, "the shipped list")
+Check(#c.TwichUI.NpcPlaces.moonwell == 26, "the shipped list")
+local unsure = 0
+for _, p in ipairs(c.TwichUI.NpcPlaces.moonwell) do if p[4] == "unconfirmed" then unsure = unsure + 1 end end
+Check(unsure == 8, "places resting on a weak source are marked")
 c.TwichUI.NpcPlaces.moonwell = { { 1429, 10, 10 } }
 
 Check(#B.Entries() == 1 and B.Entries()[1].builtin == "twichui", "TwichUI's places are there without QuestieDB")
