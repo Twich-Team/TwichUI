@@ -265,6 +265,7 @@ design\Pieces.lua
 design\Chart.lua
 design\Interaction.lua
 design\ListMarker.lua
+design\MapStack.lua
 design\MediaSelectors.lua
 design\EntitySelector.lua
 design\ColorPicker.lua

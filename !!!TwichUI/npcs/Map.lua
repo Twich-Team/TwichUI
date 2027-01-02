@@ -28,6 +28,7 @@ local NK, NS, NP = R.NpcKinds, R.NpcStore, R.NpcPrefs
 local Perf = R.Perf
 local NMAP = {}
 R.NpcMap = NMAP
+NMAP.stacking = true             -- places on one spot share a marker (off only in tests of single markers)
 
 local ZOOM_GROWTH = 1.6          -- how much larger a marker is at the closest zoom than at the widest
 local SIZE = 20.7              -- a marker's side on screen before the size choice
@@ -213,7 +214,7 @@ local function NewMarker()
     b.label:SetWordWrap(false)
     b.label:SetJustifyH("CENTER")
     if R.PinsLook and R.PinsLook.MapText then R.PinsLook.MapText.Apply(b.label, 140) end
-    b:SetScript("OnEnter", function(self) Tooltip(self) end)
+    b:SetScript("OnEnter", function(self) if not (self.stack and NMAP.ShowStack(self)) then Tooltip(self) end end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:SetScript("OnClick", function(self, button) Click(self, button) end)
     if R.MapView then R.MapView.WireButton(b) end
@@ -260,13 +261,13 @@ end
 
 -- The stitched camera keeps a constant screen-space size across native host handoffs. Outside it, retain the native
 -- map's original zoom growth. Invalid geometry never reaches a frame setter or reveals a stale pooled anchor.
-local function Place(b)
+local function MarkerScale()
     local scale = WorldMapFrame:GetCanvasScale()
-    if not Finite(scale) or scale <= 0 then return false end
+    if not Finite(scale) or scale <= 0 then return nil end
     local global
     if WorldMapFrame.GetGlobalPinScale then global = WorldMapFrame:GetGlobalPinScale() end
     global = OptionalNumber(global, 1)
-    if not Finite(global) or global <= 0 then return false end
+    if not Finite(global) or global <= 0 then return nil end
     local MV, MW = R.MapView, R.MapWorld
     local stitched = MV and MV.Ready and MV.Ready() and MW and MW.Stitchable and MW.Stitchable(WorldMapFrame:GetMapID())
     local growth = 1
@@ -274,10 +275,17 @@ local function Place(b)
         local zoom
         if WorldMapFrame.GetCanvasZoomPercent then zoom = WorldMapFrame:GetCanvasZoomPercent() end
         zoom = OptionalNumber(zoom, 0)
-        if not Finite(zoom) then return false end
+        if not Finite(zoom) then return nil end
         growth = 1 + (ZOOM_GROWTH - 1) * math.min(1, math.max(0, zoom))
     end
     local s = global / scale * growth
+    if not Finite(s) or s <= 0 then return nil end
+    return s
+end
+
+local function Place(b)
+    local s = MarkerScale()
+    if not s then return false end
     local w, h = canvas:GetWidth(), canvas:GetHeight()
     if not Finite(w) or not Finite(h) or w <= 0 or h <= 0 or not Finite(s) or s <= 0
         or not Finite(b.mx) or not Finite(b.my) then return false end
@@ -293,6 +301,7 @@ local function Place(b)
 end
 
 local function HideFrom(n)
+    if n <= 1 then NMAP.HideStack() end
     for i = n, #pool do
         local b = pool[i]
         if b:IsShown() then b:Hide() end
@@ -309,6 +318,95 @@ local function FrameLevel()
     -- under TwichUI's pins (drawn at that level), over the map's own art
     return ((ok and type(level) == "number") and level or (canvas:GetFrameLevel() + 500)) - 2
 end
+
+---------------------------------------------------------------------------
+-- Pins on the same spot: one marker with a count, and a list of everyone there
+---------------------------------------------------------------------------
+local function Detail(e, kind)
+    if e.prof then return e.prof .. " trainer" end
+    return e.t or kind.noun
+end
+
+-- Which of a spot's places wears the marker: a way into an instance first, then services and trainers, then vendors.
+local function Weight(kind)
+    if kind.id == "dungeon" or kind.id == "raid" then return 0 end
+    return (kind.section == "vendors" or kind.id == "moonwell") and 100 + kind.rank or kind.rank
+end
+
+-- The order within a spot: by weight, then name. The first wears the marker's place and heads the list.
+function NMAP.Before(p, q)
+    local i, j = Weight(p.kind), Weight(q.kind)
+    if i ~= j then return i < j end
+    return p.entry.n < q.entry.n
+end
+
+local stackList, stackOwner, stackTicker
+local function HideStack(only)
+    if only and only ~= stackOwner then return end
+    if stackTicker then stackTicker:Cancel(); stackTicker = nil end
+    stackOwner = nil
+    if stackList then stackList:Hide() end
+end
+NMAP.HideStack = HideStack
+
+local function ShowStack(b)
+    local C = R.DesignComponents
+    if not (C and C.StackList and b.stack) then return false end
+    if not stackList then
+        stackList = C.StackList(R.DesignTheme.New(), UIParent, function(item)
+            local owner = stackOwner
+            HideStack()
+            if owner then NMAP.Menu(item.entry, owner) end
+        end)
+        stackList:SetFrameStrata("TOOLTIP")
+        NMAP.stackList = stackList
+    end
+    local items = {}
+    for i, m in ipairs(b.stack) do
+        items[i] = { entry = m.entry, icon = NK.Icon(m.entry, m.kind), title = m.entry.n, detail = Detail(m.entry, m.kind) }
+    end
+    stackOwner = b
+    GameTooltip:Hide()
+    stackList:SetItems(("%d here"):format(#items), items)
+    C.PlaceFloating(stackList, b, "right", 2)
+    stackList:Show()
+    -- it stays while the pointer is on the pin or the list, and goes a moment after it leaves both
+    local away = 0
+    if not stackTicker and C_Timer.NewTicker then
+        stackTicker = C_Timer.NewTicker(0.1, function()
+            local over = stackOwner and (stackOwner:IsMouseOver() or stackList:IsMouseOver())
+            away = over and 0 or away + 1
+            if away >= 3 then HideStack() end
+        end)
+    end
+    return true
+end
+NMAP.ShowStack = ShowStack
+
+-- A spot with several places wears the stack marker and its count instead of any one place's picture and disc.
+local STACK = 32 / SIZE    -- the art has a margin: 32 units looks as big as a plain marker with its disc (20.7)
+-- base: the size a single marker has here. The minimap's markers use this too.
+local function DressStack(b, group, base)
+    local n = #group
+    local C = R.DesignComponents
+    local many = n > 1 and C and C.StackCount
+    b.stack = n > 1 and group or nil
+    b.icon:SetShown(not many)
+    if not many then
+        if b.count then b.count:Hide() end
+        return
+    end
+    if not b.count then b.count = C.StackCount(R.DesignTheme.New(), b) end
+    local size = math.max(22, base * STACK)   -- the count stays readable on the minimap
+    if b.size ~= size then b.size = size; b:SetSize(size, size) end
+    if b.back then b.back:Hide() end
+    b.backKey = nil
+    b.hl:SetTexture(R.PATH .. [[media\npcs\map-stack]])
+    b.art = nil   -- so the picture is put back if the marker goes back to a single place
+    b.count:SetFrameLevel(b:GetFrameLevel() + 1)
+    b.count:SetCount(n, size)
+end
+NMAP.DressStack = DressStack
 
 ---------------------------------------------------------------------------
 -- The ring on a find
@@ -453,50 +551,72 @@ function NMAP.Layout()
         scanned = true
         local rows
         rows, revealListed = Candidates(viewed, stitched)
-        local revealProcessed = reveal == nil
+        -- first who stands where: places whose markers would cover each other share one
+        local s = MarkerScale()
+        local w, h = canvas:GetWidth(), canvas:GetHeight()
+        local near = (NMAP.stacking and s and Finite(w) and Finite(h)) and SIZE * NP.Get("iconSize") / 100 * s or 0
+        local groups = {}
         for _, row in ipairs(rows) do
-            local e = row.entry
-            local picked = reveal ~= nil and rawequal(e, reveal)
-            if picked then revealProcessed = true end
+            local mx, my = row.mx, row.my
+            if mx and mx >= x0 and mx <= x1 and my >= y0 and my <= y1 then
+                local member = { entry = row.entry, kind = row.kind, mx = mx, my = my }
+                local picked = reveal ~= nil and rawequal(row.entry, reveal)
+                local group
+                for _, g in ipairs(groups) do
+                    if ((mx - g.mx) * w) ^ 2 + ((my - g.my) * h) ^ 2 < near * near then group = g break end
+                end
+                if not group then group = { mx = mx, my = my }; groups[#groups + 1] = group end
+                group[#group + 1] = member
+                if picked then group.picked = member end
+            end
+        end
+        for _, group in ipairs(groups) do
+            table.sort(group, NMAP.Before)
+            local lead = group.picked or group[1]
+            local picked = group.picked ~= nil
             if picked or not capped then
-                local kind, mx, my = row.kind, row.mx, row.my
-                if mx and mx >= x0 and mx <= x1 and my >= y0 and my <= y1 then
-                    if used >= MAX_DRAWN and not picked then
-                        stats.capped = stats.capped + 1
-                        capped = true
+                local e, kind, mx, my = lead.entry, lead.kind, lead.mx, lead.my
+                if used >= MAX_DRAWN and not picked then
+                    stats.capped = stats.capped + 1
+                    capped = true
+                else
+                    used = used + 1
+                    local b = pool[used]
+                    if not b then
+                        b = NewMarker()
+                        pool[used] = b
+                    end
+                    b.mx, b.my = mx, my
+                    local own = level - (used - 1) % 40   -- its own level: a disc covers the whole pin beneath it
+                    if b.level ~= own then b.level = own; b:SetFrameLevel(own) end
+                    Dress(b, e, kind)
+                    DressStack(b, group, SIZE * NP.Get("iconSize") / 100)
+                    if Place(b) then
+                        local state = presence[e]
+                        -- a spot already on show doesn't fade in again because another place now leads it
+                        for _, member in ipairs(group) do state = state or presence[member.entry] end
+                        if state then presence[e] = state end
+                        if not state then
+                            state = { age = stitched and 0 or ENTRY_FADE }
+                            presence[e] = state
+                            stats.entries = stats.entries + 1
+                        end
+                        state.seen = stats.layouts
+                        for _, member in ipairs(group) do
+                            if presence[member.entry] then presence[member.entry].seen = stats.layouts end
+                        end
+                        local t = state.age / ENTRY_FADE
+                        b:SetAlpha(b.targetAlpha * t * t * (3 - 2 * t))
+                        if state.age < ENTRY_FADE then fading[b] = state end
+                        b:Show()
+                        if picked then revealMarker = b end
                     else
-                        used = used + 1
-                        local b = pool[used]
-                        if not b then
-                            b = NewMarker()
-                            pool[used] = b
-                        end
-                        b.mx, b.my = mx, my
-                        local own = level - (used - 1) % 40   -- its own level: a disc covers the whole pin beneath it
-                        if b.level ~= own then b.level = own; b:SetFrameLevel(own) end
-                        Dress(b, e, kind)
-                        if Place(b) then
-                            local state = presence[e]
-                            if not state then
-                                state = { age = stitched and 0 or ENTRY_FADE }
-                                presence[e] = state
-                                stats.entries = stats.entries + 1
-                            end
-                            state.seen = stats.layouts
-                            local t = state.age / ENTRY_FADE
-                            b:SetAlpha(b.targetAlpha * t * t * (3 - 2 * t))
-                            if state.age < ENTRY_FADE then fading[b] = state end
-                            b:Show()
-                            if picked then revealMarker = b end
-                        else
-                            stats.placementFailures = stats.placementFailures + 1
-                            b:Hide(); b.entry = nil
-                            used = used - 1
-                        end
+                        stats.placementFailures = stats.placementFailures + 1
+                        b:Hide(); b.entry = nil
+                        used = used - 1
                     end
                 end
             end
-            if capped and revealProcessed then break end
         end
     end
     HideFrom(used + 1)
@@ -516,15 +636,7 @@ end
 
 local function Rescale()
     if not (installed and MapOpen()) then return end
-    for i = 1, used do
-        local b = pool[i]
-        if not Place(b) then
-            b:Hide()
-            fading[b] = nil
-            stats.placementFailures = stats.placementFailures + 1
-        end
-    end
-    PlacePulse()
+    NMAP.Layout()
 end
 
 ---------------------------------------------------------------------------
@@ -757,6 +869,8 @@ function Click(b, button)
     if not e then return end
     if R.MapView and R.MapView.WasDrag(b) then return end
     GameTooltip:Hide()
+    if not ((IsAltKeyDown and IsAltKeyDown()) or (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()))
+        and b.stack and NMAP.ShowStack(b) then return end
     if (IsAltKeyDown and IsAltKeyDown()) or (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) then
         -- a shortcut click: the map's own handlers at the pointer (pins, pings, the waypoint), as on the bare map
         pcall(function()

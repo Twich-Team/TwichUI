@@ -235,8 +235,15 @@ MINI.visible = true
 tick()
 assert(shown()[1], "a hidden minimap catches up")
 
+-- places on one spot share a marker, which counts them
 for i = 1, 60 do Npc(100 + i, 1429, 0.5 + (i % 10 - 5) / 400, 0.5 + (math.floor(i / 10) - 3) / 400, { trade = true }) end
 NP.Set("show.trade", true)
+tick()
+local held = 0
+for _, st in ipairs(MM.State()) do held = held + st.count end
+assert(count(shown()) < 10 and held >= 60, "crowded places stack: " .. count(shown()) .. " markers for " .. held)
+-- and apart they each have their own, at most 40 at once
+for i = 0, 80 do Npc(200 + i, 1429, 0.5 + (i % 9 - 4) * 0.055, 0.5 + (math.floor(i / 9) - 4) * 0.055, { trade = true }) end
 tick()
 assert(count(shown()) == 40, "at most 40 at once: " .. count(shown()))
 NP.Reset("show")

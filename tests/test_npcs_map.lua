@@ -178,6 +178,7 @@ assert(not NMAP.Snapshot().installed and count(WMF.providers) == providersBefore
 -- 2. On: which NPCs show where
 ---------------------------------------------------------------------------
 c.TwichUIDB.modules.npcMap = true
+NMAP.stacking = false   -- single markers are tested first; stacks at the end
 NMAP.Refresh()
 assert(NMAP.Snapshot().installed)
 Npc(2, 1453, 0.5, 0.5, { banker = true })            -- in Stormwind, inside Elwynn
@@ -427,6 +428,29 @@ assert(drawn()[4], "native mode recovers after a readable zoom returns")
 ---------------------------------------------------------------------------
 for i = 1, 320 do NS.Observe({ id = 2000 + i, name = "Many", map = 1429, x = (i % 20) / 20, y = math.floor(i / 20) / 20, tags = { trade = true } }) end
 assert(NMAP.Used() == 300 and NMAP.Snapshot().capped > 0)
+
+-- stacks: the 320 above overlap on a small canvas, so places share markers that count them
+NMAP.stacking = true
+-- the painted stack marker is a design part; here only what it is told matters
+R.DesignTheme = { New = function() return {} end }
+R.DesignComponents = { StackCount = function()
+  return { SetCount = function(self, n) self.count = n end, SetFrameLevel = function() end, Show = function() end, Hide = function() end }
+end }
+rawset(canvas, "GetWidth", function() return 200 end); rawset(canvas, "GetHeight", function() return 140 end)
+NMAP.Layout()
+local total, stacks = 0, 0
+for i = 1, NMAP.Used() do
+  local b = NMAP.Marker(i)
+  if b.stack then
+    stacks, total = stacks + 1, total + #b.stack
+    assert(b.entry == b.stack[1].entry, "the first of the spot leads it")
+    assert(b.count.count == #b.stack, "the marker shows how many")
+    for j = 2, #b.stack do assert(not NMAP.Before(b.stack[j], b.stack[j - 1]), "in order of weight, then name") end
+  else
+    total = total + 1
+  end
+end
+assert(stacks > 0 and total > NMAP.Used(), "places that would cover each other are stacked: " .. total .. " in " .. NMAP.Used())
 
 ---------------------------------------------------------------------------
 -- 6. Off again: off the map; the list is kept

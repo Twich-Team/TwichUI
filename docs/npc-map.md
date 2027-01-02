@@ -118,9 +118,14 @@ Data Explorer's cleanup. Entry: `{ id, n (name), m (map), x, y (0..10000), tags,
   originals in `assets/originals/`), and the square plaques
   (`media/textures/npc-<kind>.tga`, drawn by `tools/make_npc_icons.py`) remain as the fallback. Pins are diamonds and the map's
   places are round, so they differ by shape. Reports are dimmed and greyed (60% opaque by default; the `reportAlpha` choice sets 20 to 100%, and at 100% they are in colour like your own), and their tooltip says "not seen by you
-  yet". At most 300 at once.
+  yet". At most 300 markers at once (40 on the minimap).
 - **Behind the markers** (optional, off by default): a shadow (a dark copy of the icon's shape, offset down and right) or a dark
   plate (a square), on the map and the minimap alike, for reading markers over busy map art.
+- **One marker per spot.** Places whose markers would cover each other (nearer than one marker's width) share the owner's
+  stack marker (`media/npcs/map-stack`, Design Studio part `C.StackCount`) with how many are there ("99+" past 99), on the
+  world map and the minimap. Pointing at it or clicking it lists everyone there with their own pictures (`C.StackList`,
+  eight rows, the wheel for more); choosing one opens its actions. Instance entrances head the list, then services and
+  trainers, then vendors and moonwells. A place searched for always leads its spot.
 - A click opens the NPC's actions: **Set waypoint** (replaces yours; named after the NPC through WaypointUI when available,
   otherwise the game's own waypoint, which has no custom name; a missing, failing or refusing WaypointUI API falls back
   to the game), **Pin this place** (the new pin
