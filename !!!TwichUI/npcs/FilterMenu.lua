@@ -19,36 +19,25 @@
 
 local R = TwichUI
 local PL = R.PinsLook
-local S = R.ChronicleStyle
 local NK, NP = R.NpcKinds, R.NpcPrefs
 local FM = {}
 R.NpcFilterMenu = FM
 
 local NAME = "TwichUINpcFilter"
-local WIDTH = 236
-local GUTTER = 22                 -- room for the scroll bar when the list has to scroll
-local BOX, ICON = 12, 14
+local WIDTH = 260
+local PAD = 10
+local GUTTER = 16                 -- room for the scroll bar when the list has to scroll
+local ROW_H, HEAD_H, ICON = 24, 20, 16
 local MIN_LIST = 110              -- the least of the list that is shown when the room is short
 local EDGE = 8                    -- kept clear of the map's lower edge
 local NOTE = "An NPC with several roles shows while any one of them is checked."
 local HOW = "Click to show or hide these on the world map."
 
+local C, ctx
 local menu, scroll, content, note, showAll, hideAll
 local rows, heads = {}, {}        -- rows[kind id]; heads[section id]
 local owner                       -- the button it hangs from
 local stats = { opens = 0, changes = 0, bulk = 0 }
-
-local function Pal()
-    local T = R.MapTools
-    return T and T.Pal and T.Pal() or { text = { 0.94, 0.91, 0.82 }, textDim = { 0.80, 0.78, 0.72 }, stone = { 0.62, 0.60, 0.56 },
-        teal = { 0.36, 0.58, 0.57 }, tealHi = { 0.58, 0.78, 0.76 }, tealLo = { 0.18, 0.33, 0.33 } }
-end
-local function Paint(fs, c, a) fs:SetTextColor(c[1], c[2], c[3], a or 1) end
-local function Solid(f, layer, c, a)
-    local t = f:CreateTexture(nil, layer)
-    t:SetColorTexture(c[1], c[2], c[3], a or 1)
-    return t
-end
 
 function FM.Wanted() return R:Enabled("npcMap") and PL.Pref("npcFilter") == true end
 function FM.IsOpen() return menu ~= nil and menu:IsShown() end
@@ -80,23 +69,19 @@ end
 ---------------------------------------------------------------------------
 local function Repaint()
     if not menu then return end
-    local pal = Pal()
     local on, total = 0, 0
     for _, kind in ipairs(NK.LIST) do
         local row = rows[kind.id]
         local checked = NP.Shown(kind.id)
         total = total + 1
         if checked then on = on + 1 end
-        row.mark:SetShown(checked)
+        row:SetValue(checked)
         row.icon:SetAlpha(checked and 1 or 0.45)
         row.icon:SetDesaturated(not checked)
-        Paint(row.label, checked and pal.text or pal.textDim)
     end
-    -- a button that would change nothing is dim (still hoverable: its tooltip says so)
+    -- a button that would change nothing is disabled
     showAll:SetEnabled(on < total)
     hideAll:SetEnabled(on > 0)
-    Paint(showAll.text, on < total and pal.tealHi or pal.stone)
-    Paint(hideAll.text, on > 0 and pal.tealHi or pal.stone)
 end
 
 -- One kind. Returns whether the choice was kept.
@@ -130,97 +115,66 @@ end)
 -- Building (once, the first time it opens)
 ---------------------------------------------------------------------------
 local function TextButton(label, tip, onClick)
-    local b = CreateFrame("Button", nil, menu)
-    b:RegisterForClicks("LeftButtonUp")
-    b.text = PL.Text(b, "GameFontNormalSmall", "meta")
-    b.text:SetPoint("CENTER")
-    b.text:SetText(label)
-    b:SetScript("OnClick", onClick)
-    b:SetScript("OnEnter", function(self)
+    local b = C.Button(ctx, menu, label, 76, "secondary", onClick, 24)
+    b:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT", 0, -2)
         GameTooltip:SetText(label, 1, 1, 1)
         GameTooltip:AddLine(tip, 0.78, 0.74, 0.66, true)
         if not self:IsEnabled() then GameTooltip:AddLine("Already the case.", 0.62, 0.58, 0.51) end
         GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:HookScript("OnLeave", function() GameTooltip:Hide() end)
     return b
 end
 
 local function NewRow(kind)
-    local pal = Pal()
-    local b = CreateFrame("Button", nil, content)
-    b:RegisterForClicks("LeftButtonUp")
+    -- the whole row is the target: the box and the name both toggle
+    local b = C.Check(ctx, content, kind.label, NP.Shown(kind.id), function() FM.SetKind(kind.id, not NP.Shown(kind.id)) end,
+        false, { plain = true, externalState = true })
     b.kind = kind
-    local hl = Solid(b, "HIGHLIGHT", pal.tealHi, 0.16)
-    hl:SetAllPoints()
-    -- the checkbox: an outlined square, filled in when checked (the shape says it, not only the color)
-    b.edge = Solid(b, "BORDER", pal.stone, 0.9)
-    b.edge:SetSize(BOX, BOX)
-    b.edge:SetPoint("LEFT", b, "LEFT", 6, 0)
-    b.fill = Solid(b, "ARTWORK", { 0.06, 0.05, 0.04 }, 1)
-    b.fill:SetSize(BOX - 2, BOX - 2)
-    b.fill:SetPoint("CENTER", b.edge, "CENTER", 0, 0)
-    b.mark = Solid(b, "OVERLAY", pal.tealHi, 1)
-    b.mark:SetSize(BOX - 6, BOX - 6)
-    b.mark:SetPoint("CENTER", b.edge, "CENTER", 0, 0)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetSize(ICON, ICON)
-    b.icon:SetPoint("LEFT", b.edge, "RIGHT", 6, 0)
+    b.icon:SetPoint("LEFT", b, "LEFT", 30, 0)
     b.icon:SetTexture(kind.icon)
-    b.label = PL.Text(b, "GameFontHighlightSmall", "control")
-    b.label:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
-    b.label:SetPoint("RIGHT", b, "RIGHT", -4, 0)
-    b.label:SetWordWrap(false)
-    b.label:SetText(kind.label)
-    -- the whole row is the target: the box and the name both toggle
-    b:SetScript("OnClick", function(self) FM.SetKind(self.kind.id, not NP.Shown(self.kind.id)) end)
-    b:SetScript("OnEnter", function(self)
+    b.text:ClearAllPoints()
+    b.text:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
+    b.text:SetPoint("RIGHT", b, "RIGHT", -4, 0)
+    b.text:SetWordWrap(false)
+    b:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT", -2, 0)
         GameTooltip:SetText(self.kind.label, 1, 1, 1)
         if self.kind.tip then GameTooltip:AddLine(self.kind.tip, 0.78, 0.74, 0.66, true) end
         GameTooltip:AddLine(HOW, 0.86, 0.69, 0.30, true)
         GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:HookScript("OnLeave", function() GameTooltip:Hide() end)
     return b
 end
 
 local function Build(parent)
     if menu then return end
-    menu = CreateFrame("Frame", NAME, parent, "BackdropTemplate")
+    C = R.DesignComponents
+    menu = CreateFrame("Frame", NAME, parent)
+    ctx = R.QuietForged.Context(menu)
     menu:SetFrameStrata("HIGH")
     menu:EnableMouse(true)                    -- a click on the menu is not a click on the map
     menu:Hide()
-    menu.title = PL.Text(menu, "GameFontNormalSmall", "name")
-    menu.title:SetText("NPC filters")
+    C.Floating(ctx, parent, menu)
+    menu.title = C.Text(ctx, menu, "controlLabel", "NPC filters", "titleText")
     menu.title:SetWordWrap(false)
     showAll = TextButton("Show all", "Checks every kind of NPC. Only these choices change: not your pins, pings or route, and nothing is deleted or sent.", function() FM.SetAll(true) end)
     hideAll = TextButton("Hide all", "Unchecks every kind of NPC, so no NPC markers show. Only these choices change: not your pins, pings or route, and nothing is deleted or sent.", function() FM.SetAll(false) end)
 
-    scroll = CreateFrame("ScrollFrame", nil, menu, "UIPanelScrollFrameTemplate")
-    scroll.paintBar = S.ScrollBar(scroll, PL.palette)
-    -- hidden until the list is too tall for the room (the template's own switch for it)
-    scroll.scrollBarHideable = true
-    scroll.ScrollBar:Hide()
-    for _, key in ipairs({ "ScrollUpButton", "ScrollDownButton" }) do
-        local arrow = scroll.ScrollBar[key]
-        if arrow then arrow:Hide() end
-    end
-    content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(WIDTH, 1)
-    scroll:SetScrollChild(content)
+    scroll, content = C.Scroll(ctx, menu)
 
     for _, section in ipairs(NK.SECTIONS) do
-        heads[section.id] = PL.Text(content, "GameFontNormalSmall", "meta")
-        heads[section.id]:SetText(section.label)
+        heads[section.id] = C.Text(ctx, content, "supporting", section.label, "supportText")
         heads[section.id]:SetWordWrap(false)
     end
     for _, kind in ipairs(NK.LIST) do rows[kind.id] = NewRow(kind) end
-    note = PL.Text(content, "GameFontNormalSmall", "meta")
+    note = C.Text(ctx, content, "supporting", NOTE, "supportText")
     note:SetWordWrap(true)
     note:SetJustifyV("TOP")
-    note:SetText(NOTE)
 
     menu:SetScript("OnShow", function() R:On("GLOBAL_MOUSE_DOWN", OnGlobalMouseDown) end)
     menu:SetScript("OnHide", function()
@@ -249,29 +203,23 @@ local function Room()
 end
 
 local function Layout()
-    local pal = Pal()
-    local pad = math.max(4, math.ceil(PL.Surface(PL.MenuLook, menu)))
-    local size = PL.Get("textSize")
-    local rowH = math.max(20, math.ceil(size * 1.25) + 6)
-    local headH = math.max(16, math.ceil(size * 1.25) + 4)
-    local width = math.floor(WIDTH * size / PL.DEFAULTS.textSize + 0.5)
+    local pad, rowH, headH, width = PAD, ROW_H, HEAD_H, WIDTH
     local container = WorldMapFrame and WorldMapFrame.GetCanvasContainer and WorldMapFrame:GetCanvasContainer()
     local wide = container and container:GetWidth() or 0
     if wide > 0 then width = math.min(width, math.max(200, math.floor(wide * 0.6))) end
     local inner = width - pad * 2
 
-    -- the top line: the name, and the two bulk buttons at the right
-    local topH = rowH
+    -- the name, and under it the two bulk buttons
+    local topH = 50
     menu.title:ClearAllPoints()
-    menu.title:SetPoint("TOPLEFT", menu, "TOPLEFT", pad + 6, -pad - 3)
-    Paint(menu.title, PL.palette.gold)
-    hideAll:ClearAllPoints()
-    hideAll:SetSize(math.ceil(hideAll.text:GetStringWidth() or 40) + 8, topH - 4)
-    hideAll:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -pad - 2, -pad - 1)
+    menu.title:SetPoint("TOPLEFT", menu, "TOPLEFT", pad + 4, -pad)
+    local half = math.floor((inner - 6) / 2)
+    showAll:SetSize(half, 24)
     showAll:ClearAllPoints()
-    showAll:SetSize(math.ceil(showAll.text:GetStringWidth() or 40) + 8, topH - 4)
-    showAll:SetPoint("RIGHT", hideAll, "LEFT", -2, 0)
-    menu.title:SetPoint("RIGHT", showAll, "LEFT", -6, 0)
+    showAll:SetPoint("TOPLEFT", menu, "TOPLEFT", pad, -pad - 22)
+    hideAll:SetSize(half, 24)
+    hideAll:ClearAllPoints()
+    hideAll:SetPoint("LEFT", showAll, "RIGHT", 6, 0)
 
     -- the list: a heading and its kinds, section after section, then the note
     local function Place(need)
@@ -280,9 +228,8 @@ local function Layout()
         for _, section in ipairs(NK.SECTIONS) do
             local head = heads[section.id]
             head:ClearAllPoints()
-            head:SetPoint("TOPLEFT", content, "TOPLEFT", 6, -y - 3)
-            head:SetWidth(w - 12)
-            Paint(head, pal.stone)
+            head:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -y - 3)
+            head:SetWidth(w - 8)
             y = y + headH
             for _, kind in ipairs(NK.LIST) do
                 if kind.section == section.id then
@@ -297,7 +244,6 @@ local function Layout()
         note:ClearAllPoints()
         note:SetPoint("TOPLEFT", content, "TOPLEFT", 6, -y - 6)
         note:SetWidth(w - 12)
-        Paint(note, pal.stone)
         y = y + 6 + math.ceil(note:GetStringHeight() or 24) + 4
         content:SetSize(w, y)
         return y, w
@@ -355,11 +301,6 @@ function FM.Refresh()
     if T and T.Refresh then T.Refresh() end
 end
 
-local function LookChanged()
-    if menu and menu:IsShown() then Layout() Repaint() end
-end
-PL.Subscribe(LookChanged)
-PL.MenuLook.Subscribe(LookChanged)
 
 -- Read only, for /tui diagnostics and the tests: states and counts.
 function FM.Snapshot()

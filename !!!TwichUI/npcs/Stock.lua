@@ -19,9 +19,10 @@ local WIDTH, HEIGHT = 372, 470
 local PAD = 14
 local HEAD = 40
 local ROW_H, ICON = 28, 22
+local PRICE = 118                -- room for a price in coins
 local NAME = "TwichUINpcStock"
 
-local L, K, F
+local C, ctx
 local f
 local entry          -- the merchant shown (the list's own table)
 local filter = ""
@@ -63,22 +64,22 @@ local function Tip(row)
 end
 
 local function NewRow(i)
-    local row = CreateFrame("Button", nil, f.content)
+    local row = C.Frame(ctx, "Button", f.content)
     row:SetHeight(ROW_H)
     row:RegisterForClicks("LeftButtonUp")
+    C.RowState(ctx, row, { variant = "dropdown" })
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(ICON, ICON)
     row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
     row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    row.name = L.Text(row, "body")
+    row.name = C.Text(ctx, row, "body")
     row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
-    row.price = L.Text(row, "small")
-    row.price:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-    row.name:SetPoint("RIGHT", row.price, "LEFT", -6, 0)
     row.name:SetWordWrap(false)
-    L.Hover(row, K.text, 0.06)
-    row:SetScript("OnEnter", Tip)
-    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    row.price = C.MoneyCell(ctx, row)
+    row.price:SetWidth(PRICE)
+    row.price:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+    row:HookScript("OnEnter", Tip)
+    row:HookScript("OnLeave", function() GameTooltip:Hide() end)
     row:SetScript("OnClick", function(self)
         -- the game's usual item click: Shift links it in the chat box, Ctrl tries it on
         local link = NI.Link(self.id)
@@ -139,9 +140,12 @@ function ST.Render()
         row.icon:SetTexture(NI.Icon(item.id) or "Interface\\Icons\\INV_Misc_QuestionMark")
         row.name:SetText(item.name or ("Item " .. item.id))
         local price = R.NpcBuiltIn and R.NpcBuiltIn.Price(entry, item.id)
-        row.price:SetText(price and GetMoneyString and GetMoneyString(price) or "")
+        row.price:SetAmount(price)
+        row.price:SetShown(price ~= nil)
+        row.name:SetPoint("RIGHT", row, "RIGHT", price and -(PRICE + 10) or -6, 0)
         local r, g, b = NI.Color(item.id)
-        if item.name and r then row.name:SetTextColor(r, g, b) else L.Color(row.name, item.name and K.text or K.stone) end
+        if item.name and r then row.name:SetTextColor(r, g, b)
+        else row.name:SetTextColor(ctx:Color(item.name and "bodyText" or "supportText")) end
         row:Show()
     end
     for i = #list + 1, #rows do
@@ -168,11 +172,18 @@ end
 ---------------------------------------------------------------------------
 -- The window
 ---------------------------------------------------------------------------
+local function Line(role, width, wrap)
+    local t = C.Text(ctx, f, role or "supporting", "", "supportText")
+    t:SetWidth(width or WIDTH - PAD * 2)
+    t:SetWordWrap(wrap == true)
+    return t
+end
+
+-- Built from the Design Studio's parts: the framed window surface, its close and input controls, scroll and rows.
 local function Build()
-    L, F = R.Look, R.FrameLook
-    K = L.pal
-    local _, _, CR = F.ContentInsets()
+    C = R.DesignComponents
     f = CreateFrame("Frame", NAME, UIParent)
+    ctx = R.QuietForged.Context(f)
     f:Hide()
     f:SetSize(WIDTH, HEIGHT)
     f:SetFrameStrata("DIALOG")        -- over the world map, which it is opened from
@@ -191,62 +202,47 @@ local function Build()
         entry, filter = nil, ""
         if f.filter then f.filter:SetText("") end
     end)
-    f.shell = F.Shell(f, { below = true, follow = true })
-    F.FadeIn(f)
-    f.head = f.shell:Header(HEAD)
+    C.Material(ctx, f, nil, "window")
+    C.Border(ctx, f)
+    C.BindReveal(ctx, f)
 
-    f.title = L.Text(f, "title")
-    f.title:SetPoint("TOPLEFT", PAD, -13)
+    f.title = C.Text(ctx, f, "sectionTitle", "", "titleText")
+    f.title:SetPoint("TOPLEFT", PAD, -14)
     f.title:SetWidth(WIDTH - PAD * 2 - 40)
     f.title:SetWordWrap(false)
-    if R.CraftLook then R.CraftLook.Window(f, f.shell, { header = HEAD, title = f.title }) end   -- the crafted settings family (CraftLook.lua)
-    f.close = F.Close(f, function() f:Hide() end)
-    f.close:SetSize(20, 20)
-    f.close:SetPoint("TOPRIGHT", -(CR + 2), -13)
+    f.close = C.CloseButton(ctx, f, function() f:Hide() end, 30)
+    f.close:SetPoint("TOPRIGHT", -10, -10)
 
-    f.sub = L.Text(f, "small")
+    f.sub = Line()
     f.sub:SetPoint("TOPLEFT", PAD, -(HEAD + 8))
-    f.sub:SetWidth(WIDTH - PAD * 2)
-    f.sub:SetWordWrap(false)
-    f.status = L.Text(f, "small")
+    f.status = Line(nil, nil, true)
     f.status:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", 0, -4)
-    f.status:SetWidth(WIDTH - PAD * 2)
-    f.status:SetWordWrap(true)
     f.status:SetJustifyV("TOP")
-    f.source = L.Text(f, "meta")
+    f.source = Line(nil, nil, true)
     f.source:SetPoint("BOTTOMLEFT", PAD, 34)
-    f.source:SetWidth(WIDTH - PAD * 2)
-    f.source:SetWordWrap(true)
-    f.hint = L.Text(f, "meta")
+    f.hint = Line()
     f.hint:SetPoint("BOTTOMLEFT", PAD, 16)
-    f.hint:SetWidth(WIDTH - PAD * 2)
-    f.hint:SetWordWrap(false)
     f.hint:SetText("Hover an item for its tooltip. Shift-click links it in chat.")
 
-    f.filter = L.EditBox(f, WIDTH - PAD * 2, 22)
-    f.filter:SetPoint("TOPLEFT", PAD, -(HEAD + 52))
-    f.filter:SetMaxLetters(40)
-    f.filterHint = L.Text(f.filter, "meta")
-    f.filterHint:SetPoint("LEFT", f.filter, "LEFT", 6, 0)
-    f.filterHint:SetText("Filter by name")
-    f.filter:HookScript("OnTextChanged", function(self, user)
-        f.filterHint:SetShown((self:GetText() or "") == "")
+    f.filter = C.Input(ctx, f, WIDTH - PAD * 2, "", function(text, _, user)
+        if not f.filterHint then return end
+        f.filterHint:SetShown((text or "") == "")
         if user then
-            filter = self:GetText() or ""
+            filter = text or ""
             ST.Render()
         end
     end)
+    f.filter:SetPoint("TOPLEFT", PAD, -(HEAD + 52))
+    f.filter:SetMaxLetters(40)
+    f.filterHint = C.Text(ctx, f.filter, "supporting", "Filter by name", "supportText")
+    f.filterHint:SetPoint("LEFT", f.filter, "LEFT", 10, 0)
 
-    f.scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-    f.scroll:SetPoint("TOPLEFT", PAD, -(HEAD + 84))
-    f.scroll:SetPoint("BOTTOMRIGHT", -PAD - 18, 62)
-    L.ScrollBar(f.scroll)
-    f.content = CreateFrame("Frame", nil, f.scroll)
-    f.content:SetSize(WIDTH - PAD * 2 - 22, 1)
-    f.scroll:SetScrollChild(f.content)
-    f.empty = L.Text(f.scroll, "small")
+    f.scroll, f.content = C.Scroll(ctx, f)
+    f.scroll:SetPoint("TOPLEFT", PAD, -(HEAD + 92))
+    f.scroll:SetPoint("BOTTOMRIGHT", -PAD - 16, 62)
+    f.content:SetSize(WIDTH - PAD * 2 - 16, 1)
+    f.empty = C.Text(ctx, f.scroll, "supporting", "No item matches that.", "supportText")
     f.empty:SetPoint("TOPLEFT", 4, -6)
-    f.empty:SetText("No item matches that.")
     f.empty:Hide()
 
     if UISpecialFrames then tinsert(UISpecialFrames, NAME) end   -- Esc closes it (never the game-menu handler)

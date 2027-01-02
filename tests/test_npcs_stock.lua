@@ -37,6 +37,9 @@ local function Obj()
     if k == "SetEnabled" then return function(s, v) s.enabled = v and true or false end end
     if k == "IsEnabled" then return function(s) return s.enabled ~= false end end
     if k == "HasFocus" or k == "IsMouseOver" or k == "IsTruncated" then return function() return false end end
+    if k == "GetEffectiveScale" then return function() return 1 end end
+    if k == "GetThumbTexture" then return function(sl) sl.thumb = sl.thumb or sl:CreateTexture(); return sl.thumb end end
+    if k == "GetVerticalScroll" or k == "GetValue" then return function(sl) return sl.value or 0 end end
     if k == "GetStringWidth" then return function() return 60 end end
     if k == "GetStringHeight" then return function() return 14 end end
     if k == "GetWidth" then return function(s) return s.width or 372 end end
@@ -148,7 +151,7 @@ local function boot(name, saved, opts)
   c.UIErrorsFrame = { AddMessage = function() end }
   c.PRINTED = {}
   c.print = function(s) table.insert(c.PRINTED, tostring(s)) end
-  Load(c, { "chronicle/Style.lua", "Look.lua", "FrameLook.lua", "modules/Interact.lua", "pins/Pins.lua", "npcs/Kinds.lua", "npcs/Store.lua",
+  Load(c, { "chronicle/Style.lua", "Look.lua", "FrameLook.lua", "modules/Interact.lua", "design/Tokens.lua", "design/Theme.lua", "design/Components.lua", "design/Production.lua", "pins/Pins.lua", "npcs/Kinds.lua", "npcs/Store.lua",
     "npcs/Prefs.lua", "npcs/Places.lua", "npcs/BuiltIn.lua", "npcs/Collect.lua", "npcs/Map.lua", "npcs/Share.lua", "npcs/Knowledge.lua", "npcs/Items.lua", "npcs/Stock.lua",
     "npcs/Search.lua", "diag/Diagnostics.lua", "diag/Npcs.lua" })
   c.TwichUIDB = saved or { modules = { npcMap = true } }
@@ -598,7 +601,7 @@ local cr = rowsShown[2].name.color
 Check(cr and cr[1] == 0.12 and cr[2] == 1, "in its quality colour")
 -- the tooltip is the game's item tooltip, and a click is the game's item click
 s.TIP = {}
-rowsShown[2].scripts.OnEnter(rowsShown[2])
+for _, h in ipairs(rowsShown[2].hooks.OnEnter) do h(rowsShown[2]) end
 local gotTip = false
 for _, call in ipairs(s.TIP) do if call[1] == "SetItemByID" and call[2] == 1100 then gotTip = true end end
 Check(gotTip, "SetItemByID with the item number")
@@ -606,10 +609,10 @@ rowsShown[2].scripts.OnClick(rowsShown[2])
 Check(#s.CLICKS == 1 and s.CLICKS[1]:find("|Hitem:1100|h[Tough Acorn]|h", 1, true), "the item's link goes to the game's item click")
 -- the filter
 win.filter.text = "oak"
-win.filter.hooks.OnTextChanged[#win.filter.hooks.OnTextChanged](win.filter, true)
+win.filter.scripts.OnTextChanged(win.filter, true)
 Check(win.status.text == "1 of 2 shown.", win.status.text)
 win.filter.text = "zzz"
-win.filter.hooks.OnTextChanged[#win.filter.hooks.OnTextChanged](win.filter, true)
+win.filter.scripts.OnTextChanged(win.filter, true)
 Check(win.empty:IsShown(), "says nothing matches")
 -- an item the client hasn't met shows by number, and is asked for; the names settle when they arrive
 Visit(s, 7006, "Lantern Seller", { 9998 }, "Alliance", { map = 1429, x = 0.65, y = 0.65 })
@@ -659,13 +662,13 @@ Row(9996).scripts.OnClick(Row(9996))
 Check(#s.CLICKS == 1 and s.CLICKS[1]:find("|Hitem:9996|h[Dull Lantern]|h", 1, true), "the settled row links the item by its name")
 -- the filter still matches by the settled name, and says when nothing matches
 win.filter.text = "lantern"
-win.filter.hooks.OnTextChanged[#win.filter.hooks.OnTextChanged](win.filter, true)
+win.filter.scripts.OnTextChanged(win.filter, true)
 Check(win.status.text == "2 of 3 shown.", win.status.text)
 win.filter.text = "zzz"
-win.filter.hooks.OnTextChanged[#win.filter.hooks.OnTextChanged](win.filter, true)
+win.filter.scripts.OnTextChanged(win.filter, true)
 Check(win.empty:IsShown(), "nothing matches")
 win.filter.text = ""
-win.filter.hooks.OnTextChanged[#win.filter.hooks.OnTextChanged](win.filter, true)
+win.filter.scripts.OnTextChanged(win.filter, true)
 -- a name the client learns between the ask and the pump is not asked for, and the answer that follows still settles the row
 Visit(s, 7008, "Early Seller", { 9995 }, "Alliance", { map = 1429, x = 0.75, y = 0.75 })
 local earlyRow = SNS.Near(7008, 1429, 7500, 7500)
