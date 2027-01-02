@@ -58,3 +58,16 @@ assert(model.sections[1][2].label == "Open profession" and model.sections[1][3].
 model.sections[1][3].run()
 assert(N.Count() == 0 and N.Model(function() end, function() end).summary)
 print("notification center OK")
+
+-- A workspace with no Settings Center page opens the old settings window instead.
+local function Source(name)
+    local file = assert(io.open((REPO or "../") .. "TwichUI_Settings/center/" .. name))
+    local text = file:read("*a"); file:close()
+    return text
+end
+local routes = assert(Source("Sidebar.lua"):match("\n    notifications = %b{}"))
+local built = Source("QualityEveryday.lua") .. Source("VisualAdapters.lua")
+for route in routes:gmatch('route = "(%w+)"') do
+    assert(built:find('S.Register("' .. route .. '"', 1, true), route .. " is built inside the Settings Center")
+end
+print("notification settings routes OK")

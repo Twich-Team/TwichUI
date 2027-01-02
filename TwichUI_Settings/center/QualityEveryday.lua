@@ -180,6 +180,23 @@ S.Register("notifications", function(w)
 end)
 
 ---------------------------------------------------------------------------
+-- Notification Center: the third workspace of Notifications. Its switch, what it lists and a sample.
+---------------------------------------------------------------------------
+S.Register("notificationCenter", function(w)
+    w.hasWorkspace = true
+    local width = H.ColumnWidth(w, 2)
+    local used = {}
+    local center = H.Card(w, w, "Notification Center", width, used, { art = "notificationAll", master = "notificationCenter" })
+    center.column = 1
+    local list = H.Card(w, w, "What to list", width, used)
+    list.column = 2
+    list.Add("notificationCenterCooldowns", { label = "Ready profession cooldowns" })
+    list.Add("notificationCenterTraining", { label = "New class training" })
+    for _, id in ipairs(H.Rest("notificationCenter", used)) do center.Add(id) end
+    U.OnRefresh(w, function() w:SetHeight(H.Columns(w, { center, list }, 0, 2) + 4) end)
+end)
+
+---------------------------------------------------------------------------
 -- Cozy Sleeping Bag
 ---------------------------------------------------------------------------
 -- The quest guide, the screen button and the once-only notice are three separate jobs, so three tabs. The guide
