@@ -43,9 +43,9 @@ local ICON = 18
 local CLICK_PRIORITY = 120                          -- above the tool bar's (110); never takes a click, only notes it
 local MAX_TEXT = 48
 local PLACEHOLDER = "Search known NPCs\226\128\166"
-local HINT = "Type a name, a role like innkeeper, or an item a merchant sells. Only NPCs in your list are searched."
+local HINT = "Type a name, a role like innkeeper, an item a merchant sells, or a place like moonwell."
 local PLACEHOLDER_G = "Search NPCs and guildmates\226\128\166"
-local HINT_G = "Type a name, a role like innkeeper, an item a merchant sells, or a guildmate. Only NPCs in your list and guildmates sharing a position are searched."
+local HINT_G = "Type a name, a role like innkeeper, an item a merchant sells, a place like moonwell, or a guildmate sharing a position."
 
 local installed = false
 local box, edit, list, mapList, inlineList
@@ -186,7 +186,8 @@ local function Tip(row)
     if r.dist then
         GameTooltip:AddLine(("About %s away, in a straight line. Not a walking distance."):format(SR.DistanceText(r.dist)), 0.78, 0.74, 0.66, true)
     end
-    GameTooltip:AddLine(NMAP.Provenance(e), 0.62, 0.58, 0.51, true)
+    local note = NMAP.Note(e)
+    if note then GameTooltip:AddLine(note, 0.62, 0.58, 0.51, true) end
     GameTooltip:AddLine("Click to show it on the map", 0.45, 0.43, 0.38)
     GameTooltip:Show()
 end
@@ -414,7 +415,7 @@ local function Build(bar)
         if open then return end
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT", 0, -2)
         GameTooltip:SetText(Guild() and "Search NPCs and guildmates" or "Search known NPCs", 1, 1, 1)
-        GameTooltip:AddLine("Finds the vendors, trainers and services in your list, nearest first, and shows one on the map. Merchants are found by what they sell too, like an item's name. Only NPCs you have noted or been sent are searched; no NPC is looked up.", 0.78, 0.74, 0.66, true)
+        GameTooltip:AddLine("Finds vendors, trainers, services and places such as dungeon entrances and moonwells, nearest first, and shows one on the map. Covers the built-in places and the NPCs you have noted or been sent. Merchants are found by what they sell too, like an item's name.", 0.78, 0.74, 0.66, true)
         if Guild() then
             GameTooltip:AddLine("Guildmates who are sharing a position are found too, at the place they were last seen. That is not live tracking.", 0.78, 0.74, 0.66, true)
         end
@@ -436,6 +437,7 @@ end
 -- Draws the list for the current results (or the one line that stands in for them).
 function SB.Show()
     if not (list and edit) then return end
+    if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(edit) then GameTooltip:Hide() end   -- it covers the results
     if inlineOwner and SR.Clean(edit:GetText() or "") == "" then
         CloseList(true)
         return
@@ -506,7 +508,6 @@ function SB.Show()
             else
                 local role = r.more > 0 and ("%s +%d"):format(r.role, r.more) or r.role
                 if r.items then role = SB.ItemsText(r) else role = R.NpcKinds.TitleCase(role) end
-                if r.e.builtin == "foreverdb" then role = role .. " \194\183 ForeverDB.net" end
                 row.meta:SetText(r.coords and ("%s \194\183 %s (%s)"):format(role, r.zone, r.place) or ("%s \194\183 %s"):format(role, r.zone))
             end
             if row.state then

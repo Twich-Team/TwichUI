@@ -42,6 +42,20 @@ class FetchPlaces(unittest.TestCase):
         full = fp.render(answer(2000, 250))
         self.assertEqual(self.run_with(full, lambda: answer(1000, 250)), (0, full))
 
+    def test_code_titles_are_blanked(self):
+        for code in ("B!4", 'B"4', "B 4", "B :", "B(&", "B^>", "?33C@"):
+            self.assertEqual(fp.title(code), "", code)
+        for real in ("Innkeeper", "Smokywood Pastures", "Hallow's End Treats", "Food & Drink", "Bow & Gun Merchant"):
+            self.assertEqual(fp.title(real), real)
+
+    def test_event_vendors_are_left_out(self):
+        self.assertTrue(fp.seasonal({"reputationFaction": {"id": 909}}))
+        self.assertTrue(fp.seasonal({"title": "Hallow's End Treats"}))
+        self.assertTrue(fp.seasonal({"title": "B!4", "sells": [{"itemId": 17402}]}))
+        # a broken title alone, or one holiday item on an ordinary innkeeper, is not an event NPC
+        self.assertFalse(fp.seasonal({"title": "B(&", "reputationFaction": {"id": 530}}))
+        self.assertFalse(fp.seasonal({"title": "Innkeeper", "sells": [{"itemId": 21829}]}))
+
     def test_side(self):
         self.assertEqual(fp.side({"reaction": {"alliance": "friendly", "horde": "hostile"}}), "A")
         self.assertEqual(fp.side({"faction": "Both"}), "N")

@@ -302,6 +302,17 @@ assert(not NMAP.SetWaypoint(b.entry), "Blizzard refusal is a failure")
 c.C_Map.SetUserWaypoint = function() error("unavailable") end
 assert(not NMAP.SetWaypoint(b.entry), "Blizzard errors are contained")
 assert(sounds == soundBefore and NMAP.Snapshot().waypoints == countBefore, "failed attempts aren't counted or sounded")
+-- Navigate here also leaves a waypoint at the NPC under its name, then starts the route.
+do
+  local nav, steps = R.Nav, {}
+  c.C_Map.SetUserWaypoint = setWaypoint
+  c.WaypointUIAPI = { Navigation = { NewUserNavigation = function(args) steps[#steps + 1] = "waypoint " .. args.name; return {} end } }
+  R.Nav = { Enabled = function() return true end,
+    StartAt = function(_, _, _, name) steps[#steps + 1] = "route " .. name; return true end }
+  assert(NMAP.NavigateTo(b.entry))
+  assert(table.concat(steps, ", ") == "waypoint " .. b.entry.n .. ", route " .. b.entry.n, table.concat(steps, ", "))
+  R.Nav, c.WaypointUIAPI = nav, nil
+end
 c.C_Map.SetUserWaypoint = setWaypoint
 ALT = true
 b.scripts.OnClick(b, "LeftButton")

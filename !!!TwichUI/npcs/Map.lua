@@ -398,12 +398,7 @@ local function ShowStack(b)
         card = Heading(e, kind)
         card.notes = {}
         for _, line in ipairs(NMAP.KindLines(e)) do card.notes[#card.notes + 1] = line end
-        -- where the data came from is credited in the settings, the search list and the stock window, not on every pin
-        if e.builtin ~= "foreverdb" then
-            card.notes[#card.notes + 1] = NMAP.Provenance(e)
-        elseif e.classic then
-            card.notes[#card.notes + 1] = "Classic data, not seen in Forever"
-        end
+        card.notes[#card.notes + 1] = NMAP.Note(e)
         card.footer = "Click for actions"
     end
     hoverOwner = b
@@ -845,6 +840,13 @@ function NMAP.Provenance(e)
     return ("Reported by other players (%d %s); not seen by you yet"):format(e.rep or 1, (e.rep or 1) == 1 and "report" or "reports")
 end
 
+-- What a tooltip says about where a place came from. ForeverDB's credit is in the settings and the stock window rather
+-- than on every tooltip; only that a place is Classic data is still said.
+function NMAP.Note(e)
+    if e.builtin ~= "foreverdb" then return NMAP.Provenance(e) end
+    return e.classic and "Classic data, not seen in Forever" or nil
+end
+
 function Tooltip(b)
     local e = b.entry
     if not e then return end
@@ -852,7 +854,8 @@ function Tooltip(b)
     GameTooltip:SetText(e.n, 1, 1, 1, 1, true)
     if e.t then GameTooltip:AddLine(NK.TitleCase(e.t), GOLD[1], GOLD[2], GOLD[3], true) end
     for _, line in ipairs(NMAP.KindLines(e)) do GameTooltip:AddLine("\226\128\162 " .. line, SOFT[1], SOFT[2], SOFT[3]) end
-    GameTooltip:AddLine(NMAP.Provenance(e), e.own and GOLD[1] or DIM[1], e.own and GOLD[2] or DIM[2], e.own and GOLD[3] or DIM[3], true)
+    local note = NMAP.Note(e)
+    if note then GameTooltip:AddLine(note, e.own and GOLD[1] or DIM[1], e.own and GOLD[2] or DIM[2], e.own and GOLD[3] or DIM[3], true) end
     if R.Pins then GameTooltip:AddLine(R.Pins.Describe({ map = e.m, x = e.x, y = e.y }), DIM[1], DIM[2], DIM[3]) end
     GameTooltip:AddLine("Click for actions", 0.45, 0.43, 0.38)
     GameTooltip:Show()
@@ -882,9 +885,10 @@ function NMAP.SetWaypoint(e)
     return true
 end
 
--- A route to the NPC, when Navigation is on.
+-- A route to the NPC, when Navigation is on, with a waypoint at the NPC under its name.
 function NMAP.NavigateTo(e)
     if not (R.Nav and R.Nav.Enabled()) then return false end
+    NMAP.SetWaypoint(e)
     local ok, why = R.Nav.StartAt(e.m, e.x / NS.COORD, e.y / NS.COORD, e.n, "map")
     if not ok and why then Notice(why) end
     return ok and true or false
@@ -924,7 +928,7 @@ function NMAP.Menu(e, anchor)
         run = function() PE.OpenNew(e.m, e.x, e.y, false, e.n) end }
     if R.Nav and R.Nav.Enabled() then
         choices[#choices + 1] = { label = "Navigate here", icon = Glyph("navigate-here"),
-            tip = "Plans a route to this NPC and guides you along it (Navigation). It replaces any destination you had.",
+            tip = "Plans a route to this NPC and guides you along it (Navigation). It replaces any destination and waypoint you had.",
             run = function() NMAP.NavigateTo(e) end }
     end
     if not e.builtin then   -- not in your list, so there is nothing to forget

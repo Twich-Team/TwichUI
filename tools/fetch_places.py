@@ -23,6 +23,13 @@ MIN_VENDORS, MIN_TRAINERS = 800, 200     # well under what it held on 2027-01-02
 KEEP = 0.9                               # a new copy must have at least this share of the rows already shipped
 PAGE = 100
 SIDES = {"Alliance": "A", "Horde": "H", "Both": "N", "Neutral": "N"}
+# NPCs that stand in the world only during an event are left out. One mark per event, never a list of NPCs.
+EVENT_FACTIONS = {909}                          # Darkmoon Faire
+EVENT_TITLES = ("hallow's end",)
+EVENT_GOODS = {17194, 17402,                    # Winter Veil: Holiday Spices, Greatfather's Winter Ale
+               21557, 21747}                    # Lunar Festival: Small Red Rocket, Festival Firecracker
+# A real title is words. ForeverDB passes on some as codes such as 'B!4' or '?33C@'; those are blanked, the NPC stays.
+TITLE = re.compile(r"(?=.*[A-Za-z]{2})[A-Za-z][A-Za-z '\-.,&()/]*")
 
 
 class Refused(Exception):
@@ -68,6 +75,20 @@ def side(row):
     return SIDES.get(row.get("side") or row.get("faction"))
 
 
+def title(value):
+    value = text(value, 48)
+    return value if TITLE.fullmatch(value) else ""
+
+
+def seasonal(row):
+    """True for a vendor who is only there during an event."""
+    if (row.get("reputationFaction") or {}).get("id") in EVENT_FACTIONS:
+        return True
+    if any(mark in text(row.get("title")).lower() for mark in EVENT_TITLES):
+        return True
+    return any(line.get("itemId") in EVENT_GOODS for line in row.get("sells") or [])
+
+
 def place(row, key):
     """The shared fields of one NPC, or None when the row can't be used."""
     ident, name, m, x, y = row.get(key), text(row.get("name"), 48), row.get("mapId"), row.get("x"), row.get("y")
@@ -75,7 +96,7 @@ def place(row, key):
         return None
     if not all(isinstance(v, (int, float)) and 0 <= v <= 100 for v in (x, y)):
         return None
-    return {"id": ident, "name": name, "title": text(row.get("title"), 48), "side": side(row), "map": m, "x": x, "y": y}
+    return {"id": ident, "name": name, "title": title(row.get("title")), "side": side(row), "map": m, "x": x, "y": y}
 
 
 def fetch():
@@ -87,7 +108,7 @@ def fetch():
             raise Refused("the key is marked for personal use; change its use on foreverdb.net before bundling")
         build = meta.get("build")
         for row in answer["data"]:
-            entry = place(row, "id")
+            entry = None if seasonal(row) else place(row, "id")
             if entry:
                 # a Forever-seen vendor lists what was seen in Forever; a Classic-only one has only Classic lines
                 seen = row.get("seenInForever") is True
