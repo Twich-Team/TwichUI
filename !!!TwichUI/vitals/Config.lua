@@ -14,10 +14,10 @@ C.DEFAULTS = {
     abbreviate = false, font = "default", fontSize = 13, outline = "shadow", textAlign = "CENTER",
     showEmblem = true, emblemOpacity = 100, emblemSize = 100,
     showWard = true, wardOpacity = 100, showAbsorbTotal = true,
-    showCast = true, castWidth = 256, castScale = 100, castMaterial = "gilded_enamel", castColor = "",
+    showCast = true, castWidth = 256, castScale = 100, castMaterial = "forged_pigment", castColor = "",
     interruptColor = "", showCastName = true, showCastTime = true, showCastIcon = false,
-    x = 0, y = -175, castX = 0, castY = -215,
-    healColor = "", healOpacity = 85, wardFilled = 100, castOwnOpacity = false, castOpacity = 100, castTip = "subtle",
+    x = 0, y = -175, castX = 0, castY = -222,
+    healColor = "", healOpacity = 85, wardFilled = 100, castOwnOpacity = false, castOpacity = 100, castTip = "off",
     textColor = "", smoothHealth = false, smoothPower = false,
 }
 C.LIMITS = {
@@ -34,7 +34,7 @@ C.CHOICES = {
     outline = { { "shadow", "Shadow" }, { "outline", "Outline" }, { "thick", "Thick outline" }, { "none", "None" } },
     textAlign = { { "LEFT", "Left" }, { "CENTER", "Middle" }, { "RIGHT", "Right" } },
 }
-C.CHOICES.castTip = { { "subtle", "Subtle tip" }, { "off", "Off" } }
+C.CHOICES.castTip = { { "off", "Clean edge" }, { "subtle", "Restrained accent" } }
 
 -- The five readouts. Each property of one is its own key, and "" or 0 means inherit: from the shared Values
 -- setting where there is one, and from the design's own default otherwise. A value that is set stays set, even
@@ -268,7 +268,7 @@ function V.Format(value, maximum, format, abbreviate)
 end
 
 ---------------------------------------------------------------------------
--- Layout Studio: the instrument is listed while it is on screen; the cast bar once it has a live frame
+-- Layout Studio: each is listed while it is on screen
 ---------------------------------------------------------------------------
 local function Register(id, name, xKey, yKey, size, available)
     R.Unlock.Register({
@@ -289,7 +289,7 @@ function V.RegisterElements()
     Register("twichui.personalCast", "Personal cast bar", "castX", "castY", function()
         local s = C.Get("castScale") / 100
         return C.Get("castWidth") * s, 26 * s
-    end, function() return false end)
+    end, function() return R:Enabled("personalCast") == true end)
 end
 
 V.RegisterElements()

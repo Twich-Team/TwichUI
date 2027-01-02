@@ -222,12 +222,12 @@ local function Poses(S)
     end, function() return Config().Get("healOpacity") == 100 and Config().Get("absorbSize") == 14 end)
     Pose("write", "cast-own-opacity", function()
         Casting(); State("selectObject", "cast"); State("write", Id("castOwnOpacity"), true)
-        State("write", Id("castOpacity"), 60); State("write", Id("castTip"), "off")
-    end, function() return Config().Get("castOpacity") == 60 and Config().Get("castTip") == "off" end)
+        State("write", Id("castOpacity"), 60); State("write", Id("castTip"), "subtle")
+    end, function() return Config().Get("castOpacity") == 60 and Config().Get("castTip") == "subtle" end)
     Pose("write", "text-reopen-kept", function() S.Close(); S.Open("personalVitals"); State("vitalsScene", "casting") end,
         function() return Is("health", WHITE) and Is("spell", IVORY) and Is("timer", AMBER) end)
     Pose("write", "text-global-reset", function() Config().Reset(); S.Refresh(); State("selectWhole") end, function()
-        return Config().Get("textColor") == "" and Config().Get("timerInk") == "" and Config().Get("castTip") == "subtle"
+        return Config().Get("textColor") == "" and Config().Get("timerInk") == "" and Config().Get("castTip") == "off"
     end)
     return groups
 end

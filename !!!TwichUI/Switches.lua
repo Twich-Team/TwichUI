@@ -129,6 +129,7 @@ Define("markersBar", { apply = Refresh("MarkerBar") })
 Define("actionBars", { apply = Refresh("ActionBars") })
 Define("databars", { apply = Refresh("Databars") })
 Define("personalVitals", { apply = Refresh("PersonalVitalsLive") })
+Define("personalCast", { apply = Refresh("PersonalCastLive") })
 
 -- Food and drink
 Define("foodDrink", { apply = Refresh("FoodDrink") })
