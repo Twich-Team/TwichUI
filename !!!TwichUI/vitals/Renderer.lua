@@ -26,10 +26,10 @@ local geometry = D.geometry
 
 local root = [[Interface\AddOns\!!!TwichUI\media\vitals\]]
 local assets = {
-    { "tempered/left", 256, 256 }, { "tempered/rail", 1024, 256 }, { "tempered/right", 256, 256 },
-    { "tempered/well", 1024, 64 }, { "tempered/fill-end", 1024, 64 }, { "tempered/ward-inlay", 128, 128 },
+    { "tempered/left", 128, 128 }, { "tempered/rail", 512, 128 }, { "tempered/right", 128, 128 },
+    { "tempered/well", 512, 32 }, { "tempered/fill-end", 512, 32 }, { "tempered/ward-inlay", 32, 32 },
     { "housing/cast-left", 128, 128 }, { "housing/cast-center", 512, 128 }, { "housing/cast-right", 128, 128 },
-    { "effects/health-grain", 512, 32 }, { "effects/power-grain", 512, 32 }, { "effects/cast-grain", 512, 32 },
+    { "effects/cast-grain", 512, 32 },
     { "effects/healing", 512, 32 }, { "effects/wardglass", 512, 32 },
     { "effects/last-stand", 128, 128 },
 }
@@ -192,9 +192,7 @@ function D.Vitals(parent, theme)
         view.well[key] = Texture(view, "BACKGROUND", D.Path("tempered/well"))
         view.window[key] = Clip(view, 1)
         view[key] = Bar(view.window[key], view, 2, Materials.Path("living_vitals"))
-        view.grain[key] = Bar(view.window[key], view, 3, D.Path("effects/" .. key .. "-grain"))
         Mask(view[key])
-        Mask(view.grain[key])
     end
     -- A strong crystal under the fill, which only shows over the empty well, and a faint neutral facet over it, so the
     -- health color stays its own. Draw order does the split, so it follows any fill shape and nothing reads a value.
@@ -249,12 +247,11 @@ function Vitals:SetStyle(style)
             view[key].material = material
         end
         view[key]:SetStatusBarColor(unpack(colors[key == "health" and "health" or role]))
-        for _, bar in ipairs({ view[key], view.grain[key] }) do
-            Place(bar, view, rail[1], rail[2], bars, rail[4])
-            local fill = assert(bar:GetStatusBarTexture())
-            Glide(fill)
-            Round(bar, fill)
-        end
+        -- the chosen texture and nothing over it, so it reads as it does in the Design Studio
+        Place(view[key], view, rail[1], rail[2], bars, rail[4])
+        local fill = assert(view[key]:GetStatusBarTexture())
+        Glide(fill)
+        Round(view[key], fill)
     end
     local health = spec.health
     local fill = assert(view.health:GetStatusBarTexture())
@@ -317,16 +314,12 @@ local function Set(bar, maximum, value, smooth)
     if ease and ease.ExponentialEaseOut then bar:SetValue(value, ease.ExponentialEaseOut) else bar:SetValue(value) end
 end
 
--- One fill and its grain, from amounts that go to the client as given (they may be restricted). Without a reading
--- (nil) the fill is hidden, so nothing old is shown as current. type() is safe on a restricted value.
+-- One fill, from amounts that go to the client as given (they may be restricted). Without a reading (nil) the fill is
+-- hidden, so nothing old is shown as current. type() is safe on a restricted value.
 local function Fill(view, key, value, maximum, smooth)
     local ok = type(value) == "number" and type(maximum) == "number"
-    if ok then
-        Set(view[key], maximum, value, smooth)
-        Set(view.grain[key], maximum, value, smooth)
-    end
+    if ok then Set(view[key], maximum, value, smooth) end
     view[key]:SetShown(ok)
-    view.grain[key]:SetShown(ok)
     return ok
 end
 

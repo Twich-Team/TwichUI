@@ -622,7 +622,6 @@ local function Audit(t)
             local rows = { power = vitals.power }
             if token == "MANA" then
                 rows.health, rows.cast = vitals.health, cast.bar
-                rows["health-grain"], rows["power-grain"] = vitals.grain.health, vitals.grain.power
                 rows["cast-grain"] = cast.grain.bar
             end
             for name, bar in pairs(rows) do

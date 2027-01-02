@@ -543,8 +543,10 @@ its colors are paler than the client's.
 ## Assignment 03A: Tempered Bronze
 
 - The owner's chosen housing replaces the slanted R3.1 fills: two rectangular tracks with the same left edge and width.
-  Art is in `!!!TwichUI/media/vitals/tempered/`, layers and master in `assets/originals/vitals/tempered/`. The TGA files
-  ship as supplied; compress them once the owner accepts the look in game (they are listed in `tools/art_baseline.txt`).
+  Art is in `!!!TwichUI/media/vitals/tempered/`, layers and master in `assets/originals/vitals/tempered/`.
+  `tools/make_tempered_art.py` sizes it to at most twice its normal size: at the supplied size it broke up on screen.
+- Health and power draw the chosen bar texture and nothing over it. The R3.1 grain overlay was removed at the owner's
+  request, so a texture reads as it does in the Design Studio.
 - The moving end is rounded by a fixed 384x16 mask anchored to each fill texture's right edge, so the client moves it,
   eased or not, with restricted amounts too. No width is read. A client that refuses the mask keeps the square end.
 - The straight boundary lines are gone. The replaced R3.1 slices are in `assets/archive/vitals-r31/`; the socket, center
