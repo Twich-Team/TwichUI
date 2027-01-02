@@ -114,7 +114,8 @@ Data Explorer's cleanup. Entry: `{ id, n (name), m (map), x, y (0..10000), tags,
   (`PinsMap.Position`), which also handles map exploration's seamless map.
 - Painted icons (`media/npcs/<name>-small.tga`, cut by `tools/make_npc_art.py` from `assets/npc-art-source.png`,
   and the moonwell by `tools/make_moonwell_art.py` from the owner's painting in `assets/originals/`; the kind-to-art
-  table is `NK.ART` in `npcs/Kinds.lua`) for every kind; the owner's marker kit (2027-01-02: trainer, vendor and service pictures, one per profession, and the dark disc `marker-ring`;
+  table is `NK.ART` in `npcs/Kinds.lua`) for every kind; the owner's marker kit (2027-01-02: trainer, vendor and service pictures, one per profession, the smoked bronze disc `marker-ring` behind every pin, with each picture centred in it by
+  `tools/center_map_icons.py` (run it after adding or re-cutting an icon);
   originals in `assets/originals/`), and the square plaques
   (`media/textures/npc-<kind>.tga`, drawn by `tools/make_npc_icons.py`) remain as the fallback. Pins are diamonds and the map's
   places are round, so they differ by shape. Reports are dimmed and greyed (60% opaque by default; the `reportAlpha` choice sets 20 to 100%, and at 100% they are in colour like your own), and their tooltip says "not seen by you
