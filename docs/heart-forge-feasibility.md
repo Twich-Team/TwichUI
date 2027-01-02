@@ -560,7 +560,6 @@ its colors are paler than the client's.
   `castBarID`, which is never restricted, keeps a late event from clearing a newer cast.
 - "Interrupted" is shown only when the client names who did it. A finished and a broken-off channel look the same.
 - Evidence: `/tui dev heartforge review capture cast`. Its casts are demonstrations; only its `played.*` counts are live.
-- The bar is at MEDIUM strata, so action buttons placed over it draw on top. Raise it when the new art is fitted.
 
 Still to do before release:
 
@@ -568,3 +567,9 @@ Still to do before release:
 - Live coverage of channels, interruptions, failures, pushback, reload mid-cast and combat.
 - Reload persistence of material choices, and Reduce Motion in game.
 - Asset manifest, expected-value lists, full suite, and an artwork compression review.
+
+## Assignment 04A: Spearpoint cast housing
+
+- The owner's chosen three-piece housing replaces the R3.1 cast slices, which moved to the Test Lab's media. Art is in
+  `!!!TwichUI/media/vitals/spearpoint/`, master and exporter in `assets/originals/vitals/spearpoint/`.
+- The cast fill's moving end uses the health and power mask at 384x12. The live bar is at HIGH strata.

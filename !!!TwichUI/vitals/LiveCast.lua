@@ -231,7 +231,7 @@ local function Create()
     local before = D.created
     local t = Perf.on and Perf.Start("cast.create")
     host = CreateFrame("Frame", nil, UIParent)
-    host:SetFrameStrata("MEDIUM")
+    host:SetFrameStrata("HIGH")   -- over action buttons placed near it, as the game's cast bar is
     host:EnableMouse(false)
     host:SetSize(D.geometry.cast.width, D.geometry.cast.height)
     host:SetPoint("CENTER")

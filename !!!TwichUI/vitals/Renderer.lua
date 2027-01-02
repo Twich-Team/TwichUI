@@ -28,7 +28,7 @@ local root = [[Interface\AddOns\!!!TwichUI\media\vitals\]]
 local assets = {
     { "tempered/left", 128, 128 }, { "tempered/rail", 512, 128 }, { "tempered/right", 128, 128 },
     { "tempered/well", 512, 32 }, { "tempered/fill-end", 512, 32 }, { "tempered/ward-inlay", 32, 32 },
-    { "housing/cast-left", 128, 128 }, { "housing/cast-center", 512, 128 }, { "housing/cast-right", 128, 128 },
+    { "spearpoint/left", 64, 64 }, { "spearpoint/rail", 512, 64 }, { "spearpoint/right", 64, 64 },
     { "effects/healing", 512, 32 }, { "effects/wardglass", 512, 32 },
     { "effects/last-stand", 128, 128 },
 }
@@ -107,13 +107,14 @@ local function Round(bar, fill)
     if pcall(fill.AddMaskTexture, fill, mask) then rounded[bar] = fill else D.maskRefused = true end
 end
 
-local function Mask(bar)
+-- height: the fill's own, where it isn't the vitals tracks'
+local function Mask(bar, height)
     if not bar.CreateMaskTexture then D.maskRefused = true; return end
     local ok, mask = pcall(bar.CreateMaskTexture, bar)
     if not ok or not mask then D.maskRefused = true; return end
     local size = geometry.vitals.mask
     mask:SetTexture(D.Path("tempered/fill-end"), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-    mask:SetSize(size[1], size[2])
+    mask:SetSize(size[1], height or size[2])
     Glide(mask)
     masks[bar] = Count(mask)
 end
@@ -358,7 +359,7 @@ local Cast = {}
 -- and lower bevel, outside the rail's middle (half a unit at most inside it), so nothing crosses the name, the timer
 -- or the interrupted word.
 -- the restrained accent sits on the bottom bevel only, clear of the spell name and timer
-local TIPS = { { 11.5, 1.5, 1, .7 } }
+local TIPS = { { 11.5, 1, 1, .7, 2 } }
 D.TIPS = TIPS
 
 function D.Cast(parent, theme)
@@ -366,10 +367,11 @@ function D.Cast(parent, theme)
     local view = View(parent, theme, spec.height, spec.width)
     view.track = Texture(view, "BACKGROUND", Theme.Root .. [[StatusBars\charcoal_track.tga]])
     view.bar = Bar(view, view, 1, Materials.Path("gilded_enamel"))
+    Mask(view.bar, geometry.cast.rail[4])
     local trim = Host(view, 4)
-    view.left = Texture(trim, "ARTWORK", D.Path("housing/cast-left"))
-    view.center = Texture(trim, "ARTWORK", D.Path("housing/cast-center"))
-    view.right = Texture(trim, "ARTWORK", D.Path("housing/cast-right"))
+    view.left = Texture(trim, "ARTWORK", D.Path("spearpoint/left"))
+    view.center = Texture(trim, "ARTWORK", D.Path("spearpoint/rail"))
+    view.right = Texture(trim, "ARTWORK", D.Path("spearpoint/right"))
     view.edgeHost = Clip(view, 6)
     view.edge = {}
     for i = 1, #TIPS do view.edge[i] = Texture(view.edgeHost, "OVERLAY") end
@@ -399,6 +401,8 @@ function Cast:SetStyle(style)
         view.bar.material = material
     end
     Place(view.bar, view, rail[1], rail[2], rail[3] + delta, rail[4])
+    -- the moving end is rounded as the health and power ends are; the client's timer moves the mask with the fill
+    Round(view.bar, view.bar:GetStatusBarTexture())
     Place(view.left, view, 0, 0, spec.left, spec.height)
     Place(view.right, view, width - spec.right, 0, spec.right, spec.height)
     view.center:ClearAllPoints()
@@ -415,7 +419,7 @@ function Cast:SetStyle(style)
         line:SetAlpha(piece[4])
         line:SetSize(Pixels(piece[3]), piece[2])
         line:ClearAllPoints()
-        line:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, -piece[1])
+        line:SetPoint("TOPRIGHT", fill, "TOPRIGHT", -(piece[5] or 0), -piece[1])
     end
     Dress(view, view.caption, "spell")
     Dress(view, view.seconds, "timer")
