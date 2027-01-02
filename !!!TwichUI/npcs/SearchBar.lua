@@ -169,7 +169,7 @@ local function Tip(row)
     local e = r.e
     GameTooltip:SetOwner(row, "ANCHOR_LEFT", -2, 0)
     GameTooltip:SetText(e.n, 1, 1, 1, 1, true)
-    if e.t then GameTooltip:AddLine(e.t, 0.86, 0.69, 0.30, true) end
+    if e.t then GameTooltip:AddLine(R.NpcKinds.TitleCase(e.t), 0.86, 0.69, 0.30, true) end
     for _, line in ipairs(NMAP.KindLines(e)) do GameTooltip:AddLine("\226\128\162 " .. line, 0.78, 0.74, 0.66) end
     if r.items then
         local NI = R.NpcItems
@@ -505,7 +505,7 @@ function SB.Show()
                 row.meta:SetText(table.concat(parts, " \194\183 "))
             else
                 local role = r.more > 0 and ("%s +%d"):format(r.role, r.more) or r.role
-                if r.items then role = SB.ItemsText(r) end
+                if r.items then role = SB.ItemsText(r) else role = R.NpcKinds.TitleCase(role) end
                 if r.e.builtin == "foreverdb" then role = role .. " \194\183 ForeverDB.net" end
                 row.meta:SetText(r.coords and ("%s \194\183 %s (%s)"):format(role, r.zone, r.place) or ("%s \194\183 %s"):format(role, r.zone))
             end

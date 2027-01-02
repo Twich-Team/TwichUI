@@ -535,4 +535,19 @@ assert(report:find("Vendors and trainers", 1, true))
 assert(not report:find("Vendor 1", 1, true) and not report:find("Pal Stonebrook", 1, true) and not report:find("Heard of", 1, true),
   "no NPC or player names in the report")
 
+
+-- titles are shown evenly cased, and a ranked trainer's profession is read from the title
+do
+  local chunk = assert(loadfile(ROOT .. "npcs/Kinds.lua"))
+  local env = setmetatable({ TwichUI = { PATH = "p\\" } }, { __index = _G })
+  setfenv(chunk, env); chunk("!!!TwichUI", {})
+  local NK = env.TwichUI.NpcKinds
+  assert(NK.TitleCase("Tailoring trainer") == "Tailoring Trainer")
+  assert(NK.TitleCase("Master of cooking recipes") == "Master of Cooking Recipes")
+  assert(NK.TitleCase("NPC (old)") == "NPC (Old)" and NK.TitleCase(nil) == nil)
+  local e = { t = "Artisan Tailor", tags = { profTrainer = true } }
+  assert(NK.Profession(e) == "Tailoring" and NK.Icon(e, NK.BY_ID.profTrainer):find("prof%-tailoring"))
+  assert(NK.Profession({ t = "Weaponsmith", tags = { vendor = true } }) == nil, "only a trainer")
+end
+
 print("PASSED")
