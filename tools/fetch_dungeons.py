@@ -12,7 +12,8 @@ import argparse
 import os
 import sys
 
-from fetch_places import Refused, get, lua_string, text
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # the workflow runs this with -I
+from fetch_places import Refused, get, lua_string, text  # noqa: E402
 
 QUALITY = {"Uncommon": 2, "Rare": 3, "Epic": 4, "Legendary": 5}
 MIN_INSTANCES, MIN_DROPS, MIN_ENTRANCES = 30, 2500, 30    # well under what it held on 2027-01-02
