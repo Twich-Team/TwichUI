@@ -130,6 +130,7 @@ jobs:
             exit 0
           fi
           python3 -I tools/fetch_places.py
+          python3 -I tools/fetch_dungeons.py
       - name: Package the seven production addons (no uploads)
         uses: BigWigsMods/packager@e50a250f8705041e40f2fa1ddcb280a686d65aa0 # v2.6.1
         with:

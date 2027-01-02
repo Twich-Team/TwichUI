@@ -840,7 +840,9 @@ end
 
 -- Provenance words used everywhere (status is never colour alone).
 UI.PROVENANCE = { forever = "Verified on Forever", observed = "Seen in your game", communityobserved = "Recorded by Forever players", inherited = "Classic reference, unverified",
+    foreverdb = "Seen in Forever, ForeverDB.net", foreverdbclassic = "Classic data, ForeverDB.net",
     historicalobserved = "Recorded in an earlier Forever build", foreverbeta = "Forever beta reference, unverified on live" }
 UI.PROVENANCE_SHORT = { forever = "Forever", observed = "Seen", communityobserved = "Player records",
     historicalobserved = "Earlier records", inherited = "Classic reference",
+    foreverdb = "ForeverDB", foreverdbclassic = "Classic data",
     foreverreference = "Forever reference", foreverbeta = "Beta reference" }

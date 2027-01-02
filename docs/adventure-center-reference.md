@@ -1,5 +1,9 @@
 # Adventure Center Forever reference
 
+**ForeverDB loot (January 2027).** `TwichUI_Places/Loot.lua` (GPL-3.0, written by `tools/fetch_dungeons.py`) is the source of
+truth for boss and trash drops, their chances and entrance positions. `Content.lua` (`MergeForever`) lays it over the reference:
+items ForeverDB lists replace or move the reference rows; items it does not list in an instance stay, marked as reference.
+
 ## Release authority and provenance
 
 The availability ledger lives in `adventure/data/Availability.lua`. It accepts four states. Only `available` enters normal recommendations, preparation, embedded Finder and Progression. The Adventure Journal’s Archive preserves reference browsing and historical links. Missing ledger entries default to unconfirmed. The December 9 release identifies Barrow Deeps, Hyjal Summit and Onyxia’s Lair as the playable raids. Mark new arrivals available from release notes or reliable live evidence. Preserve existing instance and boss keys when expanding the catalog. [Blizzard raid release](https://news.blizzard.com/en-us/article/24320506/world-of-warcraft-forever-raids-now-live) · [Blizzard dungeon briefing](https://news.blizzard.com/en-us/article/24301455/explore-the-new-dungeons-of-world-of-warcraft-forever)

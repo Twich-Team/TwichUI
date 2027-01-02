@@ -97,11 +97,32 @@ local function ForeverDB(out)
     end
 end
 
+-- Dungeon and raid entrances: TwichUI.ForeverLootData.entrances (TwichUI_Places), rows of
+-- { instance id, UiMapID, x, y, name, "dungeon" or "raid" }, x and y in percent. Not through Add: several entrances can be a
+-- few yards apart, and each keeps its own name. The id is negative so it can't be taken for a creature's.
+local function Entrances(out, list)
+    for _, row in ipairs(type(list) == "table" and list or {}) do
+        local id, map, name, kind = row[1], row[2], NS.CleanName(row[5]), row[6]
+        local x, y = math.floor((row[3] or -1) * 100 + 0.5), math.floor((row[4] or -1) * 100 + 0.5)
+        if NS.ValidId(id) and name and (kind == "dungeon" or kind == "raid") and NS.ValidMap(map)
+            and NS.ValidCoord(x) and NS.ValidCoord(y) then
+            out[#out + 1] = { id = -id, n = name, m = map, x = x, y = y, tags = { [kind] = true }, builtin = "foreverdb" }
+        end
+    end
+end
+
 local function Own()
     if own then return own end
     local out = {}
-    for _, p in ipairs(R.NpcPlaces.moonwell) do Add(out, "twichui", 0, "Moonwell", "moonwell", p[1], p[2], p[3]) end
+    for _, p in ipairs(R.NpcPlaces.moonwell) do
+        local unsure = p[4] == "unconfirmed"
+        local name = (p[5] or "Moonwell") .. (unsure and " (unconfirmed)" or "")
+        local before = #out
+        Add(out, "twichui", 0, name, "moonwell", p[1], p[2], p[3])
+        if unsure and #out > before then out[#out].unconfirmed = true end
+    end
     ForeverDB(out)
+    Entrances(out, R.ForeverLootData and R.ForeverLootData.entrances)   -- after ForeverDB, which loads TwichUI_Places
     if #out > 0 then own = out end   -- the client may not answer for its maps yet
     return out
 end
@@ -178,6 +199,16 @@ end
 
 function B.Row(e) return B.Rows().byEntry[e] end
 
+-- The kinds' plural names ("Moonwells", "Raids"), so a search for a category finds its places by either number.
+local function Categories(tags)
+    local words = {}
+    for id in pairs(tags) do
+        local k = NK.BY_ID[id]
+        if k then words[#words + 1] = k.label end
+    end
+    return table.concat(words, " ")
+end
+
 -- The built-in places as the NPC search's rows (npcs/Knowledge.lua's shape).
 function B.Rows()
     local entries = B.Entries()
@@ -187,7 +218,7 @@ function B.Rows()
         local zone = R.NpcKnowledge.ZoneName(e.m)
         local role = NK.Describe(e.tags)
         rows[#rows + 1] = { e = e, lname = e.n:lower(), zone = zone, lzone = zone:lower(), role = role, more = 0,
-            hay = (e.n .. " " .. zone .. " " .. role .. " " .. (e.t or "")):lower() }
+            hay = (e.n .. " " .. zone .. " " .. role .. " " .. Categories(e.tags) .. " " .. (e.t or "")):lower() }
         rows.byEntry[e] = rows[#rows]
     end
     return rows

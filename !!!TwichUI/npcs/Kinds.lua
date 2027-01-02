@@ -50,6 +50,10 @@ NK.LIST = {
         tip = "Merchants that sold none of the kinds above when you visited." },
     { id = "moonwell", code = "mw", section = "services", rank = 12, on = true, label = "Moonwells", noun = "Moonwell",
         tip = "Where Mooncloth and other moonwell crafting is done. TwichUI's own list, not yet checked in game; QuestieDB adds any it lacks when installed." },
+    { id = "dungeon", code = "dg", section = "services", rank = 19, on = true, label = "Dungeons", noun = "Dungeon entrance",
+        tip = "Where each dungeon's entrance is. From ForeverDB.net, not checked in game." },
+    { id = "raid", code = "rd", section = "services", rank = 20, on = true, label = "Raids", noun = "Raid entrance",
+        tip = "Where each raid's entrance is. From ForeverDB.net, not checked in game." },
 }
 NK.SECTIONS = {
     { id = "vendors", label = "Vendors" },
@@ -57,12 +61,13 @@ NK.SECTIONS = {
     { id = "services", label = "Services" },
 }
 -- The painted artwork a kind wears (media/npcs/<name>-small.tga, cut by tools/make_npc_art.py from assets/npc-art-source.png).
--- A kind not listed keeps its plaque (media/textures/npc-<id>.tga). Every one of the 18 is used; moonwells have none yet and wear a plaque.
+-- A kind not listed keeps its plaque (media/textures/npc-<id>.tga). Dungeon and raid entrances wear the owner's portal paintings.
 NK.ART = {
+    dungeon = "dungeon-entrance", raid = "raid-entrance",
     classTrainer = "sword-and-shield", profTrainer = "hammer-and-chisel", petTrainer = "paw",
     banker = "coins", auctioneer = "gavel", flight = "wing", stable = "horse-head", guild = "tabard", spirit = "hooded-winged-figure",
     reagents = "reagent-pouch", ammo = "arrow-and-cartridge", repair = "hammer", trade = "cloth-bolts", food = "bread-and-tankard",
-    recipes = "sealed-scroll", bags = "leather-backpack", vendor = "balance-scales", innkeeper = "inscribed-stone",
+    recipes = "sealed-scroll", bags = "leather-backpack", vendor = "balance-scales", innkeeper = "inscribed-stone", moonwell = "moonwell",
 }
 NK.BY_ID, NK.BY_CODE = {}, {}
 for _, k in ipairs(NK.LIST) do

@@ -306,6 +306,109 @@ local function MergeDropObservations(have, rows, observer)
     end
 end
 
+-- ForeverDB.net (TwichUI_Places/Loot.lua, GPL-3.0) is the source of truth for what bosses and trash drop. Its rows replace
+-- the reference's. A reference item ForeverDB lists somewhere else in the instance leaves the place the reference gave it;
+-- one it does not list in the instance at all stays, marked as reference, so nothing leaves the journal or a wishlist.
+local function DropID(d) if type(d) == "table" then return d[1], d[2], d[3] end return d end
+local function MergeForever(have, data)
+    for _, entry in ipairs(data and data.instances or {}) do
+        local inst = have[entry.id]
+        if inst then
+            local owners = { inst, entry.id == 229 and have[1229] or nil }
+            local function Find(name, encounter)
+                for _, owner in ipairs(owners) do
+                    for i, boss in ipairs(owner.bosses) do
+                        if not boss.aliasOf and encounter > 0 and boss.referenceEncounter == encounter then return owner, i end
+                    end
+                end
+                local want = C.Normalize(name)
+                for _, owner in ipairs(owners) do
+                    for i, boss in ipairs(owner.bosses) do
+                        if C.Normalize(boss[1]) == want or C.Normalize(boss.clientName) == want then return owner, i end
+                    end
+                end
+            end
+            local function Canonical(owner, index)
+                local boss = index and owner.bosses[index]
+                return boss and (boss.aliasOf or boss)
+            end
+            local listed, places, trash, rows = {}, {}, {}, {}   -- item ids, [boss] = { [id] = drop }, trash, new rows
+            for _, raw in ipairs(entry.bosses) do
+                local owner, index = Find(raw[1], raw[2])
+                if #raw[3] > 0 or #raw[4] > 0 then
+                    if not index then
+                        owner, index = inst, #inst.bosses + 1
+                        inst.bosses[index] = { raw[1], optional = true, catalogOnly = true }
+                    end
+                    local boss = Canonical(owner, index)
+                    places[boss] = places[boss] or {}
+                    for _, list in ipairs({ raw[3], raw[4] }) do
+                        for _, d in ipairs(list) do
+                            local id = DropID(d)
+                            places[boss][id] = d
+                        end
+                    end
+                    for _, d in ipairs(raw[3]) do rows[#rows + 1] = { owner, index, d } end
+                end
+            end
+            for _, list in ipairs({ entry.trash, entry.trashAlso }) do
+                for _, d in ipairs(list or {}) do trash[DropID(d)] = d end
+            end
+            for _, d in ipairs(entry.trash or {}) do rows[#rows + 1] = { inst, nil, d } end
+            for _, new in ipairs(rows) do   -- only a drop that gets a row here is somewhere an old one can move to
+                local id = DropID(new[3])
+                if data.items[id] then listed[id] = true end
+            end
+
+            local function Apply(row, d, dropType)
+                local _, chance, kills = DropID(d)
+                row.provenance, row.dropType = kills == 0 and "foreverdbclassic" or "foreverdb", dropType
+                row.chance, row.kills, row.sourceLabel, row.observationBuild = chance, kills, nil, nil
+            end
+            local kept = {}   -- [boss or "trash"] = { [id] = row }
+            for _, owner in ipairs(owners) do
+                local loot = {}
+                for _, row in ipairs(owner.loot or {}) do
+                    local id, boss = row[1], Canonical(owner, row[3])
+                    local here
+                    if boss then here = places[boss] and places[boss][id]
+                    elseif row.dropType == "trash" then here = trash[id] end
+                    local moved = not here and listed[id] and (boss and places[boss] or not boss)
+                    local key = boss or "trash"
+                    kept[key] = kept[key] or {}
+                    if here then
+                        if not kept[key][id] then
+                            Apply(row, here, boss and "boss" or "trash")
+                            kept[key][id], loot[#loot + 1] = row, row
+                        end
+                    elseif not moved then
+                        loot[#loot + 1] = row
+                    end
+                end
+                owner.loot = loot
+            end
+            for _, new in ipairs(rows) do
+                local owner, index, d = new[1], new[2], new[3]
+                local id = DropID(d)
+                local key = Canonical(owner, index) or "trash"
+                local info = data.items[id]
+                kept[key] = kept[key] or {}
+                if info then
+                    local row = kept[key][id]
+                    if not row then
+                        row = { id, info[1], index }
+                        Apply(row, d, index and "boss" or "trash")
+                        kept[key][id] = row
+                        owner.loot = owner.loot or {}
+                        owner.loot[#owner.loot + 1] = row
+                    end
+                    row[2], row.quality = info[1], info[2]
+                end
+            end
+        end
+    end
+end
+
 local function Merge()
     if merged then return end
     merged = true
@@ -356,6 +459,7 @@ local function Merge()
     MergeCatalog(have, REF.foreverCatalog)
     MergeDropObservations(have, REF.dropRateObservations, "Forever Drop Rate")
     MergeDropObservations(have, REF.dropTableObservations, "Forever Drop Tables")
+    MergeForever(have, R.ForeverLootData)
     for id, data in pairs(REF.foreverReputation or {}) do
         local ref = REF.factions[id] or { name = data.name, rewards = {} }
         REF.factions[id] = ref
@@ -419,6 +523,7 @@ end
 local function Build()
     if built then return end
     built = true
+    if not R.ForeverLootData and C_AddOns and C_AddOns.LoadAddOn then pcall(C_AddOns.LoadAddOn, "TwichUI_Places") end
     Merge()
     byID, byName, items, current = {}, {}, {}, {}
     local availability = AvailabilityIndex()
@@ -466,14 +571,16 @@ local function Build()
             if boss and boss.aliasOf then boss = boss.aliasOf end
             items[id] = items[id] or { id = id, name = drop[2], sources = {} }
             local item = items[id]
-            if drop.provenance == "foreverreference" or drop.provenance == "communityobserved" or drop.provenance == "historicalobserved" then
+            if drop.provenance == "foreverreference" or drop.provenance == "communityobserved" or drop.provenance == "historicalobserved"
+                or drop.provenance == "foreverdb" or drop.provenance == "foreverdbclassic" then
                 item.name = drop[2]
             end
             item.slot, item.quality, item.armor = item.slot or drop.slot, item.quality or drop.quality, item.armor or drop.armor
             item.weapon = item.weapon or drop.weapon
             table.insert(item.sources, { kind = inst.kind, instance = inst.id, boss = boss and boss.key, bossName = boss and boss.name,
                 provenance = drop.provenance or "inherited", expected = drop[2], dropType = drop.dropType,
-                sourceLabel = drop.sourceLabel, observationBuild = drop.observationBuild, sourceDetails = drop.sourceDetails })
+                sourceLabel = drop.sourceLabel, observationBuild = drop.observationBuild, sourceDetails = drop.sourceDetails,
+                chance = drop.chance, kills = drop.kills })
         end
         for _, key in ipairs(inst.keys or {}) do
             if key.item then

@@ -27,6 +27,8 @@ local ICON = R.PATH .. [[media\textures\place-]]
 local GLOW = R.PATH .. [[media\textures\nav-dot]]
 -- boats and zeppelins share the painted icons of the data bar's countdown
 local PAINTED = R.PATH .. [[media\design-v1\Gameplay\Databars\Supplemental\Glyphs\context_]]
+-- dungeon and raid entrances wear the same portal paintings as the vendor map's
+local PORTAL = R.PATH .. [[media\npcs\]]
 local BASE = 20                        -- a marker's side on screen before the size choice
 local LEVEL_OVER_PINS = 3
 local SPOT_SECONDS = 3
@@ -35,8 +37,8 @@ local TRAVEL_YARDS = 1400              -- a ride's far end is shown with about t
 local GOLD = { 0.86, 0.69, 0.30 }
 
 local KINDS = {
-    dungeon = { icon = "dungeon", cat = "dungeons", noun = "Dungeon entrance", rank = 1, from = 2.2, label = 7 },
-    raid = { icon = "raid", cat = "dungeons", noun = "Raid entrance", rank = 1, from = 2.2, label = 7 },
+    dungeon = { icon = "dungeon", art = PORTAL .. "dungeon-entrance", cat = "dungeons", noun = "Dungeon entrance", rank = 1, from = 2.2, label = 7 },
+    raid = { icon = "raid", art = PORTAL .. "raid-entrance", cat = "dungeons", noun = "Raid entrance", rank = 1, from = 2.2, label = 7 },
     boat = { icon = "boat", art = PAINTED .. "boat_gold_64", cat = "travel", noun = "Boat dock", rank = 2, from = 2.2, label = 7 },
     zeppelin = { icon = "zeppelin", art = PAINTED .. "zeppelin_gold_64", cat = "travel", noun = "Zeppelin tower", rank = 2, from = 2.2, label = 7 },
     cave = { icon = "cave", cat = "caves", noun = "Cave", rank = 3, from = 9, label = 18 },
