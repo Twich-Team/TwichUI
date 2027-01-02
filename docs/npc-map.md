@@ -28,6 +28,25 @@ you theirs when they choose.
 
 `Enum` values are used when the client has them, the documented numbers otherwise.
 
+## Built-in places (moonwells and spirit healers)
+
+`npcs/BuiltIn.lua`, shown on the map, minimap and NPC search with the `builtIn` choice (on) and the kind's own choice
+(**Moonwells** on, **Spirit healers** off by default). Never saved, shared, listed in World Knowledge or forgettable.
+
+- **TwichUI's moonwells** (`npcs/Places.lua`, 15): looked up by hand on 2027-01-02 from Method's Forever Mooncloth guide and
+  Warcraft Wiki (CC BY-SA 4.0), with two single older wiki quest pages for Teldrassil. Two sources agree on the place and
+  coordinates for Auberdine, both Ashenvale wells at 53.6/46.1 and 59.2/59.9, Twilight Grove and two in Nighthaven;
+  Stormwind, Darnassus, Stonetalon Peak and Nijel's Point have coordinates from Method only (the wiki names them); the
+  rest rest on one source. Left out, coordinates unsure or only database-derived: Dolanaar, Feathermoon, Thalanaar,
+  Dire Maul, Felwood's corrupted wells.
+- **Wowhead is not used**: its terms (corp.fanbyte.com/legal/terms) forbid data mining and use of its materials without
+  permission.
+- **QuestieDB** (optional, only when installed, public API contract 6): spirit healers (creature 6491) and extra moonwells.
+  TwichUI ships none of it; its licensing is unsettled and its authors advise against bundling.
+- **Graveyards from the game**: `C_DeathInfo.GetGraveyardsForMap` exists, but third parties report it returns nothing on
+  Forever, alive or dead. Not checked by us.
+- **Nothing here is checked in game.**
+
 ## Kinds
 
 `npcs/Kinds.lua` decides, from what was seen only (never a name, a title or what someone said). One NPC can be several.
@@ -36,7 +55,7 @@ you theirs when they choose.
 |---|---|
 | Vendors | reagent vendors (sold any Reagent-class item), ammunition (Projectile), repairs, trade supplies (Tradegoods), food and drink (Consumable / Fooddrink); recipes, bags and quivers, other merchants (none of the above): off |
 | Trainers | class trainers (General trainer type, recorded for the class of the character who saw it), profession trainers (Tradeskills, with the profession's name), pet trainers |
-| Services | innkeepers, bankers, auctioneers; flight masters, stable masters, guild masters, spirit healers: off |
+| Services | innkeepers, bankers, auctioneers, moonwells (built-in only); flight masters, stable masters, guild masters, spirit healers: off |
 
 The marker wears the icon of its first **shown** kind in a fixed order (trainers, then services, then vendors), so an
 innkeeper who also sells food shows as an innkeeper unless innkeepers are hidden.

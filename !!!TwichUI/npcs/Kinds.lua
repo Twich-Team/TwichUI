@@ -48,6 +48,8 @@ NK.LIST = {
     { id = "bags", code = "bg", section = "vendors", rank = 17, on = false, label = "Bags and quivers", noun = "Sells bags" },
     { id = "vendor", code = "vd", section = "vendors", rank = 18, on = false, label = "Other merchants", noun = "Merchant",
         tip = "Merchants that sold none of the kinds above when you visited." },
+    { id = "moonwell", code = "mw", section = "services", rank = 12, on = true, label = "Moonwells", noun = "Moonwell",
+        tip = "Where Mooncloth and other moonwell crafting is done. TwichUI's own list, not yet checked in game; QuestieDB adds any it lacks when installed." },
 }
 NK.SECTIONS = {
     { id = "vendors", label = "Vendors" },
@@ -55,7 +57,7 @@ NK.SECTIONS = {
     { id = "services", label = "Services" },
 }
 -- The painted artwork a kind wears (media/npcs/<name>-small.tga, cut by tools/make_npc_art.py from assets/npc-art-source.png).
--- A kind not listed keeps its plaque (media/textures/npc-<id>.tga). Every one of the 18 is used.
+-- A kind not listed keeps its plaque (media/textures/npc-<id>.tga). Every one of the 18 is used; moonwells have none yet and wear a plaque.
 NK.ART = {
     classTrainer = "sword-and-shield", profTrainer = "hammer-and-chisel", petTrainer = "paw",
     banker = "coins", auctioneer = "gavel", flight = "wing", stable = "horse-head", guild = "tabard", spirit = "hooded-winged-figure",

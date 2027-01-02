@@ -402,6 +402,8 @@ map\DungeonView.lua
 npcs\Kinds.lua
 npcs\Store.lua
 npcs\Prefs.lua
+npcs\Places.lua
+npcs\BuiltIn.lua
 npcs\Collect.lua
 npcs\Map.lua
 npcs\Minimap.lua

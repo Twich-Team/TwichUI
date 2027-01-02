@@ -4,6 +4,7 @@
 --   show.<kind>    which kinds of NPC the world map shows (npcs/Kinds.lua's list; each kind's own default)
 --   trainerClass   "mine": class trainers for your class only; "all": every class's
 --   reports        show what other players sent you (dimmed), not only what you saw yourself
+--   builtIn        also show TwichUI's moonwells, and QuestieDB's spirit healers and moonwells when it is installed (npcs/BuiltIn.lua; on)
 --   reportAlpha    how opaque the NPCs others sent you are, in percent (60; 100 draws them like your own, in colour)
 --   backdrop       behind each marker, to read it over busy map art: "none" (the default), "shadow" (a dark copy of the
 --                  icon's shape, offset down and right) or "plate" (a dark square)
@@ -26,7 +27,7 @@ R.NpcPrefs = NP
 
 local DEFAULTS = {
     trainerClass = "mine", reports = true, reportAlpha = 60, backdrop = "none", labels = false, minimap = false, iconSize = 100, receive = "ask", sendReports = false,
-    liveGroup = true, liveGuild = true, liveReceive = true,
+    liveGroup = true, liveGuild = true, liveReceive = true, builtIn = true,
 }
 for _, k in ipairs(NK.LIST) do DEFAULTS["show." .. k.id] = k.on end
 local LIMITS = { iconSize = { 60, 150 }, reportAlpha = { 20, 100 } }
@@ -49,7 +50,7 @@ NP.RECEIVE = {
 }
 
 -- What each reset puts back
-NP.GROUPS = { show = {}, look = { "trainerClass", "reports", "reportAlpha", "backdrop", "labels", "minimap", "iconSize" }, sharing = { "receive", "sendReports", "liveGroup", "liveGuild", "liveReceive" } }
+NP.GROUPS = { show = {}, look = { "trainerClass", "reports", "reportAlpha", "backdrop", "labels", "minimap", "iconSize", "builtIn" }, sharing = { "receive", "sendReports", "liveGroup", "liveGuild", "liveReceive" } }
 for _, k in ipairs(NK.LIST) do table.insert(NP.GROUPS.show, "show." .. k.id) end
 
 local function Valid(key, value)

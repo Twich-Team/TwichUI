@@ -1,0 +1,51 @@
+-- Built-in places (npcs/BuiltIn.lua): TwichUI's own list without QuestieDB; from a stand-in QuestieDB, area ids
+-- become map ids from its table (read as text); nearby points are one place; a noted spirit healer replaces the built-in
+-- one; nothing is saved; the choice turns it off; the search finds them.
+dofile(TESTS .. "harness.lua")
+
+local function Check(ok, what) assert(ok, what) end
+local c = MakeClient("Rich Hale", { "!!!TwichUI" })
+CLIENTS["Rich Hale"] = c
+local function Load(files)
+  for _, f in ipairs(files) do
+    local chunk = assert(loadfile(ROOT .. f)); setfenv(chunk, c); chunk("!!!TwichUI", {})
+  end
+end
+local MAPS = { [1429] = "Elwynn Forest", [1453] = "Stormwind City" }
+c.C_Map = { GetMapInfo = function(id) return MAPS[id] and { mapID = id, name = MAPS[id], parentMapID = 1415, mapType = 3 } or nil end }
+c.UnitClassBase = function() return "MAGE" end
+Load({ "pins/Pins.lua", "npcs/Kinds.lua", "npcs/Store.lua", "npcs/Prefs.lua", "npcs/Places.lua", "npcs/BuiltIn.lua", "npcs/Knowledge.lua",
+  "npcs/Search.lua" })
+c.TwichUIDB = { modules = { npcMap = true } }
+local B, NS, NP = c.TwichUI.NpcBuiltIn, c.TwichUI.NpcStore, c.TwichUI.NpcPrefs
+-- TwichUI's own list, cut to one well so the counts below are plain
+Check(#c.TwichUI.NpcPlaces.moonwell == 15, "the shipped list")
+c.TwichUI.NpcPlaces.moonwell = { { 1429, 10, 10 } }
+
+Check(#B.Entries() == 1 and B.Entries()[1].builtin == "twichui", "TwichUI's places are there without QuestieDB")
+local own = { { id = 1 } }
+Check(#B.With(own) == 2 and B.With(own)[1] == own[1], "they follow the saved list")
+
+c.GetLibQuestieDB = function()
+  return {
+    Support = { Get = function() return { private = { areaIdToUiMapId = "return {\n [12] = 1429, -- Elwynn\n [1519] = 1453,\n}" } } end },
+    Npc = { name = function() return "Spirit Healer" end,
+      spawns = function() return { [12] = { { 40, 50 } }, [9999] = { { 1, 1 } } } end },
+    Object = { name = function() return "Moonwell" end,
+      spawns = function(id) if id == 177272 then return { [1519] = { { 35.49, 65.7 }, { 35.5, 65.97 } }, [12] = { { -1, -1 } } } end end },
+  }
+end
+local list = B.Entries()
+Check(#list == 3, "one spirit healer and one more moonwell (twins, unknown areas and sentinels left out)")
+Check(list[2].m == 1429 and list[2].x == 4000 and list[2].y == 5000 and list[2].tags.spirit and list[2].builtin, "spirit healer placed")
+Check(list[3].m == 1453 and list[3].x == 3549 and list[3].tags.moonwell, "moonwell placed")
+Check(#NS.Entries() == 0 and c.TwichUIDB.npcs == nil, "nothing saved")
+local found = c.TwichUI.NpcSearch.Run("moonwell", {})
+Check(#found == 2, "the search finds a moonwell")
+
+NS.Observe({ id = 6491, name = "Spirit Healer", map = 1429, x = 0.401, y = 0.501, tags = { spirit = true } })
+Check(#B.Entries() == 2 and B.Entries()[2].tags.moonwell, "a noted spirit healer replaces the built-in one")
+
+NP.Set("builtIn", false)
+Check(#B.Entries() == 0, "the choice turns them off")
+print("PASSED")

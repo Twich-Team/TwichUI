@@ -235,10 +235,11 @@ local function handlers() local n = 0 for _ in pairs(WMF.clicks) do n = n + 1 en
 
 for _, f in ipairs({ "chronicle/Style.lua", "FrameLook.lua", "modules/Borders.lua", "modules/MenuStyle.lua", "modules/SpellMenu.lua", "modules/Media.lua",
   "pins/Pins.lua", "pins/Sync.lua", "pins/Look.lua", "pins/Sound.lua", "pins/Map.lua", "pins/Ping.lua", "pins/Pulse.lua", "pins/PingMap.lua",
-  "pins/MapTools.lua", "npcs/Kinds.lua", "npcs/Store.lua", "npcs/Prefs.lua", "npcs/Collect.lua", "npcs/Map.lua", "npcs/Share.lua",
+  "pins/MapTools.lua", "npcs/Kinds.lua", "npcs/Store.lua", "npcs/Prefs.lua", "npcs/Places.lua", "npcs/BuiltIn.lua", "npcs/Collect.lua", "npcs/Map.lua", "npcs/Share.lua",
   "npcs/Knowledge.lua", "npcs/Search.lua", "npcs/SearchBar.lua", "npcs/FilterMenu.lua" }) do
   local chunk = assert(loadfile(ROOT .. f)); setfenv(chunk, c); chunk("!!!TwichUI", {})
 end
+c.TwichUI.NpcPlaces.moonwell = {}   -- built-in places have their own test (test_npcs_builtin.lua)
 c.TwichUIDB = { modules = { partyPins = true, npcMap = true } }
 c.LOADED["!!!TwichUI"] = true; c.FireEvent("ADDON_LOADED", "!!!TwichUI")
 c.FireEvent("PLAYER_LOGIN"); c.FireEvent("PLAYER_ENTERING_WORLD", true, false); TIMERS = {}
@@ -370,7 +371,7 @@ do
     assert(row and row.label.text == kind.label and row.icon.tex == kind.icon, kind.id .. ": its name and its icon")
     assert(checked(kind.id) == NP.Shown(kind.id), kind.id .. ": checked as saved")
   end
-  assert(n == 18 and FM.Snapshot().kinds == 18, "all eighteen")
+  assert(n == 19 and FM.Snapshot().kinds == 19, "all nineteen")
   assert(not checked("vendor") and checked("auctioneer"), "the defaults")
   -- Durotar has none of these: still all there
   deliver(1411); FlushTimers()

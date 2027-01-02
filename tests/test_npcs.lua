@@ -64,7 +64,7 @@ local function boot(name, saved, opts)
   c.UIErrorsFrame = { AddMessage = function() end }
   c.PRINTED = {}
   c.print = function(s) table.insert(c.PRINTED, tostring(s)) end
-  Load(c, { "modules/Interact.lua", "pins/Pins.lua", "npcs/Kinds.lua", "npcs/Store.lua", "npcs/Prefs.lua", "npcs/Collect.lua",
+  Load(c, { "modules/Interact.lua", "pins/Pins.lua", "npcs/Kinds.lua", "npcs/Store.lua", "npcs/Prefs.lua", "npcs/Places.lua", "npcs/BuiltIn.lua", "npcs/Collect.lua",
     "npcs/Map.lua", "npcs/Share.lua", "npcs/Knowledge.lua", "diag/Diagnostics.lua", "diag/Npcs.lua" })
   c.TwichUIDB = saved or { modules = { npcMap = true } }
   c.LOADED["!!!TwichUI"] = true; c.FireEvent("ADDON_LOADED", "!!!TwichUI")
@@ -125,7 +125,8 @@ for id in pairs(NK.ART) do assert(NK.BY_ID[id], "NK.ART names a kind that exists
 assert(NK.BY_ID.innkeeper.icon:find("npcs\\inscribed-stone-small", 1, true) and NK.BY_ID.vendor.icon:find("npcs\\balance-scales-small", 1, true))
 local used = 0
 for _ in pairs(NK.ART) do used = used + 1 end
-assert(used == #NK.LIST, "every kind has art; the plaque is only the fallback")
+-- Moonwells have no painted picture yet (an art request to the owner): they wear the plaque until one exists.
+assert(used == #NK.LIST - 1 and not NK.ART.moonwell, "every other kind has art; the plaque is only the fallback")
 
 -- creature ids from GUIDs; nothing else is an NPC
 assert(NC.CreatureId("Creature-0-3137-0-47-1213-0000123456") == 1213)
