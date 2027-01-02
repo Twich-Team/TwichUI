@@ -20,6 +20,9 @@ function S.Status(route, index, anchor, now)
     return docked, (stop.arrive - at) % period, (stop.depart - at) % period
 end
 
+-- sightings the player did not make, and the error in seconds each starts with
+S.SECOND_HAND = { provider = 8, guild = 3, voyager = 5, unconfirmed = 6 }
+
 -- How far a sighting can be trusted. The error grows with every lap since it was made.
 --   "fresh"      seen by this character lately        "synced"    another add-on's timing
 --   "estimated"  older, shown with ~                  "uncertain" too old for a number
@@ -28,9 +31,9 @@ function S.Confidence(route, observation, now)
     if not observation then return "unknown" end
     local age = math.max(0, now - observation.seen)
     if age >= S.EXPIRY then return "unknown" end
-    local source = observation.source -- the last three are second hand
-    local provider = source == "provider" or source == "guild" or source == "voyager"
-    local err = (source == "provider" and 8 or source == "voyager" and 5 or provider and 3 or 2) + age / route.period * (route.drift or 1)
+    local source = observation.source
+    local provider = S.SECOND_HAND[source]
+    local err = (S.SECOND_HAND[source] or 2) + age / route.period * (route.drift or 1)
     if age < S.FRESH_AGE and err <= 5 and not provider then return "fresh", err end
     if age < S.FRESH_AGE and err <= 12 then return "synced", err end
     if age < S.MAX_ESTIMATE_AGE and err <= 20 then return "estimated", err end

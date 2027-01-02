@@ -28,7 +28,9 @@ city and open world. Settings are on the adaptive centerpiece in the Data Bar de
   in combat lockdown or where sharing is blocked. A report keeps its original age, never outranks a recent ride of your
   own (unless 10 minutes newer) and never counts as a server restart. Whether layers run different timings is unknown.
   Nothing goes on another add-on's channel.
-- **Voyager users in guild, group or nearby:** their messages are read, never answered, and not passed on. A nearby
+- **Voyager users in guild, group or nearby:** their messages are read and never answered. A timing goes to the guild only when two
+  players report it from two different riders' sightings, marked unconfirmed: it only fills a gap, is never passed on again
+  or counted as agreement, and any ride replaces it. A nearby
   stranger's report only fills a gap. The reader is ours;
   it holds their route numbers, one loop offset and lap time per route, taken from their GPL-3.0 route data so that a
   message can be understood.

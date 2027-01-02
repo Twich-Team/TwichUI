@@ -47,7 +47,7 @@ function V.Receive(prefix, wire, channel, sender)
     local data = text:match("|d=([^|]+)")
     if not data then return end
     local now = W.Now()
-    for code, start, age in data:gmatch("(%w+):(%d+):(%d+):%x+") do
+    for code, start, age, rider in data:gmatch("(%w+):(%d+):(%d+):(%x+)") do
         local known = ROUTES[code]
         start, age = tonumber(start), tonumber(age)
         -- their loop start is usually server time modulo their lap (a small number), sometimes a full server time
@@ -58,7 +58,9 @@ function V.Receive(prefix, wire, channel, sender)
                     local seen, lap = now - age, known[3]
                     local arrival = start + known[2]
                     arrival = arrival + math.floor((seen - arrival) / lap + .5) * lap
-                    W.Heard(route, arrival - route.stops[1].arrive, seen, now, "voyager", channel == "YELL")
+                    local anchor = arrival - route.stops[1].arrive
+                    W.Heard(route, anchor, seen, now, "voyager", channel == "YELL")
+                    if W.Guild then W.Guild.Vote(route, anchor, seen, sender, rider) end
                 end
             end
         end
