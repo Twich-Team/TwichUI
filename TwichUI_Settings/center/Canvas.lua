@@ -283,6 +283,8 @@ end
 --       tools = true                     a menu button right of the rectangle
 --       slot = text                      an empty place, drawn as an outlined zone
 --       drag = id                        what a drag of it carries (else a drag on it pans)
+--       slide = { value, min, max, unit, label }   a drag moves it sideways: spec.slide(node, value, done); unit is
+--                                        how many content units one step of value is; done also gets the start
 --       resize = { value, min, max, step, label }
 --       level                            stacks it above other nodes (elements stay below 10; use 12)
 --       outline = { x, y, w, h }         what to outline instead of the node's own rectangle
@@ -317,7 +319,7 @@ function V.Stage(w, parent, x, y, width, height, spec)
     -- factor: nil fits the canvas; otherwise a multiple of the size seen in game
     local stage = { frame = frame, box = box, overlay = over, width = width - 8, height = height - 4, wide = width, editing = true,
         left = 0, top = 0, scale = 1, actual = 1, contentWidth = 1, contentHeight = 1, nodes = {}, byKey = {} }
-    local drag, selected, hovered, resizing, posed
+    local drag, selected, hovered, resizing, posed, sliding
     local panX, panY, roomX, roomY = 0, 0, 0, 0
     local hits = {}
 
@@ -427,7 +429,7 @@ function V.Stage(w, parent, x, y, width, height, spec)
         return (fx - self.left) / self.scale, (fy - self.top) / self.scale,
             fx >= 0 and fy >= 0 and fx <= self.width and fy <= self.height
     end
-    local function Busy() return resizing ~= nil or (drag and drag.Source() ~= nil) end
+    local function Busy() return resizing ~= nil or sliding ~= nil or (drag and drag.Source() ~= nil) end
     function stage:Percent() return math.floor(self.scale / math.max(.01, self.actual) * 100 + .5) end
     local function Zoomed() stage:Refresh(); if spec.zoomed then spec.zoomed() end end
     function stage:Fit() self.factor, panX, panY = nil, 0, 0; Zoomed() end
@@ -536,6 +538,7 @@ function V.Stage(w, parent, x, y, width, height, spec)
             local words = { node.title }
             if not (hovered == selected) then words[#words + 1] = "click to edit" end
             if node.drag then words[#words + 1] = "drag to move" end
+            if node.slide then words[#words + 1] = "drag sideways to move" end
             words[#words + 1] = "right-click for actions"
             hint:SetText(table.concat(words, "  ·  "))
         else hint:SetText(spec.idle and spec.idle() or "") end
@@ -590,6 +593,39 @@ function V.Stage(w, parent, x, y, width, height, spec)
     end)
     grip:SetScript("OnMouseUp", function() EndResize(true) end)
 
+    -- Sideways drag of a part that has somewhere of its own to sit, such as a readout.
+    local mover = CreateFrame("Frame", nil, frame)
+    local function EndSlide(keep)
+        local s = sliding
+        if not s then return end
+        mover:SetScript("OnUpdate", nil)
+        sliding = nil
+        badge:Hide()
+        spec.slide(s.node, keep and s.value or s.start, true, s.start)
+    end
+    local function StartSlide(node)
+        local x0 = Local()
+        if not x0 then return end
+        local slide = node.slide
+        sliding = { node = node, start = slide.value, value = slide.value, per = slide.unit * stage.scale }
+        badge.text:SetText((slide.label or "%d"):format(slide.value))
+        badge:ClearAllPoints()
+        badge:SetPoint("TOP", over, "TOP", 0, -6)
+        badge:Show()
+        mover:SetScript("OnUpdate", function()
+            if not ButtonHeld() then EndSlide(true); return end
+            local cx = Local()
+            if not cx then return end
+            local value = math.floor(sliding.start + (cx - x0) / sliding.per + .5)
+            value = math.max(math.ceil(slide.min), math.min(math.floor(slide.max), value))
+            if value ~= sliding.value then
+                sliding.value = value
+                badge.text:SetText((slide.label or "%d"):format(value))
+                spec.slide(node, value, false, sliding.start)
+            end
+        end)
+    end
+
     local addButton
     if spec.add then
         addButton = C.InsertionButton(ctx, over, 120, spec.add.label, function() spec.add.click() end)
@@ -612,9 +648,13 @@ function V.Stage(w, parent, x, y, width, height, spec)
         end)
         hit:SetScript("OnDragStart", function(self)
             local current = stage.byKey[key]
-            if current and current.drag and drag then drag.Start(self, current.drag) else StartPan() end
+            if current and current.slide and spec.slide and not Busy() then spec.select(current); StartSlide(stage.byKey[key] or current)
+            elseif current and current.drag and drag then drag.Start(self, current.drag) else StartPan() end
         end)
-        hit:SetScript("OnDragStop", function(self) StopPan(); if drag then drag.Stop(self) end end)
+        hit:SetScript("OnDragStop", function(self)
+            if sliding then EndSlide(true); return end
+            StopPan(); if drag then drag.Stop(self) end
+        end)
         hit:HookScript("OnEnter", function() if not Busy() then Hover(key) end end)
         hit:HookScript("OnLeave", function() if hovered == key then Hover(nil) end end)
         hit:HookScript("OnHide", function() if hovered == key then hovered = nil; glow:Hide() end end)

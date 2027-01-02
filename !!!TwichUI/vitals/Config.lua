@@ -44,7 +44,7 @@ C.TEXT_NAMES = { health = "Health numbers", power = "Power numbers", absorb = "S
     timer = "Cast timer" }
 C.SIZES = { 9, 18 }   -- a readout's own size
 local OFFSETS = { health = { x = { -24, 24 }, y = { -6, 6 } }, power = { x = { -24, 24 }, y = { -6, 6 } },
-    absorb = { x = { -120, 0 }, y = { -4, 8 } }, spell = { x = { -12, 12 }, y = { -4, 4 } },
+    absorb = { x = { -120, 0 }, y = { -4, 8 } }, spell = { x = { -320, 320 }, y = { -4, 4 } },
     timer = { x = { -4, 10 }, y = { -4, 4 } } }
 local OWN_SIZE, INKS = {}, { textColor = true }
 for _, text in ipairs(C.TEXTS) do

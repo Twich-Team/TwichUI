@@ -195,9 +195,16 @@ S.Register("personalVitals", function(w)
                             parts[#parts].group = "values"
                         end
                         local box = cast.nameBox
+                        local before = #parts
                         Readout("spell", cast.caption, box.x, box.w, box.place ~= "inside" and function(th)
                             return box.place == "above" and -1 - th / 2 or castSpec.height + 1 + th / 2
                         end or nil)
+                        if #parts > before then
+                            -- dragged sideways on the canvas, within what the bar allows
+                            local low, high = cast.nameRange[1], cast.nameRange[2]
+                            parts[#parts].slide = { row = Page.Id("spellX"), min = low, max = high, unit = ratio,
+                                value = math.floor(math.max(low, math.min(high, style.text.spell.x)) + .5) }
+                        end
                         local time = cast.seconds:GetStringWidth()
                         Readout("timer", cast.seconds, castSpec.seconds + castWidth - castSpec.width + style.text.timer.x - time / 2)
                     end
