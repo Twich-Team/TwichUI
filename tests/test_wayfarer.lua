@@ -56,6 +56,20 @@ ComeIn()
 Check(Row().source == "arrival", "the same journey is still known when it docks")
 Check(not W.Schedule.Disagrees(route, Row().anchor, anchor, 12), "and agrees with the departure")
 
+-- the other way round, staying on deck at the far dock: the countdown is to departure, and nothing is relearned
+Fresh()
+for _ = 1, 3 do Step(org.n, org.w, 1) end
+local left = W.Now()
+for t = 1, 20 do local n, w = W.Schedule.Out(org, t); Step(org.n + n, org.w + w, 1) end
+local arrive = left + W.Schedule.Ride(route, 1) - 14
+while W.Now() < arrive do Step(uc.n - 60 - (arrive - W.Now()) * 3, uc.w, 0) end
+for d = 55, 0, -4 do Step(uc.n - d, uc.w, 0) end
+for _ = 1, 10 do Step(uc.n, uc.w, 0) end
+local state = W.State()
+Check(state.phase == "boarding" and state.destination == "Orgrimmar", "on deck at the dock it counts to departure")
+Check(state.seconds > 30 and state.seconds <= 60, "with the dock stay still to run")
+Check(Row().source == "arrival", "and the approach was not read as leaving")
+
 -- a contradiction seconds later is a mistake, not a server restart
 local good = Row().anchor
 W.Observe(route, good - 69, "departure", Row().seen + 90)
