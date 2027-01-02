@@ -9,8 +9,9 @@
 --   Turned at most 30 times a second, only while shown; the distance under it is set only when it changes by a yard.
 --   An adaptive centerpiece showing the next step hosts the arrow itself (NA.Host); while one is visible, the arrow here
 --   and the frame (nav/Frame.lua) stay away.
--- The picture is media/textures/nav-arrow-forged.tga (128 x 128, pointing up, padded to turn; the centerpiece draws the
--- 64 px nav-arrow-forged-small.tga; tools/make_nav_arrow_art.py). Its colour is the chosen one, white by default
+-- The picture is media/textures/nav-arrow-forged (pointing up, padded to turn; tools/make_nav_arrow_art.py), shipped at
+-- 128, 64 and 32 px. An addon texture has no smaller copies of itself, so drawing a large one small makes its edge
+-- ragged: NA.Texture picks the size nearest what is really drawn. Its colour is the chosen one, white by default
 -- (no tint, the art's own); a direct bearing is still drawn grey.
 
 local R = TwichUI
@@ -18,18 +19,30 @@ local NV, NP = R.Nav, R.NavPrefs
 local NA = {}
 R.NavArrow = NA
 
-local TEXTURE = R.PATH .. [[media\textures\nav-arrow-forged]]   -- 128 x 128, pointing up
+local TEXTURE = R.PATH .. [[media\textures\nav-arrow-forged]]
+local SIZES = { { 32, "-tiny" }, { 64, "-small" } }   -- else the 128
 local SIZE = 40
 local EVERY = 1 / 30
 local TURN_TIME = 0.12       -- seconds: ease route-bearing changes, while facing stays immediate
 local STONE = { 0.62, 0.60, 0.56 }
+
+-- The file for an arrow `units` wide on `region`: the smallest that is not stretched by more than about a sixth.
+function NA.Texture(region, units)
+    local scale = region and region.GetEffectiveScale and region:GetEffectiveScale()
+    local _, height
+    if GetPhysicalScreenSize then _, height = GetPhysicalScreenSize() end
+    local pixels = units * (scale or 1) * (height or 768) / 768
+    for _, size in ipairs(SIZES) do
+        if pixels * 0.85 <= size[1] then return TEXTURE .. size[2] end
+    end
+    return TEXTURE
+end
 
 local function NewArrow(parent, name)
     local h = CreateFrame("Frame", name, parent)
     h:SetSize(SIZE + 20, SIZE + 30)
     h:EnableMouse(false)
     h.tex = h:CreateTexture(nil, "ARTWORK")
-    h.tex:SetTexture(TEXTURE)
     h.tex:SetSize(SIZE, SIZE)
     h.tex:SetPoint("TOP", h, "TOP", 0, 0)
     h.dist = h:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -44,6 +57,7 @@ local function NewArrow(parent, name)
 end
 
 local function Style(h)
+    h.tex:SetTexture(NA.Texture(h, SIZE))
     local font, size = NP.Font(), NP.Get("textSize")
     h.dist:SetFont(font, math.max(9, size - 1), "OUTLINE")
     h.label:SetFont(font, math.max(9, size - 2), "")

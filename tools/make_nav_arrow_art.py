@@ -6,8 +6,8 @@ The source (1254 x 1254, 8-bit RGBA) is one arrowhead on transparency. Cleaned b
 (make_settings_icons.clean_icon), cut to its content and scaled into a square canvas by its longer side, centred, with a
 margin of about 3 %. Dungeon route and tank arrows draw this one.
 
-Navigation's own arrow (the centerpiece step and the frame) is nav-arrow-forged.tga (128 px, frame and floating arrow)
-and nav-arrow-forged-small.tga (64 px, centerpiece), from assets/originals/.../nav-arrow-forged.png: already clean, so
+Navigation's own arrow (the centerpiece step and the frame) is nav-arrow-forged.tga (128 px), -small (64) and -tiny (32),
+from assets/originals/.../nav-arrow-forged.png: already clean, so
 only scaled and framed with room to turn (content 80 % of the canvas, as the delivered texture was). The RestedXP skin's arrow is a different file (arrow-bronze.tga) and is not touched.
 
     python3 tools/make_nav_arrow_art.py [--src assets/nav-arrow-source.png] [--out '!!!TwichUI/media/textures'] [--check]
@@ -23,7 +23,7 @@ import make_settings_icons as SI  # noqa: E402
 MIN_AREA = 20000
 SIDE, FILL = 128, 120    # canvas side, content's longer side
 FORGED = os.path.join("assets", "originals", "!!!TwichUI", "media", "textures", "nav-arrow-forged.png")
-FORGED_OUT = (("nav-arrow-forged.tga", 128), ("nav-arrow-forged-small.tga", 64))
+FORGED_OUT = (("nav-arrow-forged.tga", 128), ("nav-arrow-forged-small.tga", 64), ("nav-arrow-forged-tiny.tga", 32))
 FORGED_FILL = 0.8        # room for the corners as the texture turns
 
 

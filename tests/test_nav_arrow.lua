@@ -107,4 +107,10 @@ NA.Unhost(host)
 active = false
 NA.Refresh()
 assert(ticker == nil, "nothing ticks once navigation ends")
+-- The texture is picked by the pixels drawn: a large one drawn small has a ragged edge.
+GetPhysicalScreenSize = function() return 3440, 1440 end
+local function Region(scale) return { GetEffectiveScale = function() return scale end } end
+assert(NA.Texture(Region(0.64), 24):match("%-tiny$"), "29 px on the centerpiece")
+assert(NA.Texture(Region(0.64), 40):match("%-small$"), "48 px on its own")
+assert(NA.Texture(Region(0.64), 80):match("forged$"), "96 px at twice the size")
 print("PASSED arrow easing (mocked frames; not real-client visual validation)")

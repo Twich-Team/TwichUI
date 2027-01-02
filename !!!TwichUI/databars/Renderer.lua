@@ -212,7 +212,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
     end
     local function ShowArrow(size, navigation)
         arrowOn = true
-        icon:SetTexture(R.PATH .. [[media\textures\nav-arrow-forged-small]])
+        icon:SetTexture(R.NavArrow and R.NavArrow.Texture(frame, size) or R.PATH .. [[media\textures\nav-arrow-forged-tiny]])
         icon:SetTexCoord(0, 1, 0, 1)
         icon:SetSize(size, size)
         icon:Show()
