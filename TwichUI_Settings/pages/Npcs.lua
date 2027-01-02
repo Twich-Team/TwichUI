@@ -78,7 +78,7 @@ K.Page({
             function() return NP.Get("backdrop") end, function(value) NP.Set("backdrop", value) end)
         if backdrop then reset[#reset + 1] = { setting = backdrop, default = NP.DEFAULTS.backdrop } end
         Under(K.Dropdown(backdrop, function() return NP.BACKDROP end,
-            "To read the markers over busy map art: a shadow of the icon's shape, or a dark square. None by default. The minimap's markers follow it."), npcToggle, On)
+            "To read the markers over busy map art: a dark disc with a silver rim (the default), a shadow of the icon's shape, or a dark square. The minimap's markers follow it."), npcToggle, On)
         local alpha = Proxy("npcMapReportAlpha", K.NUMBER, "Opacity of NPCs others sent you", NP.DEFAULTS.reportAlpha,
             function() return NP.Get("reportAlpha") end, function(value) NP.Set("reportAlpha", math.floor(value + 0.5)) end)
         if alpha then reset[#reset + 1] = { setting = alpha, default = NP.DEFAULTS.reportAlpha } end

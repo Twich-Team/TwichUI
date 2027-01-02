@@ -75,12 +75,13 @@ end
 
 local function Dress(b, e, kind)
     b.entry = e
-    if b.kind ~= kind then
-        b.kind = kind
-        b.icon:SetTexture(kind.icon)
-        b.hl:SetTexture(kind.icon)
+    local icon = R.NpcKinds.Icon(e, kind)
+    b.kind = kind
+    if b.art ~= icon then
+        b.art = icon
+        b.icon:SetTexture(icon)
+        b.hl:SetTexture(icon)
     end
-    NMAP.Backdrop(b, kind.icon)
     local reported = not e.own and not e.builtin
     local alpha = reported and NP.Get("reportAlpha") / 100 or 1
     if b.reported ~= reported or b.alpha ~= alpha then
@@ -93,6 +94,7 @@ local function Dress(b, e, kind)
         b.size = size
         b:SetSize(size, size)
     end
+    NMAP.Backdrop(b, icon)
 end
 
 local function HideSlot(b)
