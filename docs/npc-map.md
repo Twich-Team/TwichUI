@@ -124,8 +124,8 @@ Data Explorer's cleanup. Entry: `{ id, n (name), m (map), x, y (0..10000), tags,
   plate (a square), on the map and the minimap alike, for reading markers over busy map art.
 - **One marker per spot.** Places whose markers would cover each other (nearer than one marker's width) share the owner's
   stack marker (`media/npcs/map-stack`, Design Studio part `C.StackCount`) with how many are there ("99+" past 99), on the
-  world map and the minimap. Pointing at it or clicking it lists everyone there with their own pictures (`C.StackList`,
-  eight rows, the wheel for more); choosing one opens its actions. Instance entrances head the list, then services and
+  world map and the minimap. Pointing at it or clicking it lists everyone there with their own pictures (`C.MapCard`,
+  eight rows, the wheel for more). The same card is a single pin's tooltip and its actions menu; choosing one opens its actions. Instance entrances head the list, then services and
   trainers, then vendors and moonwells. A place searched for always leads its spot.
 - A click opens the NPC's actions: **Set waypoint** (replaces yours; named after the NPC through WaypointUI when available,
   otherwise the game's own waypoint, which has no custom name; a missing, failing or refusing WaypointUI API falls back
@@ -141,9 +141,11 @@ Data Explorer's cleanup. Entry: `{ id, n (name), m (map), x, y (0..10000), tags,
 **Show items for sale** (`npcs/Stock.lua`) opens one small window, reused, over the map: the merchant's name, area and how it
 became known (seen by you, or reported), then its items, each with its icon, its full name in its quality colour and the game's own
 tooltip on hover. Shift-click links the item in your chat box (the game's usual item click, `HandleModifiedItemClick`). A filter
-box narrows a long list. Items are sorted by name; one the client hasn't met yet shows as "Item 1234" and is asked for from the
+box narrows a long list. Items are sorted by name; one the client hasn't met yet is asked for from the
 game, a few at a time (once each per session), and the list settles as names arrive. It shows what was seen the **last time the
-merchant's window was open**, not a promise: a merchant's stock can differ by level, reputation or season. Prices show where ForeverDB lists
+merchant's window was open**, not a promise: a merchant's stock can differ by level, reputation or season. A name the client hasn't loaded shows a spinner until
+it arrives (the number only if the game has no such item). **Set waypoint** and **Navigate here** sit under the list.
+Prices show where ForeverDB lists
 them; nothing is bought or sent. It is built from the Design Studio's window, input, scroll, row and coin parts, as is
 the map's filter menu (which follows those parts' type sizes, not the pins' text size choice). It closes with Esc, when the merchant leaves the list, and when the feature goes off.
 

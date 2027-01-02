@@ -214,7 +214,7 @@ local function NewMarker()
     b.label:SetWordWrap(false)
     b.label:SetJustifyH("CENTER")
     if R.PinsLook and R.PinsLook.MapText then R.PinsLook.MapText.Apply(b.label, 140) end
-    b:SetScript("OnEnter", function(self) if not (self.stack and NMAP.ShowStack(self)) then Tooltip(self) end end)
+    b:SetScript("OnEnter", function(self) if not NMAP.ShowStack(self) then Tooltip(self) end end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:SetScript("OnClick", function(self, button) Click(self, button) end)
     if R.MapView then R.MapView.WireButton(b) end
@@ -340,48 +340,99 @@ function NMAP.Before(p, q)
     return p.entry.n < q.entry.n
 end
 
-local stackList, stackOwner, stackTicker
+-- One card look for a pin: hovering a pin or a spot, and a pin's actions.
+local hover, hoverOwner, hoverTicker
+local menu, menuOwner, menuContext
+
+local function Item(m)
+    return { entry = m.entry, icon = NK.Icon(m.entry, m.kind), title = m.entry.n, detail = Detail(m.entry, m.kind) }
+end
+
+local function HideHover()
+    if hoverTicker then hoverTicker:Cancel(); hoverTicker = nil end
+    hoverOwner = nil
+    if hover then hover:Hide() end
+end
+
+-- only: hide just what belongs to this marker (it is going away); nil hides both cards.
 local function HideStack(only)
-    if only and only ~= stackOwner then return end
-    if stackTicker then stackTicker:Cancel(); stackTicker = nil end
-    stackOwner = nil
-    if stackList then stackList:Hide() end
+    if not only or only == hoverOwner then HideHover() end
+    if menu and (not only or only == menuOwner) then menu:Hide() end
 end
 NMAP.HideStack = HideStack
 
+local function NewCard(choose)
+    local ctx = R.DesignTheme.New()
+    local card = R.DesignComponents.MapCard(ctx, UIParent, choose)
+    return card, ctx
+end
+
+-- The card for the marker under the pointer: everyone on the spot, or one pin with what its tooltip would say.
 local function ShowStack(b)
     local C = R.DesignComponents
-    if not (C and C.StackList and b.stack) then return false end
-    if not stackList then
-        stackList = C.StackList(R.DesignTheme.New(), UIParent, function(item)
-            local owner = stackOwner
-            HideStack()
+    if not (C and C.MapCard and b.entry) then return false end
+    if menu and menu:IsShown() and menuOwner == b then return true end
+    if not hover then
+        hover = NewCard(function(item)
+            local owner = hoverOwner
+            HideHover()
             if owner then NMAP.Menu(item.entry, owner) end
         end)
-        stackList:SetFrameStrata("TOOLTIP")
-        NMAP.stackList = stackList
+        hover:SetFrameStrata("TOOLTIP")
+        NMAP.stackList = hover
     end
-    local items = {}
-    for i, m in ipairs(b.stack) do
-        items[i] = { entry = m.entry, icon = NK.Icon(m.entry, m.kind), title = m.entry.n, detail = Detail(m.entry, m.kind) }
+    local items, notes = {}, nil
+    if b.stack then
+        for i, m in ipairs(b.stack) do items[i] = Item(m) end
+    else
+        local e = b.entry
+        local kind = ShownKind(e) or NK.Primary(e.tags)
+        if not kind then return false end
+        items[1] = Item({ entry = e, kind = kind })
+        notes = {}
+        for _, line in ipairs(NMAP.KindLines(e)) do notes[#notes + 1] = line end
+        notes[#notes + 1] = NMAP.Provenance(e)
+        if R.Pins then notes[#notes + 1] = R.Pins.Describe({ map = e.m, x = e.x, y = e.y }) end
+        notes[#notes + 1] = "Click for actions"
     end
-    stackOwner = b
+    hoverOwner = b
     GameTooltip:Hide()
-    stackList:SetItems(("%d here"):format(#items), items)
-    C.PlaceFloating(stackList, b, "right", 2)
-    stackList:Show()
-    -- it stays while the pointer is on the pin or the list, and goes a moment after it leaves both
+    hover:SetCard({ items = items, notes = notes })
+    C.PlaceFloating(hover, b, "right", 2)
+    hover:Show()
+    -- it stays while the pointer is on the pin or the card, and goes a moment after it leaves both
     local away = 0
-    if not stackTicker and C_Timer.NewTicker then
-        stackTicker = C_Timer.NewTicker(0.1, function()
-            local over = stackOwner and (stackOwner:IsMouseOver() or stackList:IsMouseOver())
+    if not hoverTicker and C_Timer.NewTicker then
+        hoverTicker = C_Timer.NewTicker(0.1, function()
+            local over = hoverOwner and (hoverOwner:IsMouseOver() or hover:IsMouseOver())
             away = over and 0 or away + 1
-            if away >= 3 then HideStack() end
+            if away >= 3 then HideHover() end
         end)
     end
     return true
 end
 NMAP.ShowStack = ShowStack
+
+-- A pin's actions on the same card. False where the card part isn't there (the caller uses the plain menu).
+local function ShowMenu(e, anchor, choices)
+    local C = R.DesignComponents
+    if not (C and C.MapCard) then return false end
+    local kind = ShownKind(e) or NK.Primary(e.tags)
+    if not kind then return false end
+    if not menu then
+        menu, menuContext = NewCard()
+        menu:SetFrameStrata("TOOLTIP")
+        C.BindFloatingDismissal(menuContext, menu, function() return menuOwner end)
+        NMAP.menuCard = menu
+    end
+    HideHover()
+    menu:Hide()
+    menuOwner = anchor
+    menu:SetCard({ items = { Item({ entry = e, kind = kind }) }, actions = choices })
+    C.PlaceFloating(menu, anchor, "right", 2)
+    menu:Show()
+    return true
+end
 
 -- A spot with several places wears the stack marker and its count instead of any one place's picture and disc.
 local STACK = 32 / SIZE    -- the art has a margin: 32 units looks as big as a plain marker with its disc (20.7)
@@ -818,6 +869,14 @@ function NMAP.SetWaypoint(e)
     return true
 end
 
+-- A route to the NPC, when Navigation is on.
+function NMAP.NavigateTo(e)
+    if not (R.Nav and R.Nav.Enabled()) then return false end
+    local ok, why = R.Nav.StartAt(e.m, e.x / NS.COORD, e.y / NS.COORD, e.n, "map")
+    if not ok and why then Notice(why) end
+    return ok and true or false
+end
+
 function NMAP.ConfirmForget(e)
     local what = e.own and "This removes it from your list. It is noted again the next time you deal with it."
         or "This removes what others sent you about it. It comes back if someone sends it again."
@@ -851,16 +910,13 @@ function NMAP.Menu(e, anchor)
     if R.Nav and R.Nav.Enabled() then
         choices[#choices + 1] = { label = "Navigate here",
             tip = "Plans a route to this NPC and guides you along it (Navigation). It replaces any destination you had.",
-            run = function()
-                local ok, why = R.Nav.StartAt(e.m, e.x / NS.COORD, e.y / NS.COORD, e.n, "map")
-                if not ok and why then Notice(why) end
-            end }
+            run = function() NMAP.NavigateTo(e) end }
     end
     if not e.builtin then   -- not in your list, so there is nothing to forget
         choices[#choices + 1] = { label = "Forget this NPC", danger = true,
             tip = "Removes it from your list (asks first).", run = function() NMAP.ConfirmForget(e) end }
     end
-    OpenMenu(anchor, e.n, choices)
+    if not ShowMenu(e, anchor, choices) then OpenMenu(anchor, e.n, choices) end
     return true
 end
 
