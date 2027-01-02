@@ -63,7 +63,7 @@ local function NewSlot()
     b.hl:SetAllPoints()
     b.hl:SetBlendMode("ADD")
     b.hl:SetAlpha(0.3)
-    b:SetScript("OnEnter", function(self) if not (self.stack and NMAP.ShowStack(self)) then NMAP.Tooltip(self) end end)
+    b:SetScript("OnEnter", function(self) if not NMAP.ShowStack(self) then NMAP.Tooltip(self) end end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:SetScript("OnClick", function(self)
         if not self.entry then return end

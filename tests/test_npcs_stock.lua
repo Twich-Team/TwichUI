@@ -624,11 +624,11 @@ FlushTimers()
 Check(s.REQUESTED[1] == 9998, "asked for")
 local row = nil
 for _, f in ipairs(s.FRAMES) do if f.id == 9998 then row = f end end
-Check(row and row.name.text == "Item 9998", "shown by number until the game has it")
+Check(row and row.name.text == "" and row.loading:IsShown(), "a spinner until the game has it")
 s.NAMES[9998] = "Glowing Lantern"
-s.FireEvent("GET_ITEM_INFO_RECEIVED", 9998, true)
+s.FireEvent("ITEM_DATA_LOAD_RESULT", 9998, true)   -- the answer to a request by id
 FlushTimers()
-Check(row.name.text == "Glowing Lantern", "then by name")
+Check(row.name.text == "Glowing Lantern" and not row.loading:IsShown(), "then by name, and the spinner goes")
 -- a mixed list: the known ones are named at once, the unknown ones by number until their answers arrive late
 Visit(s, 7007, "Mixed Seller", { 1100, 9997, 9996 }, "Alliance", { map = 1429, x = 0.70, y = 0.70 })
 local mixed = SNS.Near(7007, 1429, 7000, 7000)
@@ -640,8 +640,8 @@ local function Row(id)
     return nil
 end
 Check(Row(1100) and Row(1100).name.text == "Tough Acorn", "the known one is named at once")
-Check(Row(9997) and Row(9997).name.text == "Item 9997", "the unknown one by number, with its icon")
-Check(Row(9996) and Row(9996).name.text == "Item 9996", "the other unknown one by number")
+Check(Row(9997) and Row(9997).loading:IsShown(), "the unknown one spins, with its icon")
+Check(Row(9996) and Row(9996).loading:IsShown(), "the other unknown one too")
 FlushTimers()
 local askedMixed = {}
 for _, id in ipairs(s.REQUESTED) do askedMixed[id] = true end
@@ -650,8 +650,8 @@ s.NAMES[9997] = "Glowing Lantern"
 s.FireEvent("GET_ITEM_INFO_RECEIVED", 9997, true)
 FlushTimers()
 Check(Row(9997) and Row(9997).name.text == "Glowing Lantern", "the first late answer settles its row: " .. tostring(Row(9997) and Row(9997).name.text))
-Check(Row(9996) and Row(9996).name.text == "Item 9996", "the other row is still by number: " .. tostring(Row(9996) and Row(9996).name.text))
-Check(Row(9996).name.text == "Item 9996" and win.status.text:find("1 still loading", 1, true), win.status.text)
+Check(Row(9996) and Row(9996).loading:IsShown(), "the other row is still loading: " .. tostring(Row(9996) and Row(9996).name.text))
+Check(Row(9996).loading:IsShown() and win.status.text:find("1 still loading", 1, true), win.status.text)
 s.NAMES[9996] = "Dull Lantern"
 s.FireEvent("GET_ITEM_INFO_RECEIVED", 9996, true)
 FlushTimers()
@@ -678,11 +678,27 @@ assert(win.status.text:find("1 still loading", 1, true), win.status.text)
 s.NAMES[9995] = "Early Lantern"
 FlushTimers()
 assert(#s.REQUESTED == 0, "the one already named is not asked for")
-assert(Row(9995) and Row(9995).name.text == "Item 9995", "still by number until the game's answer arrives")
+assert(Row(9995), "a row while the answer is on its way")
 s.FireEvent("GET_ITEM_INFO_RECEIVED", 9995, true)
 FlushTimers()
 assert(Row(9995) and Row(9995).name.text == "Early Lantern", "the answer for the already-named one still settles its row: " .. tostring(Row(9995) and Row(9995).name.text))
 assert(not win.status.text:find("still loading", 1, true), "nothing still loading: " .. win.status.text)
+-- one the game says it doesn't have shows by its number instead of spinning for ever
+Visit(s, 7009, "Odd Seller", { 9994 }, "Alliance", { map = 1429, x = 0.76, y = 0.76 })
+ST.Show(SNS.Near(7009, 1429, 7600, 7600))
+FlushTimers()
+s.FireEvent("ITEM_DATA_LOAD_RESULT", 9994, false)
+FlushTimers()
+Check(Row(9994).name.text == "Item 9994" and not Row(9994).loading:IsShown(), "by number once the game gives up")
+-- the window's own way to the merchant
+local went
+SS.NpcMap.SetWaypoint = function(e) went = { "waypoint", e } end
+SS.NpcMap.NavigateTo = function(e) went = { "navigate", e } end
+win.waypoint.scripts.OnClick(win.waypoint)
+Check(went and went[1] == "waypoint" and went[2] == ST.Shown(), "Set waypoint: this merchant")
+went = nil
+win.navigate.scripts.OnClick(win.navigate)
+Check(not win.navigate:IsEnabled() and went == nil, "Navigate here is off while Navigation is")
 ST.Show(mystery)   -- back to the first merchant, so the "forget" line below still applies
 -- forgetting the merchant closes the window; the feature going off does too
 SNS.Forget(mystery)

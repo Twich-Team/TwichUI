@@ -1,11 +1,11 @@
--- Design Studio parts for map pins that stand on the same spot (approved by the owner, 2027-01-02):
+-- Design Studio parts for the map pins (approved by the owner, 2027-01-02):
 --   C.StackCount  the owner's painted stack marker with its count drawn on the front plate.
---   C.StackList   the floating list of everyone on that spot, one row each: picture, name, what they are.
+--   C.MapCard     the floating card of a pin: who is there, notes about them and what you can do.
 local R = TwichUI
 local C = R.DesignComponents
 
 local ART = R.PATH .. [[media\npcs\map-stack]]
-local WIDTH, HEAD, ROW, FOOT, ICON, PAD = 264, 32, 36, 20, 26, 10
+local WIDTH, ROW, ACTION, LINE, ICON, PAD = 264, 36, 26, 16, 26, 10
 
 -- Draws itself over `parent` (a marker button), which sets its own size: 28 units on the world map. The number sits a
 -- little right of and below centre, on the front plate. Small markers take the 32 px art.
@@ -36,25 +36,25 @@ function C.StackCount(ctx, parent)
     return f
 end
 
--- choose(item, row) runs when a row is clicked. items: { { icon, title, detail }, ... }. At most `capacity` rows are
--- shown at a time; the mouse wheel moves through the rest.
-function C.StackList(ctx, parent, choose, capacity)
+-- The map pins' card, one look for hovering a pin, a spot with several places and a pin's actions. SetCard shows
+--   items    { icon, title, detail, ... } a place each; choose(item) runs on a click. `capacity` at a time, the wheel
+--            moves through the rest.
+--   notes    lines of supporting text under them
+--   actions  { label, run, enabled, why, tip, danger } one button row each; the card closes before run()
+function C.MapCard(ctx, parent, choose, capacity)
     capacity = capacity or 8
     local f = C.Floating(ctx, parent)
     f:Hide()
     f:SetWidth(WIDTH)
     f:EnableMouse(true)
     f:SetClampedToScreen(true)
-    local head = C.Text(ctx, f, "sectionTitle", "")
-    head:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -9)
     local foot = C.Text(ctx, f, "supporting", "", "supportText")
-    foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", PAD, 7)
-    local rows, items, offset = {}, {}, 0
+    local rows, notes, actions = {}, {}, {}
+    local items, offset, extra, acts = {}, 0, {}, {}
 
     local function Row(i)
         local row = C.Frame(ctx, "Button", f)
         row:SetSize(WIDTH - 8, ROW)
-        row:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -(HEAD + (i - 1) * ROW))
         row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         C.RowState(ctx, row, { variant = "dropdown" })
         row.icon = row:CreateTexture(nil, "ARTWORK")
@@ -73,20 +73,85 @@ function C.StackList(ctx, parent, choose, capacity)
         return row
     end
 
+    local function Action(i)
+        local b = C.Frame(ctx, "Button", f)
+        b:SetSize(WIDTH - 8, ACTION)
+        b:RegisterForClicks("LeftButtonUp")
+        C.RowState(ctx, b, { variant = "dropdown" })
+        b.text = C.Text(ctx, b, "body", "")
+        b.text:SetPoint("LEFT", b, "LEFT", 8, 0)
+        b:SetScript("OnClick", function(self)
+            local a = self.action
+            if not (a and a.enabled ~= false) then return end
+            f:Hide()
+            if a.run then a.run() end
+        end)
+        b:HookScript("OnEnter", function(self)
+            local a = self.action
+            local why = a and a.enabled == false and a.why
+            if not (a and (a.tip or why)) then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(a.label, 1, 1, 1)
+            if a.tip then GameTooltip:AddLine(a.tip, 0.78, 0.74, 0.66, true) end
+            if why then GameTooltip:AddLine(why, 0.92, 0.55, 0.44, true) end
+            GameTooltip:Show()
+        end)
+        b:HookScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
+        actions[i] = b
+        return b
+    end
+
     local function Paint()
         local shown = math.min(#items, capacity)
+        local y = 4
         for i = 1, shown do
             local row, item = rows[i] or Row(i), items[offset + i]
             row.item = item
             row.icon:SetTexture(item.icon)
             row.title:SetText(item.title)
             row.detail:SetText(item.detail or "")
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -y)
             row:Show()
+            y = y + ROW
         end
         for i = shown + 1, #rows do rows[i]:Hide(); rows[i].item = nil end
         local more = #items > capacity
-        foot:SetText(more and ("%d to %d of %d. Scroll for more."):format(offset + 1, offset + shown, #items) or "")
-        f:SetHeight(HEAD + shown * ROW + (more and FOOT or 0) + 6)
+        foot:SetShown(more)
+        if more then
+            foot:SetText(("%d to %d of %d. Scroll for more."):format(offset + 1, offset + shown, #items))
+            foot:ClearAllPoints()
+            foot:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y - 2)
+            y = y + LINE
+        end
+        for i, text in ipairs(extra) do
+            local t = notes[i]
+            if not t then
+                t = C.Text(ctx, f, "supporting", "", "supportText")
+                t:SetWidth(WIDTH - PAD * 2)
+                t:SetWordWrap(true)
+                notes[i] = t
+            end
+            t:SetText(text)
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y - 2)
+            t:Show()
+            y = y + math.max(LINE, math.ceil(t:GetStringHeight() or 0) + 2)
+        end
+        for i = #extra + 1, #notes do notes[i]:Hide() end
+        if #acts > 0 then y = y + 4 end
+        for i, a in ipairs(acts) do
+            local b = actions[i] or Action(i)
+            b.action = a
+            b.text:SetText(a.label)
+            b.text:SetTextColor(ctx:Color(a.enabled == false and "disabledForeground" or a.danger and "error" or "bodyText"))
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -y)
+            b:Show()
+            y = y + ACTION
+        end
+        for i = #acts + 1, #actions do actions[i]:Hide(); actions[i].action = nil end
+        f:SetHeight(y + 5)
     end
 
     f:EnableMouseWheel(true)
@@ -96,11 +161,11 @@ function C.StackList(ctx, parent, choose, capacity)
         Paint()
     end)
 
-    function f:SetItems(title, list)
-        items, offset = list, 0
-        head:SetText(title)
+    function f:SetCard(card)
+        items, extra, acts, offset = card.items or {}, card.notes or {}, card.actions or {}, 0
         Paint()
     end
     function f:Row(i) return rows[i] end
+    function f:Action(i) return actions[i] end
     return f
 end

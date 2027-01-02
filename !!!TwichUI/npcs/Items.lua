@@ -101,6 +101,7 @@ end
 ---------------------------------------------------------------------------
 local requested = {}        -- [id] = true: asked for this session (never asked twice)
 local waiting = {}          -- [id] = true: asked for, no answer yet
+local failed = {}           -- [id] = true: the game said it has no such item
 local queue, head, tail = {}, 1, 0
 local pumping = false
 local listening = false
@@ -123,19 +124,23 @@ local function Arrived()
     end)
 end
 
+-- A request by id is answered with ITEM_DATA_LOAD_RESULT; GET_ITEM_INFO_RECEIVED covers the game's other lookups.
+local EVENTS = { "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT" }
+
 local function Settled()
     if listening and next(waiting) == nil and head > tail then
         listening = false
-        R:Off("GET_ITEM_INFO_RECEIVED", NI.OnInfo)
+        for _, event in ipairs(EVENTS) do R:Off(event, NI.OnInfo) end
     end
 end
 
 -- The game says an item's data has arrived. It may be one we asked for, or one we never asked for because the client
 -- already had it (a tooltip, a bag, a trade window): either way, if it is still on screen as "Item <number>" it is
 -- time to look again. A late answer for an id we asked for is never dropped.
-function NI.OnInfo(id)
+function NI.OnInfo(id, success)
     id = Plain(id)
     if not id then return end
+    if Plain(success) == false and requested[id] then failed[id] = true end
     if waiting[id] then
         waiting[id] = nil
         Settled()
@@ -174,6 +179,17 @@ local function Pump()
     end
 end
 
+-- Whether the game has said there is no such item, so there is nothing to wait for.
+function NI.Failed(id) return failed[id] == true end
+
+-- Asks again for ones still unnamed (an answer that never came).
+function NI.Retry(ids)
+    for _, id in ipairs(ids) do
+        if not failed[id] and not NI.Name(id) then requested[id], waiting[id] = nil, nil end
+    end
+    return NI.Request(ids)
+end
+
 -- Asks the game for these items' names (ids), the ones it hasn't got and hasn't been asked for. capped: counts toward
 -- REQUEST_SESSION_MAX (a search); the stock window's own items do not.
 function NI.Request(ids, capped)
@@ -190,7 +206,7 @@ function NI.Request(ids, capped)
     if added > 0 then
         if not listening then
             listening = true
-            R:On("GET_ITEM_INFO_RECEIVED", NI.OnInfo)
+            for _, event in ipairs(EVENTS) do R:On(event, NI.OnInfo) end
         end
         if not pumping then
             pumping = true
