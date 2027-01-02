@@ -1247,6 +1247,12 @@ local function Build(w)
     for _, mode in ipairs(D.Adaptive.contexts) do
         Choice(mode[2], mode[3], { {"inherit", "Enabled"}, {"off", "Disabled"} }, Adaptive, false, "inherit")
     end
+    stack:Heading("Boats and zeppelins", Here(Adaptive))
+    Choice("Show when within", "adaptiveTransitDistance", { {"near", "40 yards"}, {"inherit", "75 yards"}, {"far", "150 yards"} },
+        Adaptive, false, "inherit")
+    Choice("Departure warning", "adaptiveTransitWarning", { {"off", "Off"}, {"15", "15 seconds"}, {"inherit", "30 seconds"},
+        {"60", "1 minute"} }, Adaptive, false, "inherit")
+    Choice("Boarding and departure sound", "adaptiveTransitSound", { {"inherit", "Off"}, {"on", "On"} }, Adaptive, false, "inherit")
     stack:Heading("Displayed information", Here(Adaptive))
     for _, detail in ipairs(D.Adaptive.display) do
         Choice(detail[2], detail[1], { {"inherit", "Show"}, {"off", "Hide"} }, Adaptive, false, "inherit")

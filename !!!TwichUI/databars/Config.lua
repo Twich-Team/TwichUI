@@ -220,6 +220,9 @@ local function NormalizeInstance(row, provider, id)
         instance.adaptiveTransition = Choice(row.adaptiveTransition, adaptiveTransitions)
         for _, context in ipairs(adaptive.contexts) do instance[context[3]] = Choice(row[context[3]], adaptiveOff) end
         for _, detail in ipairs(adaptive.display) do instance[detail[1]] = Choice(row[detail[1]], adaptiveOff) end
+        instance.adaptiveTransitDistance = Choice(row.adaptiveTransitDistance, { near = true, far = true })
+        instance.adaptiveTransitWarning = Choice(row.adaptiveTransitWarning, { off = true, ["15"] = true, ["60"] = true })
+        instance.adaptiveTransitSound = Choice(row.adaptiveTransitSound, { on = true })
     end
     if D.Launchers then
         instance.destination = Choice(row.destination, D.Launchers)

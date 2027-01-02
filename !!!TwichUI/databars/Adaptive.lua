@@ -7,16 +7,19 @@ D.Adaptive = A
 
 A.contexts = {
     { "encounter", "Boss encounter", "adaptiveEncounter" }, { "raid", "Raid", "adaptiveRaid" },
-    { "dungeon", "Dungeon", "adaptiveDungeon" }, { "city", "City or rest area", "adaptiveCity" },
+    { "dungeon", "Dungeon", "adaptiveDungeon" },
+    { "transport", "Boats and zeppelins", "adaptiveTransport" }, { "city", "City or rest area", "adaptiveCity" },
     { "world", "Open world", "adaptiveWorld" }, { "activity", "Battleground or other activity", "adaptiveActivity" },
 }
 A.display = { { "adaptiveSubzone", "Subzone" }, { "adaptiveCoordinates", "Coordinates" },
-    { "adaptiveProgress", "Boss progress" }, { "adaptiveElapsed", "Elapsed time" }, { "adaptiveDeaths", "Deaths" } }
+    { "adaptiveProgress", "Boss progress" }, { "adaptiveElapsed", "Elapsed time" }, { "adaptiveDeaths", "Deaths" }, { "adaptiveTransit", "Transport countdown" },
+    { "adaptiveTransitMarker", "Estimate marker (~)" }, { "adaptiveTransitProvider", "Voyager add-on timings" } }
+A.distances = { near = 40, normal = 75, far = 150 }
 A.modes, A.fallbacks = { auto = true, fallback = true }, { zone = true, local_clock = true, money = true, text = true }
 local contexts = {}
 for _, row in ipairs(A.contexts) do A.modes[row[1]], contexts[row[1]] = true, row end
 
-function A.Resolve(instance, state)
+function A.Resolve(instance, state, transport)
     if contexts[instance.adaptiveMode] or instance.adaptiveMode == "fallback" then return instance.adaptiveMode end
     state = state or {}
     local activity = state.activity
@@ -24,7 +27,8 @@ function A.Resolve(instance, state)
     local function Eligible(id)
         local row = contexts[id]
         return row and instance[row[3]] ~= "off" and (id == activity or id == "encounter" and state.encounter
-            or id == "world" and activity == "city")
+            or id == "world" and activity == "city"
+            or id == "transport" and transport and (activity == "city" or activity == "world" or activity == "unknown"))
     end
     if Eligible(instance.adaptivePriority) then return instance.adaptivePriority end
     for _, row in ipairs(A.contexts) do if Eligible(row[1]) then return row[1] end end
@@ -48,7 +52,21 @@ function A.FallbackProvider(instance)
     return A.fallbacks[instance.adaptiveFallback] and instance.adaptiveFallback or "zone"
 end
 
-function A.Presentation(instance, mode, state, samples, run)
+local TRANSPORT_ICONS = { boat = "forged_context_boat", zeppelin = "forged_context_zeppelin",
+    airship = "forged_context_zeppelin", tram = "forged_context_exploration" }
+A.SOUND = "TwichUI Notification"
+local SOURCES = { fresh = "Seen by you", synced = "From Voyager", estimated = "Estimated from an earlier sighting",
+    uncertain = "Too old to count down", unknown = "Ride it once to start timing" }
+
+local function TransportValue(instance, transport)
+    if instance.adaptiveTransit == "off" then return end
+    if not transport.seconds then return "Timing unknown" end
+    local mark = transport.approx and instance.adaptiveTransitMarker ~= "off" and "~" or ""
+    local verb = transport.phase == "boarding" and "Departs in " or "Arrives in "
+    return verb .. mark .. Duration(transport.seconds)
+end
+
+function A.Presentation(instance, mode, state, samples, run, transport)
     local location = Data(samples.zone)
     local name = location and location.zone
     local row = contexts[mode]
@@ -60,7 +78,27 @@ function A.Presentation(instance, mode, state, samples, run)
             pieces[#pieces + 1] = value
         end
     end
-    if mode == "world" then
+    if mode == "transport" then
+        local city = state.activity == "city"
+        model.action, model.inlineSearch = city and "search" or "map", city or nil
+        if transport then
+            model.title, model.icon = transport.destination, TRANSPORT_ICONS[transport.kind]
+            model.glyph = transport.kind ~= "tram"
+            model.emphasis = transport.warning or nil
+            model.phase = transport.phase
+            local value = TransportValue(instance, transport)
+            if value then Add("Status", value); compact[#compact + 1] = value end
+            for index, other in ipairs(transport.alternates or {}) do
+                if index > 3 then break end
+                local when = other.seconds and (other.phase == "boarding" and "departs " or "arrives ")
+                    .. (other.approx and "~" or "") .. Duration(other.seconds) or "timing unknown"
+                model.rows[#model.rows + 1] = { label = other.destination, value = when }
+            end
+            model.note = SOURCES[transport.confidence]
+        else
+            model.title, model.icon, model.glyph = "No transport nearby", "forged_context_boat", true
+        end
+    elseif mode == "world" then
         model.title, model.icon, model.action = name or "Open world", "forged_context_exploration", "map"
         if instance.adaptiveSubzone ~= "off" and location and location.subzone ~= name then Add("Subzone", location.subzone) end
         if instance.adaptiveCoordinates ~= "off" and Data(samples.coordinates) then
@@ -70,7 +108,7 @@ function A.Presentation(instance, mode, state, samples, run)
         end
     elseif mode == "city" then
         model.title, model.icon, model.action = name or "Rest area", "forged_context_city", "search"
-        model.inlineSearch = true
+        model.inlineSearch, model.glyph = true, true
     elseif mode == "dungeon" or mode == "raid" then
         if run and run.kind and run.kind ~= mode then run = nil end
         model.title, model.icon, model.action = run and run.name or name or row[2], mode == "raid" and "forged_context_raid" or "forged_context_dungeon", "dungeon_run"
@@ -135,10 +173,11 @@ local function Watch(instance, deliver)
     local owner, state, mode = {}, {}, nil
     local stops, samples, run, stopRun = {}, {}, nil, nil
     local updating, last, current, subscribing = nil, nil, nil, true
+    local transport, phase, contextState
     local function Publish()
         if updating or not mode then return end
-        local model = A.Presentation(instance, mode, state, samples, run)
-        local identity = table.concat({ model.context, model.text, model.note or "" }, "\n")
+        local model = A.Presentation(instance, mode, state, samples, run, transport)
+        local identity = table.concat({ model.context, model.text, model.note or "", tostring(model.emphasis) }, "\n")
         if last ~= identity then
             last, current = identity, { status = "ready", data = model }
             if not subscribing then deliver(current) end
@@ -149,13 +188,13 @@ local function Watch(instance, deliver)
         stops[key], samples[key] = D.SubscribeSource(source, function(sample) samples[key] = sample; Publish() end)
     end
     local function Changed(newState)
-        state, updating = newState, true
-        mode = A.Resolve(instance, state)
+        state, updating, contextState = newState, true, newState
+        mode = A.Resolve(instance, state, transport)
         local keys = {}
         if mode == "fallback" then
             local provider = A.FallbackProvider(instance)
             if provider ~= "text" then keys[provider] = D.providers[provider].source end
-        elseif mode ~= "encounter" then keys.zone = "location" end
+        elseif mode ~= "encounter" and mode ~= "transport" then keys.zone = "location" end
         if mode == "activity" and state.activity == "battleground" and D.sources.battleground_honor then
             keys.honor = "battleground_honor"
         end
@@ -177,8 +216,26 @@ local function Watch(instance, deliver)
     end
     local observeContext = instance.adaptiveMode ~= "fallback"
     if observeContext then context.Listen(owner, Changed) else Changed({}) end
+    -- the transport service runs only while this centerpiece could show it
+    local wayfarer = observeContext and instance.adaptiveTransport ~= "off" and R.Wayfarer
+    if wayfarer and wayfarer.Listen then
+        wayfarer.Listen(owner, function(value)
+            local appeared = (value == nil) ~= (transport == nil)
+            transport = value
+            -- one quiet cue when boarding starts and one when departure is close, never repeated for a sailing
+            local cue = value and (value.warning and "warning" or value.phase == "boarding" and "boarding")
+            if cue and instance.adaptiveTransitSound == "on" then
+                local id = cue .. value.route
+                if phase ~= id and R.Experience.Audio then phase = id; R.Experience.Audio.Play("notification", A.SOUND, "databars") end
+            end
+            if appeared and contextState then Changed(contextState) else Publish() end
+        end, { distance = A.distances[instance.adaptiveTransitDistance or "normal"],
+            warning = instance.adaptiveTransitWarning == "off" and -1 or tonumber(instance.adaptiveTransitWarning) or 30,
+            provider = instance.adaptiveTransitProvider ~= "off" })
+    end
     subscribing = nil
     return function()
+        if wayfarer and wayfarer.Forget then wayfarer.Forget(owner) end
         if observeContext then context.Forget(owner) end
         for _, stop in pairs(stops) do stop() end
         if stopRun then stopRun() end
@@ -192,11 +249,13 @@ function A.Preview(instance, mode)
         local_clock = { status = "ready", data = { hour = 8, minute = 55 } } }
     if mode == "city" then samples.zone.data.zone = "Orgrimmar"
     elseif mode == "activity" then samples.zone.data.zone = "Warsong Gulch" end
+    local transport = mode == "transport" and { phase = "near", kind = "zeppelin", destination = "Undercity",
+        seconds = 84, confidence = "fresh", alternates = { { destination = "Grom'gol", seconds = 201, phase = "near" } } } or nil
     if mode == "activity" then samples.honor = { status = "ready", data = { honor = 127 } } end
     local state = { activity = mode == "activity" and "battleground" or mode, encounter = mode == "encounter" and { name = "Taragaman the Hungerer", started = 72 } or nil }
     local run = (mode == "dungeon" or mode == "raid") and { name = mode == "raid" and "Molten Core" or "Ragefire Chasm",
         killed = 2, required = mode == "raid" and 10 or 4, deaths = "1", time = "17:32" } or nil
-    return { status = "ready", data = A.Presentation(instance, mode, state, samples, run) }
+    return { status = "ready", data = A.Presentation(instance, mode, state, samples, run, transport) }
 end
 
 D.RegisterProvider("adaptive_centerpiece", { label = "Adaptive Centerpiece", category = "Information", observe = Watch,

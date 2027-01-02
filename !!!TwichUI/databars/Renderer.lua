@@ -123,7 +123,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         return caps + style.padding, caps + style.padding + extra
     end
     local function PositionContent(showIcon, showAlert, showProgress)
-        local style = cell.rect.style
+        local style = cell.paintStyle or cell.rect.style
         local inset, right = Inset()
         local placement = cell.instance.progressText or "above"
         local y = showProgress and progress:GetHeight() / 2 or 0
@@ -190,6 +190,12 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         local sample = presentation or self.sample
         if not instance or not rect or instance.provider == "separator" or instance.provider == "spacer" then return end
         local style, data = rect.style, sample and sample.data
+        -- the city, boat and zeppelin glyphs fill their canvas, so they sit at 14 units unless a size was chosen
+        if data and data.glyph and instance.provider == "adaptive_centerpiece" and not style.authoredIcon then
+            rect.glyphStyle = rect.glyphStyle or setmetatable({ iconSize = 14, spacing = 3 }, { __index = style })
+            style = rect.glyphStyle
+        end
+        self.paintStyle = style
         local search = R.NpcSearchBar
         local leftPad, rightPad = 0, 0
         if instance.provider == "adaptive_centerpiece" then leftPad, rightPad = SearchInsets() end
@@ -268,6 +274,7 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         local nextArt = D.InstrumentShowsIcon(instance) and (themed or nativeIcon or fallback) or nil
         local nextState = validity == "ready" and (rawState or (review and sample and sample.cue)) or nil
         local color = D.InstrumentTextColor(instance, data, validity, nextState)
+        if data and data.emphasis then color = "warning" end
         local showText = (instance.display ~= "icon" or not nextArt or nextArt == "off" or validity ~= "ready")
             and (text ~= "" or validity ~= "ready")
         local percent

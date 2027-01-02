@@ -566,6 +566,7 @@ function L.Plan(bar, width, height, defaults, ppu, railWidth, dock, viewportOffs
             local pixels = kind == "ribbon" and 24 or kind == "bare" and 18 or 21
             style.iconSize = math.min(bar.height - 2, pixels / ppu)
         end
+        style.authoredIcon = (node.style.iconSize or groupStyle.iconSize or bar.style.iconSize) and true or nil
         if bar.placement == "anchored" and not vertical and not node.cluster and not node.style.alignment then
             if node.positionAlign == "finish" and node.anchor == 100 then style.alignment = "RIGHT"
             elseif node.positionAlign == "start" and node.anchor == 0 then style.alignment = "LEFT" end
