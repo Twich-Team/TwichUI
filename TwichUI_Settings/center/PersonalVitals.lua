@@ -14,8 +14,8 @@ local VALUES = {
     idle = { health = 3400, power = .75 }, partial = { health = 2500, power = .65 },
     critical = { health = 850, power = .35, rim = true }, incoming = { health = 3500, power = .65, incoming = 750 },
     shield = { health = 3500, power = .65, incoming = 750, absorb = ABSORB },
-    casting = { health = 3400, power = .75, cast = { progress = 54, name = "Greater Heal", seconds = "1.1 s", icon = HEAL } },
-    channel = { health = 3400, power = .6, cast = { progress = 38, name = "Mind Flay", seconds = "1.1 s", icon = DRAIN } },
+    casting = { health = 3400, power = .75, cast = { progress = 54, name = "Greater Heal", seconds = "1.1", icon = HEAL } },
+    channel = { health = 3400, power = .6, cast = { progress = 38, name = "Mind Flay", seconds = "1.1", icon = DRAIN } },
     interrupted = { health = 3400, power = .6, cast = { progress = 46, name = "Interrupted", interrupted = true, icon = HEAL } },
 }
 
