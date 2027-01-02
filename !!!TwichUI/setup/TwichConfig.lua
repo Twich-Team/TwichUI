@@ -2020,7 +2020,8 @@ local function Define()
 
     g = Group("notifications", "Notifications", { page = "notifications" })
     Switches(g, { "arrival", "arrivalSubzones", "arrivalDungeons", "arrivalReducedMotion", "trainingNotice",
-        "friendLogin", "friendLoginSound", "partyDeath", "partyDeathSound" })
+        "friendLogin", "friendLoginSound", "partyDeath", "partyDeathSound",
+        "notificationCenter", "notificationCenterCooldowns", "notificationCenterTraining" })
     do
         local A, F = R.Arrival, R.FriendLogin
         local holds = {}

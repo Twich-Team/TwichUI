@@ -1,6 +1,6 @@
 {
   "databars": {
-    "tests": ["test_databars*.lua", "test_databars_assets.py"],
+    "tests": ["test_databars*.lua", "test_databars_assets.py", "test_notification_center.lua"],
     "syntax": ["!!!TwichUI/databars/*.lua", "!!!TwichUI/design/Instruments.lua", "TwichUI_TestLab/DatabarReview.lua"],
     "dependencies": [],
     "simulators": []
