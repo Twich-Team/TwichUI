@@ -36,7 +36,7 @@ TwichUI.DesignTokens = {
             ["rage"] = "#BF4433",
             ["energy"] = "#ECC23B",
             ["cast"] = "#C39B52",
-            ["heal"] = "#91ECC7",
+            ["heal"] = "#82F9B1",
             ["edge"] = "#FFDA8C",
             ["interrupted"] = "#EC6A5D",
         },

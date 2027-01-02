@@ -584,10 +584,13 @@ Still to do before release:
   StatusBars and `C_StringUtil.TruncateWhenZero`; Lua never compares or adds them.
 - `Renderer:SetPrediction(maximum, incoming, absorb, total)` is the shared entry point for other unit frames.
 - Layers, bottom up: well, strong Wardglass (reverse fill from the right, visible only where uncovered), heal bridge,
-  health, pending heal, faint desaturated Wardglass over both, frame, diamond light, text.
+  health, pending heal, the Wardglass rim over both, frame, diamond light, text.
 - The bridge is a 0 to 1 bar under the health fill's rounded end (full for any heal), which closes the corner notches.
   The diamond light is a 0 to 1 bar too, so any shield lights it without a comparison.
 - Shield total: plain whole number, never shortened (a restricted value can't be shortened and hidden at zero).
+- Art (05A, Veilglass, `media/vitals/veilglass`): jade `healing` tinted by the heal color (Heart Forge default #82F9B1),
+  blue glass `wardglass` under health at .85, `ward-rim` over health and heals at .60, clear in the middle. The pending
+  heal's leading end is square. The earlier `effects/healing` and `effects/wardglass` moved to the Test Lab's R3 control.
 - Supported but not shown: own and others' incoming heals are returned separately (`GetIncomingHeals`). Heal absorbs
   are available and not drawn.
 - Events are registered only while incoming heals or Wardglass are on. Nothing polls.

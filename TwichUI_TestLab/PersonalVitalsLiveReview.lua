@@ -202,7 +202,7 @@ end
 local function Custom()
     local function Both() return { incoming = 1000, absorb = 1500 } end
     local rows = {
-        { "Your own heal color, full opacity", { colors = Colors({ .25, .65, .95 }), healOpacity = 100 } },
+        { "Your own heal color, full opacity", { colors = Colors({ .78, .55, .95 }), healOpacity = 100 } },
         { "Faintest heal", { healOpacity = 30 } },
         { "Strongest Wardglass", { wardOpacity = 150, wardFilled = 200 } },
         { "Faintest Wardglass", { wardOpacity = 40, wardFilled = 0 } },
@@ -219,11 +219,29 @@ local function Custom()
     end)
 end
 
+-- The art package's own cases, of 5,000: name, health percent, heal and shield.
+local FIXTURES = {
+    { "Heal meets shield", 50, { incoming = 1100, absorb = 1400 } },
+    { "Shield larger than maximum health", 70, { incoming = 750, absorb = 6500 } },
+    { "Shield over full health", 100, { absorb = 2450 } },
+    { "Shield overlapping the heal", 42, { incoming = 1750, absorb = 2500 } },
+}
+local function Widths3()
+    Sheet("ward-widths", 1160, 380, function(panel, Label)
+        Label("Made-up amounts at 300, 344 and 410 wide", 20, 10)
+        local x = 20
+        for _, width in ipairs({ 300, 344, 410 }) do
+            for i, row in ipairs(FIXTURES) do
+                Label(row[1], x, 32 + (i - 1) * 84)
+                Sample(panel, x, 50 + (i - 1) * 84, row[2], { width = width }, row[3])
+            end
+            x = x + width + 30
+        end
+    end)
+end
+
 local function Junctions()
-    local rows = { { "Heal from the rounded end", 45, { incoming = 1400 } },
-        { "Shield in the empty well", 45, { absorb = 1800 } },
-        { "Heal and shield", 40, { incoming = 1200, absorb = 3500 } },
-        { "Shield over full health", 100, { absorb = 2000 } } }
+    local rows = FIXTURES
     local scale = 2.5
     Sheet("ward-junctions", 900, 720, function(panel, Label)
         Label("Enlarged 2.5 times. Made-up amounts", 20, 10)
@@ -273,20 +291,23 @@ local function WardScreens(t)
     -- the real frame, in the player's design, with made-up amounts
     local demos = { { "unprotected", 2750 }, { "small-heal", 2750, 300 }, { "large-heal", 1500, 2600 },
         { "shield", 2750, 0, 1200 }, { "full-health-shield", 5000, 0, 1500 }, { "heal-and-shield", 2000, 1200, 1500 },
-        { "shield-gone", 2000 } }
+        { "shield-gone", 2000 }, { "overflow", 3500, 750, 6500 }, { "contact", 2500, 1100, 1400 },
+        { "overlap", 2100, 1750, 2500 } }
     for _, d in ipairs(demos) do
         Shot(t, "made-up-on-your-frame-" .. d[1], function()
-            L.Demo({ health = d[2], max = 5000, incoming = d[3], absorb = d[4] })
+            -- clamped as the client clamps them; the total keeps the whole shield
+            L.Demo({ health = d[2], max = 5000, incoming = d[3], absorb = d[4] and math.min(d[4], 5000), total = d[4] })
         end, Shown)
     end
     L.Demo(nil)
     Shot(t, "sheet-states", Combined, Open("ward-states"))
     Shot(t, "sheet-junctions", Junctions, Open("ward-junctions"))
+    Shot(t, "sheet-widths", Widths3, Open("ward-widths"))
     Shot(t, "sheet-settings-variants", Custom, Open("ward-custom"))
     Follow(t)
     HideSheets()
     local first = true
-    for _, scene in ipairs({ "overheal", "fullshield", "shield", "combined" }) do
+    for _, scene in ipairs({ "shield", "combined" }) do
         Shot(t, "settings-preview-" .. scene, function()
             if first then R:OpenSettings("personalVitals"); S, first = R.SettingsCenter, false end
             S.ReviewState("vitalsScene", scene)
@@ -559,5 +580,5 @@ for _, suite in ipairs({ SUITE, WARD }) do
 end
 Review.Start = Start   -- for the simulator, which runs it without pictures
 -- and for drawing one sheet on its own
-Review.Sheets = { wardStates = Combined, junctions = Junctions, wardCustom = Custom, widths = Widths, emblems = Emblems, states = States, hide = HideSheets,
+Review.Sheets = { wardWidths = Widths3, wardStates = Combined, junctions = Junctions, wardCustom = Custom, widths = Widths, emblems = Emblems, states = States, hide = HideSheets,
     sweep = function() Sweep("sweep", false) end, bright = function() Sweep("sweep-bright", true) end }

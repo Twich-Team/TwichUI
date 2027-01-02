@@ -31,7 +31,7 @@ local assets = {
     { "tempered/left", 128, 128 }, { "tempered/rail", 512, 128 }, { "tempered/right", 128, 128 },
     { "tempered/well", 512, 32 }, { "tempered/fill-end", 512, 32 }, { "tempered/ward-inlay", 32, 32 },
     { "spearpoint/left", 64, 64 }, { "spearpoint/rail", 512, 64 }, { "spearpoint/right", 64, 64 }, { "spearpoint/socket-left", 64, 64 },
-    { "effects/healing", 512, 32 }, { "effects/wardglass", 512, 32 },
+    { "veilglass/healing", 512, 32 }, { "veilglass/wardglass", 512, 32 }, { "veilglass/ward-rim", 512, 32 },
     { "effects/last-stand", 128, 128 },
 }
 for _, class in ipairs(CLASSES) do
@@ -197,19 +197,19 @@ function D.Vitals(parent, theme)
         view[key] = Bar(view.window[key], view, 3, Materials.Path("living_vitals"))
         Mask(view[key])
     end
-    -- Layers of the health track, bottom up: well, the strong crystal (only shows where nothing covers the well), the
-    -- heal's bridge, health, the pending heal, and a faint neutral facet of the crystal over both, so a shield reads
+    -- Layers of the health track, bottom up: well, the shield's glass (only shows where nothing covers the well), the
+    -- heal's bridge, health, the pending heal, and the shield's rim over both, clear in the middle, so a shield reads
     -- over them and their colors stay their own. Draw order does the split, so nothing reads a value.
-    view.wardUnder = Bar(view.window.health, view, 1, D.Path("effects/wardglass"))
-    view.wardOver = Bar(view.window.health, view, 6, D.Path("effects/wardglass"))
+    view.wardUnder = Bar(view.window.health, view, 1, D.Path("veilglass/wardglass"))
+    view.wardOver = Bar(view.window.health, view, 6, D.Path("veilglass/ward-rim"))
     view.wardUnder:SetReverseFill(true)
     view.wardOver:SetReverseFill(true)
     view.healWindow = Clip(view, 5)
-    view.heal = Bar(view.healWindow, view, 5, D.Path("effects/healing"))
-    Mask(view.heal)
+    -- its leading end stays square: rounded, it leaves dark wedges where the jade meets a shield
+    view.heal = Bar(view.healWindow, view, 5, D.Path("veilglass/healing"))
     -- Under the health fill's rounded end, so a pending heal begins in its corners instead of leaving notches. It
     -- runs from 0 to 1: full for any heal at all and empty for none, without the amount ever being looked at.
-    view.healBridge = Bar(view.window.health, view, 2, D.Path("effects/healing"))
+    view.healBridge = Bar(view.window.health, view, 2, D.Path("veilglass/healing"))
 
     local trim = Host(view, 7)
     view.left = Texture(trim, "ARTWORK", D.Path("tempered/left"))
@@ -273,8 +273,7 @@ function Vitals:SetStyle(style)
         bar:SetShown(style.showWard ~= false)
     end
     Crystal(view.wardUnder, .85)
-    Crystal(view.wardOver, .14 * (style.wardFilled or 100) / 100)
-    view.wardOver:GetStatusBarTexture():SetDesaturated(true)
+    Crystal(view.wardOver, .60 * (style.wardFilled or 100) / 100)
 
     Place(view.healWindow, view, health[1], health[2], bars, health[4])
     view.heal:ClearAllPoints()
@@ -284,7 +283,6 @@ function Vitals:SetStyle(style)
     view.heal:SetAlpha((style.healOpacity or 85) / 100)
     Glide(assert(view.heal:GetStatusBarTexture()))
     view.heal:SetShown(style.showIncoming ~= false)
-    Round(view.heal, view.heal:GetStatusBarTexture())
     view.healBridge:ClearAllPoints()
     view.healBridge:SetPoint("TOPRIGHT", fill, "TOPRIGHT")
     view.healBridge:SetSize(BRIDGE, health[4])
