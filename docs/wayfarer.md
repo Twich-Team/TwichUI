@@ -28,9 +28,10 @@ city and open world. Settings are on the adaptive centerpiece in the Data Bar de
   in combat lockdown or where sharing is blocked. A report keeps its original age, never outranks a recent ride of your
   own (unless 10 minutes newer) and never counts as a server restart. Whether layers run different timings is unknown.
   Nothing goes on another add-on's channel.
-- **Voyager users in guild or group:** their messages are read, never answered, and not passed on. The reader is ours;
+- **Voyager users in guild, group or nearby:** their messages are read, never answered, and not passed on. A nearby
+  stranger's report only fills a gap. The reader is ours;
   it holds their route numbers, one loop offset and lap time per route, taken from their GPL-3.0 route data so that a
-  message can be understood. Yells from strangers are ignored.
+  message can be understood.
 
 Sightings age from exact, to `~` estimates, to "Timing unknown" (never past 12 hours). A new
 sighting that contradicts a still-good one is read as a server restart and clears the realm's other sightings.

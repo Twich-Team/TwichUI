@@ -75,4 +75,20 @@ local good = Row().anchor
 W.Observe(route, good - 69, "departure", Row().seen + 90)
 Check(Row().anchor == good, "the first sighting stands")
 
+-- a nearby stranger's Voyager report fills a gap and never replaces what is already known
+Fresh()
+dofile(ROOT .. "wayfarer/Voyager.lua")
+local function Yell(channel)
+    local start = math.floor((W.Now() - 60 - 49.775) % 356.284)
+    W.Voyager.Enable(true)
+    W.Voyager.Receive("VYF1", ("~RS|v=1|d=302:%d:60:abcd"):format(start), channel, "Stranger")
+end
+Yell("YELL")
+Check(Row() and Row().source == "voyager", "a gap is filled")
+local now_ = W.Now()
+TwichUIDB.wayfarer.unknown["orgrimmar-undercity"] = { anchor = now_ - 200, seen = now_ - 3000, source = "guild" }
+Yell("YELL")
+Check(Row().source == "guild", "a guildmate's older report is kept")
+Yell("GUILD")
+Check(Row().source == "voyager", "a guild message still freshens it")
 print(("test_wayfarer: %d checks\nPASSED"):format(checks))

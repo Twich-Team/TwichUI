@@ -1,4 +1,4 @@
--- Receive-only: picks up the ride timings that Voyager: Forever users send to guild and group, so they help before
+-- Receive-only: picks up the ride timings that Voyager: Forever users send to guild, group and nearby players, so they help before
 -- anyone running TwichUI has ridden a route. TwichUI never sends on that channel, so nothing changes for them.
 -- This reader is our own; it holds only what is needed to understand a message (their route number, where their
 -- loop starts at one dock, their lap time). A new Voyager version may change the format, and then nothing is heard.
@@ -8,7 +8,8 @@ local V = {}
 W.Voyager = V
 
 V.PREFIX, V.MAX_AGE = "VYF1", 2 * 3600
-local CHANNELS = { GUILD = true, PARTY = true, RAID = true, INSTANCE_CHAT = true }
+-- YELL reaches strangers standing nearby, so it only fills a gap (W.Heard)
+local CHANNELS = { GUILD = true, PARTY = true, RAID = true, INSTANCE_CHAT = true, YELL = true }
 -- their number = { our route, seconds into their loop when it arrives at our first stop, their lap }
 -- Left out: routes whose lap times the two sources disagree on by more than a second, and the tram.
 local ROUTES = {
@@ -57,7 +58,7 @@ function V.Receive(prefix, wire, channel, sender)
                     local seen, lap = now - age, known[3]
                     local arrival = start + known[2]
                     arrival = arrival + math.floor((seen - arrival) / lap + .5) * lap
-                    W.Heard(route, arrival - route.stops[1].arrive, seen, now, "voyager")
+                    W.Heard(route, arrival - route.stops[1].arrive, seen, now, "voyager", channel == "YELL")
                 end
             end
         end
