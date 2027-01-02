@@ -61,6 +61,10 @@ for _, text in ipairs({ "health", "power" }) do
     C.CHOICES[text .. "Short"] = { { "on", "Shortened" }, { "off", "Written out" } }
 end
 C.INKS = INKS
+-- the spell name has its own alignment, centred as it ships whatever the numbers use, and can sit off the bar
+C.DEFAULTS.spellAlign, C.DEFAULTS.spellPlace = "CENTER", "inside"
+C.CHOICES.spellAlign = C.CHOICES.textAlign
+C.CHOICES.spellPlace = { { "inside", "Inside the bar" }, { "above", "Above the bar" }, { "below", "Below the bar" } }
 
 -- each color setting and its role in a palette
 C.COLORS = { healthColor = "health", manaColor = "mana", rageColor = "rage", energyColor = "energy", castColor = "cast",

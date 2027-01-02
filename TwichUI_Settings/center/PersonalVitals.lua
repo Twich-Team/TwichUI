@@ -77,7 +77,7 @@ S.Register("personalVitals", function(w)
         end,
         parts = { { "health", "Health" }, { "power", "Power" }, { "values", "Values" }, { "class", "Class emblem" },
             { "ward", "Wardglass" }, { "cast", "Cast bar" } },
-        partRows = 8, standalone = function(row) return row.switch ~= nil end, tabbed = true, stableParts = true, lazyFields = true, actualSize = true, previewOnly = true,
+        partRows = 8, align = { ["text:spell"] = Page.Id("spellAlign") }, standalone = function(row) return row.switch ~= nil end, tabbed = true, stableParts = true, lazyFields = true, actualSize = true, previewOnly = true,
         -- a part the sample doesn't show offers the sample that does; nothing saved changes
         offer = function(object)
             local values = VALUES[scene]
@@ -121,14 +121,16 @@ S.Register("personalVitals", function(w)
                     local width, castWidth = style.width, style.castWidth
                     local wide = math.max(width, castWidth * ratio)
                     local left, castLeft = (wide - width) / 2, (wide - castWidth * ratio) / 2
-                    local castTop = TOP + spec.height + castSpec.gap
+                    -- a name placed off the bar gets its own room, above or below
+                    local off = style.showCast and style.showCastName and style.spellPlace or "inside"
+                    local castTop = TOP + spec.height + castSpec.gap + (off == "above" and 16 * ratio or 0)
                     vitals:ClearAllPoints()
                     vitals:SetPoint("TOPLEFT", box, "TOPLEFT", left, -TOP)
                     cast:SetScale(ratio)
                     cast:ClearAllPoints()
                     cast:SetPoint("TOPLEFT", box, "TOPLEFT", castLeft / ratio, -castTop / ratio)
                     -- the cast bar's room is kept whether or not one shows, so the instrument never moves
-                    local tall = castTop + castSpec.height * ratio
+                    local tall = castTop + (castSpec.height + (off == "below" and 16 or 0)) * ratio
 
                     local parts = {}
                     local function Add(key, object, title, x, y, pw, ph, level)
@@ -175,18 +177,20 @@ S.Register("personalVitals", function(w)
                         -- The words are measured where the renderer puts them: the name sits at the left of its own
                         -- box (the box is centred), the timer is as wide as it reads.
                         local middle = castSpec.height / 2
-                        local function Readout(key, region, boxLeft, boxWidth)
+                        local function Readout(key, region, boxLeft, boxWidth, centre)
                             if not (region:IsShown() and Words(region)) then return end
                             local own = style.text[key]
                             local from, tw = D.TextSpan(boxWidth or region:GetStringWidth(), region:GetStringWidth(),
                                 region:GetJustifyH())
                             local _, th = Size(region)
                             Add("text:" .. key, "text:" .. key, C.TEXT_NAMES[key], castLeft + (boxLeft + from) * ratio,
-                                castTop + (middle - own.y - th / 2) * ratio, tw * ratio, th * ratio, 16)
+                                castTop + ((centre and centre(th) or middle) - own.y - th / 2) * ratio, tw * ratio, th * ratio, 16)
                             parts[#parts].group = "values"
                         end
-                        local box = cast.caption:GetWidth()
-                        Readout("spell", cast.caption, castWidth / 2 + style.text.spell.x - box / 2, box)
+                        local box = cast.nameBox
+                        Readout("spell", cast.caption, box.x, box.w, box.place ~= "inside" and function(th)
+                            return box.place == "above" and -1 - th / 2 or castSpec.height + 1 + th / 2
+                        end or nil)
                         local time = cast.seconds:GetStringWidth()
                         Readout("timer", cast.seconds, castSpec.seconds + castWidth - castSpec.width + style.text.timer.x - time / 2)
                     end

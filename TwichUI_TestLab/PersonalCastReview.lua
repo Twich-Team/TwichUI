@@ -283,6 +283,13 @@ local function Screens(t)
     for _, scale in ipairs({ 60, 150 }) do
         Shot(t, "demo-icon-scale-" .. scale, function() Socket(); C.Set("castScale", scale); Demo("cast", .65) end, Shown)
     end
+    -- where the spell name sits
+    for _, case in ipairs({ { "left", "LEFT", "inside" }, { "right", "RIGHT", "inside" }, { "above", "CENTER", "above" },
+        { "below-left", "LEFT", "below" } }) do
+        Shot(t, "demo-name-" .. case[1], function()
+            Socket(); C.Set("spellAlign", case[2]); C.Set("spellPlace", case[3]); Demo("cast", .5)
+        end, Shown)
+    end
     Fresh()
     L.DemoEnd("cancelled")
     Shot(t, "sheet-apertures", Apertures, function() return sheets.apertures:IsShown() end)
