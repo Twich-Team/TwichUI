@@ -33,12 +33,14 @@ built-in places below fill in what you haven't visited.
 `npcs/BuiltIn.lua`, shown on the map, minimap and NPC search with the `builtIn` choice (on) and the kind's own choice
 (**Moonwells** on, **Spirit healers** off by default). Never saved, shared, listed in World Knowledge or forgettable.
 
-- **TwichUI's moonwells** (`npcs/Places.lua`, 15): looked up by hand on 2027-01-02 from Method's Forever Mooncloth guide and
-  Warcraft Wiki (CC BY-SA 4.0), with two single older wiki quest pages for Teldrassil. Two sources agree on the place and
-  coordinates for Auberdine, both Ashenvale wells at 53.6/46.1 and 59.2/59.9, Twilight Grove and two in Nighthaven;
-  Stormwind, Darnassus, Stonetalon Peak and Nijel's Point have coordinates from Method only (the wiki names them); the
-  rest rest on one source. Left out, coordinates unsure or only database-derived: Dolanaar, Feathermoon, Thalanaar,
-  Dire Maul, Felwood's corrupted wells.
+- **TwichUI's moonwells** (`npcs/Places.lua`, 26): looked up by hand on 2027-01-02 from Method's and wofwforever's Forever
+  Mooncloth guides, rankedboost's list, Warcraft Wiki (CC BY-SA 4.0) and two older quest pages. None is checked in game.
+  Eight are marked "(unconfirmed)" in game: Darnassus, Starbreeze Village, Shadowglen and a fourth spot west of Dolanaar,
+  Feathermoon Stronghold, Dire Maul, Tanaris and Azshara. Left out for want of a position: Whisperwind Grove (Felwood) and
+  the Caverns of Time.
+- **Dungeon and raid entrances** (kinds `dungeon` and `raid`): rows of `{ instance id, UiMapID, x, y, name, "dungeon" or
+  "raid" }` in `TwichUI.ForeverLootData.entrances`, supplied by `TwichUI_Places`. They are not merged when close together.
+  The search finds built-in places by name, area or category, singular or plural ("moonwells", "raid").
 - **ForeverDB.net vendors and profession trainers** (`TwichUI_Places/`, a separate load-on-demand addon under **GPL-3.0**;
   the rest of TwichUI keeps its license). Vendors carry their stock and prices; a Classic-data-only vendor is labelled. A
   vendor's kinds come from its stock, else its title. The credit and link show in the setting, marker tooltip, stock window
@@ -110,7 +112,8 @@ Data Explorer's cleanup. Entry: `{ id, n (name), m (map), x, y (0..10000), tags,
 - Shown on the map the NPC was noted on and on the maps it is inside down to a zone (a Stormwind NPC on Elwynn Forest),
   never on a continent or the world, and never on a sibling zone. Placed through the game's world-position conversion
   (`PinsMap.Position`), which also handles map exploration's seamless map.
-- Painted icons (`media/npcs/<name>-small.tga`, cut by `tools/make_npc_art.py` from `assets/npc-art-source.png`; the kind-to-art
+- Painted icons (`media/npcs/<name>-small.tga`, cut by `tools/make_npc_art.py` from `assets/npc-art-source.png`,
+  and the moonwell by `tools/make_moonwell_art.py` from the owner's painting in `assets/originals/`; the kind-to-art
   table is `NK.ART` in `npcs/Kinds.lua`) for every kind; the square plaques
   (`media/textures/npc-<kind>.tga`, drawn by `tools/make_npc_icons.py`) remain as the fallback. Pins are diamonds and the map's
   places are round, so they differ by shape. Reports are dimmed and greyed (60% opaque by default; the `reportAlpha` choice sets 20 to 100%, and at 100% they are in colour like your own), and their tooltip says "not seen by you

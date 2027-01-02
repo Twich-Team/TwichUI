@@ -14,6 +14,7 @@ kind apart from the others by its glyph (npcs/Kinds.lua names them; the file is 
   banker     a chest                  auctioneer   a gavel              flight      a wing
   stable     a horseshoe              guild        a banner             spirit      an ankh
   moonwell   a crescent over a pool
+  dungeon     an arched doorway  raid         a gate between towers
 
 Drawn at 8x and box-filtered with premultiplied alpha by tools/make_nav_textures.py's helpers, written as the same
 uncompressed 32-bit bottom-left-origin TGA the other media/textures files are. --preview also writes PNGs to look at.
@@ -265,6 +266,24 @@ def moonwell(x, y):
     return None
 
 
+def dungeon(x, y):
+    if (circle(x, y, 16, 15, 7.5) and y <= 15) or rect(x, y, 8.5, 15, 23.5, 24):
+        if (circle(x, y, 16, 16, 4.2) and y <= 16) or rect(x, y, 11.8, 16, 20.2, 24):
+            return D                                     # the doorway
+        return I
+    return None
+
+
+def raid(x, y):
+    if rect(x, y, 7.5, 9, 11, 24) or rect(x, y, 21, 9, 24.5, 24):
+        return SOFT                                      # two towers
+    if rect(x, y, 11, 13, 21, 24):
+        if (circle(x, y, 16, 18, 3) and y <= 18) or rect(x, y, 13, 18, 19, 24):
+            return D                                     # the gate
+        return I
+    return None
+
+
 def spirit(x, y):
     if ring(x, y, 16, 11, 2.4, 4.4):
         return I                                         # the loop
@@ -276,7 +295,7 @@ def spirit(x, y):
 ICONS = (("reagents", reagents), ("ammo", ammo), ("repair", repair), ("trade", trade), ("food", food),
          ("recipes", recipes), ("bags", bags), ("vendor", vendor), ("classTrainer", class_trainer),
          ("profTrainer", prof_trainer), ("petTrainer", pet_trainer), ("innkeeper", innkeeper), ("banker", banker),
-         ("auctioneer", auctioneer), ("flight", flight), ("stable", stable), ("guild", guild), ("spirit", spirit), ("moonwell", moonwell))
+         ("auctioneer", auctioneer), ("flight", flight), ("stable", stable), ("guild", guild), ("spirit", spirit), ("moonwell", moonwell), ("dungeon", dungeon), ("raid", raid))
 
 
 def main():

@@ -644,7 +644,8 @@ function NMAP.Provenance(e)
         if e.builtin == "foreverdb" then
             return (e.classic and "Classic data, not seen in Forever. " or "") .. "From ForeverDB.net (https://foreverdb.net)"
         end
-        return e.builtin == "questie" and "From QuestieDB; not seen by you" or "Built into TwichUI; not checked in game"
+        if e.builtin == "questie" then return "From QuestieDB; not seen by you" end
+        return e.unconfirmed and "Built into TwichUI; place not confirmed" or "Built into TwichUI; not checked in game"
     end
     if e.own then
         local text = (e.seen or 1) > 1 and ("Seen by you, %d visits"):format(e.seen) or "Seen by you"

@@ -169,7 +169,7 @@ Navigate is there only while Navigation is, and it is not a tool: nothing is arm
 * **One set of choices.** The checkboxes are `NpcPrefs`' `show.<kind>` (`npcs/Prefs.lua`), the same ones as Vendors and trainers in the
   settings: no copy, no key of its own. A change is drawn by the map's existing path (`NpcMap.Layout`, one call per change) and an
   open settings window is told to redraw; a change made in the settings (or by a profile) shows in an open menu.
-* **The menu.** One row per kind of `NpcKinds.LIST` (19), under Vendors, Trainers and Services as in the settings, each a
+* **The menu.** One row per kind of `NpcKinds.LIST` (21), under Vendors, Trainers and Services as in the settings, each a
   checkbox, the kind's icon and its name; the whole row is the click target and the kind's own tooltip is on it. All kinds are
   always listed, whether or not the area has any. It stays open while you check several. **Show all** and **Hide all** change
   only these kinds, in one write and one drawing (`NpcPrefs.SetAllShown`), and are dim when they would change nothing. They never
@@ -187,7 +187,7 @@ Navigate is there only while Navigation is, and it is not a tool: nothing is arm
   button's own click), Esc (a `UISpecialFrames` entry, never the game menu's handler list), the same button, arming a tool or opening
   the help or the search list, the map closing, the bar, the button or Vendors and trainers going off. Opening it puts away an
   armed tool, the help and the search list. The menu takes the clicks on itself and none of the map's.
-* **Cost.** Made the first time it opens (19 rows, 3 headings, one note; memory not measured), then repainted
+* **Cost.** Made the first time it opens (21 rows, 3 headings, one note; memory not measured), then repainted
   and laid out each time it opens; opening reads nothing from the NPC list. One listener (the prefs' change notice) repaints only an
   open menu. No timer, no `OnUpdate`.
 * **Icon.** `media/textures/maptool-filter.tga`, 32 x 32 uncompressed RGBA TGA like the other tool icons, built from the supplied
