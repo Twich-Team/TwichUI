@@ -334,6 +334,14 @@ TwichUI.DesignTokens = {
         ["Gameplay/Databars/Supplemental/Glyphs/calendar_gold"] = "Gameplay/Databars/Supplemental/Glyphs/calendar_gold_64.tga",
         ["Gameplay/Databars/Supplemental/Glyphs/calendar_neutral_32"] = "Gameplay/Databars/Supplemental/Glyphs/calendar_neutral_32.tga",
         ["Gameplay/Databars/Supplemental/Glyphs/calendar_neutral"] = "Gameplay/Databars/Supplemental/Glyphs/calendar_neutral_64.tga",
+        ["Gameplay/Databars/Supplemental/Glyphs/context_boat_gold_32"] = "Gameplay/Databars/Supplemental/Glyphs/context_boat_gold_32.tga",
+        ["Gameplay/Databars/Supplemental/Glyphs/context_boat_gold"] = "Gameplay/Databars/Supplemental/Glyphs/context_boat_gold_64.tga",
+        ["Gameplay/Databars/Supplemental/Glyphs/context_boat_neutral_32"] = "Gameplay/Databars/Supplemental/Glyphs/context_boat_neutral_32.tga",
+        ["Gameplay/Databars/Supplemental/Glyphs/context_boat_neutral"] = "Gameplay/Databars/Supplemental/Glyphs/context_boat_neutral_64.tga",
+        ["Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_gold_32"] = "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_gold_32.tga",
+        ["Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_gold"] = "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_gold_64.tga",
+        ["Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_neutral_32"] = "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_neutral_32.tga",
+        ["Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_neutral"] = "Gameplay/Databars/Supplemental/Glyphs/context_zeppelin_neutral_64.tga",
         ["Gameplay/Databars/Supplemental/Glyphs/context_city_gold_32"] = "Gameplay/Databars/Supplemental/Glyphs/context_city_gold_32.tga",
         ["Gameplay/Databars/Supplemental/Glyphs/context_city_gold"] = "Gameplay/Databars/Supplemental/Glyphs/context_city_gold_64.tga",
         ["Gameplay/Databars/Supplemental/Glyphs/context_city_neutral_32"] = "Gameplay/Databars/Supplemental/Glyphs/context_city_neutral_32.tga",
@@ -1164,7 +1172,7 @@ do
     local tokens = TwichUI.DesignTokens
     local dir = "Gameplay/Databars/Supplemental/Glyphs/"
     for name in ([[
-        bag_slot_cleanup boss_progress calendar context_city context_dungeon context_exploration
+        bag_slot_cleanup boss_progress calendar context_boat context_city context_dungeon context_exploration context_zeppelin
         context_raid currency_honor currency_merchants_favor currency_undermine_real death_count elapsed_time
         external_broker garbage_collect hearth_cooldown hearth_ready honor_earned ledger
         mail_absent mail_present micro_menu performance profession_alchemy profession_blacksmithing

@@ -172,6 +172,10 @@ databars\Native.lua
 databars\Progress.lua
 databars\Extras.lua
 databars\Artwork.lua
+wayfarer\Schedule.lua
+wayfarer\Routes.lua
+wayfarer\Provider.lua
+wayfarer\Service.lua
 databars\Adaptive.lua
 databars\Interactions.lua
 databars\Config.lua
