@@ -480,7 +480,7 @@ function SB.Show()
             row:SetPoint("TOPLEFT", list, "TOPLEFT", pad + 2, y)
             row:SetSize(width - (pad + 2) * 2, rowH)
             local kind = r.kind ~= "guild" and R.NpcKinds.Primary(r.e.tags) or nil
-            row.icon:SetTexture(r.kind == "guild" and r.art or (kind and kind.icon or nil))
+            row.icon:SetTexture(r.kind == "guild" and r.art or R.NpcKinds.Icon(r.e, kind))
             row.icon:ClearAllPoints()
             row.icon:SetPoint("LEFT", row, "LEFT", 6, 0)
             row.dist:ClearAllPoints()

@@ -122,7 +122,12 @@ for _, k in ipairs(NK.LIST) do
   end
 end
 for id in pairs(NK.ART) do assert(NK.BY_ID[id], "NK.ART names a kind that exists: " .. id) end
-assert(NK.BY_ID.innkeeper.icon:find("npcs\\inscribed-stone-small", 1, true) and NK.BY_ID.vendor.icon:find("npcs\\balance-scales-small", 1, true))
+assert(NK.BY_ID.innkeeper.icon:find("npcs\\innkeeper-small", 1, true) and NK.BY_ID.vendor.icon:find("npcs\\vendor-small", 1, true))
+assert(NK.Icon({ prof = "First Aid" }, NK.BY_ID.profTrainer):find("npcs\\prof-first-aid-small", 1, true), "a trainer wears its profession")
+assert(NK.Icon({ prof = "Jewelcrafting" }, NK.BY_ID.profTrainer) == NK.BY_ID.profTrainer.icon, "an unknown profession wears the trainer picture")
+for _, path in pairs(NK.PROFESSIONS) do
+  local g = io.open(ROOT .. "media/npcs/" .. path:match("[^\\]+$") .. ".tga", "rb"); assert(g, path); g:close()
+end
 local used = 0
 for _ in pairs(NK.ART) do used = used + 1 end
 assert(used == #NK.LIST, "every kind has art; the plaque is only the fallback")

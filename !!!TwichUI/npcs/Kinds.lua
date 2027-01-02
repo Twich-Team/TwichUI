@@ -64,16 +64,29 @@ NK.SECTIONS = {
 -- A kind not listed keeps its plaque (media/textures/npc-<id>.tga). Dungeon and raid entrances wear the owner's portal paintings.
 NK.ART = {
     dungeon = "dungeon-entrance", raid = "raid-entrance",
-    classTrainer = "sword-and-shield", profTrainer = "hammer-and-chisel", petTrainer = "paw",
-    banker = "coins", auctioneer = "gavel", flight = "wing", stable = "horse-head", guild = "tabard", spirit = "hooded-winged-figure",
-    reagents = "reagent-pouch", ammo = "arrow-and-cartridge", repair = "hammer", trade = "cloth-bolts", food = "bread-and-tankard",
-    recipes = "sealed-scroll", bags = "leather-backpack", vendor = "balance-scales", innkeeper = "inscribed-stone", moonwell = "moonwell",
+    classTrainer = "class-trainer", profTrainer = "profession-trainer", petTrainer = "paw",
+    banker = "banker", auctioneer = "auctioneer", flight = "flight-master", stable = "stable-master", guild = "guild-master",
+    spirit = "hooded-winged-figure", reagents = "reagents", ammo = "ammo", repair = "repair", trade = "cloth-bolts",
+    food = "bread-and-tankard", recipes = "sealed-scroll", bags = "bags", vendor = "vendor", innkeeper = "innkeeper", moonwell = "moonwell",
 }
 NK.BY_ID, NK.BY_CODE = {}, {}
 for _, k in ipairs(NK.LIST) do
     NK.BY_ID[k.id] = k
     NK.BY_CODE[k.code] = k
     k.icon = R.PATH .. (NK.ART[k.id] and ([[media\npcs\]] .. NK.ART[k.id] .. "-small") or ([[media\textures\npc-]] .. k.id))
+end
+
+-- A profession trainer wears its profession's picture when the profession is known and has one (by its English name, as
+-- ForeverDB.net and an English client give it); every other marker wears its kind's.
+NK.PROFESSIONS = {}
+for _, name in ipairs({ "Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Leatherworking", "Tailoring", "Herbalism",
+    "Mining", "Skinning", "Cooking", "Fishing", "First Aid" }) do
+    NK.PROFESSIONS[name:lower()] = R.PATH .. [[media\npcs\prof-]] .. name:lower():gsub(" ", "-") .. "-small"
+end
+function NK.Icon(e, kind)
+    if not kind then return nil end
+    local prof = kind.id == "profTrainer" and e and e.prof
+    return prof and NK.PROFESSIONS[prof:lower()] or kind.icon
 end
 
 -- The class tokens a class trainer can carry (UnitClassBase); anything else is not stored or accepted.

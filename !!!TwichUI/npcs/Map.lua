@@ -161,8 +161,11 @@ NMAP.Relevant = Relevant   -- Guild Locations' markers (guildloc/Map.lua) are pl
 local Tooltip, Click
 
 -- The optional backdrop (ui.npcMap.backdrop) behind a marker, here and on the minimap (npcs/Minimap.lua): "shadow" is a
--- dark copy of the icon's own shape, "plate" a dark square. One texture per marker, made the first time one is wanted.
+-- dark copy of the icon's own shape, "plate" a dark square, "ring" (the default) the painted disc with a silver rim. One
+-- texture per marker, made the first time one is wanted; call it once the marker has its size.
 local PLATE = "Interface\\Buttons\\WHITE8x8"
+local RING = R.PATH .. [[media\npcs\marker-ring]]
+local RING_OUT = 0.2    -- how far the disc reaches past the icon on each side, as a share of the icon
 function NMAP.Backdrop(b, icon)
     local mode = NP.Get("backdrop")
     if mode == "none" then
@@ -170,13 +173,19 @@ function NMAP.Backdrop(b, icon)
         b.backKey = nil
         return
     end
-    local key = mode .. "|" .. tostring(icon)
+    local out = mode == "ring" and (b:GetWidth() or 0) * RING_OUT or 0
+    local key = mode .. "|" .. tostring(icon) .. "|" .. out
     if b.backKey == key then return end
     b.backKey = key
     if not b.back then b.back = b:CreateTexture(nil, "BACKGROUND") end
     local t = b.back
     t:ClearAllPoints()
-    if mode == "shadow" then
+    if mode == "ring" then
+        t:SetTexture(RING)
+        t:SetVertexColor(1, 1, 1, 1)
+        t:SetPoint("TOPLEFT", b, "TOPLEFT", -out, out)
+        t:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", out, -out)
+    elseif mode == "shadow" then
         t:SetTexture(icon)
         t:SetVertexColor(0, 0, 0, 0.85)
         t:SetPoint("TOPLEFT", b, "TOPLEFT", -1, 1)
@@ -212,12 +221,13 @@ local function NewMarker()
 end
 
 local function Dress(b, e, kind)
-    if b.kind ~= kind then
-        b.kind = kind
-        b.icon:SetTexture(kind.icon)
-        b.hl:SetTexture(kind.icon)
+    local icon = NK.Icon(e, kind)
+    b.kind = kind
+    if b.art ~= icon then
+        b.art = icon
+        b.icon:SetTexture(icon)
+        b.hl:SetTexture(icon)
     end
-    NMAP.Backdrop(b, kind.icon)
     local reported = not e.own and not e.builtin
     local alpha = reported and NP.Get("reportAlpha") / 100 or 1
     if b.reported ~= reported or b.targetAlpha ~= alpha then
@@ -232,6 +242,7 @@ local function Dress(b, e, kind)
     if b.labels ~= labels then b.labels = labels; b.label:SetShown(labels) end
     local size = SIZE * NP.Get("iconSize") / 100
     if b.size ~= size then b.size = size; b:SetSize(size, size) end
+    NMAP.Backdrop(b, icon)
     b.entry = e
 end
 
@@ -461,7 +472,8 @@ function NMAP.Layout()
                             pool[used] = b
                         end
                         b.mx, b.my = mx, my
-                        if b.level ~= level then b.level = level; b:SetFrameLevel(level) end
+                        local own = level - (used - 1) % 40   -- its own level: a disc covers the whole pin beneath it
+                        if b.level ~= own then b.level = own; b:SetFrameLevel(own) end
                         Dress(b, e, kind)
                         if Place(b) then
                             local state = presence[e]

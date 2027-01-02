@@ -19,6 +19,7 @@ SIZE_SUFFIX = re.compile(r"(-small|-tiny|-large|_((brass|neutral)_)?(16|20|24|32
 # Named at run time, checked by hand: the code builds the file name from parts.
 RUNTIME_NAMED = {
     "media/auraweave/ink/": "auraweave/Effects.lua: ink layers, wisps by theme",
+    "media/npcs/prof-": "npcs/Kinds.lua: NK.PROFESSIONS, one per profession",
     "media/living-interface-v2/": "experience/LivingInterface.lua: painted bodies, flipbooks, accents and currents",
     "media/living-interface/": "experience/LivingInterface.lua: material roles and neutral tint variants",
     "media/guildbank/frame-": "FrameLook.lua: FRAME_DIR .. part",

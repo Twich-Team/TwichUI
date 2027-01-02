@@ -6,7 +6,7 @@
 --   reports        show what other players sent you (dimmed), not only what you saw yourself
 --   builtIn        also show TwichUI's moonwells, and QuestieDB's spirit healers and moonwells when it is installed (npcs/BuiltIn.lua; on)
 --   reportAlpha    how opaque the NPCs others sent you are, in percent (60; 100 draws them like your own, in colour)
---   backdrop       behind each marker, to read it over busy map art: "none" (the default), "shadow" (a dark copy of the
+--   backdrop       behind each marker, to read it over busy map art: "ring" (the default: the painted disc), "none", "shadow" (a dark copy of the
 --                  icon's shape, offset down and right) or "plate" (a dark square)
 --   labels         names under the markers
 --   iconSize       marker size in percent
@@ -26,20 +26,21 @@ local NP = {}
 R.NpcPrefs = NP
 
 local DEFAULTS = {
-    trainerClass = "mine", reports = true, reportAlpha = 60, backdrop = "none", labels = false, minimap = false, iconSize = 100, receive = "ask", sendReports = false,
+    trainerClass = "mine", reports = true, reportAlpha = 60, backdrop = "ring", labels = false, minimap = false, iconSize = 100, receive = "ask", sendReports = false,
     liveGroup = true, liveGuild = true, liveReceive = true, builtIn = true,
 }
 for _, k in ipairs(NK.LIST) do DEFAULTS["show." .. k.id] = k.on end
 local LIMITS = { iconSize = { 60, 150 }, reportAlpha = { 20, 100 } }
 local ENUM = {
     trainerClass = { mine = true, all = true },
-    backdrop = { none = true, shadow = true, plate = true },
+    backdrop = { ring = true, none = true, shadow = true, plate = true },
     receive = { ask = true, auto = true, off = true },
 }
 NP.DEFAULTS, NP.LIMITS, NP.ENUM = DEFAULTS, LIMITS, ENUM
 NP.TRAINER_CLASS = { { "mine", "My class only" }, { "all", "Every class" } }
 NP.BACKDROP = {
-    { "none", "None", "The icon alone, as drawn by default." },
+    { "ring", "Dark disc", "A dark painted disc with a silver rim behind the icon. The default." },
+    { "none", "None", "The icon alone." },
     { "shadow", "Shadow", "A dark copy of the icon's shape behind it, a little larger and set down and to the right." },
     { "plate", "Dark plate", "A dark, partly see-through square behind the icon." },
 }
