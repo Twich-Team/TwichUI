@@ -32,7 +32,7 @@ local assets = {
     { "tempered/well", 512, 32 }, { "tempered/fill-end", 512, 32 }, { "tempered/ward-inlay", 32, 32 },
     { "spearpoint/left", 64, 64 }, { "spearpoint/rail", 512, 64 }, { "spearpoint/right", 64, 64 }, { "spearpoint/socket-left", 64, 64 },
     { "veilglass/healing", 512, 32 }, { "veilglass/wardglass", 512, 32 }, { "veilglass/ward-rim", 512, 32 },
-    { "effects/last-stand", 128, 128 },
+    { "effects/fading-glass", 512, 32 }, { "effects/emberheart", 128, 128 }, { "effects/heated-bronze", 128, 128 },
 }
 for _, class in ipairs(CLASSES) do
     assets[#assets + 1] = { "sigils/" .. (class == "ROGUE" and "rogue-lift" or class:lower()), 128, 128 }
@@ -194,45 +194,53 @@ function D.Vitals(parent, theme)
     for _, key in ipairs({ "health", "power" }) do
         view.well[key] = Texture(view, "BACKGROUND", D.Path("tempered/well"))
         view.window[key] = Clip(view, 1)
-        view[key] = Bar(view.window[key], view, 3, Materials.Path("living_vitals"))
+        view[key] = Bar(view.window[key], view, key == "health" and 4 or 3, Materials.Path("living_vitals"))
         Mask(view[key])
     end
-    -- Layers of the health track, bottom up: well, the shield's glass (only shows where nothing covers the well), the
+    -- Vital Echo: the same reading on a second fill under the health, which the client eases more slowly than the
+    -- health is placed, so what was just lost shows for a moment. A gain is always covered by the health over it.
+    view.echo = Bar(view.window.health, view, 1, D.Path("effects/fading-glass"))
+    Mask(view.echo)
+    view.echo:Hide()
+    -- Layers of the health track, bottom up: well, the echo, the shield's glass (only shows where nothing covers the well), the
     -- heal's bridge, health, the pending heal, and the shield's rim over both, clear in the middle, so a shield reads
     -- over them and their colors stay their own. Draw order does the split, so nothing reads a value.
-    view.wardUnder = Bar(view.window.health, view, 1, D.Path("veilglass/wardglass"))
-    view.wardOver = Bar(view.window.health, view, 6, D.Path("veilglass/ward-rim"))
+    view.wardUnder = Bar(view.window.health, view, 2, D.Path("veilglass/wardglass"))
+    view.wardOver = Bar(view.window.health, view, 7, D.Path("veilglass/ward-rim"))
     view.wardUnder:SetReverseFill(true)
     view.wardOver:SetReverseFill(true)
-    view.healWindow = Clip(view, 5)
+    view.healWindow = Clip(view, 6)
     -- its leading end stays square: rounded, it leaves dark wedges where the jade meets a shield
-    view.heal = Bar(view.healWindow, view, 5, D.Path("veilglass/healing"))
+    view.heal = Bar(view.healWindow, view, 6, D.Path("veilglass/healing"))
     -- Under the health fill's rounded end, so a pending heal begins in its corners instead of leaving notches. It
     -- runs from 0 to 1: full for any heal at all and empty for none, without the amount ever being looked at.
-    view.healBridge = Bar(view.window.health, view, 2, D.Path("veilglass/healing"))
+    view.healBridge = Bar(view.window.health, view, 3, D.Path("veilglass/healing"))
 
-    local trim = Host(view, 7)
+    local trim = Host(view, 8)
     view.left = Texture(trim, "ARTWORK", D.Path("tempered/left"))
     view.center = Texture(trim, "ARTWORK", D.Path("tempered/rail"))
     view.right = Texture(trim, "ARTWORK", D.Path("tempered/right"))
 
-    local face = Host(view, 8)
-    view.sigil = Texture(face, "ARTWORK", D.SigilPath("PRIEST"), 1)
-    view.rim = Texture(face, "ARTWORK", D.Path("effects/last-stand"), 2)
+    local face = Host(view, 9)
+    -- Last Stand: light in the socket's recess and a heated rim on its bronze, both under the class emblem
+    view.ember = Texture(face, "ARTWORK", D.Path("effects/emberheart"), -2)
+    view.ember:Hide()
+    view.rim = Texture(face, "ARTWORK", D.Path("effects/heated-bronze"), -1)
     view.rim:Hide()
+    view.sigil = Texture(face, "ARTWORK", D.SigilPath("PRIEST"), 1)
     -- the shield diamond's light is a 0 to 1 bar for the same reason: any shield at all fills it
-    view.gem = Bar(face, view, 9, D.Path("tempered/ward-inlay"))
+    view.gem = Bar(face, view, 10, D.Path("tempered/ward-inlay"))
     view.gem:SetMinMaxValues(0, 1)
     view.gem:Hide()
 
-    view.readout = Host(view, 10)
+    view.readout = Host(view, 11)
     view.healthText = Text(view, "gameplayValue")
     view.powerText = Text(view, "gameplayValue")
     view.absorb = Text(view, "supporting")
     KeepDressed(view, { health = view.healthText, power = view.powerText, absorb = view.absorb })
     view.SetStyle, view.Update = Vitals.SetStyle, Vitals.Update
     view.SetHealth, view.SetPower, view.SetPowerRole = Vitals.SetHealth, Vitals.SetPower, Vitals.SetPowerRole
-    view.SetPrediction = Vitals.SetPrediction
+    view.SetPrediction, view.SetEcho, view.SetCritical = Vitals.SetPrediction, Vitals.SetEcho, Vitals.SetCritical
     return view
 end
 
@@ -275,6 +283,12 @@ function Vitals:SetStyle(style)
     Crystal(view.wardUnder, .85)
     Crystal(view.wardOver, .60 * (style.wardFilled or 100) / 100)
 
+    Place(view.echo, view, health[1], health[2], bars, health[4])
+    Glide(assert(view.echo:GetStatusBarTexture()))
+    Round(view.echo, view.echo:GetStatusBarTexture())
+    if style.showEcho == false then view.echo:Hide() end
+    if style.showLastStand == false then view.rim:Hide(); view.ember:Hide() end
+
     Place(view.healWindow, view, health[1], health[2], bars, health[4])
     view.heal:ClearAllPoints()
     view.heal:SetPoint("TOPLEFT", fill, "TOPRIGHT")
@@ -298,6 +312,7 @@ function Vitals:SetStyle(style)
 
     local s, rim = spec.socket, spec.rim
     Place(view.rim, view, rim[1], rim[2], rim[3], rim[4])
+    Place(view.ember, view, rim[1], rim[2], rim[3], rim[4])
     local size = (style.emblemSize or 100) / 100
     local inset = s[3] * (1 - size) / 2
     Place(view.sigil, view, s[1] + inset, s[2] + inset, s[3] * size, s[4] * size)
@@ -342,6 +357,22 @@ end
 function Vitals:SetHealth(value, maximum, smooth) Fill(self, "health", value, maximum, smooth) end
 
 function Vitals:SetPower(value, maximum, smooth) Fill(self, "power", value, maximum, smooth) end
+
+-- The echo takes a health reading as the health fill does. ease: let the client carry it down from the last one;
+-- otherwise it is placed at once. No value, or the design without it, takes it away.
+function Vitals:SetEcho(value, maximum, ease)
+    local on = self.style.showEcho ~= false and type(value) == "number" and type(maximum) == "number"
+    if on then Set(self.echo, maximum, value, ease) end
+    self.echo:SetShown(on)
+end
+
+-- alpha: how lit the low health warning is, as the client worked it out; it may be restricted. nil puts it out.
+function Vitals:SetCritical(alpha)
+    local on = self.style.showLastStand ~= false and type(alpha) == "number"
+    if on then self.ember:SetAlpha(alpha); self.rim:SetAlpha(alpha) end
+    self.ember:SetShown(on)
+    self.rim:SetShown(on)
+end
 
 -- The power bar's color, for a power type that changed, without laying anything out again.
 function Vitals:SetPowerRole(role)
@@ -388,7 +419,8 @@ function Vitals:Update(state)
     view.healthText:SetText(state.healthText or "")
     view.powerText:SetText(state.powerText or "")
     view.absorb:SetText(state.absorbText or "")
-    view.rim:SetShown(state.rim == true)
+    view:SetEcho(state.echo or state.health, state.healthMax)
+    view:SetCritical(state.rim == true and 1 or nil)
 end
 
 ---------------------------------------------------------------------------

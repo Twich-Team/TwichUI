@@ -7,6 +7,7 @@ local CLASS_NAMES = { WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter
     SHAMAN = "Shaman", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid" }
 local HEALTH, MANA, ABSORB = 5000, 3500, 6500
 local SCENES = { { "idle", "Idle" }, { "partial", "Partial health" }, { "critical", "Critical health" },
+    { "damage", "Damage taken" }, { "recovering", "Critical with a heal" },
     { "incoming", "Incoming healing" }, { "smallheal", "Small heal" }, { "overheal", "Overhealing" },
     { "smallshield", "Small shield" }, { "fullshield", "Shield at full health" }, { "shield", "Shield overflow" },
     { "combined", "Heal and shield" }, { "casting", "Casting" },
@@ -16,6 +17,8 @@ local VALUES = {
     idle = { health = 3400, power = .75 }, partial = { health = 2500, power = .65 },
     critical = { health = 850, power = .35, rim = true }, incoming = { health = 3500, power = .65, incoming = 750 },
     shield = { health = 3500, power = .65, incoming = 750, absorb = ABSORB },
+    damage = { health = 1000, power = .75, echo = 2500, absorb = 1000, rim = true },
+    recovering = { health = 1000, power = .75, echo = 2500, incoming = 1000, absorb = 1000, rim = true },
     smallheal = { health = 2500, power = .65, incoming = 400 },
     overheal = { health = 4200, power = .65, incoming = 2400 },
     smallshield = { health = 3000, power = .65, absorb = 600 },
@@ -51,7 +54,7 @@ S.Register("personalVitals", function(w)
         local power = math.floor(values.power * powerMax + .5)
         local absorb = values.absorb or 0
         vitals:Update({ health = values.health, healthMax = HEALTH, power = power, powerMax = powerMax,
-            incoming = values.incoming, absorb = absorb, rim = values.rim,
+            incoming = values.incoming, absorb = absorb, rim = values.rim, echo = values.echo,
             healthText = V.Format(values.health, HEALTH, style.healthText, style.text.health.abbreviate),
             powerText = V.Format(power, powerMax, style.powerText, style.text.power.abbreviate),
             absorbText = absorb > 0 and style.showWard and style.showAbsorbTotal

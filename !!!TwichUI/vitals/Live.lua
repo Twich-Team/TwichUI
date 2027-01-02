@@ -43,11 +43,15 @@ local calculator, predicting, demo
 -- What each fill last drew, so easing only runs between two readings of the same thing: never in from nothing, and
 -- never from one kind of power to another. nil: the next reading is placed at once.
 local drawnHealth, drawnPower = nil, nil
+-- whether the echo may ease from where it stands; not after anything that moves the ground under it
+local echoed = nil
+local SNAP = { UNIT_MAXHEALTH = true, PLAYER_ENTERING_WORLD = true, PLAYER_LEVEL_UP = true, PLAYER_DEAD = true,
+    PLAYER_ALIVE = true, PLAYER_UNGHOST = true, ADDON_RESTRICTION_STATE_CHANGED = true }
 local stats = { starts = 0, stops = 0, events = 0, draws = 0, styles = 0, health = 0, power = 0, combatHealth = 0,
     combatPower = 0, restrictedHealth = 0, restrictedPower = 0, unavailableHealth = 0, unavailablePower = 0,
     refused = 0, faults = 0, tokens = {},
     prediction = 0, healEvents = 0, absorbEvents = 0, combatPrediction = 0, restrictedPrediction = 0,
-    unavailablePrediction = 0 }
+    unavailablePrediction = 0, echoEased = 0, critical = 0, restrictedCritical = 0, unavailableCritical = 0 }
 
 function L.Running() return running end
 function L.Frames() return host, view end
@@ -77,8 +81,30 @@ local function Count(state, drawn, fought, restricted, unavailable)
 end
 
 -- TwichUI's shared "Reduce motion" holds the fills still whatever the design asks.
-local function Smooth(wanted)
-    return wanted == true and not (R.Experience and R.Experience.Get("reducedMotion") == true)
+local function Still() return R.Experience ~= nil and R.Experience.Get("reducedMotion") == true end
+local function Smooth(wanted) return wanted == true and not Still() end
+
+-- The echo is a moving trail, so reduced motion takes it away; the low health warning holds still and stays.
+local function Effects()
+    if health.ok and not Still() then
+        local ease = echoed == true
+        view:SetEcho(health.value, health.max, ease)
+        if ease and style.showEcho then stats.echoEased = stats.echoEased + 1 end
+        echoed = true
+    else
+        view:SetEcho(nil)
+        echoed = nil
+    end
+    local alpha, restricted
+    if style.showLastStand and health.ok and not (UnitIsDeadOrGhost and UnitIsDeadOrGhost(UNIT)) then
+        alpha, restricted = U.Critical(UNIT)
+        if alpha == nil then stats.unavailableCritical = stats.unavailableCritical + 1
+        else
+            stats.critical = stats.critical + 1
+            if restricted then stats.restrictedCritical = stats.restrictedCritical + 1 end
+        end
+    end
+    view:SetCritical(alpha)
 end
 
 local function Health()
@@ -86,6 +112,7 @@ local function Health()
     Count(health, "health", "combatHealth", "restrictedHealth", "unavailableHealth")
     view:SetHealth(health.value, health.max, drawnHealth == true and Smooth(style.smoothHealth))
     drawnHealth = health.ok or nil
+    Effects()
     if not U.Write(view.healthText, health, style.healthText, style.text.health.abbreviate) then stats.refused = stats.refused + 1 end
 end
 
@@ -142,6 +169,7 @@ end
 
 local function Style()
     stats.styles = stats.styles + 1
+    echoed = nil
     style = V.Style(theme)
     local _, class = UnitClass(UNIT)
     local known = false
@@ -197,6 +225,7 @@ local function OnEvent(_, event)
     stats.events = stats.events + 1
     if HEARD[event] then stats[HEARD[event]] = stats[HEARD[event]] + 1 end
     if event == "UNIT_HEAL_ABSORB_AMOUNT_CHANGED" or HEARD[event] then Mark("prediction") return end
+    if SNAP[event] then echoed = nil end
     local marks = UNIT_EVENTS[event] or GLOBAL_EVENTS[event]
     if marks then Mark(unpack(marks)) end
 end
@@ -237,7 +266,7 @@ end
 
 local function Stop()
     running = false
-    drawnHealth, drawnPower = nil, nil
+    drawnHealth, drawnPower, echoed = nil, nil, nil
     stats.stops = stats.stops + 1
     listener:UnregisterAllEvents()
     listener:SetScript("OnEvent", nil)
@@ -249,18 +278,23 @@ local function Stop()
     -- nothing stale is left for the next start to flash
     view:SetHealth(nil, nil)
     view:SetPower(nil, nil)
+    view:SetEcho(nil)
+    view:SetCritical(nil)
     view.healthText:SetText("")
     view.powerText:SetText("")
     style = nil
 end
 
 -- For a review only: made-up health, heal and shield on the real frame, through the same calls the client's readings
--- take, with the amounts already clamped as the calculator would. nil ends it and the readings draw again.
+-- take, with the amounts already clamped as the calculator would. echo is where the trail stands and critical lights
+-- the warning. nil ends it and the readings draw again.
 function L.Demo(sample)
     if not running then return false end
     if dirty.style then L.Draw() end
-    demo = sample
+    demo, echoed = sample, nil
     if not sample then Mark("health", "prediction") return true end
+    view:SetEcho(sample.echo or sample.health, sample.max)
+    view:SetCritical(sample.critical and 1 or nil)
     view:SetHealth(sample.health, sample.max)
     view.healthText:SetText(V.Format(sample.health, sample.max, style.healthText, style.text.health.abbreviate))
     view:SetPrediction(sample.max, sample.incoming or 0, sample.absorb or 0, sample.total or sample.absorb or 0)
