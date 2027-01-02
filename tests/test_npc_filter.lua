@@ -371,7 +371,7 @@ do
     assert(row and row.label.text == kind.label and row.icon.tex == kind.icon, kind.id .. ": its name and its icon")
     assert(checked(kind.id) == NP.Shown(kind.id), kind.id .. ": checked as saved")
   end
-  assert(n == 19 and FM.Snapshot().kinds == 19, "all nineteen")
+  assert(n == 21 and FM.Snapshot().kinds == 21, "all twenty-one")
   assert(not checked("vendor") and checked("auctioneer"), "the defaults")
   -- Durotar has none of these: still all there
   deliver(1411); FlushTimers()

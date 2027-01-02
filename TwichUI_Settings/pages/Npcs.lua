@@ -72,8 +72,8 @@ K.Page({
         Header("How they show", "Square markers, apart from your pins (diamonds) and the map's places (round). Click one for its actions: set a waypoint there, pin it, navigate to it or forget it.")
         Under(Check("npcMapReports", "reports", "Show NPCs others sent you",
             "NPCs another TwichUI user sent you that you haven't dealt with yourself, drawn dimmed and grey (the opacity is set below). Once you deal with one yourself it is yours like any other."), npcToggle, On)
-        Under(Check("npcMapBuiltIn", "builtIn", "Built-in spirit healers and moonwells",
-            "Shows places you haven't visited: vendors (with what they sell) and profession trainers from ForeverDB.net (https://foreverdb.net), moonwells from TwichUI's own list (not yet checked in game), and, with the QuestieDB addon (it comes with Questie), spirit healers. Each kind above must also be on. They are never added to your list or shared."), npcToggle, On)
+        Under(Check("npcMapBuiltIn", "builtIn", "Built-in places",
+            "Shows places you haven't visited: vendors (with what they sell) and profession trainers from ForeverDB.net (https://foreverdb.net), moonwells from TwichUI's own list (not yet checked in game), dungeon and raid entrances from ForeverDB.net, and, with the QuestieDB addon (it comes with Questie), spirit healers. Each kind above must also be on. They are never added to your list or shared."), npcToggle, On)
         local backdrop = Proxy("npcMapBackdrop", K.STRING, "Behind the markers", NP.DEFAULTS.backdrop,
             function() return NP.Get("backdrop") end, function(value) NP.Set("backdrop", value) end)
         if backdrop then reset[#reset + 1] = { setting = backdrop, default = NP.DEFAULTS.backdrop } end

@@ -38,6 +38,9 @@ built-in places below fill in what you haven't visited.
   Eight are marked "(unconfirmed)" in game: Darnassus, Starbreeze Village, Shadowglen and a fourth spot west of Dolanaar,
   Feathermoon Stronghold, Dire Maul, Tanaris and Azshara. Left out for want of a position: Whisperwind Grove (Felwood) and
   the Caverns of Time.
+- **Dungeon and raid entrances** (kinds `dungeon` and `raid`): rows of `{ instance id, UiMapID, x, y, name, "dungeon" or
+  "raid" }` in `TwichUI.ForeverLootData.entrances`, supplied by `TwichUI_Places`. They are not merged when close together.
+  The search finds built-in places by name, area or category, singular or plural ("moonwells", "raid").
 - **ForeverDB.net vendors and profession trainers** (`TwichUI_Places/`, a separate load-on-demand addon under **GPL-3.0**;
   the rest of TwichUI keeps its license). Vendors carry their stock and prices; a Classic-data-only vendor is labelled. A
   vendor's kinds come from its stock, else its title. The credit and link show in the setting, marker tooltip, stock window
