@@ -505,8 +505,12 @@ Define("dungeon", { "dungeon_run", "adventure", "details" }, nil,
     { {"full", "Run, progress and time"}, {"name", "Run name"}, {"progress", "Progress"}, {"time", "Time"} })
 if D.Adaptive then
     Action("quick_access", "Open Quick Access", function() return true end, function(cell) cell:QuickAccess() end)
+    Action("nav_recalc", "Recalculate route", function() return R.Nav and R.Nav.Active() end,
+        function() R.Nav.Recalculate() end)
+    Action("nav_stop", "Stop navigation", function() return R.Nav and R.Nav.Active() end,
+        function() R.Nav.Stop("stopped") end)
     Define("adaptive_centerpiece", { "quick_access", "map", "search", "dungeon_map", "dungeon_run", "navigation",
-        "details", "gold", "calendar" }, nil, nil, nil,
+        "details", "gold", "calendar", "nav_recalc", "nav_stop" }, nil, nil, nil,
         function(data)
             local id = data and data.action
             if id == "search" and not SearchAvailable() then return "map" end
@@ -717,6 +721,9 @@ function D.ReadoutCommands(instance, sample)
     if instance.provider == "adaptive_centerpiece" then
         local primary = type(spec.primary) == "function" and spec.primary(sample and sample.data)
         local entries = {}
+        if sample and sample.data and sample.data.navigation then
+            entries[1], entries[2] = { "nav_stop", "launcher" }, { "nav_recalc", "location" }
+        end
         if primary and primary ~= "details" then entries[#entries + 1] = { primary, "launcher" } end
         if primary ~= "map" then entries[#entries + 1] = { "map", "location" } end
         if primary ~= "search" then entries[#entries + 1] = { "search", "location" } end

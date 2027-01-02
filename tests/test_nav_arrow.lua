@@ -92,4 +92,19 @@ active, kind, bearing = true, "route", 2
 NA.Refresh()
 Tick()
 assert(Near(Angle(), bearing), "starting again has no stale bearing")
+-- A databar that shows the next step takes the arrow over; hiding it gives the arrow back.
+local host = { shown = true, IsVisible = function(h) return h.shown end, SetRotation = function(h, a) h.angle = a end,
+  SetVertexColor = function(h, r, g, b, a) h.alpha = a end }
+kind, bearing, route = "route", 1, {}
+NA.Host(host)
+Tick()
+assert(NA.Hosted() and not frames[1].shown, "the arrow on its own stays away while the databar shows navigation")
+assert(Near(host.angle, bearing - facing) and host.alpha == 1, "the databar's arrow is turned the same way")
+host.shown = false
+Tick()
+assert(not NA.Hosted() and frames[1].shown, "a hidden databar gives the arrow back")
+NA.Unhost(host)
+active = false
+NA.Refresh()
+assert(ticker == nil, "nothing ticks once navigation ends")
 print("PASSED arrow easing (mocked frames; not real-client visual validation)")

@@ -385,6 +385,7 @@ local main, preview
 
 local function Wanted()
     return NV.Enabled() and NP.Get("frame") and NV.Active()
+        and not (R.NavArrow and R.NavArrow.Hosted and R.NavArrow.Hosted())   -- the databar is saying it instead
 end
 
 function NF.Main() return main end
@@ -408,6 +409,7 @@ function NF.Refresh()
         main:Style()
     end
     if R.NavArrow then R.NavArrow.Attach(main) end
+    if not Wanted() then main:Hide() return end   -- attaching can find that the databar took over
     main:Update(NV.Snapshot())
     main:Show()
 end
