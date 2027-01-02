@@ -7,13 +7,20 @@ local CLASS_NAMES = { WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter
     SHAMAN = "Shaman", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid" }
 local HEALTH, MANA, ABSORB = 5000, 3500, 6500
 local SCENES = { { "idle", "Idle" }, { "partial", "Partial health" }, { "critical", "Critical health" },
-    { "incoming", "Incoming healing" }, { "shield", "Shield overflow" }, { "casting", "Casting" },
+    { "incoming", "Incoming healing" }, { "smallheal", "Small heal" }, { "overheal", "Overhealing" },
+    { "smallshield", "Small shield" }, { "fullshield", "Shield at full health" }, { "shield", "Shield overflow" },
+    { "combined", "Heal and shield" }, { "casting", "Casting" },
     { "channel", "Channeling" }, { "interrupted", "Interrupted" } }
 local HEAL, DRAIN = [[Interface\Icons\Spell_Holy_GreaterHeal]], [[Interface\Icons\Spell_Shadow_SiphonMana]]
 local VALUES = {
     idle = { health = 3400, power = .75 }, partial = { health = 2500, power = .65 },
     critical = { health = 850, power = .35, rim = true }, incoming = { health = 3500, power = .65, incoming = 750 },
     shield = { health = 3500, power = .65, incoming = 750, absorb = ABSORB },
+    smallheal = { health = 2500, power = .65, incoming = 400 },
+    overheal = { health = 4200, power = .65, incoming = 2400 },
+    smallshield = { health = 3000, power = .65, absorb = 600 },
+    fullshield = { health = 5000, power = .75, absorb = 1500 },
+    combined = { health = 2500, power = .65, incoming = 1000, absorb = 1200 },
     casting = { health = 3400, power = .75, cast = { progress = 54, name = "Greater Heal", seconds = "1.1", icon = HEAL } },
     channel = { health = 3400, power = .6, cast = { progress = 38, name = "Mind Flay", seconds = "1.1", icon = DRAIN } },
     interrupted = { health = 3400, power = .6, cast = { progress = 46, name = "Interrupted", interrupted = true, icon = HEAL } },
@@ -48,7 +55,7 @@ S.Register("personalVitals", function(w)
             healthText = V.Format(values.health, HEALTH, style.healthText, style.text.health.abbreviate),
             powerText = V.Format(power, powerMax, style.powerText, style.text.power.abbreviate),
             absorbText = absorb > 0 and style.showWard and style.showAbsorbTotal
-                and (V.Format(absorb, HEALTH, "current", style.abbreviate) .. " absorb") or "" })
+                and tostring(absorb) or "" })
         cast:SetStyle(style)
         if values.cast then cast:Update(values.cast) end
         cast:SetShown(values.cast ~= nil and style.showCast)

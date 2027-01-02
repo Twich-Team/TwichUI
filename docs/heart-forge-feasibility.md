@@ -576,3 +576,20 @@ Still to do before release:
 - 04B: with the spell icon on, `spearpoint/socket-left` replaces the left spear and the track starts 10 units in. The
   picture is set on every cast, shown or not, so a mid-cast toggle can't show an earlier spell. Source is in
   `assets/originals/vitals/spearpoint-socket/`.
+
+## Assignment 05: incoming heals and Wardglass (built, awaiting native capture)
+
+- One `UnitHealPredictionCalculator` per live frame (`vitals/Unit.lua`), reused. The client clamps: a heal to the missing
+  health (`MissingHealth`, overflow 1.0), a shield to maximum health (`MaximumHealth`). Amounts go straight to
+  StatusBars and `C_StringUtil.TruncateWhenZero`; Lua never compares or adds them.
+- `Renderer:SetPrediction(maximum, incoming, absorb, total)` is the shared entry point for other unit frames.
+- Layers, bottom up: well, strong Wardglass (reverse fill from the right, visible only where uncovered), heal bridge,
+  health, pending heal, faint desaturated Wardglass over both, frame, diamond light, text.
+- The bridge is a 0 to 1 bar under the health fill's rounded end (full for any heal), which closes the corner notches.
+  The diamond light is a 0 to 1 bar too, so any shield lights it without a comparison.
+- Shield total: plain whole number, never shortened (a restricted value can't be shortened and hidden at zero).
+- Supported but not shown: own and others' incoming heals are returned separately (`GetIncomingHeals`). Heal absorbs
+  are available and not drawn.
+- Events are registered only while incoming heals or Wardglass are on. Nothing polls.
+- Capture: `/tui dev heartforge review capture ward`.
+
