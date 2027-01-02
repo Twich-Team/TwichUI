@@ -97,6 +97,7 @@ function A.Presentation(instance, mode, state, samples, run, transport)
             end
             local heard = transport.source == "guild" and "From your guild"
                 or transport.source == "voyager" and "From a Voyager user"
+                or transport.source == "unconfirmed" and "Unconfirmed, from Voyager players"
             model.note = transport.confidence ~= "uncertain" and heard or SOURCES[transport.confidence]
         else
             model.title, model.icon, model.glyph = "No transport nearby", "forged_context_boat", true

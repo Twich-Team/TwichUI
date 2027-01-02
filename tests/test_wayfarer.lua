@@ -91,4 +91,36 @@ Yell("YELL")
 Check(Row().source == "guild", "a guildmate's older report is kept")
 Yell("GUILD")
 Check(Row().source == "voyager", "a guild message still freshens it")
+-- the guild hears a Voyager timing only when two players with separate sightings agree
+local out = {}
+IsInGuild = function() return true end
+LibStub = function() return { Embed = function(_, o)
+    o.SendCommMessage = function(_, _, text) out[#out + 1] = text end
+    o.RegisterComm = function() end
+end } end
+C_Timer.After = function() end
+dofile(ROOT .. "wayfarer/Guild.lua")
+Fresh()
+W.Guild.Enable(true)
+out = {}
+local function Hear(sender, rider, late)
+    local start = math.floor((W.Now() - 60 - 49.775) % 356.284) + (late or 0)
+    W.Voyager.Receive("VYF1", ("~RS|v=1|d=302:%d:60:%s"):format(start, rider), "GUILD", sender)
+end
+Hear("Ann", "aaaa"); Hear("Ann", "bbbb")
+Check(#out == 0, "one player cannot agree with themselves")
+Hear("Bo", "bbbb")
+Check(#out == 0, "nor can one sighting relayed by two players")
+Hear("Cy", "cccc", 100)
+Check(#out == 0, "nor players who disagree")
+Hear("Di", "dddd")
+Check(#out == 1 and out[1]:find("^1 U orgrimmar%-undercity"), "two who agree are passed on, unconfirmed")
+TwichUIDB = {}; out = {}
+W.Guild.Receive("TwichUIWay", ("1 U orgrimmar-undercity %.1f 60"):format(W.Now() - 100), "GUILD", "Mate")
+Check(Row().source == "unconfirmed", "a guildmate keeps it as unconfirmed")
+now = now + 60; W.Guild.Share(route)
+Check(#out == 0, "and never passes it on as confirmed")
+W.Guild.Receive("TwichUIWay", ("1 S orgrimmar-undercity %.1f 900"):format(W.Now() - 1000), "GUILD", "Mate")
+Check(Row().source == "guild", "a real ride replaces it")
+
 print(("test_wayfarer: %d checks\nPASSED"):format(checks))

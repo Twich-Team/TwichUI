@@ -62,10 +62,12 @@ function W.Observe(route, anchor, source, now)
     now = now or W.Now()
     local store, old = Store(), W.Saved(route)
     -- two sightings that disagree within a few minutes cannot both be right, and no restart is that quick: keep the first
-    if old and old.source ~= "guild" and old.source ~= "voyager" and now - old.seen < 180
+    local own = old and not S.SECOND_HAND[old.source]
+    if own and now - old.seen < 180
         and S.Disagrees(route, anchor, old.anchor) then return end
     local confidence = old and S.Confidence(route, old, now)
-    if (confidence == "fresh" or confidence == "estimated") and S.Disagrees(route, anchor, old.anchor) then wipe(store) end
+    -- only the player's own earlier ride is evidence that the server restarted
+    if own and (confidence == "fresh" or confidence == "estimated") and S.Disagrees(route, anchor, old.anchor) then wipe(store) end
     store[route.id] = { anchor = anchor, seen = now, source = source }
     Log(route, anchor, source, now)
     if W.Guild then W.Guild.Share(route) end
@@ -79,8 +81,9 @@ function W.Heard(route, anchor, seen, now, source, weak)
     if old then
         local known = S.Confidence(route, old, now)
         if weak and known ~= "unknown" and known ~= "uncertain" then return end
-        if seen <= old.seen then return end
-        local mine = old.source ~= "guild" and old.source ~= "voyager" and S.Confidence(route, old, now) == "fresh"
+        -- a guildmate's confirmed timing replaces an unconfirmed one, however old
+        if seen <= old.seen and not (old.source == "unconfirmed" and source == nil) then return end
+        local mine = not S.SECOND_HAND[old.source] and S.Confidence(route, old, now) == "fresh"
         if mine and seen - old.seen < 600 then return end
     end
     Store()[route.id] = { anchor = anchor, seen = seen, source = source or "guild" }
