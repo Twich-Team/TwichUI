@@ -50,7 +50,8 @@ c.CreateFrame = function(kind, ...)
         textures.fill = f:CreateTexture()
         f.GetStatusBarTexture = function() return textures.fill end
         f.SetStatusBarTexture = function() return true end
-        f.SetValue = function(_, v) textures.value = v end
+        f.SetValue = function(_, v, how) textures.value, textures.how = v, how end
+        f.LastEasing = function() return textures.how end
     end
     local unit, global = {}, {}
     f.quietForgedContext, f.style = false, false   -- the mock answers any unknown key with a function
@@ -96,7 +97,7 @@ for key, text in pairs({ health = view.healthText, power = view.powerText }) do
 end
 local writes = 0
 local set = view.health.SetValue
-view.health.SetValue = function(bar, v) writes = writes + 1; return set(bar, v) end
+view.health.SetValue = function(bar, ...) writes = writes + 1; return set(bar, ...) end
 
 L.Draw()
 assert(host:IsShown() and said.health[1] == "3000 / 5000" and said.power[1] == "200 / 400", "the first draw shows the player")
@@ -162,6 +163,27 @@ C.Set("width", 410); C.Set("scale", 120); C.Set("x", 60); L.Draw()
 assert(view:GetWidth() == 410 and host:GetScale() == 1.2)
 local _, _, _, x = host:GetPoint()
 assert(math.abs(x - 50) < .001, "the saved place is the center in screen units")
+
+-- smooth movement: off unless asked for, the client's own easing, and never from nothing or across power types
+c.Enum = c.Enum or {}
+c.Enum.StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 }
+local function Draw(event) Fire(event); L.Draw() end
+now.health, now.healthMax, now.power, now.powerMax = 90, 100, 50, 100
+Draw("UNIT_POWER_FREQUENT"); Draw("UNIT_HEALTH")
+assert(view.health:LastEasing() == nil and view.power:LastEasing() == nil, "off by default")
+C.Set("smoothHealth", true); C.Set("smoothPower", true); L.Draw()
+now.health, now.power = 80, 40
+Draw("UNIT_HEALTH"); Draw("UNIT_POWER_FREQUENT")
+assert(view.health:LastEasing() == 1 and view.power:LastEasing() == 1, "eased")
+now.powerType, now.token, now.power = 3, "ENERGY", 60
+Draw("UNIT_DISPLAYPOWER")
+assert(view.power:LastEasing() == nil, "a new kind of power is placed at once")
+Draw("UNIT_POWER_FREQUENT")
+assert(view.power:LastEasing() == 1)
+now.health = nil; Draw("UNIT_HEALTH")
+now.health = 70; Draw("UNIT_HEALTH")
+assert(view.health:LastEasing() == nil, "never in from nothing")
+C.Set("smoothHealth", false); C.Set("smoothPower", false); L.Draw()
 
 -- Layout Studio lists it while it is on, and never the cast bar
 local function Listed(id) for _, e in ipairs(R.Unlock.Elements()) do if e.id == id then return true end end return false end
