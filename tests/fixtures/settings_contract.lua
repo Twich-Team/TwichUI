@@ -42,7 +42,7 @@ return {
     "Timeflow < nil (page, combat)",
     "Notifications < nil (page, alerts)",
     "Notification appearance < Notifications (page, alerts)",
-    "Notification Center < nil (page, alerts)",
+    "Notification Center < Notifications (page, alerts)",
     "Foresight < nil (hosted, alerts)",
     "Known ammunition < Foresight (hosted, alerts)",
     "Hazard alerts < nil (page, alerts)",

@@ -252,7 +252,7 @@ do
       assert(inSide[page.key], page.key .. " is in the sidebar")
     end
   end
-  assert(children == 27, "twenty-seven secondary pages including Databar Designer and Presets: " .. children)
+  assert(children == 28, "twenty-eight secondary pages including Databar Designer, Presets and the Notification Center: " .. children)
   assert(K.Tabs("databars")[2].key == "databarDesigner", "Databars opens a Design workspace")
   assert(K.Tabs("databars")[3].key == "databarPresets", "Databars opens a Presets workspace")
   assert(R.SettingsCenter.CardArt("databars") == R.DesignTheme.Root .. "Cards\\databars", "Data Bars uses its feature art")
@@ -268,7 +268,7 @@ do
     assert(table.concat(labels, "|") == "General|Target markers|World markers|Marker bar", "Markers' tabs: " .. table.concat(labels, "|"))
     assert(#K.Tabs("qol") == 0, "Quality of life has no tabs")
   end
-  assert(#K.Tabs("notifications") == 2 and K.Tabs("notifications")[2].key == "notificationsLook", "Notifications has its appearance tab")
+  assert(#K.Tabs("notifications") == 3 and K.Tabs("notifications")[2].key == "notificationsLook" and K.Tabs("notifications")[3].key == "notificationCenter", "Notifications has its appearance tab")
   assert(#K.Tabs("skins") == 0, "Addon skins has no pages under it, so no tabs")
 
   -- each secondary page: opened directly, it is shown under its parent's sidebar row

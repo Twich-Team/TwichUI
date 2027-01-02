@@ -210,13 +210,13 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
     local function Inset()
         local kind, style = cell.rect.kind, cell.rect.style
         local extra = (cell.citySearch and not cell.inlineSearch and 20 or 0) + (healthReserve or 0)
-            + (cell.notice and cell.notice:IsShown() and cell.notice:GetWidth() + 2 or 0)
+        local lead = cell.notice and cell.notice:IsShown() and cell.notice:GetWidth() + 2 or 0
         if cell.rect.insetLeft then
-            return cell.rect.insetLeft + style.padding, cell.rect.insetRight + style.padding + extra
+            return cell.rect.insetLeft + style.padding + lead, cell.rect.insetRight + style.padding + extra
         end
         local caps = (kind == "bare" or kind == "rail") and 0
             or frame:GetHeight() * (kind == "ribbon" and .42 or .25)
-        return caps + style.padding, caps + style.padding + extra
+        return caps + style.padding + lead, caps + style.padding + extra
     end
     local function PositionContent(showIcon, showAlert, showProgress)
         local style = cell.paintStyle or cell.rect.style
@@ -333,16 +333,23 @@ local function Cell(ctx, root, review, contextChanged, capture, research)
         end
         local waiting = center and rect.w >= 90 and rect.h >= 16 and center.Count() > 0 or false
         if waiting and not self.notice then
-            local size = math.max(16, math.min(22, rect.h - 4))
-            self.notice = C.IconButton(ctx, frame, size, R.Icons.Path("notifications", size), "Notifications",
-                function() cell:CloseInteractions(); center.Toggle(ctx, self.notice) end)
+            -- the bell alone, with no button plate behind it
+            local bell = C.Frame(ctx, "Button", frame)
+            bell:SetSize(16, 16)
+            bell:RegisterForClicks("LeftButtonUp")
+            local glyph = bell:CreateTexture(nil, "ARTWORK")
+            glyph:SetAllPoints()
+            glyph:SetTexture(R.Icons.Path("notifications", 16))
+            C.Tooltip(ctx, bell, { title = "Notifications", width = 200 })
+            bell:SetScript("OnClick", function() cell:CloseInteractions(); center.Toggle(ctx, bell) end)
+            self.notice = bell
         end
         if self.notice then
             self.notice:SetShown(waiting and not self.inlineSearch)
             self.notice:EnableMouse(self.pointer and not self.inputSuspended or false)
             self.notice:ClearAllPoints()
-            local _, right = SearchInsets()
-            self.notice:SetPoint("RIGHT", frame, "RIGHT", -right - (city and not self.inlineSearch and 20 or 0), 0)
+            local left = SearchInsets()
+            self.notice:SetPoint("LEFT", frame, "LEFT", left, 0)
         end
         local noticeShown = self.notice and self.notice:IsShown() or false
         local noticeMoved = self.noticeShown ~= noticeShown

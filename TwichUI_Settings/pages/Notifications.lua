@@ -312,13 +312,9 @@ K.Page({
 })
 
 K.Page({
-    key = "notificationCenter", icon = "notificationAll", name = "Notification Center", order = 21, group = "everyday",
+    key = "notificationCenter", name = "Notification Center", tab = "Notification Center", parent = "notifications", order = 22,
     description = "A list of things waiting for you, opened from the Adaptive Centerpiece on your data bar.",
     keywords = "notification center centerpiece list inbox dismiss profession cooldown ready training trainer alerts",
-    overview = {
-        label = "Notification Center", tip = "Ready profession cooldowns and new training, kept until you dismiss them.",
-        status = function() return K.OnOff(R:Enabled("notificationCenter"), "On", "Off") end,
-    },
     build = function()
         local function On() return R:Enabled("notificationCenter") end
         K.Header("Notification Center", "When something is waiting, a button appears on the Adaptive Centerpiece. Click it to read, act on or dismiss each entry. Needs the centerpiece on a data bar.")
