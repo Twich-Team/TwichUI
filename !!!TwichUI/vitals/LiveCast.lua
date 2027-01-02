@@ -37,7 +37,7 @@ local flow = V.CastFlow.New()
 local read = {}
 local stats = { starts = 0, stops = 0, events = 0, casts = 0, channels = 0, updates = 0, success = 0,
     interrupted = 0, failed = 0, cancelled = 0, done = 0, ignored = 0, combat = 0, untimed = 0, unworded = 0,
-    resumed = 0, faults = 0 }
+    resumed = 0, faults = 0, lagMarked = 0 }
 
 function L.Running() return running end
 function L.Frames() return host, view end
@@ -79,7 +79,18 @@ local function Clear()
     Quiet()
     view.caption:SetText("")
     view.icon:SetTexture(nil)
+    view.lag:Hide()
     host:Hide()
+end
+
+-- Marks the stretch at the end of the cast that the connection's latency covers.
+local function Lag(mode, duration)
+    local lag = style and style.showLag ~= false and U.Lag()
+    local ok, total
+    if lag and duration then ok, total = pcall(duration.GetTotalDuration, duration) end
+    if ok and pcall(view.SetLag, view, total, lag, mode == "channel") then
+        if view.lag:IsShown() then stats.lagMarked = stats.lagMarked + 1 end
+    else view:SetLag(nil) end
 end
 
 -- Hands the client's duration to the bar and the time text. Where the client gives none, the bar stands full with no
@@ -92,9 +103,11 @@ local function Time(mode, duration)
         stats.untimed = stats.untimed + 1
         view.bar:SetMinMaxValues(0, 1)
         view.bar:SetValue(1)
+        view:SetLag(nil)
         Quiet()
         return
     end
+    Lag(mode, duration)
     if not (binding and pcall(binding.SetDuration, binding, duration) and pcall(binding.SetEnabled, binding, true)) then
         stats.unworded = stats.unworded + 1
         Quiet()

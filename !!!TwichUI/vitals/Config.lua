@@ -18,7 +18,7 @@ C.DEFAULTS = {
     interruptColor = "", showCastName = true, showCastTime = true, showCastIcon = false,
     x = 0, y = -175, castX = 0, castY = -222,
     healColor = "", healOpacity = 85, wardFilled = 100, castOwnOpacity = false, castOpacity = 100, castTip = "off",
-    textColor = "", smoothHealth = false, smoothPower = false,
+    textColor = "", smoothHealth = false, smoothPower = false, showLag = true, lagColor = "",
 }
 C.LIMITS = {
     width = { 300, 410 }, scale = { 60, 150 }, opacity = { 30, 100 }, fontSize = { 11, 16 }, emblemOpacity = { 20, 100 },
@@ -68,7 +68,8 @@ C.CHOICES.spellPlace = { { "inside", "Inside the bar" }, { "above", "Above the b
 
 -- each color setting and its role in a palette
 C.COLORS = { healthColor = "health", manaColor = "mana", rageColor = "rage", energyColor = "energy", castColor = "cast",
-    interruptColor = "interrupted", healColor = "heal" }
+    interruptColor = "interrupted", healColor = "heal",
+    lagColor = "lag" }
 local MATERIALS = { healthMaterial = true, powerMaterial = true, castMaterial = true }
 -- what Reset leaves alone: where things sit
 C.PLACE = { x = true, y = true, castX = true, castY = true }
@@ -174,6 +175,7 @@ function V.PaletteColor(theme, palette, role)
         local r, g, b = R.ClassBarResources.Color(TOKENS[role])
         return r, g, b
     end
+    if role == "lag" then role = "interrupted" end
     if role == "heal" then
         local r, g, b = theme:Color("success")
         local tr, tg, tb = theme:Color("bodyText")
@@ -193,7 +195,7 @@ end
 -- Every role the renderer paints, as { r, g, b }.
 function V.Colors(theme, palette, own)
     local out = {}
-    for _, role in ipairs({ "health", "mana", "rage", "energy", "cast", "heal", "edge", "interrupted" }) do
+    for _, role in ipairs({ "health", "mana", "rage", "energy", "cast", "heal", "edge", "interrupted", "lag" }) do
         out[role] = { V.PaletteColor(theme, palette, role) }
     end
     for key, hex in pairs(own or {}) do

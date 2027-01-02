@@ -39,6 +39,7 @@ TwichUI.DesignTokens = {
             ["heal"] = "#82F9B1",
             ["edge"] = "#FFDA8C",
             ["interrupted"] = "#EC6A5D",
+            ["lag"] = "#C8402F",
         },
     },
     ["semantic"] = {

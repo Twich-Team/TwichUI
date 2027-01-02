@@ -596,3 +596,8 @@ Still to do before release:
 - Events are registered only while incoming heals or Wardglass are on. Nothing polls.
 - Capture: `/tui dev heartforge review capture ward`.
 
+## Cast bar lag mark
+
+The end of each cast (the left end of a channel) is marked by the world latency from `GetNetStats`, a second status bar
+whose range is the cast duration's total, so nothing is divided in Lua. Settings: Show your lag, Lag color.
+
