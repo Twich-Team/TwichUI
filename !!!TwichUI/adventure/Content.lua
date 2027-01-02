@@ -363,7 +363,10 @@ local function MergeForever(have, data)
             local function Apply(row, d, dropType)
                 local _, chance, kills = DropID(d)
                 row.provenance, row.dropType = kills == 0 and "foreverdbclassic" or "foreverdb", dropType
-                row.chance, row.kills, row.sourceLabel, row.observationBuild = chance, kills, nil, nil
+                if chance then row.chance, row.kills = chance, kills end
+                -- assigning nil to a key a row never had would still make room for it
+                if row.sourceLabel then row.sourceLabel = nil end
+                if row.observationBuild then row.observationBuild = nil end
             end
             local kept = {}   -- [boss or "trash"] = { [id] = row }
             for _, owner in ipairs(owners) do
@@ -460,6 +463,8 @@ local function Merge()
     MergeDropObservations(have, REF.dropRateObservations, "Forever Drop Rate")
     MergeDropObservations(have, REF.dropTableObservations, "Forever Drop Tables")
     MergeForever(have, R.ForeverLootData)
+    -- The loot now lives in the reference rows: let the file's copy go. Entrances stay for the maps.
+    if R.ForeverLootData then R.ForeverLootData.items, R.ForeverLootData.instances = nil, nil end
     for id, data in pairs(REF.foreverReputation or {}) do
         local ref = REF.factions[id] or { name = data.name, rewards = {} }
         REF.factions[id] = ref
@@ -520,6 +525,7 @@ local function IndexQuestReward(inst, quest, id, name, provenance)
         provenance = provenance, expected = name })
 end
 
+local SOURCE_FIELDS = { "dropType", "sourceLabel", "observationBuild", "sourceDetails", "chance", "kills" }
 local function Build()
     if built then return end
     built = true
@@ -577,10 +583,14 @@ local function Build()
             end
             item.slot, item.quality, item.armor = item.slot or drop.slot, item.quality or drop.quality, item.armor or drop.armor
             item.weapon = item.weapon or drop.weapon
-            table.insert(item.sources, { kind = inst.kind, instance = inst.id, boss = boss and boss.key, bossName = boss and boss.name,
-                provenance = drop.provenance or "inherited", expected = drop[2], dropType = drop.dropType,
-                sourceLabel = drop.sourceLabel, observationBuild = drop.observationBuild, sourceDetails = drop.sourceDetails,
-                chance = drop.chance, kills = drop.kills })
+            -- only the fields a source has: a table built with nil ones keeps room for them, thousands of times over
+            local source = { kind = inst.kind, instance = inst.id, provenance = drop.provenance or "inherited" }
+            if boss then source.boss, source.bossName = boss.key, boss.name end
+            if drop[2] ~= item.name then source.expected = drop[2] end
+            for _, field in ipairs(SOURCE_FIELDS) do
+                if drop[field] then source[field] = drop[field] end
+            end
+            table.insert(item.sources, source)
         end
         for _, key in ipairs(inst.keys or {}) do
             if key.item then
