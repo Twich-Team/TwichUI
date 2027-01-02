@@ -11,7 +11,7 @@ import os
 from PIL import Image
 
 DIR = os.path.join(os.path.dirname(__file__), "..", "!!!TwichUI", "media", "npcs")
-SKIP = ("marker-", "map-stack")   # the backing and the stack marker are not icons
+SKIP = ("marker-", "map-stack", "menu-")   # the backing, the stack marker and the menu glyphs are not pins
 
 
 def opaque_corners(image):

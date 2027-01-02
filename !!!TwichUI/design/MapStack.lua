@@ -6,6 +6,7 @@ local C = R.DesignComponents
 
 local ART = R.PATH .. [[media\npcs\map-stack]]
 local WIDTH, ROW, ACTION, LINE, ICON, PAD = 264, 36, 26, 16, 26, 10
+local GLYPH = 14                  -- an action's icon
 
 -- Draws itself over `parent` (a marker button), which sets its own size: 28 units on the world map. The number sits a
 -- little right of and below centre, on the front plate. Small markers take the 32 px art.
@@ -40,7 +41,7 @@ end
 --   items    { icon, title, detail, ... } a place each; choose(item) runs on a click. `capacity` at a time, the wheel
 --            moves through the rest.
 --   notes    lines of supporting text under them
---   actions  { label, run, enabled, why, tip, danger } one button row each; the card closes before run()
+--   actions  { label, icon, run, enabled, why, tip, danger } one button row each; the card closes before run()
 function C.MapCard(ctx, parent, choose, capacity)
     capacity = capacity or 8
     local f = C.Floating(ctx, parent)
@@ -78,8 +79,11 @@ function C.MapCard(ctx, parent, choose, capacity)
         b:SetSize(WIDTH - 8, ACTION)
         b:RegisterForClicks("LeftButtonUp")
         C.RowState(ctx, b, { variant = "dropdown" })
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetSize(GLYPH, GLYPH)
+        b.icon:SetPoint("LEFT", b, "LEFT", 8, 0)
         b.text = C.Text(ctx, b, "body", "")
-        b.text:SetPoint("LEFT", b, "LEFT", 8, 0)
+        b.text:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
         b:SetScript("OnClick", function(self)
             local a = self.action
             if not (a and a.enabled ~= false) then return end
@@ -144,6 +148,12 @@ function C.MapCard(ctx, parent, choose, capacity)
             local b = actions[i] or Action(i)
             b.action = a
             b.text:SetText(a.label)
+            b.icon:SetShown(a.icon ~= nil)
+            if a.icon then
+                b.icon:SetTexture(a.icon)
+                b.icon:SetDesaturated(a.enabled == false)
+                b.icon:SetAlpha(a.enabled == false and ctx:Get("opacity.interactionDisabled") or 1)
+            end
             b.text:SetTextColor(ctx:Color(a.enabled == false and "disabledForeground" or a.danger and "error" or "bodyText"))
             b:ClearAllPoints()
             b:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -y)
