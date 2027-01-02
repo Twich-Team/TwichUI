@@ -24,6 +24,7 @@ local assets = {
     { "housing/vitals-center", 512, 128 }, { "housing/socket", 128, 128 }, { "effects/ward-gem", 64, 64 },
     { "effects/health-grain", 512, 32 }, { "effects/power-grain", 512, 32 }, { "effects/cast-grain", 512, 32 },
     { "housing/cast-left", 128, 128 }, { "housing/cast-center", 512, 128 }, { "housing/cast-right", 128, 128 },
+    { "effects/healing", 512, 32 }, { "effects/wardglass", 512, 32 },
 }
 local own = {}
 for _, asset in ipairs(assets) do own[asset[1]] = true end
