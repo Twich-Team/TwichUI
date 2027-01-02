@@ -63,7 +63,7 @@ function R.Fault(what, err) faults[#faults + 1] = what .. ": " .. tostring(err) 
 function R:ResolveSound(name) return name end
 R.UIFeedback = { Play = function(e) played[#played + 1] = "ui:" .. e return true end }
 local function Fire(event, ...) local list = {} for fn in pairs(events[event] or {}) do list[#list + 1] = fn end
-  for _, fn in ipairs(list) do fn(event, ...) end end
+  for _, fn in ipairs(list) do fn(...) end end -- as Core does: no event name
 TwichUIDB = { ui = {} }
 
 local function Load(file) assert(loadfile(ROOT .. file))() end

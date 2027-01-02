@@ -40,8 +40,10 @@ The last four were read from their CurseForge descriptions only.
 
 ## Not done
 
-- No countdown before a first ride (or Voyager), and again after a server restart. A server-clock baseline is the
-  obvious next step and needs in-game validation.
+- No countdown before a first ride (or Voyager), and again after a server restart. A login-time baseline was left out:
+  a countdown needs a fixed point in each loop, and no licence-compatible source gives one. Sighting phases are logged
+  in `TwichUIDB.wayfarerLog`. If a route's phase (the fourth column) matches before and after a server restart, loops
+  are tied to the server clock and a baseline can be built from our own measurements.
 - No progress art aboard, no manual route choice, no Rule Studio condition, no cross-player sync, no layer detection.
 - No offline test file yet, no live evidence, no Performance Observatory capture. Offline timing of one tick with one
   listener: about 12 µs near a dock, 2 µs far from one.
