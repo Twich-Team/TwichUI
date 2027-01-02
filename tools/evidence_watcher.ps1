@@ -164,7 +164,7 @@ function Render-Readme([string]$Root, $Index) {
     if ($ret) {
         $L.Add('## Latest written return to the overseer'); $L.Add('')
         $L.Add(('- `{0}`' -f (Join-Path $Root (Val $ret 'path'))))
-        $pp = Val $ret 'proposal'; if ($pp) { $L.Add(('- Proposal beside it: `{0}`' -f (Join-Path $Root $pp))) }
+        $pp = Val $ret 'proposal'; if ($pp) { $L.Add(('- Also beside it: `{0}`' -f (Join-Path $Root $pp))) }
         foreach ($k in 'assignment', 'capture', 'written', 'summary') { $v = Val $ret $k; if ($v) { $L.Add("- **${k}:** $v") } }
         $L.Add('')
     }
@@ -205,6 +205,17 @@ function Render-Readme([string]$Root, $Index) {
 }
 
 # ---------------------------------------------------------------- building one capture folder
+# The NAS can hold a just-written folder for a short while after its files are closed, so the final rename is retried
+# for up to a minute before the capture counts as failed (and is tried again on the next pass).
+function Rename-Folder([string]$Path, [string]$NewName) {
+    $start = Get-Date; $tries = 0
+    while ($true) {
+        $tries++
+        try { Rename-Item -LiteralPath $Path -NewName $NewName -ErrorAction Stop; break }
+        catch { if (((Get-Date) - $start).TotalSeconds -ge 60) { throw }; Start-Sleep -Seconds 2 }
+    }
+    if ($tries -gt 1) { Log ("renamed {0} after {1} tries, {2:N0} s" -f $NewName, $tries, ((Get-Date) - $start).TotalSeconds) }
+}
 function Build-Capture($Report, [string]$Root, $Index, $b) {
     $r = Parse-Report $Report.Text
     $numbers = @($r.epochs.Keys | Sort-Object)
@@ -229,7 +240,10 @@ function Build-Capture($Report, [string]$Root, $Index, $b) {
     $final = Join-Path $Root $name; $k = 2
     while (Test-Path -LiteralPath $final) { $final = Join-Path $Root ('{0}-{1}' -f $name, $k); $k++ }
     $tmp = Join-Path $Root ('.incoming-' + (Split-Path $final -Leaf))
-    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }   # our own leftover from an interrupted run
+    if (Test-Path -LiteralPath $tmp) {   # our own leftover from an interrupted run; if it is still held, build beside it
+        try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction Stop }
+        catch { $tmp = '{0}-{1:HHmmss}' -f $tmp, (Get-Date) }
+    }
     New-Item -ItemType Directory -Path $tmp | Out-Null
 
     WriteText (Join-Path $tmp 'capture-report.txt') $Report.Text
@@ -263,7 +277,7 @@ function Build-Capture($Report, [string]$Root, $Index, $b) {
         autoProblems = @($problems); packagedAt = ('{0:yyyy-MM-dd HH:mm:ss} MST' -f (ToMst (NowEpoch))); notes = [pscustomobject]@{}
     }
     WriteText (Join-Path $tmp 'capture.json') ([pscustomobject]$entry | ConvertTo-Json -Depth 6)
-    Rename-Item -LiteralPath $tmp -NewName (Split-Path $final -Leaf)
+    Rename-Folder $tmp (Split-Path $final -Leaf)
 
     $Index.captures = @($Index.captures) + @([pscustomobject]$entry)
     Log ("packaged {0}: {1}, {2}/{3} screens" -f $entry.folder, $result, $found.Count, $expected)
